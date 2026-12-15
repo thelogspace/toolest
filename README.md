@@ -2,9 +2,19 @@
 
 **Unnecessarily useful.** Gerçekten çalışan 150 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır.
 
+## 2.1: Akıcı küpler ve canlı yüzler
+
+- **Ekranı tam kaplar:** ızgara her ekran oranında simetrik olarak yeniden hesaplanır, yazılar küp boyuna göre ölçeklenir ve köşelere taşmaz.
+- **60 fps için yeniden yazıldı:** her küp üç düz katmandan oluşur ve yalnızca GPU dönüşümüyle hareket eder. Katman sayısı 206'dan 51'e indi. Sesler ve yazı tipleri boşta hazırlanır, ilk dokunuş takılmaz.
+- **Canlı yüzler:** kronometre, geri sayım ve pomodoro ana ekranda sayar ve küpün üstündeki düğmeyle başlatılıp durdurulur. Namaz vakti küpü sıradaki vakte kalan süreyi saniye saniye gösterir. Sayaç küpü dokunuşla artar.
+- **Arka plan zamanlayıcıları:** araç kapalıyken süre dolarsa alarm ve bildirim yine çalar.
+- **Kitaplıkta ana ekranda olmayan küpler:** "Eklenmemiş" süzgeci ve her araçta tek dokunuşla ekle/kaldır düğmesi. Son sayfadan sola kaydırmak ya da sayfa noktalarının sonundaki ızgaraya gitmek kitaplığı açar.
+- **Tek parmakla sayı ayarı:** sayı alanlarında yana sürüklemek değeri değiştirir, klavye açmaya gerek yok.
+- **Paralaks** ve yeni varsayılan **Aura** küp stili.
+
 ## 2.0: Küp ekranı
 
-Ana ekran, bir tepsiye oturmuş gerçek 3D küplerden oluşur. Her sayfa 8 küptür: dikey ekranda 2×4, yatay ekranda 4×2. Küpler ekran boyutuna göre kendini ölçeklendirir. Bir küp bir aracı açar. Bazı küplerin yüzü canlıdır: analog saat, sonraki vakit, güneş yayı, ay evresi, pil, Hayat Oyunu, çift sarkaç ve iç gezegenler gibi.
+Ana ekran, bir tepsiye oturmuş küplerden oluşur. Her sayfa 8 küptür: dikey ekranda 2×4, yatay ekranda 4×2. Küpler ekran boyutuna göre kendini ölçeklendirir. Bir küp bir aracı açar. Bazı küplerin yüzü canlıdır: analog saat, sonraki vakit, güneş yayı, ay evresi, pil, Hayat Oyunu, çift sarkaç ve iç gezegenler gibi.
 
 Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hızı animasyona aktarılır, hiçbir geçiş yarıda donmaz ve hepsi yarıda kesilebilir.
 
@@ -25,12 +35,12 @@ Araç ekranındaki **Küp ekle** düğmesi aracı ilk boş yere küp olarak yerl
 
 Ayarların tamamı tek parmakla değiştirilir:
 
-- **Küp stili:** grafit, porselen veya renkli.
+- **Küp stili:** aura, grafit, porselen veya renkli.
 - **Vurgu rengi.**
-- **Derinlik:** küp yüksekliği ve perspektif, kaydırmalı ayarlarla.
+- **Derinlik:** küp yüksekliği, kaydırmalı ayarla.
 - **His:** yumuşak, tok veya çevik yaylar.
 - **Ses düzeyi ve titreşim gücü.**
-- **Canlı yüzler** ve **hareket paralaksı.**
+- **Canlı yüzler** ve **paralaks.**
 - **Düzeni sıfırla:** yanlışlıkla olmasın diye basılı tutulur.
 
 ## Çalıştırma
@@ -118,8 +128,10 @@ index.html            uygulama kabuğu (üst bar, küp sahnesi, araç katmanı)
 css/app.css           tasarım sistemi, küp malzemeleri, bileşenler
 js/main.js            yönlendirme (#/, #/t/NN.MM), geçmiş katmanları, kitaplık, düzenleyici, ayarlar
 js/motion.js          yay fiziği (sönümlü yaylar, hız aktarımı, his ayarları), CSS linear() eğrileri
-js/cubes.js           3D küp tahtası: yerleşim, basma, sayfa dönüşü, düzenleme ve sürükle-bırak
-js/faces.js           canlı küp yüzleri
+js/cubes.js           küp tahtası: yerleşim, basma, sayfa dönüşü, düzenleme ve sürükle-bırak (yalnızca GPU dönüşümleri)
+js/faces.js           canlı küp yüzleri ve yüz düğmeleri
+js/timers.js          kronometre / geri sayım / pomodoro durumu, araç kapalıyken alarm
+js/warm.js            yazı tiplerini boşta ısıtır (ilk açılış takılmasın)
 js/toolview.js        aracın küpten açılıp küpe dönmesi, kenardan kaydırma, araçtan araca geçiş
 js/sheet.js           tek parmakla sürüklenen alt paneller (yarım ve tam konum)
 js/icons.js           kategori sembolleri ve arayüz ikonları

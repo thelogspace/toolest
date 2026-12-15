@@ -27,7 +27,7 @@ export function openSheet({ title = '', detent = 'half', cls = '', onClose, head
   } });
   y.set(H());
   setOff();
-  requestAnimationFrame(() => y.to(stops()[state]));
+  const opened = new Promise(r => requestAnimationFrame(() => y.to(stops()[state]).then(r)));
   fb.lift();
 
   async function dismiss(v = 0) {
@@ -36,7 +36,7 @@ export function openSheet({ title = '', detent = 'half', cls = '', onClose, head
     await y.to(H() + 40, { v, kind: 'sheet' });
     root.remove(); onClose && onClose();
   }
-  const api = { el: root, panel, body, head, get state() { return state; }, close: () => (api.onRequestClose ? api.onRequestClose() : dismiss()), dismiss, setDetent(d) { state = d; setOff(); y.to(stops()[d]); } };
+  const api = { el: root, panel, body, head, opened, get state() { return state; }, close: () => (api.onRequestClose ? api.onRequestClose() : dismiss()), dismiss, setDetent(d) { state = d; setOff(); y.to(stops()[d]); } };
   scrim.addEventListener('click', () => api.close());
   close.addEventListener('click', () => { fb.select(); api.close(); });
 

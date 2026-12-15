@@ -3,11 +3,23 @@
 // api: { ink(), accent(), active(), store(id), loc(), size() }
 import { sunTimes, sunHorizontal, moonIllumination, phaseName, prayerTimes, fmtTime, helio, PLANETS } from './lib/astro.js';
 import { drawMoon } from './lib/sky.js';
+import { stopwatch, countdown, pomodoro } from './timers.js';
+import { fb } from './feedback.js';
+import { store } from './store.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const pad = n => String(n).padStart(2, '0');
 const dh = (s, html = '') => { const e = document.createElement('div'); e.className = s; e.innerHTML = html; return e; };
 const svgEl = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+// m:ss or h:mm:ss, digits that never jump around (tabular)
+const clock = (ms, tenths = false) => { ms = Math.max(0, ms); const t = tenths ? Math.floor(ms / 100) : Math.ceil(ms / 1000) * 10, s = Math.floor(t / 10), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return (h ? `${h}:${pad(m)}` : pad(m)) + `:${pad(s % 60)}` + (tenths ? `,${t % 10}` : ''); };
+const PLAY = '<svg viewBox="0 0 24 24" class="ico fill"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" class="ico fill"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
+const PLUS = '<svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>';
+// The round button in a face's corner. Tapping it acts in place (the board routes the tap here).
+function actButton(el) { const b = dh('cf-act'); b.setAttribute('role', 'button'); el.closest('.cf').append(b); return b; }
+const fmtClock = d => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 const durTR = ms => { const m = Math.max(0, Math.round(ms / 60000)); const h = Math.floor(m / 60); return h ? `${h} sa ${m % 60} dk` : `${m} dk`; };
 
 function canvasIn(el, draw) {
@@ -41,6 +53,48 @@ export const FACES = {
     const set = () => { const n = new Date(); t.innerHTML = `${pad(n.getHours())}<i>:</i>${pad(n.getMinutes())}`; d.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'short' }); };
     set(); return { update: set };
   } },
+  '01.01': { mount(el, api) { // stopwatch: live count, start / stop in place
+    const t = dh('cf-count mono'), sub = dh('cf-sub'); el.append(t, sub);
+    const act = actButton(el);
+    let raf = 0;
+    const draw = () => {
+      const st = stopwatch.st(), ms = stopwatch.elapsed();
+      t.textContent = clock(ms, true);
+      sub.textContent = st.running ? (st.laps.length ? `Tur ${st.laps.length + 1}` : 'Çalışıyor') : ms ? 'Durdu' : 'Hazır';
+      act.innerHTML = st.running ? PAUSE : PLAY; act.classList.toggle('on', st.running);
+      act.setAttribute('aria-label', st.running ? 'Durdur' : 'Başlat');
+    };
+    const loop = () => { raf = 0; if (!stopwatch.st().running) return; if (api.active()) draw(); raf = requestAnimationFrame(loop); };
+    const kick = () => { draw(); if (stopwatch.st().running && !raf) raf = requestAnimationFrame(loop); };
+    kick();
+    return { update: kick, action() { const on = stopwatch.toggle(); on ? fb.select() : fb.thock(.6); kick(); }, cleanup() { cancelAnimationFrame(raf); } };
+  } },
+  '01.02': { mount(el) { // countdown: time left + progress, start / pause in place
+    const t = dh('cf-count mono'), bar = dh('cf-bar acc', '<i></i>'), sub = dh('cf-sub'); el.append(t, bar, sub);
+    const act = actButton(el);
+    const set = () => {
+      const st = countdown.st(), busy = countdown.busy(), r = countdown.remaining();
+      const ms = busy ? r : countdownLast() * 1000;
+      t.textContent = clock(ms); t.classList.toggle('l', ms < 3600000);
+      bar.firstChild.style.width = (busy && st.total ? (1 - r / st.total) * 100 : 0) + '%';
+      sub.textContent = st.running ? `Bitiş ${fmtClock(new Date(st.deadline))}` : busy ? 'Duraklatıldı' : 'Hazır';
+      act.innerHTML = st.running ? PAUSE : PLAY; act.classList.toggle('on', st.running); act.setAttribute('aria-label', st.running ? 'Duraklat' : 'Başlat');
+    };
+    set(); return { update: set, action() { const on = countdown.toggle(); on ? fb.select() : fb.thock(.6); set(); } };
+  } },
+  '01.03': { mount(el) { // pomodoro: phase, time left, start / pause in place
+    const lab = dh('cf-sub up'), t = dh('cf-count mono l'), bar = dh('cf-bar acc', '<i></i>'); el.append(lab, t, bar);
+    const act = actButton(el), NAMES = { focus: 'Odak', short: 'Kısa mola', long: 'Uzun mola' };
+    const set = () => {
+      const st = pomodoro.st(), ph = pomodoro.phase(), cfg = pomodoro.cfg(), busy = st.running || st.remaining > 0;
+      const ms = busy ? pomodoro.remaining() : cfg[ph.phase] * 60000;
+      lab.textContent = `${NAMES[ph.phase]} · ${ph.done % cfg.every}/${cfg.every}`;
+      t.textContent = clock(ms);
+      bar.firstChild.style.width = (busy && st.total ? (1 - ms / st.total) * 100 : 0) + '%';
+      act.innerHTML = st.running ? PAUSE : PLAY; act.classList.toggle('on', st.running); act.setAttribute('aria-label', st.running ? 'Duraklat' : 'Başlat');
+    };
+    set(); return { update: set, action() { const on = pomodoro.toggle(); on ? fb.select() : fb.thock(.6); set(); } };
+  } },
   '01.04': { mount(el) { // world clock
     const Z = [['Londra', 'Europe/London'], ['New York', 'America/New_York'], ['Tokyo', 'Asia/Tokyo']];
     const rows = Z.map(([n]) => { const r = dh('cf-row', `<span>${n}</span><b class="mono"></b>`); el.append(r); return r.querySelector('b'); });
@@ -49,14 +103,17 @@ export const FACES = {
   } },
   '01.07': { mount(el, api) { // next prayer
     const N = [['fajr', 'İmsak'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
-    const lab = dh('cf-sub up'), t = dh('cf-big mono'), left = dh('cf-sub'); el.append(lab, t, left);
+    const lab = dh('cf-sub up'), t = dh('cf-count mono'), left = dh('cf-sub'); el.append(lab, t, left);
     let day = '', times = null, tomorrow = null;
     const set = () => {
       const now = new Date(), k = now.toDateString(), loc = api.loc();
       if (k !== day) { day = k; times = prayerTimes(now, loc.lat, loc.lon, api.store('01.07').get('method', 'diyanet')); tomorrow = prayerTimes(new Date(now.getTime() + 864e5), loc.lat, loc.lon); }
       let nx = N.find(([key]) => times[key] && times[key] > now), when;
       if (nx) when = times[nx[0]]; else { nx = N[0]; when = tomorrow.fajr; }
-      lab.textContent = nx[1]; t.textContent = fmtTime(when); left.textContent = when ? `${durTR(when - now)} kaldı` : '';
+      const ms = when ? when - now : 0;
+      lab.textContent = `${nx[1]} · ${fmtTime(when)}`;
+      t.textContent = clock(ms); t.classList.toggle('l', ms < 3600000);
+      left.textContent = 'kaldı';
     };
     set(); return { update: set };
   } },
@@ -193,8 +250,14 @@ export const FACES = {
   // ——— Üretkenlik ———
   '13.01': { mount(el, api) { // tally
     const v = dh('cf-huge mono'), s = dh('cf-sub'); el.append(v, s);
+    const act = actButton(el); act.innerHTML = PLUS; act.setAttribute('aria-label', '1 artır');
     const set = () => { const S = api.store('13.01'), n = S.get('n', 0), goal = S.get('goal', 0); v.textContent = n.toLocaleString('tr-TR'); s.textContent = goal ? `hedef ${goal.toLocaleString('tr-TR')}` : 'sayım'; };
-    set(); return { update: set };
+    set();
+    return { update: set, action() {
+      const S = api.store('13.01'), n = S.get('n', 0) + 1, goal = S.get('goal', 0); S.set('n', n); set();
+      fb.tick(n % 10 === 0); if (goal && n === goal) fb.success();
+      v.animate([{ transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
+    } };
   } },
   '13.04': { mount(el, api) { // checklist progress
     const ring = svgEl('<svg viewBox="0 0 40 40" class="cf-ring"><circle cx="20" cy="20" r="16" class="tr"/><circle cx="20" cy="20" r="16" class="fg" pathLength="100"/></svg>'), v = dh('cf-mid mono'); el.append(ring, v);
@@ -203,6 +266,7 @@ export const FACES = {
   } },
 };
 
+const countdownLast = () => store.tool('01.02').get('last', 300);
 function moonFace(el, api) {
   const box = dh('cf-moonbox'), s = dh('cf-sub'); el.append(box, s);
   const cv = canvasIn(box, () => draw());

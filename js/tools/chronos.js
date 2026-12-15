@@ -1,5 +1,5 @@
 // 01 Chronos — time tools. Timers run on deadlines (Date.now based), never on tick counting.
-import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, canvasBox, copy, num } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, canvasBox, copy, num, setText } from '../ui.js';
 import { prayerTimes, PRAYER_METHODS, fmtTime } from '../lib/astro.js';
 
 const DAY = 86400000;
@@ -138,10 +138,14 @@ export default {
   '01.05': { mount(ctx) { // Analog saat
     const mode = segmented([['sweep', 'Akıcı'], ['tick', 'Tık tık']], ctx.store.get('mode', 'sweep'), v => ctx.store.set('mode', v));
     const cv = canvasBox(ctx, 1), dig = h('div.center.mono', { style: { fontSize: '20px', marginTop: '12px', color: 'var(--muted)' } });
-    let lastS = -1;
-    ctx.loop(() => {
-      const g = cv.g, w = cv.w, hh = cv.h, R = Math.min(w, hh) / 2 - 10, cx = w / 2, cy = hh / 2, now = new Date();
-      g.clearRect(0, 0, w, hh);
+    // The dial never changes: paint it once into an offscreen canvas and only draw the hands per frame.
+    const tf = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), df = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    let dial = null, dialKey = '', lastS = -1;
+    const paintDial = (w, hh, dpr, day) => {
+      const key = `${w}x${hh}@${dpr}:${day}`; if (key === dialKey) return; dialKey = key;
+      dial = dial || document.createElement('canvas'); dial.width = Math.max(1, w * dpr); dial.height = Math.max(1, hh * dpr);
+      const g = dial.getContext('2d'), R = Math.min(w, hh) / 2 - 10, cx = w / 2, cy = hh / 2;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hh);
       const face = g.createRadialGradient(cx - R * .3, cy - R * .4, R * .1, cx, cy, R);
       face.addColorStop(0, '#1e2638'); face.addColorStop(1, '#0a0e18'); g.fillStyle = face; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
       g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 2; g.stroke();
@@ -149,13 +153,21 @@ export default {
       g.fillStyle = '#c8d2ea'; g.font = `600 ${R * .13}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI * 2; g.fillText(i, cx + Math.sin(a) * R * .7, cy - Math.cos(a) * R * .7); }
       g.font = `700 ${R * .055}px system-ui`; g.fillStyle = ctx.color; g.fillText('USELESSLESS', cx, cy - R * .32);
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx + R * .36, cy - R * .07, R * .2, R * .14); g.fillStyle = '#dfe6f6'; g.font = `600 ${R * .09}px ui-monospace,monospace`; g.fillText(now.getDate(), cx + R * .46, cy);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx + R * .36, cy - R * .07, R * .2, R * .14); g.fillStyle = '#dfe6f6'; g.font = `600 ${R * .09}px ui-monospace,monospace`; g.fillText(day, cx + R * .46, cy);
+    };
+    ctx.loop(() => {
+      const w = cv.w, hh = cv.h; if (w < 2 || hh < 2) return;
+      const g = cv.g, R = Math.min(w, hh) / 2 - 10, cx = w / 2, cy = hh / 2, now = new Date();
+      paintDial(w, hh, cv.dpr, now.getDate());
+      g.clearRect(0, 0, w, hh); g.drawImage(dial, 0, 0, w, hh);
       const ms = now.getMilliseconds(), s = now.getSeconds() + (mode.value === 'sweep' ? ms / 1000 : 0), m = now.getMinutes() + s / 60, hr = now.getHours() % 12 + m / 60;
-      const hand = (a, len, wid, col, tail = .12) => { g.save(); g.translate(cx, cy); g.rotate(a); g.strokeStyle = col; g.lineWidth = wid; g.lineCap = 'round'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; g.shadowOffsetY = 3; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore(); };
+      // Soft shadow drawn as an offset translucent stroke: shadowBlur re-rasterises every frame.
+      const hand = (a, len, wid, col, tail = .12) => { g.save(); g.translate(cx, cy); g.lineCap = 'round';
+        g.save(); g.translate(0, 3); g.rotate(a); g.strokeStyle = 'rgba(0,0,0,.32)'; g.lineWidth = wid + 3; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore();
+        g.rotate(a); g.strokeStyle = col; g.lineWidth = wid; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore(); };
       hand(hr / 12 * Math.PI * 2, .5, R * .05, '#e8eefc'); hand(m / 60 * Math.PI * 2, .76, R * .032, '#e8eefc'); hand(s / 60 * Math.PI * 2, .86, 2, ctx.color, .2);
       g.fillStyle = ctx.color; g.beginPath(); g.arc(cx, cy, R * .035, 0, 7); g.fill();
-      if (mode.value === 'tick' && now.getSeconds() !== lastS) { lastS = now.getSeconds(); }
-      dig.textContent = now.toLocaleTimeString('tr-TR') + ' · ' + now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+      if (now.getSeconds() !== lastS) { lastS = now.getSeconds(); dig.textContent = tf.format(now) + ' · ' + df.format(now); }
     });
     ctx.el.append(card(mode.el, cv.wrap, dig));
   } },
@@ -270,7 +282,7 @@ export default {
       if (st.running && i !== lastIdx) { lastIdx = i; ctx.fb.beep(p.k === 'ÇALIŞ' ? 1046 : 660, .35, .5); }
       if (st.running && sec !== lastSec && sec <= 3 && sec > 0) ctx.fb.beep(880, .08, .35);
       lastSec = sec;
-      phaseEl.textContent = p.k; phaseEl.style.color = p.c; disp.set(hms(sec * 1000)); roundEl.textContent = p.r ? `Tur ${p.r} / ${cfg.rounds}` : 'Başlamaya hazırlan';
+      setText(phaseEl, p.k); phaseEl.style.color = p.c; disp.set(hms(sec * 1000)); setText(roundEl, p.r ? `Tur ${p.r} / ${cfg.rounds}` : 'Başlamaya hazırlan');
       bar.firstChild.style.width = `${(elapsed() / total()) * 100}%`; bar.firstChild.style.background = p.c;
     });
     build();

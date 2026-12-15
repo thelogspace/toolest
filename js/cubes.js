@@ -1,6 +1,11 @@
-// Board — the cube screen. 2×4 (portrait) or 4×2 (landscape) real CSS-3D cubes per page.
-// Pages are the faces of one big cube; swiping turns it. Cubes are keys: press sinks them
-// into the tray, long-press lifts them for editing, a module change rolls them over.
+// Board — the cube screen. 2×4 (portrait) or 4×2 (landscape) cubes per page, filling the screen.
+//
+// Built for the compositor: a cube is three flat layers (shadow, skirt, face) moved only with
+// transforms, never a tree of 3D planes. That keeps every frame on the GPU (no re-paint, no 3D
+// plane sorting, nothing intersecting), and makes every cube identical and mirror-symmetric.
+// The skirt is the cube's side seen from slightly above; the face slides over it when you press
+// (key travel), when it lifts (edit), and with device tilt (parallax).
+// Pages are the faces of one big cube: a single flat layer per page turns in 3D while swiping.
 import { Spring, Velocity, rubber, reduced } from './motion.js';
 import { fb } from './feedback.js';
 import { store } from './store.js';
@@ -8,32 +13,15 @@ import { toolById } from './registry.js';
 import { FACES } from './faces.js';
 import { glyphMarkup } from './icons.js';
 
-const LONG_PRESS = 430, GAP = .12, SLOTS = 8, RADIUS = .2;
-// Rounded extrusion: 4 straight walls + 3 flat segments per corner, all proportional to the face
-// size S, so a relayout only changes CSS variables. Each strip is lit by a fixed top-left light.
-const WALLS = (() => {
-  const r = RADIUS, c = .5 - r, out = [], L = [-.3, -.8, .52], ln = Math.hypot(...L);
-  const add = (phi, ax, ay, len) => {
-    const n = [Math.cos(phi * Math.PI / 180), Math.sin(phi * Math.PI / 180)];
-    const lit = .5 + .5 * (n[0] * L[0] + n[1] * L[1]) / ln * 1.25;          // 0 dark … 1 bright
-    const front = lit > .5 ? `color-mix(in oklab, var(--base) ${Math.round(100 - (lit - .5) * 70)}%, #fff)` : `color-mix(in oklab, var(--base) ${Math.round(100 - (.5 - lit) * 120)}%, #000)`;
-    const back = `color-mix(in oklab, var(--base) ${Math.round(Math.max(18, 62 - (.5 - lit) * 50))}%, #000)`;
-    out.push({ l: len, ax, ay, t: phi - 90, bg: `linear-gradient(180deg, ${front}, ${back})` });
-  };
-  [[-90, 0, -.5], [0, .5, 0], [90, 0, .5], [180, -.5, 0]].forEach(([phi, ax, ay]) => add(phi, ax, ay, 1 - 2 * r + .014));
-  const seg = 3, d = 90 / seg, rc = r * Math.cos(d / 2 * Math.PI / 180), len = 2 * r * Math.sin(d / 2 * Math.PI / 180) + .016;
-  [[-90, c, -c], [0, c, c], [90, -c, c], [180, -c, -c]].forEach(([a0, cx, cy]) => {
-    for (let k = 0; k < seg; k++) { const phi = a0 + d * (k + .5), rad = phi * Math.PI / 180; add(phi, cx + rc * Math.cos(rad), cy + rc * Math.sin(rad), len); }
-  });
-  return out;
-})();
+const LONG_PRESS = 430, SLOTS = 8, RADIUS = .21;
 const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const emptyPage = () => Array(SLOTS).fill(null);
 const DEFAULT_LOC = { lat: 41.0082, lon: 28.9784 };
+const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 80));
 
 export function luminance(hex) {
-  const n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+  const n = parseInt(String(hex).slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
   return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
 }
 
@@ -41,12 +29,13 @@ export class Board {
   constructor(stage, cb = {}) {
     this.stage = stage; this.cb = cb;
     this.world = div('world'); this.float = div('float-layer');
-    stage.append(this.world, this.float);
-    this.pages = new Map();           // absolute index → { index, k, el, tray, blocks: Map(slot→block), wells: [] }
+    this.beyond = div('beyond', '<span>Kitaplık</span><svg viewBox="0 0 24 24" class="ico"><path d="m9 6 6 6-6 6"/></svg>');
+    stage.append(this.world, this.float, this.beyond);
+    this.pages = new Map();           // absolute index → { index, k, el, blocks: Map(slot→block), wells: [] }
     this.page = 0; this.edit = false; this.visible = true; this.g = null; this.first = true;
-    this.pullY = 0;
+    this.pullY = 0; this.par = [0, 0]; this.e = 10; this.cw = this.ch = 100; this.r = 20;
     this.angle = new Spring(0, { onUpdate: () => this.applyWorld(), precision: .02, kind: 'page' });
-    this.tilt = new Spring([0, 0], { onUpdate: () => this.applyWorld(), precision: .005 });
+    this.tilt = new Spring([0, 0], { onUpdate: () => this.applyTilt(), precision: .002 });
     this.pullS = new Spring(0, { onUpdate: v => { this.pullY = v; this.applyWorld(); }, precision: .2 });
     this.byEl = new WeakMap();
     stage.addEventListener('pointerdown', e => this.down(e));
@@ -56,59 +45,45 @@ export class Board {
     stage.addEventListener('lostpointercapture', e => { if (this.g && this.g.id === e.pointerId) this.up(e, true); });
     stage.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const b = this.blockOf(e.target); if (b) { e.preventDefault(); this.tap(b); } });
     stage.addEventListener('contextmenu', e => e.preventDefault());
-    new ResizeObserver(() => this.relayout(true)).observe(stage);
+    new ResizeObserver(() => this.relayout()).observe(stage);
     setInterval(() => this.tickFaces(), 1000);
   }
 
   // ——— data ———
   get layout() { return store.layout; }
   get count() { return this.layout.length; }
-  slotData(p, i) { return this.layout[p] && this.layout[p][i]; }
   save() { store.saveLayout(); }
 
-  // ——— geometry ———
+  // ——— geometry: fill the screen, keep the cells near-cubic ———
   measure() {
     const W = this.stage.clientWidth, H = this.stage.clientHeight; if (!W || !H) return false;
-    const m = Math.max(14, Math.min(W, H) * .04), set = store.settings;
-    const fit = (c, r) => Math.min((W - 2 * m) / (c + (c - 1) * GAP), (H - 2 * m) / (r + (r - 1) * GAP));
-    const a = fit(2, 4), b = fit(4, 2);
-    const [cols, rows, sv0] = b > a * 1.04 ? [4, 2, b] : [2, 4, a];
-    return this.layoutFor(W, H, m, cols, rows, Math.min(sv0, 300), 0);
-  }
-  layoutFor(W, H, m, cols, rows, sv, pass) {
-    const set = store.settings;
-    const p = Math.max(W, H) * (2.7 - 1.8 * set.persp);       // perspective distance
-    const d = .14 + set.depth * .86;                          // depth as a fraction of the face
-    const S = sv * p / (p + sv * d);                          // compensate the front-plane magnification
-    const D = S * d, G = S * GAP, f = p / (p - D);
-    Object.assign(this, { W, H, cols, rows, S, D, G, P: p, f });
-    this.bw = cols * S + (cols - 1) * G; this.bh = rows * S + (rows - 1) * G; this.R = this.bw / 2;
-    // the eye sits a little above the board, so every cube shows its top wall like a block on a table
-    const oy = -H * .18 * (.4 + set.persp), pad = G * .85;
-    // centre what you actually see: from the tray's top edge down to the magnified bottom row
-    const top = (H + pad - oy - (this.bh - oy) * f) / (1 + f);
-    const span = (oy + (top + this.bh - oy) * f) - (top - pad);
-    if (span > H - 2 * m + 1 && pass < 2) return this.layoutFor(W, H, m, cols, rows, sv * (H - 2 * m) / span, pass + 1);
-    this.ox = W / 2; this.oy = oy; this.top = top;
+    const set = store.settings, m = clamp(Math.min(W, H) * .04, 12, 28);
+    const land = W > H * 1.05, cols = land ? 4 : 2, rows = land ? 2 : 4;
+    const G = Math.round(Math.min((W - 2 * m) / cols, (H - 2 * m) / rows) * .085);
+    let cw = (W - 2 * m - (cols - 1) * G) / cols, ch = (H - 2 * m - (rows - 1) * G) / rows;
+    if (cw / ch > 1.3) cw = ch * 1.3; else if (cw / ch < .8) ch = cw / .8;
+    cw = Math.floor(cw); ch = Math.floor(ch);
+    const e = Math.round(Math.min(cw, ch) * (.03 + set.depth * .09));     // visible side ("skirt")
+    const fh = ch - e, r = Math.round(Math.min(cw, fh) * RADIUS);
+    const bw = cols * cw + (cols - 1) * G, bh = rows * ch + (rows - 1) * G;
+    Object.assign(this, { W, H, cols, rows, cw, ch, G, e, fh, r, bw, bh, R: bw / 2, S: Math.min(cw, fh), f: 1 });
     const st = this.stage.style;
-    st.perspective = p + 'px'; st.perspectiveOrigin = `50% ${oy}px`;
-    st.setProperty('--S', S + 'px'); st.setProperty('--D', D + 'px'); st.setProperty('--G', G + 'px');
-    st.setProperty('--r', (S * RADIUS) + 'px');
-    const spill = (f - 1) * (top + this.bh - oy);
-    st.setProperty('--padx', pad + this.bw * (f - 1) / 2 + 'px'); st.setProperty('--padt', pad + 'px'); st.setProperty('--padb', pad + spill + 'px');
-    for (const el of [this.world, this.float]) Object.assign(el.style, { width: this.bw + 'px', height: this.bh + 'px', left: (W - this.bw) / 2 + 'px', top: top + 'px' });
+    st.setProperty('--cw', cw + 'px'); st.setProperty('--ch', ch + 'px'); st.setProperty('--fh', fh + 'px');
+    st.setProperty('--e', e + 'px'); st.setProperty('--r', r + 'px'); st.setProperty('--G', G + 'px');
+    const left = Math.round((W - bw) / 2), top = Math.round((H - bh) / 2);
+    for (const el of [this.world, this.float]) Object.assign(el.style, { width: bw + 'px', height: bh + 'px', left: left + 'px', top: top + 'px' });
+    this.world.style.perspective = Math.round(Math.max(W, H) * 1.5) + 'px';
     return true;
   }
-  pos(i) { const c = i % this.cols, r = Math.floor(i / this.cols); return [c * (this.S + this.G), r * (this.S + this.G)]; }
-  restZ() { return this.edit ? this.D * .28 : 0; }
-  relayout(animate = false) {
+  pos(i) { const c = i % this.cols, r = Math.floor(i / this.cols); return [c * (this.cw + this.G), r * (this.ch + this.G)]; }
+  restZ() { return this.edit ? .3 : 0; }
+  relayout() {
     if (!this.measure()) return;
     for (const p of this.pages.values()) {
-      this.placePage(p);
-      p.wells.forEach((w, i) => { const [x, y] = this.pos(i); w.style.transform = `translate3d(${x}px, ${y}px, .5px)`; });
-      for (const b of p.blocks.values()) { const [x, y] = this.pos(b.slot); if (animate && !this.first) b.sp.to([x, y, null, null, null, null], { kind: 'ui' }); else b.sp.set([x, y, null, null, null, null]); }
+      p.wells.forEach((w, i) => { const [x, y] = this.pos(i); w.style.transform = `translate(${x}px, ${y}px)`; });
+      for (const b of p.blocks.values()) { const [x, y] = this.pos(b.slot); b.sp.set([x, y, null, null, null, null]); }
     }
-    this.applyWorld();
+    this.applyTilt(); this.applyWorld();
   }
 
   // ——— pages ———
@@ -117,33 +92,45 @@ export class Board {
     this.pages.clear();
     this.page = clamp(this.page, 0, this.count - 1);
     this.measure();
-    for (const i of [this.page - 1, this.page, this.page + 1]) if (i >= 0 && i < this.count) this.buildPage(i);
+    this.buildPage(this.page);
     this.applyWorld();
     this.cb.onPage && this.cb.onPage(this.page, this.count);
     if (this.first) { this.assemble(); this.first = false; }
+    this.prepareNeighbours();
+  }
+  // Neighbour pages are built when the main thread is idle, never in the middle of a gesture.
+  prepareNeighbours() {
+    const want = this.page;
+    idle(() => {
+      if (want !== this.page || this.turning || (this.g && this.g.mode === 'page')) return;
+      for (const i of [this.page - 1, this.page + 1]) if (i >= 0 && i < this.count && !this.pages.has(i)) this.buildPage(i);
+      this.applyWorld();
+    });
   }
   buildPage(index) {
-    const el = div('page'), tray = div('tray');
-    el.append(tray);
-    const p = { index, k: index - this.page, el, tray, blocks: new Map(), wells: [] };
-    for (let i = 0; i < SLOTS; i++) { const w = div('well', '<span></span>'); w.dataset.slot = i; const [x, y] = this.pos(i); w.style.transform = `translate3d(${x}px, ${y}px, .5px)`; el.append(w); p.wells.push(w); }
-    this.layout[index].forEach((d, i) => { if (d) this.makeBlock(p, i, d); });
+    const el = div('page');
+    const p = { index, k: index - this.page, el, blocks: new Map(), wells: [] };
+    for (let i = 0; i < SLOTS; i++) { const w = div('well', '<span></span>'); w.dataset.slot = i; const [x, y] = this.pos(i); w.style.transform = `translate(${x}px, ${y}px)`; el.append(w); p.wells.push(w); }
+    (this.layout[index] || []).forEach((d, i) => { if (d) this.makeBlock(p, i, d); });
     this.updateWells(p);
-    this.pages.set(index, p); this.world.append(el); this.placePage(p);
+    this.pages.set(index, p); this.world.append(el);
+    el.style.visibility = p.k === 0 ? '' : 'hidden';
     return p;
   }
-  placePage(p) { p.el.style.transform = `rotateY(${p.k * 90}deg) translateZ(${this.R}px)`; }
   destroyPage(p) { for (const b of p.blocks.values()) this.unmountFace(b); p.el.remove(); }
-  updateWells(p) { p.wells.forEach((w, i) => w.classList.toggle('filled', !!this.layout[p.index][i])); }
+  updateWells(p) { p.wells.forEach((w, i) => w.classList.toggle('filled', !!(this.layout[p.index] && this.layout[p.index][i]))); }
   cur() { return this.pages.get(this.page); }
 
   applyWorld() {
-    const a = this.angle.value, [tx, ty] = this.tilt.value;
-    const base = `translateY(${this.pullY}px) rotateX(${tx}deg) rotateY(${ty}deg)`;
-    this.world.style.transform = `${base} translateZ(${-this.R}px) rotateY(${a}deg)`;
-    this.float.style.transform = base;
-    const turning = Math.abs(a) > .01;
-    for (const p of this.pages.values()) p.el.style.visibility = (p.k === 0 || turning) ? '' : 'hidden';
+    const a = this.angle.value, turning = Math.abs(a) > .01;
+    const t = this.pullY ? `translate3d(0, ${this.pullY.toFixed(2)}px, 0)` : '';
+    this.world.style.transform = t; this.float.style.transform = t;
+    for (const p of this.pages.values()) {
+      const ang = a + p.k * 90, show = p.k === 0 || (turning && Math.abs(ang) < 90);
+      p.el.style.visibility = show ? '' : 'hidden';
+      if (turning && show) { p.el.classList.add('turning'); p.el.style.transform = `translateZ(${-this.R}px) rotateY(${ang.toFixed(3)}deg) translateZ(${this.R}px)`; }
+      else if (p.el.classList.contains('turning')) { p.el.classList.remove('turning'); p.el.style.transform = ''; }
+    }
   }
 
   // Rotate to an absolute page. v: angular velocity hand-off (deg/s).
@@ -157,9 +144,14 @@ export class Board {
   async _goPage(target, v) {
     if (target === this.page) { await this.angle.to(0, { v, kind: 'page' }); return; }
     const dir = Math.sign(target - this.page);
-    const adj = this.pages.get(this.page + dir);
-    if (!adj || adj.index !== target) { if (adj) { this.destroyPage(adj); this.pages.delete(adj.index); } const p = this.buildPage(target); p.k = dir; this.placePage(p); }
-    else adj.k = dir;
+    let adj = this.pages.get(this.page + dir);
+    if (!adj || adj.index !== target) {
+      if (adj) { this.destroyPage(adj); this.pages.delete(adj.index); }
+      adj = this.pages.get(target);
+      if (adj) this.pages.delete(target), this.destroyPage(adj);
+      adj = this.buildPage(target);
+    }
+    adj.k = dir;
     fb.page();
     this.cb.onPage && this.cb.onPage(target, this.count);
     const ok = await this.angle.to(-dir * 90, { v, kind: 'page' });
@@ -167,52 +159,61 @@ export class Board {
   }
   settle(target) {
     this.page = target;
-    const keep = new Set([target - 1, target, target + 1]);
-    for (const [i, p] of [...this.pages]) if (!keep.has(i) || i >= this.count) { this.destroyPage(p); this.pages.delete(i); }
-    for (const i of keep) if (i >= 0 && i < this.count) { const p = this.pages.get(i) || this.buildPage(i); p.k = i - target; this.placePage(p); }
+    for (const [i, p] of [...this.pages]) if (Math.abs(i - target) > 1 || i >= this.count) { this.destroyPage(p); this.pages.delete(i); }
+    for (const p of this.pages.values()) p.k = p.index - target;
     this.angle.set(0);
+    this.applyTilt();
     fb.thock(.45);
     this.cb.onPage && this.cb.onPage(this.page, this.count);
+    this.tickFaces();
+    this.prepareNeighbours();
   }
 
   // ——— blocks ———
   makeBlock(p, slot, data) {
     const t = toolById[data.id]; if (!t) return null;
-    const el = div('block'), bob = div('bob'), cube = div('cubebox'), faces = {};
-    faces.back = div('f back'); cube.append(faces.back);
-    for (const w of WALLS) { const e = div('w'); e.style.cssText = `--l:${w.l};--ax:${w.ax};--ay:${w.ay};--t:${w.t}deg;background:${w.bg}`; cube.append(e); }
-    faces.front = div('f front'); cube.append(faces.front);
-    bob.append(cube); el.append(bob);
-    bob.style.animationDelay = `${-Math.random() * 3}s`; bob.style.animationDuration = `${2.6 + Math.random() * .8}s`;
-    const shade = div('shade');
-    p.el.append(shade, el);
-    const b = { el, bob, cube, faces, shade, slot, data, tool: t, page: p };
+    const el = div('block'), bob = div('cb-bob'), shadow = div('cb-shadow'), skirt = div('cb-skirt'), face = div('cb-face');
+    bob.append(shadow, skirt, face); el.append(bob);
+    p.el.append(el);
+    const b = { el, bob, shadow, skirt, face, faces: { front: face }, slot, data, tool: t, page: p, flipT: '', sz: null };
+    bob.style.animationDelay = `${(-Math.random() * 3).toFixed(2)}s`;
     const [x, y] = this.pos(slot);
-    b.sp = new Spring([x, y, this.restZ(), 0, 0, 1], { onUpdate: () => this.applyBlock(b), precision: .03, kind: 'pop' });
-    b.flip = new Spring(0, { onUpdate: v => { b.cube.style.transform = `translateZ(calc(var(--D) / 2)) rotateX(${v}deg)`; }, precision: .05 });
-    b.flip.set(0); this.applyBlock(b);
-    this.styleBlock(b, data); this.mountFace(b, faces.front, data);
-    faces.front.tabIndex = 0; faces.front.setAttribute('role', 'button'); faces.front.setAttribute('aria-label', t.name);
+    // spring: x, y, z (−1 pressed … 0 rest … 1+ lifted), tilt x/y (deg), scale
+    b.sp = new Spring([x, y, this.restZ(), 0, 0, 1], { onUpdate: () => this.applyBlock(b), precision: .01, kind: 'pop' });
+    b.sp.set([x, y, this.restZ(), 0, 0, 1]);
+    this.styleBlock(b, data); this.mountFace(b, data);
+    face.tabIndex = 0; face.setAttribute('role', 'button'); face.setAttribute('aria-label', t.name);
     p.blocks.set(slot, b); this.byEl.set(el, b);
     return b;
   }
   applyBlock(b) {
-    const [x, y, z, rx, ry, s] = b.sp.x, D = this.D;
-    b.el.style.transform = `translate3d(${x}px, ${y}px, ${z}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s})`;
-    const lift = Math.max(0, z), sink = Math.min(0, z);
-    b.shade.style.transform = `translate3d(${x}px, ${y + 3 + lift * .2}px, .6px) scale(${(1 + lift / (this.S * 3.2)) * s})`;
-    b.shade.style.opacity = Math.max(0, (.95 - lift / (D * 5 + 80)) * (1 + sink / (D * .5)));
+    const [x, y, z, rx, ry, s] = b.sp.x, e = this.e;
+    const tilt = (Math.abs(rx) > .01 || Math.abs(ry) > .01) ? ` perspective(${Math.round(this.cw * 4)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)` : '';
+    b.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)${tilt} scale(${s.toFixed(4)})`;
+    // the face travels over the skirt: pressed → sinks (skirt shrinks), lifted → rises
+    const [px, py] = b.page.index === this.page ? this.par : [0, 0];
+    const fy = (z < 0 ? -z * e * .82 : -z * e * .4) + py;
+    b.face.style.transform = `translate3d(${px.toFixed(2)}px, ${fy.toFixed(2)}px, 0)${b.flipT}`;
+    const lz = Math.max(0, z), sz = Math.round(lz * 100) + ':' + Math.round(px) + ':' + Math.round(py);
+    if (sz !== b.sz) { b.sz = sz; b.shadow.style.transform = `translate3d(${(-px * .6).toFixed(1)}px, ${(lz * e * 1.6 - py * .4).toFixed(1)}px, 0) scale(${(1 + lz * .05).toFixed(3)})`; b.shadow.style.opacity = (1 - lz * .3).toFixed(3); }
+  }
+  // Parallax: the faces slide over their skirts the way the light would show the sides.
+  applyTilt() {
+    const [ux, uy] = this.tilt.value, e = this.e;
+    this.par = [-ux * e * .5, -uy * e * .38];
+    const p = this.cur(); if (!p) return;
+    for (const b of p.blocks.values()) if (!b.sp.moving) this.applyBlock(b);
   }
   colorOf(data, t = toolById[data.id]) { return data.color || t.sys.color; }
-  styleBlock(b, data, target = b.el) {
+  styleBlock(b, data) {
     const t = toolById[data.id], c = this.colorOf(data, t), style = store.settings.style;
     const tinted = !!data.color || style === 'color';
-    target.style.setProperty('--c', c);
-    target.classList.toggle('tinted', tinted);
-    target.classList.toggle('ink-dark', (tinted && luminance(c) > .42) || (!tinted && style === 'porcelain'));
+    b.el.style.setProperty('--c', c);
+    b.el.classList.toggle('tinted', tinted);
+    b.el.classList.toggle('ink-dark', (tinted && luminance(c) > .42) || (!tinted && style === 'porcelain'));
   }
-  mountFace(b, faceEl, data) {
-    const t = toolById[data.id], F = FACES[data.id], live = store.settings.live && F;
+  mountFace(b, data) {
+    const t = toolById[data.id], F = FACES[data.id], live = store.settings.live && F, faceEl = b.face;
     faceEl.replaceChildren();
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : ''));
     const head = div('cf-head', glyphMarkup(t.sys.key)), body = div('cf-live'), foot = div('cf-foot');
@@ -225,41 +226,47 @@ export class Board {
       const api = {
         ink: () => (b.ink ||= getComputedStyle(faceEl).color),
         accent: () => (b.acc ||= getComputedStyle(head).color),
-        active: () => this.visible && b.page.index === this.page && !this.angle.moving,
+        active: () => this.visible && b.page.index === this.page && !this.angle.moving && !(this.g && this.g.mode === 'page'),
         store: id => store.tool(id),
         loc: () => store.tool('_global').get('loc', null) || DEFAULT_LOC,
       };
       try { inst = F.mount(body, api) || {}; } catch (e) { console.error('face', data.id, e); }
     }
-    if (faceEl === b.faces.front) b.inst = inst; else b.nextInst = inst;
+    b.inst = inst;
     return inst;
   }
-  unmountFace(b) { for (const i of [b.inst, b.nextInst]) { try { i && i.cleanup && i.cleanup(); } catch {} } b.inst = b.nextInst = null; }
+  unmountFace(b) { try { b.inst && b.inst.cleanup && b.inst.cleanup(); } catch {} b.inst = null; }
   tickFaces() {
     if (!this.visible || !store.settings.live || document.hidden) return;
     const p = this.cur(); if (!p) return;
     const now = new Date();
     for (const b of p.blocks.values()) if (b.inst && b.inst.update) { try { b.inst.update(now); } catch (e) { console.error(e); } }
   }
-  refreshFaces() { for (const p of this.pages.values()) for (const b of p.blocks.values()) { this.unmountFace(b); b.ink = b.acc = null; this.styleBlock(b, b.data); this.mountFace(b, b.faces.front, b.data); } }
+  refreshFaces() { for (const p of this.pages.values()) for (const b of p.blocks.values()) { this.unmountFace(b); b.ink = b.acc = null; this.styleBlock(b, b.data); this.mountFace(b, b.data); } }
+  colors(page = this.page) { return (this.layout[page] || []).filter(Boolean).map(d => this.colorOf(d)); }
 
-  // First paint: cubes fall onto the tray one after another.
+  // First paint: cubes drop onto the board one after another.
   assemble() {
     const p = this.cur(); if (!p || reduced()) return;
     [...p.blocks.values()].sort((a, b) => a.slot - b.slot).forEach((b, n) => {
       const [x, y] = this.pos(b.slot);
-      b.sp.set([x, y - this.S * .1, this.D * 7 + 260, -18, 0, 1.06]);
-      setTimeout(() => { b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); setTimeout(() => fb.thock(.5), 160); }, 90 + n * 55);
+      b.sp.set([x, y - this.ch * .35, 1.6, -10, 0, 1.08]);
+      b.el.style.opacity = 0;
+      setTimeout(() => {
+        b.el.classList.add('fade'); b.el.style.opacity = '';
+        b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' });
+        setTimeout(() => { fb.thock(.5); b.el.classList.remove('fade'); }, 220);
+      }, 80 + n * 50);
     });
   }
 
   // ——— press / tap ———
   pressAt(b, e, strength = 1) {
-    const r = b.faces.front.getBoundingClientRect();
+    const r = b.face.getBoundingClientRect();
     const u = clamp((e.clientX - (r.left + r.width / 2)) / (r.width / 2), -1, 1), v = clamp((e.clientY - (r.top + r.height / 2)) / (r.height / 2), -1, 1);
-    b.faces.front.style.setProperty('--lx', `${50 + u * 40}%`); b.faces.front.style.setProperty('--ly', `${50 + v * 40}%`);
+    b.face.style.setProperty('--lx', `${50 + u * 40}%`); b.face.style.setProperty('--ly', `${50 + v * 40}%`);
     b.el.classList.add('pressed');
-    b.sp.to([null, null, this.restZ() - this.D * .46 * strength, v * 7 * strength, u * 7 * strength, .985], { kind: 'press' });
+    b.sp.to([null, null, this.restZ() - strength, -v * 5 * strength, u * 5 * strength, 1 - .02 * strength], { kind: 'press' });
     fb.press();
   }
   releaseBlock(b, sound = true) {
@@ -275,9 +282,10 @@ export class Board {
   }
   launchInfo(b) {
     const t = b.tool, c = this.colorOf(b.data, t), cs = getComputedStyle(b.el);
-    return { id: b.data.id, tool: t, color: t.sys.color, block: b, rect: b.faces.front.getBoundingClientRect(), radius: this.S * RADIUS * this.f,
+    return { id: b.data.id, tool: t, color: t.sys.color, block: b, rect: b.face.getBoundingClientRect(), radius: this.r,
       base: cs.getPropertyValue('--base').trim() || c, glyph: cs.getPropertyValue('--gc').trim() || c };
   }
+  landing(id) { const b = this.find(id); return b ? { rect: b.face.getBoundingClientRect(), radius: this.r, block: b } : null; }
   blockOf(target) { const el = target && target.closest && target.closest('.block'); return el ? this.byEl.get(el) : null; }
   find(id) { const p = this.cur(); if (!p) return null; for (const b of p.blocks.values()) if (b.data.id === id) return b; return null; }
   launched(b, on) { b && b.el.classList.toggle('launched', on); }
@@ -286,7 +294,7 @@ export class Board {
     if (!b) return;
     this.launched(b, false);
     const [x, y] = this.pos(b.slot);
-    b.sp.set([x, y, this.restZ() - this.D * .32, 0, 0, .99]);
+    b.sp.set([x, y, this.restZ() - .75, 0, 0, .985]);
     b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' });
     fb.thock(.8);
   }
@@ -297,11 +305,14 @@ export class Board {
     if (this.g || !this.visible || (e.pointerType === 'mouse' && e.button !== 0)) return;
     fb.unlock();
     const b = this.blockOf(e.target), well = e.target.closest('.well'), rm = !!e.target.closest('.rm');
-    const g = this.g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), b, well, rm, mode: 'pending', vel: new Velocity() };
+    // face buttons (play/pause, +1 …) act in place: they never open the tool
+    const act = !this.edit && b && b.inst && b.inst.action ? e.target.closest('.cf-act') : null;
+    const g = this.g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), b, well, rm, act, mode: 'pending', vel: new Velocity() };
     g.vel.add(e.clientX, e.clientY);
     try { this.stage.setPointerCapture(e.pointerId); } catch {}
-    if (b && !rm) {
-      this.pressAt(b, e, this.edit ? .45 : 1);
+    if (act) { act.classList.add('down'); this.pressAt(b, e, .25); g.lp = setTimeout(() => this.longPress(g), LONG_PRESS); }
+    else if (b && !rm) {
+      this.pressAt(b, e, this.edit ? .5 : 1);
       g.lp = setTimeout(() => this.longPress(g), LONG_PRESS);
     } else if (!b) g.lp = setTimeout(() => { if (this.g === g && g.mode === 'pending' && !this.edit) { g.mode = 'none'; this.setEdit(true); fb.lift(); } }, LONG_PRESS + 120);
   }
@@ -310,9 +321,9 @@ export class Board {
     g.x = e.clientX; g.y = e.clientY; g.vel.add(g.x, g.y);
     const dx = g.x - g.x0, dy = g.y - g.y0, dist = Math.hypot(dx, dy);
     if (g.mode === 'pending' && dist > 9) {
-      clearTimeout(g.lp);
+      clearTimeout(g.lp); if (g.act) g.act.classList.remove('down');
       if (this.edit && g.b && !g.rm) this.startDrag(g);
-      else if (Math.abs(dx) > Math.abs(dy) * 1.1) { g.mode = 'page'; this.releaseBlock(g.b, false); g.a0 = this.angle.value; this.angle.stop(); }
+      else if (Math.abs(dx) > Math.abs(dy) * 1.1) { g.mode = 'page'; this.releaseBlock(g.b, false); g.a0 = this.angle.value; this.angle.stop(); this.prepareTurn(); }
       else if (dy > 0 && !this.edit) { g.mode = 'pull'; this.releaseBlock(g.b, false); this.pullS.stop(); }
       else { g.mode = 'none'; this.releaseBlock(g.b, false); }
     }
@@ -320,9 +331,14 @@ export class Board {
     if (g.mode === 'drag') this.dragMove(g);
     else if (g.mode === 'page') {
       let a = g.a0 + dx / this.bw * 90;
-      const lo = this.page >= this.count - 1 ? 0 : -90, hi = this.page <= 0 ? 0 : 90;
+      const last = this.page >= this.count - 1, lo = last ? 0 : -90, hi = this.page <= 0 ? 0 : 90;
       if (a < lo) a = lo + rubber(a - lo, 40); if (a > hi) a = hi + rubber(a - hi, 40);
       this.angle.set(clamp(a, -90, 90));
+      if (last && !this.edit) {
+        const p = clamp(-this.angle.value / 13, 0, 1); // ≈ 35% of the board width, past the rubber band
+        if (p >= 1 && !g.armedLib) { g.armedLib = true; fb.tick(true); } else if (p < 1 && g.armedLib) { g.armedLib = false; fb.tick(); }
+        this.showBeyond(p);
+      }
     } else if (g.mode === 'pull') {
       const y = rubber(Math.max(0, dy), this.H * .5, .7);
       this.pullS.set(y);
@@ -331,13 +347,21 @@ export class Board {
       this.cb.onPull && this.cb.onPull(p, false);
     }
   }
+  // make sure the page we may turn to exists before the finger gets there
+  prepareTurn() { for (const i of [this.page - 1, this.page + 1]) if (i >= 0 && i < this.count && !this.pages.has(i)) this.buildPage(i); }
+  showBeyond(p) {
+    const s = this.beyond.style;
+    s.opacity = p; s.transform = `translate3d(${((1 - p) * 24).toFixed(1)}px, -50%, 0) scale(${(.86 + p * .14).toFixed(3)})`;
+    this.beyond.classList.toggle('armed', p >= 1);
+  }
   up(e, cancel = false) {
     const g = this.g; if (!g || e.pointerId !== g.id) return;
     this.g = null; clearTimeout(g.lp); clearTimeout(g.edgeT);
     const dt = performance.now() - g.t0;
     if (g.mode === 'pending') {
-      if (cancel) { this.releaseBlock(g.b, false); return; }
+      if (cancel) { if (g.act) g.act.classList.remove('down'); this.releaseBlock(g.b, false); return; }
       if (g.b && g.rm && this.edit) return this.removeSlot(this.page, g.b.slot);
+      if (g.act) { g.act.classList.remove('down'); this.releaseBlock(g.b, false); try { g.b.inst.action(); } catch (err) { console.error(err); } return; }
       if (g.b) { this.releaseBlock(g.b); if (dt < 900) this.tap(g.b); return; }
       if (g.well && this.edit) { fb.select(); return this.cb.onEditSlot && this.cb.onEditSlot({ page: this.page, slot: +g.well.dataset.slot, data: null }); }
       if (this.edit) this.setEdit(false);
@@ -349,8 +373,11 @@ export class Board {
       const [vx] = g.vel.get(), va = vx / this.bw * 90, a = this.angle.value;
       const proj = a + va * .18;
       let dir = proj < -38 ? 1 : proj > 38 ? -1 : 0;
+      const beyond = !!g.armedLib && !cancel;
       if (this.page + dir < 0 || this.page + dir >= this.count) dir = 0;
       if (dir) this.goPage(this.page + dir, va); else this.angle.to(0, { v: va, kind: 'page' });
+      this.showBeyond(0);
+      if (beyond) this.cb.onBeyond && this.cb.onBeyond();
       return;
     }
     if (g.mode === 'pull') {
@@ -361,12 +388,13 @@ export class Board {
   }
   longPress(g) {
     if (this.g !== g || g.mode !== 'pending' || !g.b) return;
+    if (g.act) { g.act.classList.remove('down'); g.act = null; }
     fb.lift();
     if (!this.edit) this.setEdit(true, g.b);
     g.mode = 'armed';
     const [x, y] = this.pos(g.b.slot);
     g.b.el.classList.remove('pressed');
-    g.b.sp.to([x, y, this.D * 1.2 + 24, 0, 0, 1.05], { kind: 'pop' });
+    g.b.sp.to([x, y, 1.2, 0, 0, 1.05], { kind: 'pop' });
   }
 
   // ——— edit mode ———
@@ -374,13 +402,13 @@ export class Board {
     if (on === this.edit) return;
     this.edit = on;
     this.stage.classList.toggle('editing', on);
-    if (on) { const L = this.layout; if (L[L.length - 1].some(Boolean)) { L.push(emptyPage()); const i = L.length - 1; if (Math.abs(i - this.page) <= 1) this.buildPage(i); } }
+    if (on) { const L = this.layout; if (L[L.length - 1].some(Boolean)) { L.push(emptyPage()); const i = L.length - 1; if (Math.abs(i - this.page) <= 1 && !this.pages.has(i)) this.buildPage(i); } }
     else this.trimPages();
     let n = 0;
     for (const p of this.pages.values()) for (const b of p.blocks.values()) {
       if (b === except) continue;
-      const [x, y] = this.pos(b.slot);
-      setTimeout(() => b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }), (n++ % SLOTS) * 22);
+      const [x, y] = this.pos(b.slot), delay = (n++ % SLOTS) * 22;
+      setTimeout(() => b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }), delay);
     }
     if (!on) setTimeout(() => fb.thock(.6), 140);
     this.cb.onEditChange && this.cb.onEditChange(on);
@@ -399,25 +427,23 @@ export class Board {
     b.el.classList.remove('pressed'); b.el.classList.add('dragging');
     g.from = { page: this.page, slot: b.slot }; g.hover = b.slot;
     const [x, y] = this.pos(b.slot);
-    this.float.append(b.shade, b.el);          // lift out of the page so page turns don't carry it
+    this.float.append(b.el);          // lift out of the page so page turns don't carry it
     b.page.blocks.delete(b.slot);
-    g.bx = x; g.by = y; g.liftZ = this.D * 1.3 + 30;
-    const k = this.P / (this.P - g.liftZ);      // finger→plane scale at the lifted depth
-    g.k = k;
-    b.sp.to([x, y, g.liftZ, 0, 0, 1.06], { kind: 'drag' });
+    g.bx = x; g.by = y;
+    b.sp.to([x, y, 1.5, 0, 0, 1.07], { kind: 'drag' });
     fb.lift();
   }
   dragMove(g) {
-    const b = g.b, dx = (g.x - g.x0) / g.k, dy = (g.y - g.y0) / g.k;
+    const b = g.b, dx = g.x - g.x0, dy = g.y - g.y0;
     const [vx, vy] = g.vel.get();
-    b.sp.to([g.bx + dx, g.by + dy, g.liftZ, clamp(-vy * .012, -16, 16), clamp(vx * .012, -16, 16), 1.06], { kind: 'drag' });
-    // which slot is under the finger (tray plane, z = 0)
-    const sr = this.stage.getBoundingClientRect(), ox = sr.left + (this.W - this.bw) / 2, oy = sr.top + this.top;
-    const px = g.x - ox, py = g.y - oy + this.pullY;
-    const c = clamp(Math.floor((px + this.G / 2) / (this.S + this.G)), 0, this.cols - 1), r = clamp(Math.floor((py + this.G / 2) / (this.S + this.G)), 0, this.rows - 1);
+    b.sp.to([g.bx + dx, g.by + dy, 1.5, clamp(-vy * .01, -12, 12), clamp(vx * .01, -12, 12), 1.07], { kind: 'drag' });
+    // which slot is under the finger
+    const wr = this.world.getBoundingClientRect(), px = g.x - wr.left, py = g.y - wr.top;
+    const c = clamp(Math.floor((px + this.G / 2) / (this.cw + this.G)), 0, this.cols - 1), r = clamp(Math.floor((py + this.G / 2) / (this.ch + this.G)), 0, this.rows - 1);
     const slot = r * this.cols + c;
     if (slot !== g.hover) { g.hover = slot; clearTimeout(g.swapT); g.swapT = setTimeout(() => this.hoverSlot(g, slot), 110); }
     // edge → turn the page
+    const sr = this.stage.getBoundingClientRect();
     const edge = g.x < sr.left + 26 ? -1 : g.x > sr.right - 26 ? 1 : 0;
     if (edge !== g.edge) { g.edge = edge; clearTimeout(g.edgeT); if (edge) g.edgeT = setTimeout(() => this.edgeTurn(g, edge), 520); }
   }
@@ -442,8 +468,7 @@ export class Board {
   drop(g) {
     const b = g.b; clearTimeout(g.swapT); clearTimeout(g.edgeT);
     b.el.classList.remove('dragging');
-    const from = g.from, L = this.layout;
-    const page = this.page;
+    const from = g.from, L = this.layout, page = this.page;
     let slot = g.hover;
     if (from.page === page) slot = from.slot;
     else {
@@ -451,13 +476,13 @@ export class Board {
       const there = L[page][slot];
       L[page][slot] = L[from.page][from.slot]; L[from.page][from.slot] = there;
       const p = this.cur(), occ = p.blocks.get(slot);
-      if (occ) { this.unmountFace(occ); occ.el.remove(); occ.shade.remove(); p.blocks.delete(slot); }
+      if (occ) { this.unmountFace(occ); occ.el.remove(); p.blocks.delete(slot); }
       const fp = this.pages.get(from.page);
       if (fp && there) this.makeBlock(fp, from.slot, there);
       if (fp) this.updateWells(fp);
     }
     const p = this.cur();
-    p.el.append(b.shade, b.el); b.page = p; b.slot = slot; p.blocks.set(slot, b);
+    p.el.append(b.el); b.page = p; b.slot = slot; p.blocks.set(slot, b);
     const [x, y] = this.pos(slot);
     b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' });
     setTimeout(() => fb.thock(.9), 120);
@@ -474,31 +499,30 @@ export class Board {
     if (!b && data) {
       const nb = this.makeBlock(p, slot, data); if (!nb) return;
       const [x, y] = this.pos(slot);
-      nb.sp.set([x, y, this.D * 6 + 220, -24, 8, 1.08]);
-      requestAnimationFrame(() => nb.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }));
-      setTimeout(() => fb.thock(), 170);
+      nb.sp.set([x, y - this.ch * .3, 2, -12, 6, 1.1]);
+      nb.el.style.opacity = 0;
+      requestAnimationFrame(() => { nb.el.classList.add('fade'); nb.el.style.opacity = ''; nb.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); });
+      setTimeout(() => { fb.thock(); nb.el.classList.remove('fade'); }, 190);
       this.updateWells(p);
     }
   }
+  // Module change: the face flips over like a flap and comes back with the new module.
   async rollTo(b, data) {
-    this.mountFace(b, b.faces.back, data);
-    b.faces.back.style.setProperty('--c', this.colorOf(data));
-    this.styleBlock(b, data, b.faces.back);
-    const [x, y] = this.pos(b.slot);
+    const [x, y] = this.pos(b.slot), persp = Math.round(this.cw * 3.2);
     fb.flip();
-    b.sp.to([x, y, this.restZ() + this.D * .9 + 20, 0, 0, .9], { kind: 'ui' });
-    let mid = false;
-    const unsub = b.flip.onUpdate;
-    b.flip.onUpdate = v => { unsub(v); if (!mid && v > 90) { mid = true; this.styleBlock(b, data); } };
-    await b.flip.to(180, { kind: 'pop' });
-    b.flip.onUpdate = unsub;
-    // the new face is now in front: move its content to the real front face and reset the roll
-    try { b.inst && b.inst.cleanup && b.inst.cleanup(); } catch {}
-    b.faces.front.replaceChildren(...b.faces.back.childNodes);
-    b.inst = b.nextInst; b.nextInst = null; b.data = data; b.tool = toolById[data.id]; b.ink = b.acc = null;
-    b.faces.back.className = 'f back'; b.faces.back.removeAttribute('style');
-    b.faces.front.setAttribute('aria-label', b.tool.name);
-    b.flip.set(0);
+    b.sp.to([x, y, this.restZ() + .6, 0, 0, 1.02], { kind: 'ui' });
+    let swapped = false;
+    const s = new Spring(0, { precision: .2, onUpdate: v => {
+      if (v > 90 && !swapped) {
+        swapped = true;
+        this.unmountFace(b); b.data = data; b.tool = toolById[data.id]; b.ink = b.acc = null;
+        this.styleBlock(b, data); this.mountFace(b, data); b.face.setAttribute('aria-label', b.tool.name);
+      }
+      b.flipT = ` perspective(${persp}px) rotateX(${(v <= 90 ? -v : 180 - v).toFixed(2)}deg)`;
+      this.applyBlock(b);
+    } });
+    await s.to(180, { kind: 'pop' });
+    b.flipT = ''; this.applyBlock(b);
     b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' });
     setTimeout(() => fb.thock(.8), 110);
   }
@@ -510,16 +534,16 @@ export class Board {
     fb.drop();
     const [x, y] = this.pos(slot);
     b.el.classList.add('leaving');
-    await b.sp.to([x, y, -this.D * 1.4, 0, 0, .7], { kind: 'press' });
-    this.unmountFace(b); b.el.remove(); b.shade.remove();
+    await b.sp.to([x, y + this.ch * .04, -1, 0, 0, .72], { kind: 'press' });
+    this.unmountFace(b); b.el.remove();
     this.updateWells(p);
   }
-  // Put a tool on the first free slot (current page first). Returns {page, slot} or null.
+  // Put a tool on the first free slot (current page first). Returns {page, slot}.
   pin(id) {
     const L = this.layout, order = [this.page, ...L.map((_, i) => i).filter(i => i !== this.page)];
     for (const pg of order) { const s = L[pg].findIndex(x => !x); if (s >= 0) { this.setSlot(pg, s, { id }); return { page: pg, slot: s }; } }
     L.push(emptyPage()); L[L.length - 1][0] = { id }; this.save();
-    if (Math.abs(L.length - 1 - this.page) <= 1) this.buildPage(L.length - 1);
+    if (Math.abs(L.length - 1 - this.page) <= 1 && !this.pages.has(L.length - 1)) this.buildPage(L.length - 1);
     this.cb.onPage && this.cb.onPage(this.page, this.count);
     return { page: L.length - 1, slot: 0 };
   }
@@ -528,9 +552,10 @@ export class Board {
   recolor(page, slot) {
     const p = this.pages.get(page), b = p && p.blocks.get(slot); if (!b) return;
     b.data = this.layout[page][slot]; b.ink = b.acc = null; this.styleBlock(b, b.data);
-    this.unmountFace(b); this.mountFace(b, b.faces.front, b.data);
+    this.unmountFace(b); this.mountFace(b, b.data);
   }
-  setParallax(tx, ty) { this.tilt.to([tx, ty], { kind: 'ui' }); }
+  // ux, uy: −1 … 1 (left/right, towards/away)
+  setParallax(ux, uy) { this.tilt.to([clamp(ux, -1, 1), clamp(uy, -1, 1)], { kind: 'ui' }); }
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }

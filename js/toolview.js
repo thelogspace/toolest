@@ -2,6 +2,8 @@
 // One rect spring [x, y, w, h, radius] drives everything: clip, content scale, the face "morph"
 // fading into the tool, and the home screen receding. Dismiss is interactive (edge swipe or
 // pull the header): the tool follows the finger and flies back into its cube with your velocity.
+// Compositor only: the clip is a wrapper scaled (non-uniformly) to the rect, the content inside is
+// counter-scaled so it stays uniform. Nothing is re-painted while it moves.
 import { Spring, Velocity, smooth, clamp01, reduced } from './motion.js';
 import { fb } from './feedback.js';
 import { icon, glyphMarkup } from './icons.js';
@@ -13,15 +15,15 @@ export class ToolView {
   constructor(el, cb) {
     this.el = el; this.cb = cb; this.open_ = false; this.src = null;
     this.morph = div('tv-morph'); this.glyph = div('tv-glyph');
-    this.morph.append(this.glyph);
-    this.card = div('tv-card'); this.cube = div('tv-cube');
+    this.clip = div('tv-clip'); this.card = div('tv-card'); this.cube = div('tv-cube');
     this.bar = div('tv-bar');
     this.backBtn = document.createElement('button'); this.backBtn.className = 'round-btn glass'; this.backBtn.setAttribute('aria-label', 'Geri'); this.backBtn.append(icon('back'));
     this.barTitle = div('tv-bar-title');
     this.pinBtn = document.createElement('button'); this.pinBtn.className = 'pill-btn glass'; this.pinBtn.type = 'button';
     this.bar.append(this.backBtn, this.barTitle, this.pinBtn);
     this.card.append(this.cube, this.bar);
-    el.append(this.morph, this.card);
+    this.clip.append(this.morph, this.card);
+    el.append(this.clip, this.glyph);
     this.backBtn.addEventListener('click', () => { fb.select(); cb.onBack && cb.onBack(); });
     this.pinBtn.addEventListener('click', () => cb.onPin && cb.onPin());
     this.rect = new Spring([0, 0, 1, 1, 0], { precision: .25, kind: 'ui', onUpdate: v => this.apply(v) });
@@ -54,13 +56,15 @@ export class ToolView {
 
   apply([x, y, w, h, r]) {
     const W = innerWidth, H = innerHeight, src = this.src;
-    this.el.style.clipPath = `inset(${y}px ${W - x - w}px ${H - y - h}px ${x}px round ${r}px)`;
-    const k = w / W;
-    this.card.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`;
+    const sx = Math.max(.01, w / W), sy = Math.max(.01, h / H);
+    this.clip.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${sx.toFixed(5)}, ${sy.toFixed(5)})`;
+    this.clip.style.borderRadius = `${(r / sx).toFixed(1)}px / ${(r / sy).toFixed(1)}px`;
+    this.card.style.transform = `scale(1, ${(sx / sy).toFixed(5)})`;    // content stays uniform (scale = sx)
     const w0 = src && src.rect ? src.rect.width : W * .3;
     const p = clamp01((w - w0) / Math.max(1, W - w0));
     this.p = p;
-    this.morph.style.opacity = 1 - smooth(.12, .62, p);
+    const mo = 1 - smooth(.12, .62, p);
+    this.morph.style.opacity = mo; this.glyph.style.opacity = mo;
     this.card.style.opacity = smooth(.18, .7, p);
     const gs = Math.max(.4, Math.min(w, h) * .34 / 64);
     this.glyph.style.transform = `translate3d(${x + w / 2 - 32}px, ${y + h / 2 - 32}px, 0) scale(${gs})`;
@@ -79,10 +83,13 @@ export class ToolView {
     const r = info.rect;
     this.rect.set([r.left, r.top, r.width, r.height, info.radius || 24]);
     fb.open();
+    void this.card.offsetHeight;                       // lay the tool out now, not inside the first frame
+    await new Promise(requestAnimationFrame);
+    if (!this.open_) return;
     const ok = await this.rect.to(this.full(), { kind: 'ui' });
     if (ok && this.open_) this.settle();
   }
-  settle() { this.el.style.clipPath = 'none'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
+  settle() { this.clip.style.transform = 'none'; this.clip.style.borderRadius = '0'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
   // Jump straight in (deep link / reload).
   show(info, mount) {
     this.src = info; this.open_ = true;
@@ -105,7 +112,7 @@ export class ToolView {
     fb.close();
     await this.rect.to(to, { kind: 'ui', v: v || undefined });
     if (this.open_) return; // reopened meanwhile
-    this.el.hidden = true; this.el.style.clipPath = ''; this.cube.replaceChildren();
+    this.el.hidden = true; this.cube.replaceChildren();
     unmount && unmount();
     this.cb.onClosed && this.cb.onClosed();
   }

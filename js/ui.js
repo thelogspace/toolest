@@ -56,19 +56,60 @@ export const note = t => h('p.note', t);
 export function btn(text, onClick, variant = '') {
   return h('button.btn' + (variant ? '.' + variant.split(' ').join('.') : ''), { type: 'button', onclick: e => { fb.select(); onClick && onClick(e); } }, text);
 }
+// Write text only when it changes: an identical write still dirties layout on every animation frame.
+export const setText = (node, t) => { t = String(t); if (node.textContent !== t) node.textContent = t; };
 export function readout(value = '—', unit = '', cls = '') {
   const v = h('span.ro-v', value), u = h('span.ro-u', unit), el = h('div.readout' + (cls ? '.' + cls : ''), v, u);
-  return { el, set(val, un) { v.textContent = val; if (un != null) u.textContent = un; } };
+  return { el, set(val, un) { setText(v, val); if (un != null) setText(u, un); } };
 }
 export function stat(labelText, value = '—') {
   const v = h('div.stat-v', value); const el = h('div.stat', h('div.stat-l', labelText), v);
-  return { el, set: x => { v.textContent = x; } };
+  return { el, set: x => { setText(v, x); } };
 }
 
 export function field(labelText, attrs = {}, unit) {
   const input = h('input.input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: false, ...attrs });
   const el = h('label.field', h('span.field-l', labelText), h('span.field-box', input, unit ? h('span.field-u', unit) : null));
+  if (input.type === 'text' && input.inputMode !== 'text') scrubNumber(el, input);
   return { el, input, get value() { return input.value; }, set value(v) { input.value = v; }, get num() { return num(input.value); } };
+}
+
+// One finger on a number field: slide sideways to change it (a tick per step, faster the further
+// you go), tap to type. Vertical movement still scrolls the page.
+const NUMERIC = /^\s*[-−]?[\d\s.,]*\d[\d\s.,]*$|^\s*$/;
+function scrubNumber(el, input) {
+  el.classList.add('scrubbable');
+  let g = null, block = 0;
+  const int = input.inputMode === 'numeric';
+  el.addEventListener('pointerdown', e => {
+    if (document.activeElement === input || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const raw = input.value; if (!NUMERIC.test(raw)) return;
+    const v = raw.trim() ? num(raw.replace('−', '-')) : 0; if (!Number.isFinite(v)) return;
+    const m = raw.match(/[.,](\d+)\s*$/), dec = int ? 0 : Math.min(4, m ? m[1].length : 0);
+    g = { x: e.clientX, y: e.clientY, id: e.pointerId, v, dec, comma: raw.includes(','), n: 0, on: false,
+      lo: input.min !== '' && Number.isFinite(+input.min) ? +input.min : int ? 0 : -Infinity, hi: input.max !== '' && Number.isFinite(+input.max) ? +input.max : Infinity };
+  });
+  el.addEventListener('pointermove', e => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.on) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dy) > Math.abs(dx)) { g = null; return; }
+      g.on = true; g.x = e.clientX; try { el.setPointerCapture(e.pointerId); } catch {} el.classList.add('scrubbing'); input.blur(); fb.press();
+      return;
+    }
+    const d = e.clientX - g.x, n = Math.sign(d) * Math.floor((Math.abs(d) / 11) ** 1.3);
+    if (n === g.n) return;
+    const step = 10 ** -g.dec, val = Math.min(g.hi, Math.max(g.lo, +(g.v + n * step).toFixed(g.dec)));
+    const txt = g.dec ? val.toFixed(g.dec) : String(Math.round(val));
+    if (txt === input.value) { if ((n > g.n && val >= g.hi) || (n < g.n && val <= g.lo)) fb.limit(); g.n = n; return; }
+    g.n = n; input.value = g.comma ? txt.replace('.', ',') : txt;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fb.tick(Math.round(val / step) % 10 === 0);
+  });
+  const end = () => { if (!g) return; const was = g; g = null; if (!was.on) return; el.classList.remove('scrubbing'); block = performance.now(); fb.release(); input.dispatchEvent(new Event('change', { bubbles: true })); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => { if (performance.now() - block < 350) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
 export function select(labelText, options, value, onChange) {
   const s = h('select.input', { onchange: () => onChange && onChange(s.value) }, options.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return h('option', { value: v, selected: String(v) === String(value) }, t); }));
@@ -234,7 +275,7 @@ export function knob(o) {
     inp.addEventListener('blur', done); inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
   });
   render();
-  return { el, get value() { return value; }, set(v) { setValue(v, false); }, setLabel(t) { sub.textContent = t; }, setDisplay(t) { vEl.textContent = t; }, refresh: () => render(), show: v => render(v), lock(on) { el.classList.toggle('locked', on); } };
+  return { el, get value() { return value; }, set(v) { setValue(v, false); }, setLabel(t) { setText(sub, t); }, setDisplay(t) { setText(vEl, t); }, refresh: () => render(), show: v => render(v), lock(on) { el.classList.toggle('locked', on); } };
 }
 
 // ——— Analog gauge ———
@@ -258,7 +299,7 @@ export function gauge(o) {
     const f = Math.min(1, Math.max(0, (v - opt.min) / (opt.max - opt.min)));
     const ang = (a0 + sw * f) * 180 / Math.PI + 90;
     needle.style.transform = `rotate(${ang}deg)`; fill.setAttribute('d', arcPath(100, 0, Math.max(.001, f)));
-    vt.textContent = Number.isFinite(v) ? opt.format(v) : '—';
+    setText(vt, Number.isFinite(v) ? opt.format(v) : '—');
   }
   set(opt.value);
   return { el, set, setUnit: u => { ut.textContent = u; } };

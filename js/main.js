@@ -8,12 +8,14 @@ import { store } from './store.js';
 import { applyEasingVars, Spring, reduced } from './motion.js';
 import { icon, glyphMarkup } from './icons.js';
 import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion } from './ui.js';
+import { checkTimers } from './timers.js';
+import { warmFonts } from './warm.js';
 
 const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'system', 'script', 'terra', 'lab', 'cosmos', 'voyager', 'forge'];
 const $ = id => document.getElementById(id);
 const IMPL = {};
 let available = new Set();
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 
 const DEFAULT_LAYOUT = [
   ['01.05', '01.07', '09.04', '09.05', '01.01', '04.01', '08.01', '02.06'],
@@ -69,8 +71,9 @@ async function boot() {
       if (on && !(top() && top().kind === 'edit')) pushLayer('edit', () => board.setEdit(false));
       if (!on && top() && top().kind === 'edit') { layers.pop(); history.back(); }
     },
-    onPage: renderDots,
+    onPage: (i, n) => { renderDots(i, n); ambient(i); },
     onPull: (p, open) => { $('pullHint').style.opacity = p; $('pullHint').style.transform = `translateY(${-14 + p * 14}px) scale(${.9 + p * .1})`; if (open) openLibrary(); },
+    onBeyond: () => openLibrary({ filter: 'off' }),
   });
   tv = new ToolView($('tool'), {
     onBack: opt => { closeV = opt && opt.v; if (top() && top().kind === 'tool') back(); else closeTool(); },
@@ -90,6 +93,9 @@ async function boot() {
     syncPin();
   }
   updateDate(); setInterval(updateDate, 30000);
+  setInterval(() => checkTimers(active && active.id), 1000);
+  // pay the one-off font fallback cost while idle, after the cubes have landed
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmFonts(), { timeout: 3000 }), 1600);
   setupParallax();
   addEventListener('pointerdown', () => fb.unlock(), { once: true, capture: true });
   const hint = store.tool('_app');
@@ -115,22 +121,40 @@ $('setBtn').onclick = () => { fb.select(); openSettings(); };
 $('editBtn').onclick = () => { fb.lift(); board.setEdit(true); };
 $('doneBtn').onclick = () => { fb.select(); board.setEdit(false); };
 
-// Page dots — tap or slide a finger along them.
+// Page dots — tap or slide a finger along them. The last mark (a small grid) is the library.
 function renderDots(i, n) {
   const el = $('dots');
-  if (el.children.length !== n) el.replaceChildren(...Array.from({ length: n }, (_, k) => h('i', { 'data-k': k })));
-  [...el.children].forEach((d, k) => d.classList.toggle('on', k === i));
+  if (el.querySelectorAll('i').length !== n || !el.querySelector('b')) el.replaceChildren(...Array.from({ length: n }, (_, k) => h('i', { 'data-k': k })), h('b', { 'aria-label': 'Kitaplık' }, h('span'), h('em')));
+  el.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i));
   el.setAttribute('aria-label', `Sayfa ${i + 1} / ${n}`);
-  el.hidden = n < 2;
 }
 (() => {
-  const el = $('dots'); let on = false;
-  const pick = x => { const kids = [...el.children]; if (!kids.length) return; let best = 0, bd = 1e9; kids.forEach((d, k) => { const r = d.getBoundingClientRect(), dd = Math.abs(x - (r.left + r.width / 2)); if (dd < bd) { bd = dd; best = k; } }); if (best !== board.page) board.goPage(best); };
-  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); el.classList.add('scrub'); pick(e.clientX); });
+  const el = $('dots'); let on = false, lib = false;
+  const pick = x => {
+    const kids = [...el.children]; if (!kids.length) return;
+    let best = 0, bd = 1e9; kids.forEach((d, k) => { const r = d.getBoundingClientRect(), dd = Math.abs(x - (r.left + r.width / 2)); if (dd < bd) { bd = dd; best = k; } });
+    const isLib = kids[best].tagName === 'B' && !board.edit;
+    if (isLib !== lib) { lib = isLib; kids[kids.length - 1].classList.toggle('hot', lib); fb.tick(lib); }
+    if (!isLib && kids[best].tagName === 'I' && best !== board.page) board.goPage(best);
+  };
+  el.addEventListener('pointerdown', e => { on = true; lib = false; el.setPointerCapture(e.pointerId); el.classList.add('scrub'); pick(e.clientX); });
   el.addEventListener('pointermove', e => { if (on) pick(e.clientX); });
-  const end = () => { on = false; el.classList.remove('scrub'); };
+  const end = e => { if (!on) return; on = false; el.classList.remove('scrub'); const b = el.querySelector('b'); b && b.classList.remove('hot'); if (lib && e.type === 'pointerup') { lib = false; openLibrary({ filter: 'off' }); } };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 })();
+
+// Ambient light: a soft glow in the colours of the cubes on the page. Cross-faded (opacity only).
+let ambKey = '', ambOn = 0;
+function ambient(page) {
+  const cols = [...new Set(board.colors(page))].slice(0, 3), key = cols.join() + store.settings.style;
+  if (key === ambKey) return; ambKey = key;
+  const L = $('ambient').children, next = L[1 - ambOn], c = i => cols[i % Math.max(1, cols.length)] || '#0A84FF';
+  const a = store.settings.style === 'porcelain' ? 12 : 20;
+  next.style.background = `radial-gradient(55% 40% at 12% 18%, color-mix(in srgb, ${c(0)} ${a}%, transparent), transparent 72%),` +
+    `radial-gradient(50% 38% at 92% 52%, color-mix(in srgb, ${c(1)} ${a * .8}%, transparent), transparent 72%),` +
+    `radial-gradient(60% 40% at 30% 104%, color-mix(in srgb, ${c(2)} ${a * .9}%, transparent), transparent 72%)`;
+  next.classList.add('on'); L[ambOn].classList.remove('on'); ambOn = 1 - ambOn;
+}
 
 // ——— tools ———
 function openTool(id, from) {
@@ -150,8 +174,8 @@ function closeTool() {
   if (!tv.isOpen) return;
   const id = active && active.id, v = closeV; closeV = null;
   board.setVisible(true);
-  const b = id && board.find(id);
-  tv.close(() => b ? { rect: b.faces.front.getBoundingClientRect(), radius: board.S * .2 * board.f } : null, () => { unmountTool(); if (b) board.receive(b); }, v);
+  const land = id && board.landing(id), b = land && land.block;
+  tv.close(() => land ? { rect: b.face.getBoundingClientRect(), radius: land.radius } : null, () => { unmountTool(); if (b) board.receive(b); }, v);
 }
 function swapTool(id) {
   const t = toolById[id], prev = active && active.id;
@@ -202,40 +226,70 @@ function sheet(opts) {
   return s;
 }
 
-// Library: every tool, searchable, by category. pick(id) mode is used to fill a cube.
-function openLibrary({ pick = null, title = 'Araçlar' } = {}) {
+// Library: every tool as a small cube, by category. Filter to the cubes not on your screen and
+// add one with a single tap on its corner. pick(id) mode is used to fill a cube.
+function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) {
   if (top() && top().kind === 'sheet') return;
   const s = sheet({ title, detent: 'full', cls: 'lib' });
-  let cat = -1;
+  let cat = -1, job = 0, slid = false;
   const input = h('input.lib-input', { type: 'search', placeholder: `${available.size} araç içinde ara`, autocomplete: 'off', spellcheck: false, enterkeyhint: 'search' });
   const box = h('label.lib-search', icon('search'), input);
+  const info = h('p.lib-info');
+  const seg = pick ? null : segmented([['all', 'Tümü'], ['off', 'Eklenmemiş'], ['on', 'Ana ekranda']], filter, v => { filter = v; fb.tick(); render(); });
   const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1 }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
   const list = h('div.lib-list');
-  s.body.append(box, chips, list);
+  s.body.append(box, seg ? seg.el : null, info, chips, list);
   chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); });
+  const isOn = id => store.pinned().includes(id);
+  const keep = t => filter === 'all' || pick || (filter === 'on') === isOn(t.id);
   const tile = t => {
-    const pinned = store.pinned().includes(t.id), c = t.sys.color;
-    return h('button.tile' + (luminance(c) > .42 ? '.ink-dark' : ''), { type: 'button', style: { '--c': c }, 'data-id': t.id },
-      h('span.tile-face', { html: glyphMarkup(t.sys.key) }), h('span.tile-name', t.name), pinned && !pick ? h('i.tile-pin', icon('cubeFill')) : null);
+    const on = isOn(t.id), c = t.sys.color;
+    return h('div.tile' + (luminance(c) > .42 ? '.ink-dark' : '') + (on && !pick ? '.on' : ''), { style: { '--c': c }, 'data-id': t.id },
+      h('button.tile-cube', { type: 'button', 'aria-label': t.name, html: glyphMarkup(t.sys.key) }),
+      h('span.tile-name', t.name),
+      pick ? null : h('button.tile-add', { type: 'button', 'aria-label': on ? 'Ana ekrandan kaldır' : 'Ana ekrana ekle' }, icon('plus'), icon('check')));
   };
+  function summary() {
+    const pinned = new Set(store.pinned()), all = [...available], off = all.filter(id => !pinned.has(id)).length;
+    info.textContent = pick ? 'Küpe koymak için bir modül seç.' : `${pinned.size} küp ana ekranda · ${off} küp eklenmemiş`;
+  }
+  // sections are built a few at a time, so the sheet opens without a hitch
   function render() {
-    const q = input.value.trim();
+    const my = ++job, q = input.value.trim();
     [...chips.children].forEach(b => b.classList.toggle('on', +b.dataset.k === cat));
-    list.replaceChildren();
-    if (q) { const r = search(q, available).filter(t => cat < 0 || t.sysIndex === cat); list.append(r.length ? h('div.tiles', r.map(tile)) : h('p.note.center', 'Sonuç yok.')); return; }
-    SYSTEMS.forEach((c, i) => {
-      if (cat >= 0 && cat !== i) return;
-      const ts = TOOLS.filter(t => t.sysIndex === i && available.has(t.id)); if (!ts.length) return;
-      list.append(h('div.lib-sec', { style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), h('b', c.name), h('small', c.desc)), h('div.tiles', ts.map(tile)));
-    });
+    list.replaceChildren(); summary();
+    if (q) { const r = search(q, available).filter(t => (cat < 0 || t.sysIndex === cat) && keep(t)); list.append(r.length ? h('div.tiles', r.map(tile)) : h('p.note.center', 'Sonuç yok.')); return; }
+    const secs = SYSTEMS.map((c, i) => [c, i]).filter(([, i]) => cat < 0 || cat === i);
+    let n = 0;
+    const step = () => {
+      if (my !== job) return;
+      for (const lim = n + (n ? 3 : 2); n < secs.length && n < lim; n++) {
+        const [c, i] = secs[n], ts = TOOLS.filter(t => t.sysIndex === i && available.has(t.id) && keep(t)); if (!ts.length) continue;
+        list.append(h('section.lib-block', { style: { '--rows': Math.ceil(ts.length / 4) } }, h('div.lib-sec', { style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), h('b', c.name), h('small', `${ts.length}`)), h('div.tiles', ts.map(tile))));
+      }
+      if (n < secs.length) { if (!slid) s.opened.then(() => { slid = true; setTimeout(step, 0); }); else requestAnimationFrame(() => setTimeout(step, 0)); }
+      else if (!list.children.length) list.append(h('p.note.center', filter === 'on' ? 'Ana ekranda küp yok.' : 'Hepsi ana ekranda.'));
+    };
+    step();
   }
   input.addEventListener('input', render);
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = search(input.value, available)[0]; if (r) choose(r.id, null); } });
-  list.addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b) return; choose(b.dataset.id, b); });
+  list.addEventListener('click', e => {
+    const t = e.target.closest('.tile'); if (!t) return;
+    const id = t.dataset.id;
+    if (e.target.closest('.tile-add')) {
+      if (isOn(id)) { board.unpin(id); fb.drop(); toast('Ana ekrandan kaldırıldı'); }
+      else { const r = board.pin(id); fb.thock(); toast(`Eklendi · Sayfa ${r.page + 1}`); }
+      const on = isOn(id); t.classList.toggle('on', on); t.querySelector('.tile-add').setAttribute('aria-label', on ? 'Ana ekrandan kaldır' : 'Ana ekrana ekle');
+      t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
+      summary(); return;
+    }
+    if (e.target.closest('.tile-cube')) choose(id, t);
+  });
   function choose(id, el) {
     fb.select();
     if (pick) { backThen(() => pick(id)); return; }
-    const t = toolById[id], r = el ? el.querySelector('.tile-face').getBoundingClientRect() : centerRect();
+    const t = toolById[id], r = el ? el.querySelector('.tile-cube').getBoundingClientRect() : centerRect();
     openTool(id, { tool: t, color: t.sys.color, rect: r, radius: r.width * .26, base: t.sys.color, glyph: luminance(t.sys.color) > .42 ? 'rgba(0,0,0,.75)' : '#fff' });
   }
   render();
@@ -287,10 +341,9 @@ function openSettings() {
   const group = (title, ...kids) => h('div.group', h('div.group-l', title), ...kids);
   s.body.append(
     group('Küp stili',
-      segmented([['graphite', 'Grafit'], ['color', 'Renkli'], ['porcelain', 'Porselen']], S.style, v => { set('style', v); applyTheme(); board.refreshFaces(); }).el),
+      segmented([['aura', 'Aura'], ['graphite', 'Grafit'], ['color', 'Renkli'], ['porcelain', 'Porselen']], S.style, v => { set('style', v); applyTheme(); board.refreshFaces(); ambient(board.page); }).el),
     group('Vurgu rengi', swatches(ACCENTS, S.accent, c => { set('accent', c || ACCENTS[0]); applyTheme(); }).el),
-    group('Derinlik', scrubber({ label: 'Küp derinliği', value: S.depth, onInput: v => { set('depth', v); board.relayout(); } }).el,
-      scrubber({ label: 'Perspektif', value: S.persp, onInput: v => { set('persp', v); board.relayout(); } }).el),
+    group('Derinlik', scrubber({ label: 'Küp derinliği', value: S.depth, onInput: v => { set('depth', v); board.relayout(); } }).el),
     group('His',
       segmented([['soft', 'Yumuşak'], ['tok', 'Tok'], ['snappy', 'Çevik']], S.feel, v => { set('feel', v); applyEasingVars(); fb.thock(); }).el,
       scrubber({ label: 'Ses', value: S.volume, format: v => v <= 0 ? 'Kapalı' : Math.round(v * 100) + '%', onInput: v => set('volume', v), onChange: () => { fb.unlock(); fb.thock(); } }).el,
@@ -298,8 +351,8 @@ function openSettings() {
       segmented([[0, 'Kapalı'], [1, 'Hafif'], [2, 'Orta'], [3, 'Güçlü']], S.haptic, v => { set('haptic', +v); fb.thock(); }).el),
     group('Canlılık',
       toggle('Canlı küpler', S.live, v => { set('live', v); board.refreshFaces(); }).el,
-      toggle('Hareketle derinlik', S.parallax, async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); } } set('parallax', v); setupParallax(); }).el,
-      h('p.note', 'Canlı küpler saat, güneş, ay, pil ve notları gerçek zamanlı gösterir. Hareketle derinlik, telefonu eğdikçe küplerin yanlarını gösterir.')),
+      toggle('Paralaks', S.parallax, async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); } } set('parallax', v); setupParallax(); }).el,
+      h('p.note', 'Canlı küpler saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir; kronometre ve sayaçları küpün köşesindeki düğmeyle başlatırsın. Paralaks, telefonu eğdikçe küplerin yanlarını gösterir.')),
     group('Düzen',
       btn('Küpleri düzenle', () => backThen(() => board.setEdit(true))),
       holdButton('Basılı tut: varsayılan düzene dön', () => { store.layout = sanitize(null); board.page = 0; board.first = true; board.render(); toast('Varsayılan düzen'); })),
@@ -312,22 +365,32 @@ function applyTheme() {
   const S = store.settings, root = document.documentElement;
   root.style.setProperty('--accent', S.accent);
   root.style.setProperty('--accent-ink', luminance(S.accent) > .42 ? '#000' : '#fff');
-  stage.classList.remove('style-graphite', 'style-color', 'style-porcelain');
+  stage.classList.remove('style-aura', 'style-graphite', 'style-color', 'style-porcelain');
   stage.classList.add('style-' + S.style);
   applyEasingVars();
 }
 let orientOff = null;
 function setupParallax() {
   orientOff && orientOff(); orientOff = null;
-  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
-  if (fine) {
-    const mv = e => { if (board.g || !board.visible) return; const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5; board.setParallax(-y * 4, x * 5); };
-    homeEl.addEventListener('pointermove', mv); orientOff = () => homeEl.removeEventListener('pointermove', mv);
-  } else if (store.settings.parallax) {
-    let base = null;
-    const on = e => { if (e.beta == null || !board.visible) return; base ||= [e.beta, e.gamma]; board.setParallax(Math.max(-6, Math.min(6, (e.beta - base[0]) * .35)), Math.max(-7, Math.min(7, (e.gamma - base[1]) * .4))); };
+  if (!board) return;
+  if (!store.settings.parallax || reduced()) { board.setParallax(0, 0); return; }
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const mv = e => { if (board.g || !board.visible) return; board.setParallax((e.clientX / innerWidth * 2 - 1) * .9, (e.clientY / innerHeight * 2 - 1) * .9); };
+    const out = () => board.setParallax(0, 0);
+    homeEl.addEventListener('pointermove', mv); homeEl.addEventListener('pointerleave', out);
+    orientOff = () => { homeEl.removeEventListener('pointermove', mv); homeEl.removeEventListener('pointerleave', out); };
+  } else {
+    // relative to how you hold the phone: the rest position drifts slowly towards your posture
+    let base = null, last = 0;
+    const on = e => {
+      if (e.beta == null || !board.visible || board.g) return;
+      const now = performance.now(); if (now - last < 30) return; last = now;
+      if (!base) base = [e.beta, e.gamma];
+      base[0] += (e.beta - base[0]) * .015; base[1] += (e.gamma - base[1]) * .015;
+      board.setParallax((e.gamma - base[1]) / 14, (e.beta - base[0]) / 14);
+    };
     addEventListener('deviceorientation', on); orientOff = () => { removeEventListener('deviceorientation', on); board.setParallax(0, 0); };
-  } else board && board.setParallax(0, 0);
+  }
 }
 
 addEventListener('keydown', e => {

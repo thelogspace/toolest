@@ -3,12 +3,12 @@ const KEY = 'uselessless.v1';
 const SETTINGS = {
   volume: 0.7,          // 0 = sound off
   haptic: 2,            // 0 off · 1 light · 2 medium · 3 strong
-  style: 'graphite',    // cube material: graphite · color · porcelain
+  style: 'aura',        // cube material: aura · graphite · color · porcelain
   accent: '#0A84FF',
   depth: 0.5,           // cube depth as a fraction of its width
   persp: 0.5,           // perspective strength
   feel: 'tok',          // motion preset: soft · tok · snappy
-  parallax: false,      // tilt the board with device motion
+  parallax: true,       // faces slide over their sides with device tilt / pointer
   live: true,           // live cube faces
 };
 const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
@@ -23,6 +23,8 @@ if (typeof old.haptic === 'boolean') state.settings.haptic = old.haptic ? 2 : 0;
 if (old.sound === false && old.volume == null) state.settings.volume = 0;
 for (const k of ['sound', 'warp', 'quality', 'motion']) delete state.settings[k];
 delete state.discovered; delete state.introSeen;
+// 2.1: new default look (Aura) and parallax on — applied once, later choices are kept
+if (!state.settings.m21) { if (state.settings.style === 'graphite') state.settings.style = 'aura'; state.settings.parallax = true; state.settings.m21 = true; }
 
 let saveTimer = 0;
 function save() {
