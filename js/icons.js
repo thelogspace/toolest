@@ -1,0 +1,41 @@
+// Line glyphs, 24×24, drawn for a 1.7 stroke. Category glyphs + interface icons.
+const NS = 'http://www.w3.org/2000/svg';
+const P = {
+  // categories (by SYSTEMS key)
+  time: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2.1"/>',
+  measure: '<path d="M3.6 16.4a8.4 8.4 0 0 1 16.8 0"/><path d="M3.6 16.4h16.8M12 16.4l4.6-5.4"/><path d="M6.4 11.2l1.1 1M12 8v1.5"/>',
+  sound: '<path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 8.5v7M20 11v2"/>',
+  calc: '<path d="M7.5 4.5v6M4.5 7.5h6M13.5 7.5h6M5 15l5 5M10 15l-5 5M13.5 16h6M13.5 19.5h6"/>',
+  image: '<path d="M2.8 12s3.4-6.4 9.2-6.4 9.2 6.4 9.2 6.4-3.4 6.4-9.2 6.4S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="3.1"/>',
+  chance: '<rect x="4" y="4" width="16" height="16" rx="4.2"/><circle cx="8.6" cy="8.6" r=".7"/><circle cx="15.4" cy="15.4" r=".7"/><circle cx="12" cy="12" r=".7"/><circle cx="15.4" cy="8.6" r=".7"/><circle cx="8.6" cy="15.4" r=".7"/>',
+  device: '<rect x="7" y="7" width="10" height="10" rx="2.2"/><path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3"/>',
+  text: '<path d="M4.5 6h15M4.5 10h15M4.5 14h15M4.5 18h9"/>',
+  earth: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.5 2.6 3.8 5.5 3.8 8.6s-1.3 6-3.8 8.6M12 3.4C9.5 6 8.2 8.9 8.2 12s1.3 6 3.8 8.6"/>',
+  lab: '<path d="M9.4 3.6h5.2M10.4 3.6v5.3l-5.3 9.3a1.8 1.8 0 0 0 1.6 2.7h10.6a1.8 1.8 0 0 0 1.6-2.7l-5.3-9.3V3.6"/><path d="M7.4 14.6h9.2"/>',
+  sky: '<path d="M15.2 4.4a7.8 7.8 0 1 0 4.5 11.1A6.3 6.3 0 0 1 15.2 4.4z"/><path d="M19.2 3.4v3.4M17.5 5.1h3.4"/>',
+  planets: '<circle cx="12" cy="12" r="5.4"/><path d="M6.7 13.9c-3 2.1-4.4 4-3.8 5 .9 1.5 6.3-.3 11.9-4.4S22.7 6.6 21.1 5.1c-.7-.7-2.6-.3-5 1"/>',
+  make: '<path d="M4 6.6l1.6 1.6L8.4 5.4M4 12.6l1.6 1.6 2.8-2.8M4 18.6l1.6 1.6 2.8-2.8M11.4 7h8.6M11.4 13h8.6M11.4 19h8.6"/>',
+  // interface
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6l4.6 4.6"/>',
+  gear: '<circle cx="12" cy="12" r="3.1"/><path d="M12 2.8l1.6 2.3 2.7-.7.7 2.7 2.7.7-.7 2.7 2.3 1.5-2.3 1.6.7 2.7-2.7.7-.7 2.7-2.7-.7L12 21.2l-1.6-2.3-2.7.7-.7-2.7-2.7-.7.7-2.7L2.8 12l2.3-1.6-.7-2.7 2.7-.7.7-2.7 2.7.7z"/>',
+  back: '<path d="M14.8 5.2L8 12l6.8 6.8"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M6 12h12"/>',
+  check: '<path d="M5.4 12.6l4.2 4.2 9-9.6"/>',
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  edit: '<rect x="3.8" y="3.8" width="7" height="7" rx="1.8"/><rect x="13.2" y="3.8" width="7" height="7" rx="1.8"/><rect x="3.8" y="13.2" width="7" height="7" rx="1.8"/><path d="M16.7 13.6v6.2M13.6 16.7h6.2"/>',
+  cube: '<path d="M12 3.2l7.6 4.4v8.8L12 20.8l-7.6-4.4V7.6z"/><path d="M4.4 7.6L12 12l7.6-4.4M12 12v8.8"/>',
+  cubeFill: '<path d="M12 3.2l7.6 4.4v8.8L12 20.8l-7.6-4.4V7.6z" fill="currentColor" fill-opacity=".22"/><path d="M4.4 7.6L12 12l7.6-4.4M12 12v8.8"/>',
+  trash: '<path d="M4.5 6.5h15M9.5 6.5V4.6h5v1.9M6.5 6.5l.9 13h9.2l.9-13M10.2 10v6.5M13.8 10v6.5"/>',
+  shuffle: '<path d="M4 7h3.2l9.6 10H20M4 17h3.2l3-3.1m3.6-3.8l3-3.1H20M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"/>',
+  palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.9 1.6-2-.4-1.4.6-2.6 2-2.6h1.6a3.3 3.3 0 0 0 3.3-3.3C20.5 7.6 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11.5" r=".8"/><circle cx="10.4" cy="7.6" r=".8"/><circle cx="15" cy="7.8" r=".8"/>',
+};
+
+export function icon(name, cls = '') {
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('class', 'ico' + (cls ? ' ' + cls : ''));
+  s.innerHTML = P[name] || P.cube;
+  return s;
+}
+export const glyphMarkup = name => `<svg viewBox="0 0 24 24" class="ico" aria-hidden="true">${P[name] || P.cube}</svg>`;

@@ -77,16 +77,94 @@ export function select(labelText, options, value, onChange) {
 }
 export function textarea(attrs = {}) { return h('textarea.input.area', { spellcheck: false, ...attrs }); }
 
+// Segmented control with a sliding thumb. One finger: tap an option, or press and slide across.
 export function segmented(options, value, onChange) {
-  const el = h('div.seg', { role: 'radiogroup' });
-  const set = v => { value = v; [...el.children].forEach(b => { b.setAttribute('aria-checked', b.dataset.v === String(v)); }); };
-  options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; el.append(h('button', { type: 'button', role: 'radio', 'data-v': v, onclick: () => { if (String(value) === String(v)) return; set(v); fb.tick(); onChange && onChange(v); } }, t)); });
+  const thumb = h('i.seg-thumb', { 'aria-hidden': 'true' });
+  const el = h('div.seg', { role: 'radiogroup' }, thumb);
+  const btns = [];
+  const place = () => {
+    const b = btns.find(x => x.dataset.v === String(value)); if (!b || !b.offsetWidth) return;
+    thumb.style.width = b.offsetWidth + 'px'; thumb.style.transform = `translateX(${b.offsetLeft - 3}px)`;
+  };
+  const set = v => { value = v; btns.forEach(b => b.setAttribute('aria-checked', b.dataset.v === String(v))); place(); };
+  options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; const b = h('button', { type: 'button', role: 'radio', 'data-v': v }, t); btns.push(b); el.append(b); });
+  let drag = null;
+  const at = x => btns.find(b => { const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right; });
+  el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; drag = { start: value, moved: false }; el.setPointerCapture(e.pointerId); el.classList.add('pressing'); if (b.dataset.v !== String(value)) { set(b.dataset.v); fb.tick(); } });
+  el.addEventListener('pointermove', e => { if (!drag) return; const b = at(e.clientX); if (b && b.dataset.v !== String(value)) { drag.moved = true; set(b.dataset.v); fb.tick(); } });
+  const end = () => { if (!drag) return; const d = drag; drag = null; el.classList.remove('pressing'); if (String(d.start) !== String(value)) { const o = options.map(x => Array.isArray(x) ? x[0] : x).find(x => String(x) === String(value)); onChange && onChange(o ?? value); } };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => { if (e.detail !== 0) return; const b = e.target.closest('button'); if (b && b.dataset.v !== String(value)) { set(b.dataset.v); fb.tick(); onChange && onChange(options.map(x => Array.isArray(x) ? x[0] : x).find(x => String(x) === b.dataset.v)); } });
+  el.addEventListener('keydown', e => { const i = btns.findIndex(b => b.dataset.v === String(value)), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d && btns[i + d]) { e.preventDefault(); set(btns[i + d].dataset.v); fb.tick(); onChange && onChange(options.map(x => Array.isArray(x) ? x[0] : x)[i + d]); btns[i + d].focus(); } });
+  new ResizeObserver(() => { thumb.classList.add('instant'); place(); requestAnimationFrame(() => thumb.classList.remove('instant')); }).observe(el);
   set(value); return { el, set, get value() { return value; } };
 }
 export function toggle(labelText, checked, onChange) {
   const input = h('input', { type: 'checkbox', checked, onchange: () => { fb.tick(true); onChange && onChange(input.checked); } });
-  const el = h('label.switch', input, h('span.switch-track', h('span.switch-knob')), h('span', labelText));
+  const el = h('label.switch', h('span.switch-l', labelText), input, h('span.switch-track', h('span.switch-knob')));
   return { el, input, get checked() { return input.checked; }, set checked(v) { input.checked = v; } };
+}
+
+// Scrubber: a wide pill you drag anywhere with one finger. Relative drag (no jumps), detent ticks,
+// rubber-band stretch at the ends. o: { label, min, max, step, value, format, onInput, onChange, ticks }
+export function scrubber(o) {
+  const opt = { min: 0, max: 1, step: .01, value: 0, ticks: 10, format: v => Math.round(v * 100) + '%', ...o };
+  const fill = h('i.scrub-fill'), val = h('span.scrub-v'), lab = h('span.scrub-l', opt.label || '');
+  const el = h('div.scrub', { role: 'slider', tabindex: 0, 'aria-label': opt.label || '', 'aria-valuemin': opt.min, 'aria-valuemax': opt.max }, fill, h('span.scrub-row', lab, val));
+  let value = opt.value, drag = null;
+  const span = opt.max - opt.min, fr = v => (v - opt.min) / span;
+  const render = () => { fill.style.transform = `scaleX(${Math.max(.0001, fr(value))})`; val.textContent = opt.format(value); el.setAttribute('aria-valuenow', value); el.setAttribute('aria-valuetext', opt.format(value)); };
+  const tickIdx = v => Math.round(fr(v) * opt.ticks);
+  function setV(v, user) {
+    const q = Math.min(opt.max, Math.max(opt.min, Math.round((v - opt.min) / opt.step) * opt.step + opt.min)), nv = +q.toFixed(6);
+    if (nv === value) return;
+    const before = tickIdx(value); value = nv; render();
+    if (user) { const ti = tickIdx(value); if (ti !== before) fb.tick(ti === 0 || ti === opt.ticks); }
+    opt.onInput && opt.onInput(value);
+  }
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); drag = { x: e.clientX, v: value, w: el.getBoundingClientRect().width, start: value, hit: false }; el.classList.add('active'); });
+  el.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const raw = drag.v + (e.clientX - drag.x) / drag.w * span * 1.08;
+    const over = raw < opt.min ? raw - opt.min : raw > opt.max ? raw - opt.max : 0;
+    if (over) { if (!drag.hit) { fb.limit(); drag.hit = true; } const s = Math.min(.06, Math.log1p(Math.abs(over) / span * 6) * .035); el.style.transformOrigin = over < 0 ? 'right center' : 'left center'; el.style.transform = `scaleX(${1 + s}) scaleY(${1 - s * .6})`; }
+    else { drag.hit = false; el.style.transform = ''; }
+    setV(raw, true);
+  });
+  const end = () => { if (!drag) return; const d = drag; drag = null; el.classList.remove('active'); el.style.transform = ''; if (d.start !== value) opt.onChange && opt.onChange(value); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('keydown', e => { const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (k) { e.preventDefault(); setV(value + k * span / opt.ticks, true); opt.onChange && opt.onChange(value); } });
+  render();
+  return { el, get value() { return value; }, set(v) { value = v; render(); } };
+}
+
+// Colour strip: drag a finger along it, the swatch under the finger grows (dock-style) and snaps.
+export function swatches(colors, value, onChange, { auto = null } = {}) {
+  const items = (auto ? [[null, auto]] : []).concat(colors.map(c => [c, c]));
+  const el = h('div.swatches', { role: 'radiogroup' });
+  const btns = items.map(([v, c]) => h('button.sw', { type: 'button', role: 'radio', 'aria-label': v || 'Otomatik', 'data-v': v ?? '', style: { '--c': c }, class: v ? '' : 'auto' }));
+  el.append(...btns);
+  let cur = value ?? '', drag = false;
+  const mark = () => btns.forEach(b => b.setAttribute('aria-checked', b.dataset.v === cur));
+  const mag = x => btns.forEach(b => { const r = b.getBoundingClientRect(), d = x == null ? 99 : Math.abs(x - (r.left + r.width / 2)) / r.width; b.style.setProperty('--m', x == null ? 0 : Math.max(0, 1 - d / 2.2)); });
+  const pick = x => { const b = btns.find(b => { const r = b.getBoundingClientRect(); return x >= r.left - 3 && x <= r.right + 3; }); if (b && b.dataset.v !== cur) { cur = b.dataset.v; mark(); fb.tick(); onChange && onChange(cur || null); } };
+  el.addEventListener('pointerdown', e => { drag = true; el.setPointerCapture(e.pointerId); mag(e.clientX); pick(e.clientX); });
+  el.addEventListener('pointermove', e => { if (drag) { mag(e.clientX); pick(e.clientX); } });
+  const end = () => { drag = false; mag(null); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  mark();
+  return { el, set(v) { cur = v ?? ''; mark(); } };
+}
+
+// Press and hold to confirm. Progress fills; letting go early springs back.
+export function holdButton(text, onDone, { ms = 900, variant = 'danger' } = {}) {
+  const fill = h('i.hold-fill'), el = h('button.btn.hold.' + variant, { type: 'button' }, fill, h('span', text));
+  let t0 = 0, raf = 0, done = false;
+  const step = () => { const p = Math.min(1, (performance.now() - t0) / ms); fill.style.transform = `scaleX(${p})`; if (p >= 1) { done = true; el.classList.remove('holding'); fb.success(); onDone && onDone(); setTimeout(() => { fill.style.transform = 'scaleX(0)'; }, 500); return; } if (Math.floor(p * 6) !== Math.floor((p - .016) * 6)) fb.tick(); raf = requestAnimationFrame(step); };
+  el.addEventListener('pointerdown', () => { done = false; t0 = performance.now(); el.classList.add('holding'); fb.press(); raf = requestAnimationFrame(step); });
+  const cancel = () => { cancelAnimationFrame(raf); el.classList.remove('holding'); if (!done) fill.style.transform = 'scaleX(0)'; };
+  el.addEventListener('pointerup', cancel); el.addEventListener('pointerleave', cancel); el.addEventListener('pointercancel', cancel);
+  return el;
 }
 
 // ——— Rotary knob ———

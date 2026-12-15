@@ -1,45 +1,53 @@
 // Local-only persistence. No account, no server.
 const KEY = 'uselessless.v1';
-const defaults = {
-  settings: { sound: true, haptic: true, warp: 'legendary', quality: 'auto', motion: 'system' },
-  favorites: [], recents: [], discovered: [], tools: {}, introSeen: false,
+const SETTINGS = {
+  volume: 0.7,          // 0 = sound off
+  haptic: 2,            // 0 off · 1 light · 2 medium · 3 strong
+  style: 'graphite',    // cube material: graphite · color · porcelain
+  accent: '#0A84FF',
+  depth: 0.5,           // cube depth as a fraction of its width
+  persp: 0.5,           // perspective strength
+  feel: 'tok',          // motion preset: soft · tok · snappy
+  parallax: false,      // tilt the board with device motion
+  live: true,           // live cube faces
 };
+const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
 
 let state;
 try { state = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
 catch { state = structuredClone(defaults); }
-state.settings = { ...defaults.settings, ...state.settings };
+// v1 → v2 migration: boolean haptic/sound, galaxy settings dropped.
+const old = state.settings || {};
+state.settings = { ...SETTINGS, ...old };
+if (typeof old.haptic === 'boolean') state.settings.haptic = old.haptic ? 2 : 0;
+if (old.sound === false && old.volume == null) state.settings.volume = 0;
+for (const k of ['sound', 'warp', 'quality', 'motion']) delete state.settings[k];
+delete state.discovered; delete state.introSeen;
 
 let saveTimer = 0;
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota / private mode */ }
-  }, 120);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota / private mode */ } }, 120);
 }
+const listeners = new Set();
 
 export const store = {
   get settings() { return state.settings; },
-  setSetting(k, v) { state.settings[k] = v; save(); },
-  get introSeen() { return state.introSeen; },
-  set introSeen(v) { state.introSeen = v; save(); },
+  setSetting(k, v) { state.settings[k] = v; save(); listeners.forEach(fn => fn(k, v)); },
+  onSetting(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
-  isFav: id => state.favorites.includes(id),
-  toggleFav(id) {
-    const i = state.favorites.indexOf(id);
-    i >= 0 ? state.favorites.splice(i, 1) : state.favorites.unshift(id);
-    save(); return i < 0;
-  },
-  get favorites() { return state.favorites; },
+  // layout: array of pages; page = array of 8 slots; slot = null | { id, color? }
+  get layout() { return state.layout; },
+  set layout(v) { state.layout = v; save(); },
+  saveLayout() { save(); },
+  pinned() { return [...new Set((state.layout || []).flat().filter(Boolean).map(s => s.id))]; },
 
-  visit(id) {
-    state.recents = [id, ...state.recents.filter(x => x !== id)].slice(0, 12);
-    if (!state.discovered.includes(id)) state.discovered.push(id);
-    save();
-  },
+  // kept for tools that read favourites (13.03 dashboard): favourites = tools on the cube screen
+  get favorites() { return store.pinned(); },
+  isFav: id => store.pinned().includes(id),
+
+  visit(id) { state.recents = [id, ...state.recents.filter(x => x !== id)].slice(0, 12); save(); },
   get recents() { return state.recents; },
-  get discovered() { return state.discovered; },
-  resetDiscovery() { state.discovered = []; state.recents = []; save(); },
 
   // per-tool data bucket
   tool(id) {

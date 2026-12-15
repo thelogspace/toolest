@@ -1,169 +1,176 @@
-// Uselessless — App shell: router, HUD, overlays, tool lifecycle.
+// Uselessless — app shell: cube screen, tool view, sheets, history (Android back), settings.
 import { SYSTEMS, TOOLS, toolById, search } from './registry.js';
-import { Galaxy } from './galaxy.js';
-import { Warp } from './warp.js';
+import { Board, emptyPage, luminance } from './cubes.js';
+import { ToolView } from './toolview.js';
+import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
 import { store } from './store.js';
-import { h, toast, segmented, toggle, btn } from './ui.js';
+import { applyEasingVars, Spring, reduced } from './motion.js';
+import { icon, glyphMarkup } from './icons.js';
+import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion } from './ui.js';
 
 const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'system', 'script', 'terra', 'lab', 'cosmos', 'voyager', 'forge'];
 const $ = id => document.getElementById(id);
 const IMPL = {};
 let available = new Set();
+const VERSION = '2.0.0';
 
-const galaxy = new Galaxy($('galaxy'));
-const toolEl = $('tool');
-const warp = new Warp($('fx'), galaxy, toolEl);
-warp.style = store.settings.warp;
-galaxy.setQuality(store.settings.quality);
+const DEFAULT_LAYOUT = [
+  ['01.05', '01.07', '09.04', '09.05', '01.01', '04.01', '08.01', '02.06'],
+  ['07.01', '13.01', '01.02', '03.04', '02.03', '05.06', '06.01', '06.03'],
+  ['10.09', '10.01', '10.05', '10.06', '12.01', '10.08', '03.08', '05.04'],
+];
+const PALETTE = ['#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#63E6BE', '#5AC8FA', '#0A84FF', '#7D7AFF', '#BF5AF2', '#FF6FD8', '#E3C08D', '#8E8E93', '#F2F2F7', '#1C1C1E'];
+const ACCENTS = ['#0A84FF', '#5AC8FA', '#30D158', '#FFD60A', '#FF9F0A', '#FF453A', '#FF375F', '#BF5AF2', '#7D7AFF', '#F2F2F7'];
 
-let view = { type: 'galaxy' };        // current view
-let active = null;                     // { id, cleanups[] }
-let returnSnap = null;                 // galaxy camera state to return to
+const homeEl = $('home'), stage = $('stage'), dim = $('homeDim');
+let board, tv;
+let active = null; // mounted tool { id, cleanups }
+
+// ——— layers & history: every overlay is a history entry, so Android back closes it ———
+const layers = [];
+function pushLayer(kind, close, hash = location.hash || '#/') { layers.push({ kind, close }); history.pushState({ depth: layers.length }, '', hash); }
+const top = () => layers[layers.length - 1];
+function back() { if (layers.length) history.back(); }
+const afterPop = [];
+function backThen(fn) { if (!layers.length) return fn(); afterPop.push(fn); history.back(); }
+let closeV = null;
+addEventListener('popstate', e => {
+  const depth = (e.state && e.state.depth) || 0;
+  while (layers.length > depth) { const l = layers.pop(); try { l.close(); } catch (err) { console.error(err); } }
+  const want = parseHash();
+  if (want && active && tv.isOpen && want !== active.id && top() && top().kind === 'tool') swapTool(want);
+  afterPop.splice(0).forEach(fn => fn());
+});
+function parseHash() { const m = location.hash.match(/^#\/t\/([\d.]+)$/); return m && available.has(m[1]) ? m[1] : null; }
+// in-tool links (#/t/ID) turn to the next tool like a cube face instead of a page load
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="#/t/"]'); if (!a) return;
+  e.preventDefault(); const id = a.getAttribute('href').slice(4); if (!available.has(id)) return;
+  if (tv.isOpen && active) { history.pushState({ depth: layers.length }, '', `#/t/${id}`); swapTool(id); }
+  else openTool(id, null);
+});
 
 // ——— boot ———
 async function boot() {
+  applyTheme();
   const mods = await Promise.all(MODULES.map(m => import(`./tools/${m}.js`).then(x => x.default).catch(e => { console.error(m, e); return {}; })));
   mods.forEach(m => Object.assign(IMPL, m));
   available = new Set(TOOLS.filter(t => IMPL[t.id]).map(t => t.id));
-  const bySys = SYSTEMS.map((_, i) => TOOLS.filter(t => t.sysIndex === i && available.has(t.id)));
-  galaxy.setTools(bySys);
-  galaxy.onTap = onGalaxyTap;
-  galaxy.onDoubleTap = () => { if (galaxy.mode === 'system') go({ type: 'galaxy' }); };
-  galaxy.onZoomOut = () => go({ type: 'galaxy' }, { fly: false });
-  updateHud();
+  store.layout = sanitize(store.layout);
+
+  board = new Board(stage, {
+    onOpen: info => openTool(info.id, info),
+    onEditSlot: editSlot,
+    onEditChange: on => {
+      homeEl.classList.toggle('editing', on);
+      $('hhTitle').textContent = on ? 'Düzenle' : 'Uselessless';
+      updateDate();
+      if (on && !(top() && top().kind === 'edit')) pushLayer('edit', () => board.setEdit(false));
+      if (!on && top() && top().kind === 'edit') { layers.pop(); history.back(); }
+    },
+    onPage: renderDots,
+    onPull: (p, open) => { $('pullHint').style.opacity = p; $('pullHint').style.transform = `translateY(${-14 + p * 14}px) scale(${.9 + p * .1})`; if (open) openLibrary(); },
+  });
+  tv = new ToolView($('tool'), {
+    onBack: opt => { closeV = opt && opt.v; if (top() && top().kind === 'tool') back(); else closeTool(); },
+    onPin: togglePin,
+    onProgress: p => { homeEl.style.transform = `scale(${1 - p * .06})`; dim.style.opacity = p * .7; },
+    onSettled: () => board.setVisible(false),
+  });
+
   const initial = parseHash();
-  history.replaceState(initial, '', hashOf(initial));
-  if (initial.type === 'tool' && available.has(initial.id)) {
-    $('intro').remove(); showHud(false);
-    const t = toolById[initial.id]; galaxy.focusSystem(t.sysIndex, 0); galaxy.cam = { ...galaxy.goal }; galaxy.render(performance.now());
-    returnSnap = galaxy.snapshot(); mountTool(initial.id); toolEl.hidden = false; view = initial; galaxy.stop();
-    addEventListener('pointerdown', () => fb.unlock(), { once: true });
-  } else {
-    galaxy.start();
-    $('enterBtn').addEventListener('click', enter, { once: true });
-    if (new URLSearchParams(location.search).has('skipintro')) enter();
+  history.replaceState({ depth: 0 }, '', '#/');
+  board.render();
+  if (initial) {
+    const t = toolById[initial];
+    pushLayer('tool', () => closeTool(), `#/t/${initial}`);
+    board.setVisible(false);
+    tv.show({ tool: t, color: t.sys.color }, el => mountTool(initial, el));
+    syncPin();
   }
+  updateDate(); setInterval(updateDate, 30000);
+  setupParallax();
+  addEventListener('pointerdown', () => fb.unlock(), { once: true, capture: true });
+  const hint = store.tool('_app');
+  if (!hint.get('hinted', false) && !initial) setTimeout(() => { toast('Küpe basılı tut: düzenle · Aşağı çek: ara', 4200); hint.set('hinted', true); }, 1400);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-async function enter() {
-  store.setSetting('sound', $('introSound').checked); store.setSetting('haptic', $('introHaptic').checked);
-  fb.unlock(); fb.haptic(12);
-  const intro = $('intro'); intro.classList.add('leaving');
-  setTimeout(() => intro.remove(), 1100);
-  await warp.intro();
-  const init = parseHash();
-  showHud(true); updateHud();
-  if (init.type === 'system') go(init, { push: false });
-  // ?demo=s3 (system index) / ?demo=t01.03 (tool) — used by automated visual checks
-  const demo = new URLSearchParams(location.search).get('demo');
-  if (demo) setTimeout(() => demo[0] === 's' ? go({ type: 'system', i: +demo.slice(1) }) : go({ type: 'tool', id: demo.slice(1) }), 300);
+function sanitize(L) {
+  if (!Array.isArray(L) || !L.length) L = DEFAULT_LAYOUT.map(p => p.map(id => ({ id })));
+  L = L.map(p => { const a = emptyPage(); (Array.isArray(p) ? p : []).slice(0, 8).forEach((s, i) => { if (s && available.has(s.id)) a[i] = s.color ? { id: s.id, color: s.color } : { id: s.id }; }); return a; });
+  while (L.length > 1 && !L[L.length - 1].some(Boolean)) L.pop();
+  return L;
 }
 
-// ——— routing ———
-function parseHash() {
-  const m = location.hash.match(/^#\/(s|t)\/([\d.]+)$/);
-  if (!m) return { type: 'galaxy' };
-  if (m[1] === 's') { const i = parseInt(m[2], 10) - 1; return i >= 0 && i < 13 ? { type: 'system', i } : { type: 'galaxy' }; }
-  return toolById[m[2]] ? { type: 'tool', id: m[2] } : { type: 'galaxy' };
+// ——— header ———
+function updateDate() {
+  const d = new Date();
+  $('hhDate').textContent = board && board.edit ? 'Sürükle · dokun · ekle' : d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
-const hashOf = v => v.type === 'system' ? `#/s/${SYSTEMS[v.i].code}` : v.type === 'tool' ? `#/t/${v.id}` : '#/';
+$('libBtn').append(icon('search')); $('setBtn').append(icon('gear')); $('editBtn').append(icon('edit'));
+$('libBtn').onclick = () => { fb.select(); openLibrary(); };
+$('setBtn').onclick = () => { fb.select(); openSettings(); };
+$('editBtn').onclick = () => { fb.lift(); board.setEdit(true); };
+$('doneBtn').onclick = () => { fb.select(); board.setEdit(false); };
 
-addEventListener('popstate', e => { closeOverlays(); go(e.state || parseHash(), { push: false }); });
-
-async function go(target, { push = true, from = null, fly = true } = {}) {
-  const cur = view;
-  if (push && hashOf(target) !== hashOf(cur)) history.pushState(target, '', hashOf(target));
-  view = target;
-  if (cur.type === 'tool' && target.type === 'tool') return shiftTo(target.id, cur.id);
-  if (cur.type === 'tool' && target.type !== 'tool') {
-    await closeTool();
-    if (target.type === 'galaxy') { galaxy.galaxyView(); }
-    else if (target.type === 'system' && target.i !== galaxy.focused) galaxy.focusSystem(target.i);
-    updateHud(); return;
-  }
-  if (target.type === 'galaxy') { galaxy.galaxyView(fly ? 1300 : 900); updateHud(); fb.play('select', .3); }
-  else if (target.type === 'system') { fb.select(); const fly = galaxy.focusSystem(target.i); updateHud(target.i); await fly; }
-  else if (target.type === 'tool') await openTool(target.id, from);
+// Page dots — tap or slide a finger along them.
+function renderDots(i, n) {
+  const el = $('dots');
+  if (el.children.length !== n) el.replaceChildren(...Array.from({ length: n }, (_, k) => h('i', { 'data-k': k })));
+  [...el.children].forEach((d, k) => d.classList.toggle('on', k === i));
+  el.setAttribute('aria-label', `Sayfa ${i + 1} / ${n}`);
+  el.hidden = n < 2;
 }
+(() => {
+  const el = $('dots'); let on = false;
+  const pick = x => { const kids = [...el.children]; if (!kids.length) return; let best = 0, bd = 1e9; kids.forEach((d, k) => { const r = d.getBoundingClientRect(), dd = Math.abs(x - (r.left + r.width / 2)); if (dd < bd) { bd = dd; best = k; } }); if (best !== board.page) board.goPage(best); };
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); el.classList.add('scrub'); pick(e.clientX); });
+  el.addEventListener('pointermove', e => { if (on) pick(e.clientX); });
+  const end = () => { on = false; el.classList.remove('scrub'); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+})();
 
-function onGalaxyTap(hit) {
-  if (warp.state === 'transitioning') return;
-  if (hit.type === 'system') go({ type: 'system', i: hit.i });
-  else if (hit.type === 'planet') go({ type: 'tool', id: hit.id });
+// ——— tools ———
+function openTool(id, from) {
+  const t = toolById[id]; if (!t || tv.isOpen) return;
+  fb.unlock();
+  const info = from || launchFromBoard(id) || { tool: t, color: t.sys.color, rect: centerRect(), radius: 28 };
+  info.tool = t;
+  if (info.block) board.launched(info.block, true);
+  if (top() && top().kind === 'sheet') { const s = layers.pop(); s.close(); layers.push({ kind: 'tool', close: () => closeTool() }); history.replaceState({ depth: layers.length }, '', `#/t/${id}`); }
+  else pushLayer('tool', () => closeTool(), `#/t/${id}`);
+  syncPin(id);
+  tv.open(info, el => mountTool(id, el));
 }
-
-// ——— tool open / close ———
-async function openTool(id, from) {
-  const t = toolById[id];
-  showHud(false); closeOverlays();
-  if (from && from.x != null) { // e.g. from Quick list: warp from that element
-    galaxy.focusSystem(t.sysIndex, 0); galaxy.cam = { ...galaxy.goal }; galaxy.render(performance.now());
-    returnSnap = galaxy.snapshot();
-    const p = galaxy.planetScreen.get(id) || {};
-    await warp.enter({ ...p, ...from, id: null, color: t.sys.color, light: p.light || t.sys.color, base: p.base || t.sys.color, dark: p.dark || '#05070d' }, () => mountTool(id));
-    galaxy.stop(); return;
-  }
-  if (galaxy.focused !== t.sysIndex || !galaxy.planetScreen.get(id)) {
-    galaxy.locked = true; updateHud(t.sysIndex, true);
-    await galaxy.focusSystem(t.sysIndex, 1100);
-    galaxy.locked = false;
-    if (view.type !== 'tool' || view.id !== id) { showHud(true); updateHud(t.sysIndex); return; }
-  }
-  returnSnap = galaxy.snapshot();
-  const p = galaxy.planetScreen.get(id) || { x: innerWidth / 2, y: innerHeight / 2, r: 10 };
-  const pl = galaxy.systems[t.sysIndex].planets.find(x => x.tool.id === id);
-  await warp.enter({ ...p, id, color: t.sys.color }, () => mountTool(id), { planet: pl });
+function launchFromBoard(id) { const b = board.find(id); return b ? board.launchInfo(b) : null; }
+function centerRect() { const s = Math.min(innerWidth, innerHeight) * .3; return { left: (innerWidth - s) / 2, top: (innerHeight - s) / 2, width: s, height: s }; }
+function closeTool() {
+  if (!tv.isOpen) return;
+  const id = active && active.id, v = closeV; closeV = null;
+  board.setVisible(true);
+  const b = id && board.find(id);
+  tv.close(() => b ? { rect: b.faces.front.getBoundingClientRect(), radius: board.S * .2 * board.f } : null, () => { unmountTool(); if (b) board.receive(b); }, v);
 }
-
-async function closeTool() {
-  await warp.busy;
-  if (!active) return;
-  const id = active.id, t = toolById[id];
-  const prepare = () => {
-    if (!returnSnap || returnSnap.focused !== t.sysIndex) { galaxy.focusSystem(t.sysIndex, 0); galaxy.cam = { ...galaxy.goal }; returnSnap = galaxy.snapshot(); }
-    galaxy.restore(returnSnap); galaxy.timeScale = 0; galaxy.render(performance.now());
-    const p = galaxy.planetScreen.get(id);
-    return p ? { ...p, color: t.sys.color } : { x: innerWidth / 2, y: innerHeight / 2, r: 8, color: t.sys.color };
-  };
-  showHud(true); updateHud(t.sysIndex);
-  await warp.exit(prepare, unmountTool);
+function swapTool(id) {
+  const t = toolById[id], prev = active && active.id;
+  const order = TOOLS.findIndex(x => x.id === id) >= TOOLS.findIndex(x => x.id === prev) ? 1 : -1;
+  syncPin(id);
+  tv.swap(t, t.sys.color, el => mountTool(id, el), unmountTool, order);
+}
+function syncPin(id = active && active.id) { tv.setPinned(store.pinned().includes(id)); }
+function togglePin() {
+  const id = active && active.id; if (!id) return;
+  if (store.pinned().includes(id)) { board.unpin(id); toast('Küplerden kaldırıldı'); fb.drop(); }
+  else { const r = board.pin(id); toast(`Küp eklendi · Sayfa ${r.page + 1}`); fb.thock(); }
+  syncPin(id);
 }
 
-function shiftTo(id, prevId) {
-  const t = toolById[id], dir = TOOLS.findIndex(x => x.id === id) >= TOOLS.findIndex(x => x.id === prevId) ? 1 : -1;
-  return warp.shift(dir, t.sys.color, () => { unmountTool(); mountTool(id); });
-}
-
-function nextTool(step = 1) {
-  const list = TOOLS.filter(t => available.has(t.id));
-  const i = list.findIndex(t => t.id === active?.id);
-  go({ type: 'tool', id: list[(i + step + list.length) % list.length].id });
-}
-
-function mountTool(id) {
+function mountTool(id, body) {
   const t = toolById[id], impl = IMPL[id];
   store.visit(id);
   const cleanups = [];
-  const body = h('div.tool-body.arrive');
-  const favBtn = h('button.rail-btn', { 'aria-label': 'Favori', 'aria-pressed': store.isFav(id), onclick: () => { const on = store.toggleFav(id); favBtn.setAttribute('aria-pressed', on); fb.tick(true); toast(on ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı'); } }, icon('star'));
-  toolEl.replaceChildren(
-    h('div.tool-bg'),
-    h('div.tool-inner',
-      h('header.tool-head',
-        orbitSvg(),
-        h('div.tool-meta', h('span.tool-id', t.id), h('span.tool-sys', `${t.sys.name.toUpperCase()} · ${t.sys.tr.toUpperCase()}`)),
-        h('h1.tool-title', t.name),
-        h('p.tool-en', t.en)),
-      body),
-    h('nav.tool-rail',
-      h('button.rail-btn', { 'aria-label': 'Geri', onclick: () => history.back() }, icon('back')),
-      h('button.rail-btn', { 'aria-label': 'Ara', onclick: () => openSearch() }, icon('search')),
-      favBtn,
-      h('button.rail-btn', { 'aria-label': 'Sonraki araç', onclick: () => nextTool(1) }, icon('next'))),
-  );
-  toolEl.style.setProperty('--accent', t.sys.color);
   const ctx = {
     id, tool: t, el: body, color: t.sys.color, fb,
     store: store.tool(id),
@@ -174,132 +181,158 @@ function mountTool(id) {
     listen(target, ev, fn, opt) { target.addEventListener(ev, fn, opt); cleanups.push(() => target.removeEventListener(ev, fn, opt)); },
     globalLoc: () => store.tool('_global').get('loc', null),
     setGlobalLoc: v => store.tool('_global').set('loc', v),
+    favorites: () => store.pinned(),
   };
   active = { id, cleanups };
   try { impl.mount(ctx); }
   catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu araç başlatılamadı'), h('p.note', String(e.message || e)))); }
   [...body.children].forEach((c, i) => c.style.setProperty('--i', i));
-  body.scrollTop = 0;
 }
 function unmountTool() {
   if (!active) return;
   for (const fn of active.cleanups.reverse()) { try { fn(); } catch (e) { console.error(e); } }
-  active = null; toolEl.replaceChildren();
+  active = null;
 }
 
-// ——— HUD ———
-function showHud(on) { $('hud').hidden = !on; }
-function updateHud(sysIndex = galaxy.focused, flying = false) {
-  const sysMode = sysIndex >= 0 && (galaxy.mode === 'system' || flying);
-  $('hudGalaxy').hidden = sysMode; $('hudSystem').hidden = !sysMode;
-  if (sysMode) {
-    const s = SYSTEMS[sysIndex], n = TOOLS.filter(t => t.sysIndex === sysIndex && available.has(t.id)).length;
-    $('sysCode').textContent = `${s.code} / SYSTEM · ${n} ARAÇ`; $('sysName').textContent = s.name; $('sysDesc').textContent = `${s.tr} — ${s.desc}`;
-    $('hudSystem').style.setProperty('--accent', s.color);
-  }
-  const disc = store.discovered.filter(id => available.has(id)).length;
-  $('discPct').textContent = `${available.size ? Math.round(disc / available.size * 100) : 0}%`;
-  const d = daily(); $('dailyName').textContent = d ? d.name : '—';
-}
-function daily() {
-  const list = TOOLS.filter(t => available.has(t.id)); if (!list.length) return null;
-  const k = new Date().toISOString().slice(0, 10); let hsh = 2166136261; for (const c of k) hsh = Math.imul(hsh ^ c.charCodeAt(0), 16777619);
-  return list[(hsh >>> 0) % list.length];
-}
-$('dailyBtn').onclick = () => { const d = daily(); d && go({ type: 'tool', id: d.id }); };
-$('randomBtn').onclick = () => { const list = TOOLS.filter(t => available.has(t.id)); const t = list[Math.floor(Math.random() * list.length)]; fb.select(); go({ type: 'tool', id: t.id }); };
-$('brandBtn').onclick = () => go({ type: 'galaxy' });
-$('toGalaxy').onclick = () => go({ type: 'galaxy' });
-$('prevSys').onclick = () => go({ type: 'system', i: (galaxy.focused + 12) % 13 });
-$('nextSys').onclick = () => go({ type: 'system', i: (galaxy.focused + 1) % 13 });
-$('searchBtn').onclick = () => openSearch();
-$('listBtn').onclick = () => openQuick();
-$('settingsBtn').onclick = () => openSettings();
-
-// ——— overlays ———
-function closeOverlays() { ['search', 'quick', 'settings'].forEach(id => { $(id).hidden = true; }); }
-addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('search').hidden || !$('quick').hidden || !$('settings').hidden) closeOverlays(); else if (view.type !== 'galaxy') history.back(); }
-  if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && document.activeElement === document.body)) { e.preventDefault(); openSearch(); }
-});
-
-function toolChip(t, onPick) {
-  return h('button.chip', { style: { '--accent': t.sys.color }, onclick: e => { const r = e.currentTarget.getBoundingClientRect(); onPick(t, { x: r.left + r.width / 2, y: r.top + r.height / 2, r: Math.min(r.width, r.height) / 2 }); } },
-    h('span.chip-id', t.id), h('span.chip-n', t.name), store.isFav(t.id) ? h('span.chip-fav', '★') : null);
-}
-function openSearch() {
-  closeOverlays(); const ov = $('search'); ov.hidden = false; fb.select();
-  const inp = $('searchInput'), res = $('searchResults');
-  const pick = (t, from) => { closeOverlays(); go({ type: 'tool', id: t.id }, { from: view.type === 'tool' ? null : from }); };
-  const render = () => {
-    const q = inp.value; res.replaceChildren();
-    if (!q.trim()) {
-      const fav = store.favorites.filter(id => available.has(id)).map(id => toolById[id]);
-      const rec = store.recents.filter(id => available.has(id)).map(id => toolById[id]);
-      if (fav.length) res.append(h('div.label', 'FAVORİ YILDIZLAR'), h('div.chips', fav.map(t => toolChip(t, pick))));
-      if (rec.length) res.append(h('div.label', 'SON KULLANILANLAR'), h('div.chips', rec.map(t => toolChip(t, pick))));
-      if (!fav.length && !rec.length) res.append(h('p.note', `${available.size} araç arasında ara. Örn: "pusula", "timer", "renk", "moon".`));
-      return;
-    }
-    const r = search(q, available);
-    res.append(r.length ? h('div.chips', r.slice(0, 40).map(t => toolChip(t, pick))) : h('p.note', 'Sonuç yok.'));
-  };
-  inp.oninput = render; inp.value = ''; render(); setTimeout(() => inp.focus(), 50);
-  inp.onkeydown = e => { if (e.key === 'Enter') { const r = search(inp.value, available)[0]; if (r) pick(r, null); } };
-  $('searchClose').onclick = closeOverlays;
-}
-
-function openQuick() {
-  closeOverlays(); const ov = $('quick'); ov.hidden = false; fb.select();
-  const pick = (t, from) => { closeOverlays(); go({ type: 'tool', id: t.id }, { from }); };
-  ov.replaceChildren(
-    h('div.quick-head', h('div', h('div.label', 'QUICK MODE'), h('h2', 'Tüm araçlar')), h('button.ghost-btn', { onclick: closeOverlays }, 'Kapat')),
-    h('div.quick-body', SYSTEMS.map((s, i) => {
-      const list = TOOLS.filter(t => t.sysIndex === i && available.has(t.id));
-      if (!list.length) return null;
-      return h('section.quick-sys', { style: { '--accent': s.color } },
-        h('button.quick-sys-h', { onclick: () => { closeOverlays(); go({ type: 'system', i }); } }, h('span', s.code), h('strong', s.name), h('em', s.tr), h('small', `${list.length}`)),
-        h('div.chips', list.map(t => toolChip(t, pick))));
-    })),
-  );
-}
-
-function openSettings() {
-  closeOverlays(); const ov = $('settings'); ov.hidden = false; fb.select();
-  const S = store.settings;
-  const total = TOOLS.length;
-  ov.replaceChildren(h('div.settings-panel',
-    h('div.quick-head', h('div', h('div.label', 'AYARLAR'), h('h2', 'Kokpit')), h('button.ghost-btn', { onclick: closeOverlays }, 'Kapat')),
-    h('div.set-row', toggle('Arayüz sesleri', S.sound, v => { store.setSetting('sound', v); if (v) fb.unlock(); }).el),
-    h('div.set-row', toggle('Titreşim / haptik', S.haptic, v => store.setSetting('haptic', v)).el),
-    h('div.label', 'GEÇİŞ (DRIVE SHIFT)'),
-    segmented([['legendary', 'Efsanevi'], ['fast', 'Hızlı'], ['minimal', 'Minimal']], S.warp, v => { store.setSetting('warp', v); warp.style = v; }).el,
-    h('p.note', 'Sistemde "hareketi azalt" açıksa geçişler otomatik olarak sadeleşir.'),
-    h('div.label', 'GRAFİK KALİTESİ'),
-    segmented([['auto', 'Otomatik'], ['eco', 'Eco'], ['balanced', 'Dengeli'], ['ultra', 'Ultra']], S.quality, v => { store.setSetting('quality', v); galaxy.setQuality(v); }).el,
-    h('div.label', 'KEŞİF'),
-    h('p.note', `${available.size} / ${total} araç yayında. Kalan ${total - available.size} araç tamamlandıkça galakside belirecek (şartname: bitmemiş araç gösterilmez).`),
-    btn('Keşif geçmişini sıfırla', () => { store.resetDiscovery(); updateHud(); toast('Sıfırlandı'); }, 'ghost'),
-    h('p.note.dim', 'Uselessless · LOGSPACE R01 · Çevrimdışı çalışır, hesap ve sunucu yok. Veriler yalnızca bu cihazda saklanır.'),
-  ));
-}
-
-// ——— icons ———
-function icon(name) {
-  const p = {
-    back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7',
-    search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM16 16l4.5 4.5',
-    star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z',
-  }[name];
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', p); s.append(path); return s;
-}
-function orbitSvg() {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 200 200'); s.setAttribute('class', 'tool-orbit'); s.setAttribute('aria-hidden', 'true');
-  s.innerHTML = '<circle cx="100" cy="100" r="92" class="o1"/><circle cx="100" cy="100" r="70" class="o2"/><circle cx="100" cy="100" r="46" class="o3"/><circle cx="192" cy="100" r="4" class="o-dot"/>';
+// ——— sheets ———
+function sheet(opts) {
+  const s = openSheet(opts);
+  s.onRequestClose = () => back();
+  pushLayer('sheet', () => s.dismiss());
   return s;
 }
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) galaxy.stop(); else if (view.type !== 'tool' && toolEl.hidden) galaxy.start(); });
+// Library: every tool, searchable, by category. pick(id) mode is used to fill a cube.
+function openLibrary({ pick = null, title = 'Araçlar' } = {}) {
+  if (top() && top().kind === 'sheet') return;
+  const s = sheet({ title, detent: 'full', cls: 'lib' });
+  let cat = -1;
+  const input = h('input.lib-input', { type: 'search', placeholder: `${available.size} araç içinde ara`, autocomplete: 'off', spellcheck: false, enterkeyhint: 'search' });
+  const box = h('label.lib-search', icon('search'), input);
+  const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1 }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
+  const list = h('div.lib-list');
+  s.body.append(box, chips, list);
+  chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); });
+  const tile = t => {
+    const pinned = store.pinned().includes(t.id), c = t.sys.color;
+    return h('button.tile' + (luminance(c) > .42 ? '.ink-dark' : ''), { type: 'button', style: { '--c': c }, 'data-id': t.id },
+      h('span.tile-face', { html: glyphMarkup(t.sys.key) }), h('span.tile-name', t.name), pinned && !pick ? h('i.tile-pin', icon('cubeFill')) : null);
+  };
+  function render() {
+    const q = input.value.trim();
+    [...chips.children].forEach(b => b.classList.toggle('on', +b.dataset.k === cat));
+    list.replaceChildren();
+    if (q) { const r = search(q, available).filter(t => cat < 0 || t.sysIndex === cat); list.append(r.length ? h('div.tiles', r.map(tile)) : h('p.note.center', 'Sonuç yok.')); return; }
+    SYSTEMS.forEach((c, i) => {
+      if (cat >= 0 && cat !== i) return;
+      const ts = TOOLS.filter(t => t.sysIndex === i && available.has(t.id)); if (!ts.length) return;
+      list.append(h('div.lib-sec', { style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), h('b', c.name), h('small', c.desc)), h('div.tiles', ts.map(tile)));
+    });
+  }
+  input.addEventListener('input', render);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = search(input.value, available)[0]; if (r) choose(r.id, null); } });
+  list.addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b) return; choose(b.dataset.id, b); });
+  function choose(id, el) {
+    fb.select();
+    if (pick) { backThen(() => pick(id)); return; }
+    const t = toolById[id], r = el ? el.querySelector('.tile-face').getBoundingClientRect() : centerRect();
+    openTool(id, { tool: t, color: t.sys.color, rect: r, radius: r.width * .26, base: t.sys.color, glyph: luminance(t.sys.color) > .42 ? 'rgba(0,0,0,.75)' : '#fff' });
+  }
+  render();
+  return s;
+}
+
+// Tapping a cube in edit mode, or an empty well.
+function editSlot({ page, slot, data }) {
+  if (!data) return openLibrary({ title: 'Küpe modül seç', pick: id => board.setSlot(page, slot, { id }) });
+  const t = toolById[data.id];
+  const s = sheet({ title: t.name, detent: 'half', cls: 'editor' });
+  const prev = miniCube(t, data.color);
+  const sw = swatches(PALETTE, data.color || null, c => {
+    const L = store.layout[page][slot]; if (!L) return;
+    if (c) L.color = c; else delete L.color;
+    store.saveLayout(); board.recolor(page, slot); prev.color(c);
+  }, { auto: t.sys.color });
+  s.body.append(
+    prev.el,
+    h('div.group', h('div.group-l', 'Küp rengi'), sw.el, h('p.note', 'Parmağını şeritte gezdir. İlk renk kategorinin kendi rengidir.')),
+    h('div.group.row2',
+      btn('Modülü değiştir', () => backThen(() => openLibrary({ title: 'Yeni modül', pick: id => { const c = store.layout[page][slot] && store.layout[page][slot].color; board.setSlot(page, slot, c ? { id, color: c } : { id }); } })), 'primary'),
+      btn('Kaldır', () => backThen(() => setTimeout(() => board.removeSlot(page, slot), 60)), 'danger')),
+  );
+}
+
+// A small cube you can spin with one finger (spring returns it, with your momentum).
+function miniCube(t, color) {
+  const cube = h('div.mc-cube'), faces = ['front', 'back', 'right', 'left', 'top', 'bottom'].map(f => h('div.mc-f.' + f));
+  faces[0].innerHTML = `<span class="mc-g">${glyphMarkup(t.sys.key)}</span><b>${t.name}</b>`;
+  cube.append(...faces);
+  const wrap = h('div.mc-stage', cube);
+  const setC = c => { const col = c || t.sys.color; wrap.style.setProperty('--c', col); wrap.classList.toggle('ink-dark', luminance(col) > .42); };
+  setC(color);
+  const rot = new Spring([-18, -28], { kind: 'pop', precision: .05, onUpdate: ([x, y]) => { cube.style.transform = `rotateX(${x}deg) rotateY(${y}deg)`; } });
+  rot.set([-18, -28]);
+  let g = null, last = 0;
+  wrap.addEventListener('pointerdown', e => { g = { x: e.clientX, y: e.clientY, r: rot.value.slice(), t: performance.now() }; wrap.setPointerCapture(e.pointerId); rot.stop(); fb.press(); });
+  wrap.addEventListener('pointermove', e => { if (!g) return; const r = [g.r[0] - (e.clientY - g.y) * .5, g.r[1] + (e.clientX - g.x) * .5]; rot.set(r); const q = Math.round(r[1] / 45); if (q !== last) { last = q; fb.tick(); } });
+  const end = () => { if (!g) return; g = null; const [x, y] = rot.value; rot.to([-18, Math.round((y + 28) / 360) * 360 - 28], { kind: 'pop' }); fb.release(); };
+  wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
+  return { el: wrap, color: setC };
+}
+
+// ——— settings: every control works with a single finger ———
+function openSettings() {
+  const s = sheet({ title: 'Ayarlar', detent: 'half', cls: 'settings' });
+  const S = store.settings, set = (k, v) => store.setSetting(k, v);
+  const group = (title, ...kids) => h('div.group', h('div.group-l', title), ...kids);
+  s.body.append(
+    group('Küp stili',
+      segmented([['graphite', 'Grafit'], ['color', 'Renkli'], ['porcelain', 'Porselen']], S.style, v => { set('style', v); applyTheme(); board.refreshFaces(); }).el),
+    group('Vurgu rengi', swatches(ACCENTS, S.accent, c => { set('accent', c || ACCENTS[0]); applyTheme(); }).el),
+    group('Derinlik', scrubber({ label: 'Küp derinliği', value: S.depth, onInput: v => { set('depth', v); board.relayout(); } }).el,
+      scrubber({ label: 'Perspektif', value: S.persp, onInput: v => { set('persp', v); board.relayout(); } }).el),
+    group('His',
+      segmented([['soft', 'Yumuşak'], ['tok', 'Tok'], ['snappy', 'Çevik']], S.feel, v => { set('feel', v); applyEasingVars(); fb.thock(); }).el,
+      scrubber({ label: 'Ses', value: S.volume, format: v => v <= 0 ? 'Kapalı' : Math.round(v * 100) + '%', onInput: v => set('volume', v), onChange: () => { fb.unlock(); fb.thock(); } }).el,
+      h('div.sub-l', 'Titreşim'),
+      segmented([[0, 'Kapalı'], [1, 'Hafif'], [2, 'Orta'], [3, 'Güçlü']], S.haptic, v => { set('haptic', +v); fb.thock(); }).el),
+    group('Canlılık',
+      toggle('Canlı küpler', S.live, v => { set('live', v); board.refreshFaces(); }).el,
+      toggle('Hareketle derinlik', S.parallax, async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); } } set('parallax', v); setupParallax(); }).el,
+      h('p.note', 'Canlı küpler saat, güneş, ay, pil ve notları gerçek zamanlı gösterir. Hareketle derinlik, telefonu eğdikçe küplerin yanlarını gösterir.')),
+    group('Düzen',
+      btn('Küpleri düzenle', () => backThen(() => board.setEdit(true))),
+      holdButton('Basılı tut: varsayılan düzene dön', () => { store.layout = sanitize(null); board.page = 0; board.first = true; board.render(); toast('Varsayılan düzen'); })),
+    h('p.note.center.dim', `Uselessless ${VERSION} · ${available.size} araç · Çevrimdışı çalışır. Hesap yok, sunucu yok; veriler yalnızca bu cihazda.`),
+  );
+}
+
+// ——— theme & parallax ———
+function applyTheme() {
+  const S = store.settings, root = document.documentElement;
+  root.style.setProperty('--accent', S.accent);
+  root.style.setProperty('--accent-ink', luminance(S.accent) > .42 ? '#000' : '#fff');
+  stage.classList.remove('style-graphite', 'style-color', 'style-porcelain');
+  stage.classList.add('style-' + S.style);
+  applyEasingVars();
+}
+let orientOff = null;
+function setupParallax() {
+  orientOff && orientOff(); orientOff = null;
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (fine) {
+    const mv = e => { if (board.g || !board.visible) return; const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5; board.setParallax(-y * 4, x * 5); };
+    homeEl.addEventListener('pointermove', mv); orientOff = () => homeEl.removeEventListener('pointermove', mv);
+  } else if (store.settings.parallax) {
+    let base = null;
+    const on = e => { if (e.beta == null || !board.visible) return; base ||= [e.beta, e.gamma]; board.setParallax(Math.max(-6, Math.min(6, (e.beta - base[0]) * .35)), Math.max(-7, Math.min(7, (e.gamma - base[1]) * .4))); };
+    addEventListener('deviceorientation', on); orientOff = () => { removeEventListener('deviceorientation', on); board.setParallax(0, 0); };
+  } else board && board.setParallax(0, 0);
+}
+
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && layers.length) { e.preventDefault(); back(); }
+  if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && document.activeElement === document.body)) { e.preventDefault(); if (!tv.isOpen) openLibrary(); }
+});
 
 boot();

@@ -1,7 +1,7 @@
 {
   "name": "Uselessless",
   "short_name": "Uselessless",
-  "description": "156 araçlık bir galaksi: zaman, ölçüm, ses, hesap, ışık, gökyüzü ve daha fazlası. Çevrimdışı çalışır.",
+  "description": "Küplerden kurduğun kendi ekranın: 150 gerçek araç. Zaman, ölçüm, ses, hesap, gökyüzü ve daha fazlası. Çevrimdışı çalışır.",
   "lang": "tr",
   "dir": "ltr",
   "start_url": "./",
@@ -13,8 +13,8 @@
     "standalone"
   ],
   "orientation": "any",
-  "background_color": "#04060c",
-  "theme_color": "#04060c",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "categories": [
     "utilities",
     "productivity",

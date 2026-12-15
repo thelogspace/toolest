@@ -12,7 +12,7 @@ with sync_playwright() as p:
     page = ctx.new_page(); logs = []
     page.on("console", lambda m: logs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") else None)
     page.on("pageerror", lambda e: logs.append(f"PAGEERROR: {e}"))
-    page.goto(URL + "?skipintro"); time.sleep(1.0)
+    page.goto(URL); time.sleep(1.0)
     ids = page.evaluate("(async()=>{const m=await import('./js/registry.js');return m.TOOLS.map(t=>t.id)})()")
     for tid in ids:
         logs.clear()

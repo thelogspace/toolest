@@ -1,0 +1,179 @@
+// ToolView — the face of a cube grows into the full screen and becomes the tool.
+// One rect spring [x, y, w, h, radius] drives everything: clip, content scale, the face "morph"
+// fading into the tool, and the home screen receding. Dismiss is interactive (edge swipe or
+// pull the header): the tool follows the finger and flies back into its cube with your velocity.
+import { Spring, Velocity, smooth, clamp01, reduced } from './motion.js';
+import { fb } from './feedback.js';
+import { icon, glyphMarkup } from './icons.js';
+
+const lum = hex => { const n = parseInt(String(hex).replace('#', ''), 16); if (!Number.isFinite(n)) return 0; const c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
+
+export class ToolView {
+  constructor(el, cb) {
+    this.el = el; this.cb = cb; this.open_ = false; this.src = null;
+    this.morph = div('tv-morph'); this.glyph = div('tv-glyph');
+    this.morph.append(this.glyph);
+    this.card = div('tv-card'); this.cube = div('tv-cube');
+    this.bar = div('tv-bar');
+    this.backBtn = document.createElement('button'); this.backBtn.className = 'round-btn glass'; this.backBtn.setAttribute('aria-label', 'Geri'); this.backBtn.append(icon('back'));
+    this.barTitle = div('tv-bar-title');
+    this.pinBtn = document.createElement('button'); this.pinBtn.className = 'pill-btn glass'; this.pinBtn.type = 'button';
+    this.bar.append(this.backBtn, this.barTitle, this.pinBtn);
+    this.card.append(this.cube, this.bar);
+    el.append(this.morph, this.card);
+    this.backBtn.addEventListener('click', () => { fb.select(); cb.onBack && cb.onBack(); });
+    this.pinBtn.addEventListener('click', () => cb.onPin && cb.onPin());
+    this.rect = new Spring([0, 0, 1, 1, 0], { precision: .25, kind: 'ui', onUpdate: v => this.apply(v) });
+    this.gestures();
+  }
+  get isOpen() { return this.open_; }
+  full() { return [0, 0, innerWidth, innerHeight, 0]; }
+
+  // Builds a fresh page (scroll container with large title + body) for a tool.
+  page(t, color) {
+    const scroll = div('tv-scroll'), head = div('tv-head'), body = div('tool-body arrive');
+    head.append(div('tv-kicker', `${glyphMarkup(t.sys.key)}<span>${t.sys.name}</span>`));
+    const h1 = document.createElement('h1'); h1.className = 'tv-title'; h1.textContent = t.name;
+    const en = document.createElement('p'); en.className = 'tv-en'; en.textContent = t.en;
+    head.append(h1, en); scroll.append(head, body);
+    scroll.style.setProperty('--accent', color);
+    scroll.addEventListener('scroll', () => { const on = scroll.scrollTop > head.offsetHeight - 30; this.bar.classList.toggle('scrolled', scroll.scrollTop > 4); this.barTitle.classList.toggle('show', on); }, { passive: true });
+    return { scroll, head, body };
+  }
+  theme(info) {
+    const st = this.el.style;
+    st.setProperty('--accent', info.color); st.setProperty('--accent-ink', lum(info.color) > .42 ? '#000' : '#fff');
+    st.setProperty('--face', info.base || info.color); st.setProperty('--face-glyph', info.glyph || '#fff');
+    this.glyph.innerHTML = glyphMarkup(info.tool.sys.key);
+  }
+  setPinned(on) {
+    this.pinBtn.replaceChildren(icon(on ? 'cubeFill' : 'cube'), document.createTextNode(on ? 'Küplerde' : 'Küp ekle'));
+    this.pinBtn.classList.toggle('on', on); this.pinBtn.setAttribute('aria-pressed', on);
+  }
+
+  apply([x, y, w, h, r]) {
+    const W = innerWidth, H = innerHeight, src = this.src;
+    this.el.style.clipPath = `inset(${y}px ${W - x - w}px ${H - y - h}px ${x}px round ${r}px)`;
+    const k = w / W;
+    this.card.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`;
+    const w0 = src && src.rect ? src.rect.width : W * .3;
+    const p = clamp01((w - w0) / Math.max(1, W - w0));
+    this.p = p;
+    this.morph.style.opacity = 1 - smooth(.12, .62, p);
+    this.card.style.opacity = smooth(.18, .7, p);
+    const gs = Math.max(.4, Math.min(w, h) * .34 / 64);
+    this.glyph.style.transform = `translate3d(${x + w / 2 - 32}px, ${y + h / 2 - 32}px, 0) scale(${gs})`;
+    this.cb.onProgress && this.cb.onProgress(p);
+  }
+
+  // info: { rect, radius, color, ink, tool }. mount(body) mounts the tool.
+  async open(info, mount) {
+    this.src = info; this.open_ = true;
+    const t = info.tool, pg = this.page(t, info.color);
+    this.cube.replaceChildren(pg.scroll); this.cur = pg;
+    this.barTitle.textContent = t.name; this.barTitle.classList.remove('show'); this.bar.classList.remove('scrolled');
+    this.theme(info);
+    this.el.hidden = false;
+    mount(pg.body);
+    const r = info.rect;
+    this.rect.set([r.left, r.top, r.width, r.height, info.radius || 24]);
+    fb.open();
+    const ok = await this.rect.to(this.full(), { kind: 'ui' });
+    if (ok && this.open_) this.settle();
+  }
+  settle() { this.el.style.clipPath = 'none'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
+  // Jump straight in (deep link / reload).
+  show(info, mount) {
+    this.src = info; this.open_ = true;
+    const t = info.tool, pg = this.page(t, info.color);
+    this.cube.replaceChildren(pg.scroll); this.cur = pg;
+    this.barTitle.textContent = t.name;
+    this.theme(info);
+    this.el.hidden = false; mount(pg.body);
+    this.rect.set(this.full()); this.settle();
+  }
+  // target(): { rect, radius } of where to land (or null → shrink to centre).
+  async close(target, unmount, v = null) {
+    if (!this.open_) return;
+    this.open_ = false; this.el.classList.remove('settled');
+    const dst = target && target();
+    if (dst) this.src = { ...this.src, rect: dst.rect };
+    const W = innerWidth, H = innerHeight;
+    const to = dst ? [dst.rect.left, dst.rect.top, dst.rect.width, dst.rect.height, dst.radius] : [W * .35, H * .4, W * .3, W * .3, 28];
+    if (!dst) this.src = { ...this.src, rect: { width: W * .3 } };
+    fb.close();
+    await this.rect.to(to, { kind: 'ui', v: v || undefined });
+    if (this.open_) return; // reopened meanwhile
+    this.el.hidden = true; this.el.style.clipPath = ''; this.cube.replaceChildren();
+    unmount && unmount();
+    this.cb.onClosed && this.cb.onClosed();
+  }
+  // Tool → tool: the content turns like a cube face. dir: 1 next, -1 previous.
+  async swap(t, color, mount, unmountOld, dir = 1) {
+    const old = this.cur, pg = this.page(t, color);
+    this.cur = pg; this.barTitle.textContent = t.name; this.barTitle.classList.remove('show');
+    this.el.style.setProperty('--accent', color); this.el.style.setProperty('--accent-ink', lum(color) > .42 ? '#000' : '#fff');
+    unmountOld && unmountOld();
+    mount(pg.body);
+    if (reduced()) { this.cube.replaceChildren(pg.scroll); return; }
+    const W = innerWidth;
+    old.scroll.style.transform = `translateZ(${W / 2}px)`;
+    pg.scroll.style.transform = `rotateY(${90 * dir}deg) translateZ(${W / 2}px)`;
+    this.cube.append(pg.scroll); this.cube.classList.add('turning');
+    fb.page();
+    const s = new Spring(0, { kind: 'page', precision: .05, onUpdate: a => { this.cube.style.transform = `translateZ(${-W / 2}px) rotateY(${a}deg)`; } });
+    s.set(0);
+    await s.to(-90 * dir, { kind: 'page' });
+    old.scroll.remove(); pg.scroll.style.transform = ''; this.cube.style.transform = ''; this.cube.classList.remove('turning');
+    fb.thock(.5);
+  }
+
+  // ——— interactive dismiss ———
+  gestures() {
+    let g = null; const vel = new Velocity();
+    const begin = (e, kind) => { g = { kind, x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false }; vel.reset(); vel.add(e.clientX, e.clientY); };
+    this.el.addEventListener('pointerdown', e => {
+      if (!this.open_ || g) return;
+      if (e.clientX < 22 && e.pointerType !== 'mouse') { begin(e, 'edge'); e.stopPropagation(); try { this.el.setPointerCapture(e.pointerId); } catch {} return; }
+      if (e.target.closest('.tv-bar, .tv-head') && !e.target.closest('button')) { begin(e, 'head'); g.scroll0 = this.cur.scroll.scrollTop; try { this.el.setPointerCapture(e.pointerId); } catch {} }
+    }, true);
+    this.el.addEventListener('pointermove', e => {
+      if (!g || e.pointerId !== g.id) return;
+      vel.add(e.clientX, e.clientY);
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      if (!g.on) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (g.kind === 'edge' && dx > Math.abs(dy)) g.on = true;
+        else if (g.kind === 'head' && dy > Math.abs(dx) && this.cur.scroll.scrollTop <= 0) g.on = true;
+        else if (g.kind === 'head' && Math.abs(dy) > Math.abs(dx)) { g.kind = 'scroll'; }
+        else { g = null; return; }
+        if (g && g.on) { this.el.classList.remove('settled'); this.el.classList.add('dragging'); }
+      }
+      if (g.kind === 'scroll') { this.cur.scroll.scrollTop = g.scroll0 - dy; return; }
+      const W = innerWidth, H = innerHeight;
+      const q = Math.max(0, g.kind === 'edge' ? dx / (W * .8) : dy / (H * .7));
+      const s = 1 - Math.min(.5, q * .5);
+      const w = W * s, h = H * s;
+      this.rect.set([(W - w) / 2 + dx * .72, (H - h) / 2 + Math.max(dy, 0) * .72 + (g.kind === 'edge' ? dy * .3 : 0), w, h, 14 + 40 * Math.min(1, q * 1.4)]);
+      const pq = Math.min(1, q / .25);
+      if (pq >= 1 && !g.armed) { g.armed = true; fb.tick(true); } else if (pq < 1 && g.armed) { g.armed = false; fb.tick(); }
+    });
+    const end = e => {
+      if (!g || e.pointerId !== g.id) return;
+      const was = g; g = null; this.el.classList.remove('dragging');
+      if (!was.on) return;
+      this.blockClick = performance.now();   // the finger lifted over tool content: don't let it click
+      const [vx, vy] = vel.get(), [x, y, w, h] = this.rect.value, W = innerWidth;
+      const q = 1 - w / W;
+      if (was.armed || q > .14 || (was.kind === 'edge' ? vx : vy) > 700) {
+        this.cb.onBack && this.cb.onBack({ v: [vx, vy, -Math.abs(vx + vy) * .3, -Math.abs(vx + vy) * .3, 0] });
+      } else {
+        this.rect.to(this.full(), { v: [vx, vy, 0, 0, 0], kind: 'pop' }).then(ok => { if (ok && this.open_) this.settle(); });
+      }
+    };
+    this.el.addEventListener('pointerup', end); this.el.addEventListener('pointercancel', end);
+    this.el.addEventListener('click', e => { if (performance.now() - (this.blockClick || 0) < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+    addEventListener('resize', () => { if (this.open_ && !this.rect.moving && this.el.classList.contains('settled')) { this.rect.set(this.full()); this.settle(); } });
+  }
+}

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#04060c">
+<meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Uselessless — kozmik keşif tabanlı araç evreni. Unnecessarily useful.">
+<meta name="description" content="Uselessless — küplerden kurulan, kişiselleştirilebilir araç ekranı. 150 çalışan araç, çevrimdışı.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,74 +17,27 @@
 <title>Uselessless</title>
 </head>
 <body>
-<canvas id="galaxy" aria-hidden="true"></canvas>
-
-<!-- Galaxy HUD -->
-<div id="hud" class="hud" hidden>
-  <header class="hud-top">
-    <button class="brand" id="brandBtn" aria-label="Galaksi görünümü">
-      <span class="brand-mark"></span>
-      <span class="brand-text">USELESSLESS</span>
-    </button>
-    <div class="hud-actions">
-      <button class="icon-btn" id="randomBtn" aria-label="Rastgele keşif"><svg viewBox="0 0 24 24"><path d="M4 7h3l10 10h3M4 17h3l3-3m4-4 3-3h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg></button>
-      <button class="icon-btn" id="listBtn" aria-label="Liste görünümü (Quick)"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-      <button class="icon-btn" id="searchBtn" aria-label="Ara"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
-      <button class="icon-btn" id="settingsBtn" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+<main id="home" class="home">
+  <header class="home-head">
+    <div class="hh-text">
+      <small id="hhDate">&nbsp;</small>
+      <h1 id="hhTitle">Uselessless</h1>
+    </div>
+    <div class="hh-actions">
+      <button id="editBtn" class="round-btn glass" aria-label="Küpleri düzenle"></button>
+      <button id="libBtn" class="round-btn glass" aria-label="Araçlar ve arama"></button>
+      <button id="setBtn" class="round-btn glass" aria-label="Ayarlar"></button>
+      <button id="doneBtn" class="pill-btn accent" type="button">Bitti</button>
     </div>
   </header>
+  <div id="pullHint" class="pull-hint" aria-hidden="true">Ara</div>
+  <div id="stage" class="stage" aria-label="Küp ekranı"></div>
+  <footer class="home-foot"><div id="dots" class="dots" role="tablist"></div></footer>
+</main>
+<div id="homeDim" class="home-dim" aria-hidden="true"></div>
 
-  <section class="hud-galaxy" id="hudGalaxy">
-    <div class="discovery"><span id="discPct">0%</span><small>keşfedildi</small></div>
-    <button class="daily" id="dailyBtn"><small>GÜNÜN ARACI</small><span id="dailyName">—</span></button>
-    <p class="hint" id="galaxyHint">Bir sistemi seç · sürükle · yakınlaştır</p>
-  </section>
+<section id="tool" class="tool" hidden aria-live="polite"></section>
 
-  <section class="hud-system" id="hudSystem" hidden>
-    <button class="sys-nav" id="prevSys" aria-label="Önceki sistem"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
-    <div class="sys-card">
-      <small id="sysCode">01 / SYSTEM</small>
-      <h2 id="sysName">Chronos</h2>
-      <p id="sysDesc">Zaman</p>
-      <button class="ghost-btn" id="toGalaxy">← Galaksi</button>
-    </div>
-    <button class="sys-nav" id="nextSys" aria-label="Sonraki sistem"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
-  </section>
-</div>
-
-<!-- Tool layer -->
-<main id="tool" class="tool" hidden aria-live="polite"></main>
-
-<!-- Overlays -->
-<div id="search" class="overlay" hidden role="dialog" aria-label="Arama">
-  <div class="search-box">
-    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-    <input id="searchInput" type="search" placeholder="Araç ara… (TR / EN)" autocomplete="off" spellcheck="false">
-    <button class="ghost-btn" id="searchClose">Kapat</button>
-  </div>
-  <div id="searchResults" class="search-results"></div>
-</div>
-
-<div id="quick" class="overlay quick" hidden role="dialog" aria-label="Tüm araçlar"></div>
-<div id="settings" class="overlay" hidden role="dialog" aria-label="Ayarlar"></div>
-
-<!-- Intro -->
-<section id="intro" class="intro">
-  <div class="intro-inner">
-    <p class="intro-kicker">LOGSPACE · R01</p>
-    <h1 class="intro-title" aria-label="Uselessless">
-      <span>U</span><span>s</span><span>e</span><span>l</span><span>e</span><span>s</span><span>s</span><span>l</span><span>e</span><span>s</span><span>s</span><span class="dot">.</span>
-    </h1>
-    <p class="intro-tag">UNNECESSARILY USEFUL</p>
-    <button id="enterBtn" class="enter-btn"><span>Evrene gir</span></button>
-    <div class="intro-prefs">
-      <label class="mini-switch"><input type="checkbox" id="introSound" checked><span></span>Ses</label>
-      <label class="mini-switch"><input type="checkbox" id="introHaptic" checked><span></span>Titreşim</label>
-    </div>
-  </div>
-</section>
-
-<canvas id="fx" aria-hidden="true"></canvas>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <label id="hapticHack" aria-hidden="true" style="position:fixed;left:-99px;top:-99px;opacity:0;pointer-events:none"><input type="checkbox" switch></label>
 

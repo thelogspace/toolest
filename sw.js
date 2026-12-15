@@ -1,17 +1,21 @@
 // Uselessless service worker — offline-first app shell. Bump VERSION on every release.
-const VERSION = 'uselessless-v1.0.0';
+const VERSION = 'uselessless-v2.0.0';
 const FILES = [
   "./",
   "index.html",
   "manifest.webmanifest",
   "css/app.css",
+  "js/cubes.js",
+  "js/faces.js",
   "js/feedback.js",
-  "js/galaxy.js",
+  "js/icons.js",
   "js/main.js",
+  "js/motion.js",
   "js/registry.js",
+  "js/sheet.js",
   "js/store.js",
+  "js/toolview.js",
   "js/ui.js",
-  "js/warp.js",
   "js/lib/astro.js",
   "js/lib/chart.js",
   "js/lib/expr.js",

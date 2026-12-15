@@ -1,8 +1,37 @@
 # Uselessless
 
-**Unnecessarily useful.** 13 sistemden oluşan bir galaksiye dağılmış, gerçekten çalışan 150 araç. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır; ana ekrana yüklenince çevrimdışı da çalışır.
+**Unnecessarily useful.** Gerçekten çalışan 150 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır.
 
-Araçlar bir liste değil, bir evren olarak sunulur. Her sistem galakside bir yıldız sistemi, her araç o yıldızın etrafında dönen bir gezegendir. Bir araca girmek bir **warp** yolculuğudur: kamera hedef gezegene kilitlenir, ışık hızına geçer, gezegenin atmosferine dalar ve araç o gezegenin yüzeyinden açılır. Geri dönüş aynı yolun tersidir. Geçişler kesilebilir; Android'in geri tuşu ve tarayıcı geçmişi her adımda doğru çalışır.
+## 2.0: Küp ekranı
+
+Ana ekran, bir tepsiye oturmuş gerçek 3D küplerden oluşur. Her sayfa 8 küptür: dikey ekranda 2×4, yatay ekranda 4×2. Küpler ekran boyutuna göre kendini ölçeklendirir. Bir küp bir aracı açar. Bazı küplerin yüzü canlıdır: analog saat, sonraki vakit, güneş yayı, ay evresi, pil, Hayat Oyunu, çift sarkaç ve iç gezegenler gibi.
+
+Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hızı animasyona aktarılır, hiçbir geçiş yarıda donmaz ve hepsi yarıda kesilebilir.
+
+| Hareket | Ne olur |
+|---|---|
+| Küpe dokun | Küp tepsiye gömülür, sonra araç küpün içinden büyüyerek açılır |
+| Sola / sağa kaydır | Bütün ekran büyük bir küp gibi bir sonraki yüzüne döner |
+| Aşağı çek | Kitaplık açılır: arama, kategoriler, 150 aracın tamamı |
+| Küpe basılı tut | Düzenleme modu açılır |
+| Düzenlemede sürükle | Küpün yerini değiştirir. Ekranın kenarına götürürsen sayfa da değişir |
+| Düzenlemede dokun | Renk seçilir, modül değiştirilir ya da küp kaldırılır |
+| Araçta sol kenardan kaydır veya başlığı aşağı çek | Araç kapanır ve küpüne geri döner |
+| Alttaki noktaların üzerinde parmağı gezdir | Sayfalar arasında hızlıca geçilir |
+
+Araç ekranındaki **Küp ekle** düğmesi aracı ilk boş yere küp olarak yerleştirir.
+
+### Ayarlar
+
+Ayarların tamamı tek parmakla değiştirilir:
+
+- **Küp stili:** grafit, porselen veya renkli.
+- **Vurgu rengi.**
+- **Derinlik:** küp yüksekliği ve perspektif, kaydırmalı ayarlarla.
+- **His:** yumuşak, tok veya çevik yaylar.
+- **Ses düzeyi ve titreşim gücü.**
+- **Canlı yüzler** ve **hareket paralaksı.**
+- **Düzeni sıfırla:** yanlışlıkla olmasın diye basılı tutulur.
 
 ## Çalıştırma
 
@@ -24,23 +53,23 @@ Sensör, kamera, mikrofon ve konum gibi API'ler yalnızca **HTTPS** veya `localh
 ### iOS'a kurulum
 Safari → Paylaş → **Ana Ekrana Ekle**. iOS'ta hareket sensörleri için uygulama ilk kullanımda izin ister. Web Bluetooth ve pil API'si iOS'ta yoktur; bu araçlar bunu açıkça söyler.
 
-## Sistemler
+## Kategoriler
 
-| # | Sistem | İçerik |
+| # | Kategori | İçerik |
 |---|---|---|
-| 01 | Chronos | Kronometre, geri sayım, Pomodoro, dünya saati, namaz vakitleri, tarih ve yaş hesapları… |
-| 02 | Metric | Cetvel (kart kalibrasyonlu), açıölçer, su terazisi, pusula, rakım, GPS hız, ivmeölçer… |
-| 03 | Pulse | Desibel ölçer, spektrum, spektrogram, akort, metronom, ton üreteci… |
-| 04 | Logic | Hesap makinesi, bilimsel hesap, birim çevirici, denklem çözücü, taban dönüşümü… |
-| 05 | Optic | QR üretici ve okuyucu, renk araçları, ekran ışığı, görüntü sıkıştırıcı, ayna… |
-| 06 | Chaos | 3D zar, yazı-tura, karar çarkı, kura, kriptografik parola üreticisi… |
-| 07 | System | Pil, depolama, cihaz bilgisi, genel IP, hız testi, HTTP gecikmesi, DNS (DoH), dokunmatik ve ekran testleri |
-| 08 | Script | Notlar, kelime ve karakter sayacı, Türkçe büyük-küçük harf, metin farkı, Mors, Base64, seslendirme |
-| 09 | Terra | GPS, koordinat/UTM dönüştürücü, Vincenty mesafe, güneş doğuş-batış, ay evreleri, kıble, gölge, rota kaydı (GPX) |
-| 10 | Useless Lab | Çift sarkaç (RK4), n-cisim, Newton beşiği, akışkan (Stam), kum, Mandelbrot, Hayat Oyunu, dalga girişimi |
-| 11 | Cosmos | Ay takvimi, gezegen görünürlüğü, ay doğuş-batış, alacakaranlık, gök koordinatları, gökyüzü zaman makinesi |
-| 12 | Voyager | Gerçek konumlu güneş sistemi, ölçek karşılaştırma, yıldız renkleri, yörünge simülatörü, meteor yağmurları |
-| 13 | Forge | Sayaç, alışkanlık takibi, kontrol listesi, CSV, JSON, UUID v4/v7, hash, gradyan, fonksiyon çizici |
+| 01 | Zaman | Kronometre, geri sayım, Pomodoro, dünya saati, namaz vakitleri, tarih ve yaş hesapları… |
+| 02 | Ölçüm | Cetvel (kart kalibrasyonlu), açıölçer, su terazisi, pusula, rakım, GPS hız, ivmeölçer… |
+| 03 | Ses | Desibel ölçer, spektrum, spektrogram, akort, metronom, ton üreteci… |
+| 04 | Hesap | Hesap makinesi, bilimsel hesap, birim çevirici, denklem çözücü, taban dönüşümü… |
+| 05 | Görüntü | QR üretici ve okuyucu, renk araçları, ekran ışığı, görüntü sıkıştırıcı, ayna… |
+| 06 | Şans | 3D zar, yazı-tura, karar çarkı, kura, kriptografik parola üreticisi… |
+| 07 | Cihaz | Pil, depolama, cihaz bilgisi, genel IP, hız testi, HTTP gecikmesi, DNS (DoH), dokunmatik ve ekran testleri |
+| 08 | Metin | Notlar, kelime ve karakter sayacı, Türkçe büyük-küçük harf, metin farkı, Mors, Base64, seslendirme |
+| 09 | Dünya | GPS, koordinat/UTM dönüştürücü, Vincenty mesafe, güneş doğuş-batış, ay evreleri, kıble, gölge, rota kaydı (GPX) |
+| 10 | Deney | Çift sarkaç (RK4), n-cisim, Newton beşiği, akışkan (Stam), kum, Mandelbrot, Hayat Oyunu, dalga girişimi |
+| 11 | Gökyüzü | Ay takvimi, gezegen görünürlüğü, ay doğuş-batış, alacakaranlık, gök koordinatları, gökyüzü zaman makinesi |
+| 12 | Gezegenler | Gerçek konumlu güneş sistemi, ölçek karşılaştırma, yıldız renkleri, yörünge simülatörü, meteor yağmurları |
+| 13 | Üretkenlik | Sayaç, alışkanlık takibi, kontrol listesi, CSV, JSON, UUID v4/v7, hash, gradyan, fonksiyon çizici |
 
 ## Doğrulama
 
@@ -85,19 +114,26 @@ python tests/smoke_tools.py out/     # pip install playwright; sunucu 8765'te a�
 ## Mimari
 
 ```
-index.html            uygulama kabuğu (HUD, overlay'ler, intro)
-css/app.css           tasarım sistemi
-js/main.js            yönlendirme (#/s/NN, #/t/NN.MM), araç yaşam döngüsü, overlay'ler
-js/galaxy.js          Canvas2D galaksi motoru: 3D izdüşüm, gaz/toz katmanı, kamera uçuşları
-js/warp.js            efsanevi geçişler: big bang, warp dalışı, yanal kayma, geri dönüş
-js/feedback.js        sentezlenmiş sesler (Web Audio) ve dokunsal geri bildirim (Android vibrate, iOS 18 switch)
-js/ui.js              bileşenler: döner kadran, gösterge, alanlar, kapılar (izin akışları)
+index.html            uygulama kabuğu (üst bar, küp sahnesi, araç katmanı)
+css/app.css           tasarım sistemi, küp malzemeleri, bileşenler
+js/main.js            yönlendirme (#/, #/t/NN.MM), geçmiş katmanları, kitaplık, düzenleyici, ayarlar
+js/motion.js          yay fiziği (sönümlü yaylar, hız aktarımı, his ayarları), CSS linear() eğrileri
+js/cubes.js           3D küp tahtası: yerleşim, basma, sayfa dönüşü, düzenleme ve sürükle-bırak
+js/faces.js           canlı küp yüzleri
+js/toolview.js        aracın küpten açılıp küpe dönmesi, kenardan kaydırma, araçtan araca geçiş
+js/sheet.js           tek parmakla sürüklenen alt paneller (yarım ve tam konum)
+js/icons.js           kategori sembolleri ve arayüz ikonları
+js/store.js           yerel kayıt: düzen, ayarlar, araç verileri
+js/feedback.js        sentezlenmiş sesler (Web Audio) ve dokunsal geri bildirim
+js/ui.js              bileşenler: kaydırmalı ayar, segment, anahtar, renk paleti, basılı tutma düğmesi
 js/lib/               astro (Meeus/JPL), geo (UTM), qr, expr (güvenli ifade ayrıştırıcı), chart, sky
-js/tools/*.js         13 sistemin araçları
+js/tools/*.js         13 kategorinin araçları
 sw.js                 çevrimdışı önbellek (her sürümde VERSION artırılır)
 ```
 
-Tüm veriler (notlar, sayaçlar, ayarlar) yalnızca cihazdaki `localStorage` içinde tutulur. Ağ kullanan araçlar (hız testi, DNS, genel IP) yalnızca kullanıcı düğmeye bastığında istek gönderir.
+Derleme adımı ve harici bağımlılık yoktur. Küpler gerçek CSS 3D dönüşümleriyle çizilir. Yuvarlatılmış kenarlar, ışığa göre gölgelenmiş dilimlerden oluşur. Android'in geri tuşu her katmanı sırayla kapatır.
+
+Tüm veriler (küp düzeni, notlar, sayaçlar, ayarlar) yalnızca cihazdaki `localStorage` içinde tutulur. Ağ kullanan araçlar (hız testi, DNS, genel IP) yalnızca kullanıcı düğmeye bastığında istek gönderir.
 
 ## Lisans
 

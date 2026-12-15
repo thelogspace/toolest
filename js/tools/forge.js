@@ -78,13 +78,13 @@ export default {
       weekE.textContent = `ISO ${wk}. hafta · yılın ${Math.floor((n - y0) / 864e5) + 1}. günü`; };
     const slow = () => { const n = new Date(), t = sunTimes(n, loc.lat, loc.lon), mi = moonIllumination(n); sunE.replaceChildren(h('b', { style: { fontSize: '18px' } }, `↑ ${fmtTime(t.rise)}`), h('b', { style: { fontSize: '18px' } }, `↓ ${fmtTime(t.set)}`)); moonE.replaceChildren(h('b', { style: { fontSize: '18px' } }, `%${fmt(mi.fraction * 100, 0)}`), h('small', phaseName(mi.elongation)));
       const F = (ctx.favorites ? ctx.favorites() : JSON.parse(localStorage.getItem('uselessless.v1') || '{}').favorites || []).map(id => toolById[id]).filter(Boolean);
-      favs.replaceChildren(...(F.length ? F.slice(0, 10).map(t => h('a.chip', { href: `#/t/${t.id}`, style: { '--accent': t.sys.color, textDecoration: 'none', color: 'inherit' } }, h('span.chip-id', t.id), h('span.chip-n', t.name))) : [h('small', 'Araç ekranındaki ☆ ile favori ekle')])); };
+      favs.replaceChildren(...(F.length ? F.slice(0, 10).map(t => h('a.chip', { href: `#/t/${t.id}`, style: { '--accent': t.sys.color, textDecoration: 'none', color: 'inherit' } }, h('span.chip-id', t.id), h('span.chip-n', t.name))) : [h('small', 'Araç ekranındaki ＋ ile küp ekle')])); };
     tick(); slow(); ctx.every(tick, 1000); ctx.every(slow, 60000);
     ctx.el.append(card(g), card(note(`Güneş ve Ay bilgileri ${ctx.globalLoc() ? 'kayıtlı konumuna' : 'İstanbul’a'} göredir; konumu herhangi bir Terra/Cosmos aracından değiştirebilirsin.`)));
   } },
 
   '13.04': { mount(ctx) { // Kontrol listesi
-    const S = ctx.store; let L = S.get('list', [{ t: 'Uselessless’i keşfet', d: true }, { t: 'Bir aracı favorilere ekle', d: false }]); const box = h('div'), nf = field('Yeni madde', { inputmode: 'text', placeholder: 'Ekle ve Enter’a bas' }), st = h('p.note');
+    const S = ctx.store; let L = S.get('list', [{ t: 'Uselessless’i keşfet', d: true }, { t: 'Bir aracı küp olarak ekle', d: false }]); const box = h('div'), nf = field('Yeni madde', { inputmode: 'text', placeholder: 'Ekle ve Enter’a bas' }), st = h('p.note');
     const render = () => { S.set('list', L); const done = L.filter(x => x.d).length; st.textContent = L.length ? `${done}/${L.length} tamamlandı` : 'Liste boş';
       box.replaceChildren(...L.map((it, i) => h('div.chk' + (it.d ? '.done' : ''), h('input', { type: 'checkbox', checked: it.d, onchange: e => { it.d = e.target.checked; if (it.d) ctx.fb.success(); else ctx.fb.tick(); if (L.length && L.every(x => x.d)) toast('Hepsi tamam! 🎉'); render(); } }), h('span', it.t),
         h('button.btn.ghost', { type: 'button', 'aria-label': 'Yukarı', onclick: () => { if (i) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; render(); } } }, '↑'), h('button.btn.ghost', { type: 'button', 'aria-label': 'Sil', onclick: () => { L.splice(i, 1); render(); } }, '✕')))); };
@@ -119,7 +119,7 @@ export default {
   } },
 
   '13.07': { mount(ctx) { // JSON
-    const ta = textarea({ rows: 10, class: 'mono', value: ctx.store.get('j', '{"ad":"Uselessless","araç":156,"sistemler":["Chronos","Metric","Pulse"],"çevrimdışı":true,"sürüm":{"büyük":1,"küçük":0}}') }), out = textarea({ rows: 10, class: 'mono', readOnly: true }), err = h('p.note'), tree = h('div.jtree'); let ind = 2;
+    const ta = textarea({ rows: 10, class: 'mono', value: ctx.store.get('j', '{"ad":"Uselessless","araç":156,"kategoriler":["Zaman","Ölçüm","Ses"],"çevrimdışı":true,"sürüm":{"büyük":2,"küçük":0}}') }), out = textarea({ rows: 10, class: 'mono', readOnly: true }), err = h('p.note'), tree = h('div.jtree'); let ind = 2;
     const node = (k, v) => { const key = k != null ? h('span.k', JSON.stringify(k) + ': ') : null; if (v && typeof v === 'object') { const arr = Array.isArray(v), ent = Object.entries(v); return h('details', { open: true }, h('summary', key, arr ? `[ ${ent.length} ]` : `{ ${ent.length} }`), ...ent.map(([kk, vv]) => node(arr ? null : kk, vv))); }
       return h('div', key, h('span.' + (typeof v === 'string' ? 's' : typeof v === 'number' ? 'n' : 'b'), JSON.stringify(v))); };
     const run = () => { ctx.store.set('j', ta.value); try { const v = JSON.parse(ta.value); out.value = ind === 0 ? JSON.stringify(v) : JSON.stringify(v, null, ind === 9 ? '\t' : ind); err.textContent = `✓ Geçerli JSON · ${fmt(new TextEncoder().encode(out.value).length, 0)} bayt`; err.style.color = '#86efac'; tree.replaceChildren(node(null, v)); }

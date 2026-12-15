@@ -1,0 +1,213 @@
+// Live cube faces. Each entry draws real, current data into the cube's front face.
+// mount(el, api) → { update?(now), cleanup?() }. update runs ~1×/s while the face is visible.
+// api: { ink(), accent(), active(), store(id), loc(), size() }
+import { sunTimes, sunHorizontal, moonIllumination, phaseName, prayerTimes, fmtTime, helio, PLANETS } from './lib/astro.js';
+import { drawMoon } from './lib/sky.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const pad = n => String(n).padStart(2, '0');
+const dh = (s, html = '') => { const e = document.createElement('div'); e.className = s; e.innerHTML = html; return e; };
+const svgEl = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const durTR = ms => { const m = Math.max(0, Math.round(ms / 60000)); const h = Math.floor(m / 60); return h ? `${h} sa ${m % 60} dk` : `${m} dk`; };
+
+function canvasIn(el, draw) {
+  const c = document.createElement('canvas'); c.className = 'cf-canvas'; el.append(c);
+  const g = c.getContext('2d'); let w = 0, h = 0;
+  const fit = () => { const r = el.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); w = el.clientWidth; h = el.clientHeight; if (!w || !h) return; c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); draw && draw(g, w, h); };
+  const ro = new ResizeObserver(fit); ro.observe(el);
+  return { c, g, get w() { return w; }, get h() { return h; }, fit, stop: () => ro.disconnect() };
+}
+function animLoop(api, fps, fn) {
+  let on = true, last = 0;
+  const f = now => { if (!on) return; if (api.active() && now - last > 1000 / fps) { fn(Math.min(.1, (now - last) / 1000 || .016)); last = now; } requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+  return () => { on = false; };
+}
+
+export const FACES = {
+  // ——— Zaman ———
+  '01.05': { full: true, mount(el) { // analog clock
+    let ticks = '';
+    for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, big = i % 5 === 0, r0 = big ? 38 : 41.5; ticks += `<line x1="${50 + Math.sin(a) * r0}" y1="${50 - Math.cos(a) * r0}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" class="${big ? 'big' : ''}"/>`; }
+    const s = svgEl(`<svg viewBox="0 0 100 100" class="cf-clock"><circle cx="50" cy="50" r="47" class="dial"/>${ticks}<line class="hh" x1="50" y1="50" x2="50" y2="27"/><line class="mm" x1="50" y1="50" x2="50" y2="14"/><g class="ss"><line x1="50" y1="58" x2="50" y2="10"/><circle cx="50" cy="50" r="2.2"/></g><circle cx="50" cy="50" r="1" class="pin"/></svg>`);
+    el.append(s);
+    const [hh, mm, ss] = ['.hh', '.mm', '.ss'].map(q => s.querySelector(q));
+    const set = () => { const d = new Date(), sec = d.getSeconds(), m = d.getMinutes() + sec / 60, h = (d.getHours() % 12) + m / 60;
+      hh.style.transform = `rotate(${h * 30}deg)`; mm.style.transform = `rotate(${m * 6}deg)`; ss.style.transform = `rotate(${sec * 6}deg)`; };
+    set(); return { update: set };
+  } },
+  '01.06': { mount(el) { // flip clock
+    const t = dh('cf-big mono'), d = dh('cf-sub'); el.append(t, d);
+    const set = () => { const n = new Date(); t.innerHTML = `${pad(n.getHours())}<i>:</i>${pad(n.getMinutes())}`; d.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'short' }); };
+    set(); return { update: set };
+  } },
+  '01.04': { mount(el) { // world clock
+    const Z = [['Londra', 'Europe/London'], ['New York', 'America/New_York'], ['Tokyo', 'Asia/Tokyo']];
+    const rows = Z.map(([n]) => { const r = dh('cf-row', `<span>${n}</span><b class="mono"></b>`); el.append(r); return r.querySelector('b'); });
+    const set = () => { const n = new Date(); Z.forEach(([, z], i) => { try { rows[i].textContent = n.toLocaleTimeString('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit' }); } catch { rows[i].textContent = '—'; } }); };
+    set(); return { update: set };
+  } },
+  '01.07': { mount(el, api) { // next prayer
+    const N = [['fajr', 'İmsak'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
+    const lab = dh('cf-sub up'), t = dh('cf-big mono'), left = dh('cf-sub'); el.append(lab, t, left);
+    let day = '', times = null, tomorrow = null;
+    const set = () => {
+      const now = new Date(), k = now.toDateString(), loc = api.loc();
+      if (k !== day) { day = k; times = prayerTimes(now, loc.lat, loc.lon, api.store('01.07').get('method', 'diyanet')); tomorrow = prayerTimes(new Date(now.getTime() + 864e5), loc.lat, loc.lon); }
+      let nx = N.find(([key]) => times[key] && times[key] > now), when;
+      if (nx) when = times[nx[0]]; else { nx = N[0]; when = tomorrow.fajr; }
+      lab.textContent = nx[1]; t.textContent = fmtTime(when); left.textContent = when ? `${durTR(when - now)} kaldı` : '';
+    };
+    set(); return { update: set };
+  } },
+  '01.08': { mount(el) { // calendar page
+    const w = dh('cf-cal-w'), d = dh('cf-cal-d'), m = dh('cf-sub'); el.append(w, d, m);
+    const set = () => { const n = new Date(); w.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long' }); d.textContent = n.getDate(); m.textContent = n.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }); };
+    set(); return { update: set };
+  } },
+  '01.12': { mount(el) { // unix time
+    const lab = dh('cf-sub up', 'UNIX'), t = dh('cf-mid mono'); el.append(lab, t);
+    const set = () => { t.textContent = Math.floor(Date.now() / 1000); }; set(); return { update: set };
+  } },
+
+  // ——— Ölçüm ———
+  '02.06': { full: true, mount(el) { // compass rose (static art; live heading needs a sensor permission inside the tool)
+    let ticks = '';
+    for (let i = 0; i < 72; i++) { const a = i * 5 * Math.PI / 180, big = i % 18 === 0, r0 = big ? 36 : i % 2 ? 41 : 39; ticks += `<line x1="${50 + Math.sin(a) * r0}" y1="${50 - Math.cos(a) * r0}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" class="${big ? 'big' : ''}"/>`; }
+    el.append(svgEl(`<svg viewBox="0 0 100 100" class="cf-compass"><circle cx="50" cy="50" r="47" class="dial"/>${ticks}<text x="50" y="27">K</text><path class="n" d="M50 31 56 50H44z"/><path class="s" d="M50 69 44 50h12z"/><circle cx="50" cy="50" r="2.4" class="pin"/></svg>`));
+    return {};
+  } },
+
+  // ——— Şans ———
+  '06.01': { full: true, mount(el) { // die face
+    const n = 1 + (crypto.getRandomValues(new Uint8Array(1))[0] % 6);
+    const P = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n];
+    const d = dh('cf-die'); for (let i = 0; i < 9; i++) d.append(dh(P.includes(i) ? 'pip on' : 'pip')); el.append(d);
+    return {};
+  } },
+  '06.05': { full: true, mount(el) { // random colour of the moment
+    const sw = dh('cf-swatch'); el.append(sw);
+    const set = () => { const h = Math.floor(Math.random() * 360), s = 62 + Math.random() * 25, l = 52 + Math.random() * 12; sw.style.background = `hsl(${h} ${s}% ${l}%)`; sw.textContent = hslHex(h, s, l); };
+    set(); let n = 0; return { update() { if (++n % 8 === 0) set(); } };
+  } },
+
+  // ——— Cihaz ———
+  '07.01': { mount(el) { // battery
+    const v = dh('cf-big mono', '—'), bar = dh('cf-bar', '<i></i>'), st = dh('cf-sub', 'Pil'); el.append(v, bar, st);
+    let bat = null; const set = () => { if (!bat) return; v.innerHTML = `${Math.round(bat.level * 100)}<small>%</small>`; bar.firstChild.style.width = bat.level * 100 + '%'; bar.classList.toggle('low', bat.level < .2 && !bat.charging); st.textContent = bat.charging ? 'Şarj oluyor' : 'Pil'; };
+    if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; set(); ['levelchange', 'chargingchange'].forEach(e => b.addEventListener(e, set)); }).catch(() => { st.textContent = 'Desteklenmiyor'; });
+    else st.textContent = 'Tarayıcı bildirmiyor';
+    return { cleanup() { if (bat) ['levelchange', 'chargingchange'].forEach(e => bat.removeEventListener(e, set)); } };
+  } },
+  '07.03': { mount(el) { // screen
+    const v = dh('cf-mid mono'), s = dh('cf-sub'); el.append(v, s);
+    const set = () => { v.textContent = `${screen.width}×${screen.height}`; s.textContent = `@${+(devicePixelRatio || 1).toFixed(2)}x · ${innerWidth}×${innerHeight}`; };
+    set(); return { update: set };
+  } },
+  '07.04': { mount(el) { // network state
+    const v = dh('cf-mid'), s = dh('cf-sub'); el.append(v, s);
+    const set = () => { const c = navigator.connection; v.textContent = navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'; v.classList.toggle('bad', !navigator.onLine); s.textContent = c ? [c.effectiveType && c.effectiveType.toUpperCase(), c.downlink ? `~${c.downlink} Mb/sn` : ''].filter(Boolean).join(' · ') : 'Ağ durumu'; };
+    set(); return { update: set };
+  } },
+
+  // ——— Metin ———
+  '08.01': { mount(el, api) { // note preview
+    const p = dh('cf-note'); el.append(p);
+    const set = () => { const S = api.store('08.01'), notes = S.get('notes', []), cur = S.get('cur', null), n = notes.find(x => x.id === cur) || notes[0]; const t = n && n.text.trim(); p.textContent = t || 'Boş not — yazmak için dokun'; p.classList.toggle('empty', !t); };
+    set(); return { update: set };
+  } },
+
+  // ——— Dünya ———
+  '09.04': { full: true, mount(el, api) { // sun arc with today's rise/set and current position
+    const box = dh('cf-sunbox'), times = dh('cf-row two'); el.append(box, times);
+    const cv = canvasIn(box, () => draw());
+    let st = null, day = '';
+    function draw() {
+      const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h);
+      const now = new Date(), loc = api.loc();
+      if (now.toDateString() !== day) { day = now.toDateString(); st = sunTimes(now, loc.lat, loc.lon); }
+      const ink = api.ink(), acc = '#FFB340', cx = w / 2, by = h * .86, R = Math.min(w * .44, h * .78);
+      g.strokeStyle = ink; g.globalAlpha = .18; g.lineWidth = 1; g.beginPath(); g.moveTo(w * .03, by); g.lineTo(w * .97, by); g.stroke();
+      g.setLineDash([2, 3]); g.beginPath(); g.arc(cx, by, R, Math.PI, 0); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+      if (st.rise && st.set) {
+        const f = (now - st.rise) / (st.set - st.rise), up = f >= 0 && f <= 1, a = Math.PI * (1 - Math.min(1, Math.max(0, f)));
+        if (up) { g.strokeStyle = acc; g.lineWidth = 2.2; g.beginPath(); g.arc(cx, by, R, Math.PI, Math.PI + Math.PI * f); g.stroke(); }
+        const x = cx + Math.cos(a) * R, y = by - Math.sin(a) * R * (up ? 1 : 0);
+        const grd = g.createRadialGradient(x, y, 0, x, y, 13); grd.addColorStop(0, up ? 'rgba(255,190,80,.75)' : 'rgba(140,140,160,.4)'); grd.addColorStop(1, 'rgba(255,190,80,0)');
+        g.fillStyle = grd; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill();
+        g.fillStyle = up ? '#FFD36B' : '#8E8E93'; g.beginPath(); g.arc(x, y, 4.6, 0, 7); g.fill();
+      }
+      times.innerHTML = `<span>↑ <b class="mono">${fmtTime(st.rise)}</b></span><span>↓ <b class="mono">${fmtTime(st.set)}</b></span>`;
+    }
+    let n = 0;
+    return { update() { if (++n % 30 === 0 || !st) draw(); }, cleanup: cv.stop };
+  } },
+  '09.05': { full: true, mount: moonFace },
+  '11.06': { full: true, mount: moonFace },
+  '09.09': { mount(el, api) { // day length
+    const lab = dh('cf-sub up', 'Gün ışığı'), v = dh('cf-mid'), s = dh('cf-sub'); el.append(lab, v, s);
+    const set = () => { const n = new Date(), l = api.loc(), a = sunTimes(n, l.lat, l.lon), b = sunTimes(new Date(n.getTime() - 864e5), l.lat, l.lon); v.textContent = durTR(a.dayLength); const d = Math.round((a.dayLength - b.dayLength) / 60000 * 10) / 10; s.textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toLocaleString('tr-TR')} dk dünden`; };
+    set(); let n = 0; return { update() { if (++n % 60 === 0) set(); } };
+  } },
+
+  // ——— Deney ———
+  '10.09': { full: true, mount(el, api) { // Game of Life, live
+    const cv = canvasIn(el); const N = 26; let a = new Uint8Array(N * N), b = new Uint8Array(N * N), gen = 0;
+    const seed = () => { for (let i = 0; i < a.length; i++) a[i] = Math.random() < .3 ? 1 : 0; gen = 0; };
+    seed();
+    const draw = () => { const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h); const s = Math.min(w, h) / N, ox = (w - s * N) / 2, oy = (h - s * N) / 2; g.fillStyle = api.accent(); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (a[y * N + x]) { g.globalAlpha = .9; g.fillRect(ox + x * s + .5, oy + y * s + .5, s - 1, s - 1); } g.globalAlpha = 1; };
+    const step = () => { let alive = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) c += a[((y + dy + N) % N) * N + (x + dx + N) % N]; const v = a[y * N + x]; b[y * N + x] = (c === 3 || (v && c === 2)) ? 1 : 0; alive += b[y * N + x]; } [a, b] = [b, a]; if (++gen > 400 || alive < 12) seed(); };
+    draw(); const stop = animLoop(api, 8, () => { step(); draw(); });
+    return { cleanup() { stop(); cv.stop(); } };
+  } },
+  '10.01': { full: true, mount(el, api) { // double pendulum, live (RK4)
+    const cv = canvasIn(el); let s = [Math.PI * .75, Math.PI * .9, 0, 0]; const trail = [];
+    const G = 9.81, L = 1, M = 1;
+    const der = ([a1, a2, w1, w2]) => { const d = a1 - a2, den = 2 * M + M - M * Math.cos(2 * d);
+      const dw1 = (-G * (2 * M + M) * Math.sin(a1) - M * G * Math.sin(a1 - 2 * a2) - 2 * Math.sin(d) * M * (w2 * w2 * L + w1 * w1 * L * Math.cos(d))) / (L * den);
+      const dw2 = (2 * Math.sin(d) * (w1 * w1 * L * (M + M) + G * (M + M) * Math.cos(a1) + w2 * w2 * L * M * Math.cos(d))) / (L * den);
+      return [w1, w2, dw1, dw2]; };
+    const rk = h => { const k1 = der(s), k2 = der(s.map((v, i) => v + k1[i] * h / 2)), k3 = der(s.map((v, i) => v + k2[i] * h / 2)), k4 = der(s.map((v, i) => v + k3[i] * h)); s = s.map((v, i) => v + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i])); };
+    const draw = () => { const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h); const cx = w / 2, cy = h * .42, r = Math.min(w, h) * .23;
+      const x1 = cx + Math.sin(s[0]) * r, y1 = cy + Math.cos(s[0]) * r, x2 = x1 + Math.sin(s[1]) * r, y2 = y1 + Math.cos(s[1]) * r;
+      trail.push([x2, y2]); if (trail.length > 90) trail.shift();
+      g.strokeStyle = api.accent(); g.lineWidth = 1.4; for (let i = 1; i < trail.length; i++) { g.globalAlpha = i / trail.length * .8; g.beginPath(); g.moveTo(...trail[i - 1]); g.lineTo(...trail[i]); g.stroke(); }
+      g.globalAlpha = 1; g.strokeStyle = api.ink(); g.lineWidth = 1.6; g.beginPath(); g.moveTo(cx, cy); g.lineTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      g.fillStyle = api.ink(); [[cx, cy, 2], [x1, y1, 3.6], [x2, y2, 3.6]].forEach(([x, y, rr]) => { g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); }); };
+    draw(); const stop = animLoop(api, 60, dt => { for (let i = 0; i < 4; i++) rk(Math.min(dt, .033) / 4 * 1.4); draw(); });
+    return { cleanup() { stop(); cv.stop(); } };
+  } },
+
+  // ——— Gezegenler ———
+  '12.01': { full: true, mount(el, api) { // today's inner solar system, true heliocentric positions
+    const cv = canvasIn(el, () => draw());
+    const P = [['mercury', .387], ['venus', .723], ['earth', 1], ['mars', 1.524]];
+    const col = { earth: '#64D2FF' }; PLANETS.forEach(p => { col[p.key] = p.color; });
+    function draw() { const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h); const cx = w / 2, cy = h / 2, k = Math.min(w, h) * .43 / 1.6, now = new Date();
+      g.strokeStyle = api.ink(); g.lineWidth = 1; P.forEach(([, a]) => { g.globalAlpha = .16; g.beginPath(); g.arc(cx, cy, a * k, 0, 7); g.stroke(); }); g.globalAlpha = 1;
+      const sg = g.createRadialGradient(cx, cy, 0, cx, cy, 11); sg.addColorStop(0, '#FFE8A3'); sg.addColorStop(.45, '#FFB340'); sg.addColorStop(1, 'rgba(255,179,64,0)'); g.fillStyle = sg; g.beginPath(); g.arc(cx, cy, 11, 0, 7); g.fill();
+      P.forEach(([key]) => { const p = helio(key, now); g.fillStyle = col[key]; g.beginPath(); g.arc(cx + p.x * k, cy - p.y * k, key === 'earth' ? 3.6 : 3, 0, 7); g.fill(); }); }
+    let n = 0; return { update() { if (++n % 300 === 0) draw(); }, cleanup: cv.stop };
+  } },
+
+  // ——— Üretkenlik ———
+  '13.01': { mount(el, api) { // tally
+    const v = dh('cf-huge mono'), s = dh('cf-sub'); el.append(v, s);
+    const set = () => { const S = api.store('13.01'), n = S.get('n', 0), goal = S.get('goal', 0); v.textContent = n.toLocaleString('tr-TR'); s.textContent = goal ? `hedef ${goal.toLocaleString('tr-TR')}` : 'sayım'; };
+    set(); return { update: set };
+  } },
+  '13.04': { mount(el, api) { // checklist progress
+    const ring = svgEl('<svg viewBox="0 0 40 40" class="cf-ring"><circle cx="20" cy="20" r="16" class="tr"/><circle cx="20" cy="20" r="16" class="fg" pathLength="100"/></svg>'), v = dh('cf-mid mono'); el.append(ring, v);
+    const set = () => { const L = api.store('13.04').get('list', [{ d: true }, { d: false }]), d = L.filter(x => x.d).length; v.textContent = `${d}/${L.length}`; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`; };
+    set(); return { update: set };
+  } },
+};
+
+function moonFace(el, api) {
+  const box = dh('cf-moonbox'), s = dh('cf-sub'); el.append(box, s);
+  const cv = canvasIn(box, () => draw());
+  function draw() { const { g, w, h } = cv; if (!w) return; const m = moonIllumination(new Date()), r = Math.min(w, h) * .42; g.clearRect(0, 0, w, h); drawMoon(g, w / 2, h / 2, r, m.fraction, m.waxing, api.loc().lat < 0); s.textContent = `%${Math.round(m.fraction * 100)} · ${phaseName(m.elongation)}`; }
+  let n = 0; return { update() { if (++n % 600 === 0) draw(); }, cleanup: cv.stop };
+}
+
+function hslHex(h, s, l) { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase(); }

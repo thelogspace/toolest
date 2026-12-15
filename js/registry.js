@@ -1,20 +1,20 @@
-// Uselessless — Tool registry. 13 systems × 12 tools = 156 fixed IDs.
+// Uselessless — Tool registry. 13 categories × 12 tools = 156 fixed IDs.
 // Only tools with a real implementation are shown (spec: "Henüz bitmeyen araç yayın ekranında gösterilmez").
 
 export const SYSTEMS = [
-  { code: '01', key: 'chronos', name: 'Chronos', tr: 'Zaman',      color: '#6ee7d2', desc: 'Zamanı ölç, say, yönet.' },
-  { code: '02', key: 'metric',  name: 'Metric',  tr: 'Ölçüm',      color: '#f2c46d', desc: 'Sensörlerle dünyayı ölç.' },
-  { code: '03', key: 'pulse',   name: 'Pulse',   tr: 'Ses',        color: '#ff7a90', desc: 'Frekans, ritim, gürültü.' },
-  { code: '04', key: 'logic',   name: 'Logic',   tr: 'Hesaplama',  color: '#8ab4ff', desc: 'Sayıların mekaniği.' },
-  { code: '05', key: 'optic',   name: 'Optic',   tr: 'Görüntü',    color: '#c792ff', desc: 'Işık, renk, kamera.' },
-  { code: '06', key: 'chaos',   name: 'Chaos',   tr: 'Rastgele',   color: '#ff9b5e', desc: 'Şansın fiziği.' },
-  { code: '07', key: 'system',  name: 'System',  tr: 'Cihaz',      color: '#7dd3fc', desc: 'Cihazının iç dünyası.' },
-  { code: '08', key: 'script',  name: 'Script',  tr: 'Metin',      color: '#e6d3a3', desc: 'Kelimelerin atölyesi.' },
-  { code: '09', key: 'terra',   name: 'Terra',   tr: 'Dünya',      color: '#86efac', desc: 'Gezegenimizin geometrisi.' },
-  { code: '10', key: 'lab',     name: 'Useless Lab', tr: 'Deney',  color: '#f472b6', desc: 'Gereksiz ama büyüleyici.' },
-  { code: '11', key: 'cosmos',  name: 'Cosmos',  tr: 'Astronomi',  color: '#a5b4fc', desc: 'Gerçek gökyüzü hesapları.' },
-  { code: '12', key: 'voyager', name: 'Voyager', tr: 'Keşif',      color: '#fde68a', desc: 'Güneş sistemi ve ötesi.' },
-  { code: '13', key: 'forge',   name: 'Forge',   tr: 'Üretkenlik', color: '#fb923c', desc: 'Küçük, keskin aletler.' },
+  { code: '01', key: 'time',    name: 'Zaman',      en: 'Time',         color: '#5AC8FA', desc: 'Ölç, say, hatırla.' },
+  { code: '02', key: 'measure', name: 'Ölçüm',      en: 'Measure',      color: '#FFD60A', desc: 'Sensörlerle dünyayı ölç.' },
+  { code: '03', key: 'sound',   name: 'Ses',        en: 'Sound',        color: '#FF375F', desc: 'Frekans, ritim, gürültü.' },
+  { code: '04', key: 'calc',    name: 'Hesap',      en: 'Calculate',    color: '#0A84FF', desc: 'Sayıların mekaniği.' },
+  { code: '05', key: 'image',   name: 'Görüntü',    en: 'Image',        color: '#BF5AF2', desc: 'Işık, renk, kamera.' },
+  { code: '06', key: 'chance',  name: 'Şans',       en: 'Chance',       color: '#FF9F0A', desc: 'Rastgeleliğin keyfi.' },
+  { code: '07', key: 'device',  name: 'Cihaz',      en: 'Device',       color: '#63E6BE', desc: 'Cihazının iç dünyası.' },
+  { code: '08', key: 'text',    name: 'Metin',      en: 'Text',         color: '#E3C08D', desc: 'Kelimelerin atölyesi.' },
+  { code: '09', key: 'earth',   name: 'Dünya',      en: 'Earth',        color: '#30D158', desc: 'Konum, güneş, yön.' },
+  { code: '10', key: 'lab',     name: 'Deney',      en: 'Lab',          color: '#FF6FD8', desc: 'Gereksiz ama büyüleyici.' },
+  { code: '11', key: 'sky',     name: 'Gökyüzü',    en: 'Sky',          color: '#7D7AFF', desc: 'Gerçek gökyüzü hesapları.' },
+  { code: '12', key: 'planets', name: 'Gezegenler', en: 'Planets',      color: '#FF7F50', desc: 'Güneş sistemi ve ötesi.' },
+  { code: '13', key: 'make',    name: 'Üretkenlik', en: 'Productivity', color: '#C7C7CC', desc: 'Küçük, keskin aletler.' },
 ];
 
 // [id, Türkçe ad, English name, extra keywords]
@@ -113,7 +113,7 @@ const RAW = [
 
 export const TOOLS = RAW.map(([id, tr, en, kw]) => {
   const sys = SYSTEMS[parseInt(id.slice(0, 2), 10) - 1];
-  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, keywords: `${tr} ${en} ${kw} ${sys.name} ${sys.tr}` };
+  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, keywords: `${tr} ${en} ${kw} ${sys.name} ${sys.en}` };
 });
 
 export const toolById = Object.fromEntries(TOOLS.map(t => [t.id, t]));
