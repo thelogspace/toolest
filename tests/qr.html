@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>qr validation</title></head>
+<body><pre id="out">running</pre>
+<script type="module">
+import { encodeQR, qrToCanvas } from '../js/lib/qr.js';
+const cases = [];
+const texts = new URLSearchParams(location.search).has('big') ? ['abcdefghij'.repeat(150), 'Q'.repeat(1400), 'z9'.repeat(560), 'hello world '.repeat(110), '#'.repeat(1650)] : ['Uselessless', 'https://example.com/uselessless?x=1', 'Çok güzel bir gün — ğüşiöç İĞÜŞÖÇ 🚀', 'A'.repeat(120), 'lorem ipsum dolor sit amet '.repeat(12), 'x'.repeat(700), '0123456789'.repeat(150)];
+for (const t of texts) for (const e of ['L', 'M', 'Q', 'H']) {
+  try { const q = encodeQR(t, e); const c = qrToCanvas(q, document.createElement('canvas'), 4, 4); cases.push({ text: t, ecl: q.ecl, req: e, v: q.version, mask: q.mask, png: c.toDataURL('image/png') }); }
+  catch (err) { cases.push({ text: t, req: e, error: String(err) }); }
+}
+document.getElementById('out').textContent = JSON.stringify(cases);
+</script></body></html>

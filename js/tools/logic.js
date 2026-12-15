@@ -1,0 +1,255 @@
+// 04 Logic — pure calculation. Business logic is UI-independent (see lib/expr.js).
+import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, css, num, fmt, copy, toast } from '../ui.js';
+import { compile, clean, fmtNum, factorial } from '../lib/expr.js';
+
+css('logic', `.calc-hist{display:grid;gap:4px;max-height:160px;overflow:auto;font:13px var(--mono);color:var(--muted)}.calc-hist button{all:unset;cursor:pointer;text-align:right;padding:4px 2px}.calc-hist button:hover{color:var(--ink)}
+.frac{display:inline-grid;text-align:center;font:600 26px var(--mono);vertical-align:middle}.frac i{display:block;border-top:2px solid var(--ink);font-style:normal}`);
+
+function calculator(ctx, layout, cols, sci) {
+  const S = ctx.store; let expr = '', ans = S.get('ans', 0), deg = S.get('deg', true), hist = S.get('hist', []), justEval = false;
+  const exprEl = h('div.expr'), resEl = h('div.res', '0'), histEl = h('div.calc-hist');
+  const prep = s => s.replace(/(\d+(?:\.\d+)?|\))%/g, '($1/100)').replace(/ans/gi, `(${ans})`);
+  const show = () => {
+    exprEl.textContent = expr.replace(/\./g, ',').replace(/\*/g, '×').replace(/\//g, '÷') || ' ';
+    try { const v = compile(prep(expr), { deg })({}); resEl.textContent = expr ? fmtNum(v) : '0'; resEl.style.opacity = .55; } catch { resEl.style.opacity = .35; }
+  };
+  const renderHist = () => histEl.replaceChildren(...hist.map(([e, r]) => h('button', { type: 'button', onclick: () => { expr = e; justEval = false; show(); } }, `${e.replace(/\./g, ',')} = ${r}`)));
+  function equals() {
+    try {
+      const v = clean(compile(prep(expr), { deg })({})); const r = fmtNum(v);
+      if (expr) { hist = [[expr, r], ...hist].slice(0, 12); S.set('hist', hist); renderHist(); }
+      ans = v; S.set('ans', v); resEl.textContent = r; resEl.style.opacity = 1; exprEl.textContent = expr.replace(/\./g, ',') + ' ='; expr = Number.isFinite(v) ? String(v) : ''; justEval = true; ctx.fb.success();
+    } catch (e) { resEl.textContent = 'Hata'; resEl.style.opacity = 1; exprEl.textContent = e.message; ctx.fb.error(); }
+  }
+  function press(k) {
+    ctx.fb.tick();
+    if (k === '=') return equals();
+    if (k === 'AC') { expr = ''; justEval = false; return show(); }
+    if (k === '⌫') { expr = expr.slice(0, -1); return show(); }
+    if (k === '±') { expr = expr ? `-(${expr})` : '-'; return show(); }
+    if (k === 'DEG') { deg = !deg; S.set('deg', deg); degBtn && (degBtn.textContent = deg ? 'DEG' : 'RAD'); return show(); }
+    const map = { '×': '*', '÷': '/', '−': '-', ',': '.', 'x²': '^2', 'xʸ': '^', '√': '√(', 'π': 'π', 'ln': 'ln(', 'log': 'log(', 'sin': 'sin(', 'cos': 'cos(', 'tan': 'tan(', 'sin⁻¹': 'asin(', 'cos⁻¹': 'acos(', 'tan⁻¹': 'atan(', 'n!': '!', 'eˣ': 'exp(', '1/x': '^(-1)', 'Ans': 'ans', 'EE': 'e' };
+    let t = map[k] ?? k;
+    if (justEval && /^[\d.(πe√a-z]/.test(t) && !/^\^|!/.test(t)) expr = '';
+    justEval = false; expr += t; show();
+  }
+  let degBtn = null;
+  const keys = h('div.kbd' + (cols === 5 ? '.k5' : ''), layout.map(k => {
+    const cls = ['=', '+', '−', '×', '÷'].includes(k) ? (k === '=' ? 'eq' : 'op') : ['AC', '⌫', '±', '%', 'DEG', '(', ')'].includes(k) || k.length > 1 && !/^\d$/.test(k) ? 'fn' : '';
+    const b = h('button' + (cls ? '.' + cls : ''), { type: 'button', onclick: () => press(k) }, k === 'DEG' ? (deg ? 'DEG' : 'RAD') : k);
+    if (k === 'DEG') degBtn = b; return b;
+  }));
+  ctx.listen(window, 'keydown', e => {
+    if (e.target.closest('input,textarea')) return;
+    const m = { Enter: '=', '=': '=', Backspace: '⌫', Escape: 'AC', '*': '×', '/': '÷', '-': '−', '+': '+', '.': ',', ',': ',', '(': '(', ')': ')', '^': 'xʸ', '%': '%' };
+    const k = /^\d$/.test(e.key) ? e.key : m[e.key]; if (k) { e.preventDefault(); press(k); }
+  });
+  renderHist(); show();
+  const screen = h('div.screen', exprEl, resEl);
+  screen.addEventListener('click', () => copy(resEl.textContent));
+  return [card(screen, keys), card(label('GEÇMİŞ'), histEl, sci ? note('Örtük çarpım desteklenir (2π, 3(4+1)). Açı modu DEG/RAD. Sonuca dokunarak kopyala.') : note('Sonuca dokunarak kopyala. Klavye ile de kullanılabilir.'))];
+}
+
+const UNITS = {
+  'Uzunluk': { m: 1, km: 1000, cm: .01, mm: .001, 'µm': 1e-6, nm: 1e-9, mil: 1609.344, yard: .9144, ft: .3048, 'inç': .0254, 'deniz mili': 1852, 'ışık yılı': 9.4607304725808e15, AU: 149597870700 },
+  'Kütle': { kg: 1, g: .001, mg: 1e-6, ton: 1000, lb: .45359237, oz: .028349523125, 'karat': .0002, 'stone': 6.35029318 },
+  'Sıcaklık': { '°C': 'c', '°F': 'f', 'K': 'k' },
+  'Alan': { 'm²': 1, 'km²': 1e6, 'cm²': 1e-4, 'hektar': 1e4, 'dönüm': 1000, 'acre': 4046.8564224, 'ft²': .09290304, 'inç²': .00064516 },
+  'Hacim': { L: 1, mL: .001, 'm³': 1000, 'cm³': .001, 'gal (US)': 3.785411784, 'gal (UK)': 4.54609, 'fl oz (US)': .0295735295625, 'bardak (240 mL)': .24, 'yemek kaşığı': .015 },
+  'Hız': { 'km/sa': 1 / 3.6, 'm/s': 1, 'mph': .44704, 'knot': .514444, 'ft/s': .3048, 'Mach (deniz s.)': 340.29 },
+  'Zaman': { sn: 1, ms: .001, dk: 60, sa: 3600, gün: 86400, hafta: 604800, ay: 2629746, yıl: 31556952 },
+  'Veri': { B: 1, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12, KiB: 1024, MiB: 1048576, GiB: 1073741824, bit: .125 },
+  'Basınç': { Pa: 1, kPa: 1e3, bar: 1e5, atm: 101325, psi: 6894.757293168, mmHg: 133.322387415, hPa: 100 },
+  'Enerji': { J: 1, kJ: 1e3, cal: 4.184, kcal: 4184, Wh: 3600, kWh: 3.6e6, eV: 1.602176634e-19, BTU: 1055.05585262 },
+  'Açı': { derece: 1, radyan: 180 / Math.PI, grad: .9, 'dakika (′)': 1 / 60, 'saniye (″)': 1 / 3600, tur: 360 },
+};
+const toK = (v, u) => u === 'c' ? v + 273.15 : u === 'f' ? (v - 32) * 5 / 9 + 273.15 : v;
+const fromK = (v, u) => u === 'c' ? v - 273.15 : u === 'f' ? (v - 273.15) * 9 / 5 + 32 : v;
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+
+function liveForm(ctx, fields, compute, outEl) {
+  const run = () => { try { compute(); } catch (e) { outEl.replaceChildren(note(e.message)); } };
+  fields.forEach(f => f.input.addEventListener('input', run)); run(); return run;
+}
+
+export default {
+  '04.01': { mount(ctx) { ctx.el.append(...calculator(ctx, ['AC', '⌫', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '±', '0', ',', '='], 4, false)); } },
+  '04.02': { mount(ctx) { ctx.el.append(...calculator(ctx, ['DEG', '(', ')', 'AC', '⌫', 'sin', 'cos', 'tan', 'ln', 'log', 'sin⁻¹', 'cos⁻¹', 'tan⁻¹', 'eˣ', '√', 'x²', 'xʸ', 'n!', 'π', 'e', '7', '8', '9', '÷', '1/x', '4', '5', '6', '×', 'Ans', '1', '2', '3', '−', 'EE', '0', ',', '%', '+', '='], 5, true)); } },
+
+  '04.03': { mount(ctx) { // Yüzde
+    let mode = 'of'; const a = field('A', { value: 20 }), b = field('B', { value: 250 }), out = readout('—', '', 'mid'), ex = note('');
+    const labels = { of: ['Yüzde (%)', 'Sayı'], what: ['Parça', 'Bütün'], chg: ['Eski değer', 'Yeni değer'], add: ['Sayı', 'Yüzde (%)'] };
+    const seg = segmented([['of', "A'nın %'si"], ['what', 'Yüzde kaçı'], ['chg', 'Değişim'], ['add', '± Yüzde']], mode, v => { mode = v; relabel(); run(); });
+    const relabel = () => { a.el.querySelector('.field-l').textContent = labels[mode][0]; b.el.querySelector('.field-l').textContent = labels[mode][1]; };
+    const run = liveForm(ctx, [a, b], () => {
+      const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B)) { out.set('—'); return; }
+      if (mode === 'of') { out.set(fmtNum(A / 100 * B)); ex.textContent = `${fmt(B)} sayısının %${fmt(A)}'i`; }
+      if (mode === 'what') { out.set('%' + fmtNum(A / B * 100)); ex.textContent = `${fmt(A)}, ${fmt(B)} sayısının yüzde kaçı`; }
+      if (mode === 'chg') { const c = (B - A) / Math.abs(A) * 100; out.set((c > 0 ? '+' : '') + fmtNum(c) + ' %'); ex.textContent = c >= 0 ? 'artış' : 'azalış'; }
+      if (mode === 'add') { out.set(`${fmtNum(A * (1 + B / 100))}  /  ${fmtNum(A * (1 - B / 100))}`); ex.textContent = `${fmt(A)} + %${fmt(B)}  /  ${fmt(A)} − %${fmt(B)}`; }
+    }, out.el);
+    relabel(); ctx.el.append(card(seg.el, grid(2, a.el, b.el)), card(out.el, ex));
+  } },
+
+  '04.04': { mount(ctx) { // İndirim
+    const p = field('Etiket fiyatı', { value: 1500 }, '₺'), d = field('İndirim', { value: 30 }, '%'), d2 = field('Ek indirim', { value: 0 }, '%');
+    const fin = readout('—', '₺', 'mid'), save = stat('Kazanç'), eff = stat('Toplam indirim');
+    liveForm(ctx, [p, d, d2], () => { const P = num(p.value), D = num(d.value) || 0, D2 = num(d2.value) || 0; const f = P * (1 - D / 100) * (1 - D2 / 100); fin.set(fmtNum(f, 2)); save.set(fmtNum(P - f, 2) + ' ₺'); eff.set('%' + fmtNum((1 - f / P) * 100, 2)); }, fin.el);
+    ctx.el.append(card(p.el, h('div.spacer'), grid(2, d.el, d2.el)), card(label('ÖDENECEK'), fin.el, h('div.spacer'), grid(2, save.el, eff.el), note('Ek indirim, ilk indirimden sonra kalan tutara uygulanır (zincirleme).')));
+  } },
+
+  '04.05': { mount(ctx) { // KDV
+    const S = ctx.store; let mode = S.get('mode', 'add');
+    const amt = field('Tutar', { value: 1000 }, '₺'), rate = field('KDV oranı', { value: S.get('rate', 20) }, '%');
+    const seg = segmented([['add', 'KDV hariç → dahil'], ['rem', 'KDV dahil → hariç']], mode, v => { mode = v; S.set('mode', v); run(); });
+    const net = stat('Net (KDV hariç)'), vat = stat('KDV tutarı'), gross = readout('—', '₺', 'mid');
+    const run = liveForm(ctx, [amt, rate], () => { const A = num(amt.value), R = num(rate.value) / 100; if (!(A >= 0) || !(R >= 0)) return; S.set('rate', num(rate.value)); const n = mode === 'add' ? A : A / (1 + R), g = n * (1 + R); net.set(fmtNum(n, 2) + ' ₺'); vat.set(fmtNum(g - n, 2) + ' ₺'); gross.set(fmtNum(g, 2)); }, gross.el);
+    const chips = row(...[1, 10, 20].map(r => btn('%' + r, () => { rate.value = r; run(); }, 'ghost')));
+    ctx.el.append(card(seg.el, grid(2, amt.el, rate.el), h('div.spacer'), chips), card(label('KDV DAHİL TOPLAM'), gross.el, h('div.spacer'), grid(2, net.el, vat.el), note('Oran kullanıcı girişidir; güncel yasal oranı kendin doğrula. Kısayollar yalnızca kolaylık içindir.')));
+  } },
+
+  '04.06': { mount(ctx) { // Birim dönüştürücü
+    const S = ctx.store; let cat = S.get('cat', 'Uzunluk');
+    const val = field('Değer', { value: 1 }), listEl = h('div.list');
+    let from;
+    const mkFrom = () => { const u = Object.keys(UNITS[cat]); const s = select('Birim', u, S.get('from_' + cat, u[0]), v => { S.set('from_' + cat, v); run(); }); from = s; fromWrap.replaceChildren(s.el); };
+    const fromWrap = h('div');
+    const catSel = select('Kategori', Object.keys(UNITS), cat, v => { cat = v; S.set('cat', v); mkFrom(); run(); });
+    function run() {
+      const v = num(val.value), units = UNITS[cat], f = from.value; if (!Number.isFinite(v)) { listEl.replaceChildren(note('Sayı gir.')); return; }
+      listEl.replaceChildren(...Object.entries(units).filter(([u]) => u !== f).map(([u, k]) => {
+        const r = cat === 'Sıcaklık' ? fromK(toK(v, units[f]), k) : v * units[f] / k;
+        return h('div.li', { style: { cursor: 'pointer' }, onclick: () => copy(String(clean(r))) }, h('div.grow', u), h('span.mono', { style: { fontSize: '17px' } }, fmtNum(r, 8)));
+      }));
+    }
+    mkFrom(); val.input.addEventListener('input', run); run();
+    ctx.el.append(card(catSel.el, h('div.spacer'), grid(2, val.el, fromWrap)), card(listEl, note('Bir sonuca dokunarak kopyala. Ay ve yıl ortalama Gregoryen değerlerdir.')));
+  } },
+
+  '04.07': { mount(ctx) { // Oran-orantı
+    let inv = false; const a = field('A', { value: 3 }), b = field('B', { value: 4 }), c = field('C', { value: 9 }), out = readout('—', '', 'mid'), ex = note('');
+    const seg = segmented([['d', 'Doğru orantı'], ['t', 'Ters orantı']], 'd', v => { inv = v === 't'; run(); });
+    const run = liveForm(ctx, [a, b, c], () => { const A = num(a.value), B = num(b.value), C = num(c.value); const x = inv ? A * B / C : B * C / A; out.set('x = ' + fmtNum(x)); ex.textContent = inv ? `${fmt(A)} × ${fmt(B)} = ${fmt(C)} × x` : `${fmt(A)} / ${fmt(B)} = ${fmt(C)} / x`; }, out.el);
+    ctx.el.append(card(seg.el, grid(3, a.el, b.el, c.el)), card(out.el, ex, note('Doğru orantı: A işçi B günde → C işçi x günde değil; A birim B tutarsa C birim x tutar. Ters orantı: A işçi B günde → C işçi x günde.')));
+  } },
+
+  '04.08': { mount(ctx) { // Kesir
+    const n1 = field('Pay 1', { value: 3 }), d1 = field('Payda 1', { value: 4 }), n2 = field('Pay 2', { value: 5 }), d2 = field('Payda 2', { value: 6 });
+    let op = '+'; const seg = segmented([['+', '+'], ['-', '−'], ['*', '×'], ['/', '÷']], op, v => { op = v; run(); });
+    const out = h('div.center', { style: { fontSize: '26px', padding: '8px' } }), dec = stat('Ondalık'), mix = stat('Tam sayılı');
+    const frac = (n, d) => h('span.frac', h('span', String(n)), h('i', String(d)));
+    const run = liveForm(ctx, [n1, d1, n2, d2], () => {
+      const a = Math.round(num(n1.value)), b = Math.round(num(d1.value)), c = Math.round(num(n2.value)), d = Math.round(num(d2.value));
+      if (!b || !d || [a, b, c, d].some(x => !Number.isFinite(x))) { out.replaceChildren('Payda sıfır olamaz'); return; }
+      let n, m; if (op === '+') { n = a * d + c * b; m = b * d; } else if (op === '-') { n = a * d - c * b; m = b * d; } else if (op === '*') { n = a * c; m = b * d; } else { n = a * d; m = b * c; }
+      if (!m) { out.replaceChildren('Sıfıra bölme'); return; }
+      const g = gcd(n, m) || 1; n /= g; m /= g; if (m < 0) { n = -n; m = -m; }
+      out.replaceChildren(frac(a, b), ` ${seg.value === '*' ? '×' : seg.value === '/' ? '÷' : seg.value === '-' ? '−' : '+'} `, frac(c, d), ' = ', m === 1 ? h('b.mono', String(n)) : frac(n, m));
+      dec.set(fmtNum(n / m, 10)); const w = Math.trunc(n / m), r = Math.abs(n % m); mix.set(m === 1 ? String(n) : w ? `${w} ${r}/${m}` : `${n}/${m}`);
+    }, out);
+    ctx.el.append(card(grid(2, n1.el, d1.el), h('div.spacer'), seg.el, grid(2, n2.el, d2.el)), card(out, grid(2, dec.el, mix.el)));
+  } },
+
+  '04.09': { mount(ctx) { // Sayı tabanı
+    const S = ctx.store; let base = S.get('base', 10);
+    const inp = field('Sayı', { value: '255', inputmode: 'text' }), bs = select('Giriş tabanı', [[2, 'İkilik (2)'], [8, 'Sekizlik (8)'], [10, 'Onluk (10)'], [16, 'Onaltılık (16)'], [36, '36']], base, v => { base = +v; S.set('base', base); run(); });
+    const listEl = h('div.list');
+    function parseBig(s, b) {
+      s = s.trim().toLowerCase().replace(/[_\s]/g, ''); const neg = s.startsWith('-'); if (neg) s = s.slice(1); if (!s) throw new Error('Sayı gir');
+      let v = 0n; for (const ch of s) { const d = parseInt(ch, 36); if (Number.isNaN(d) || d >= b) throw new Error(`"${ch}" ${b} tabanında geçersiz`); v = v * BigInt(b) + BigInt(d); }
+      return neg ? -v : v;
+    }
+    function run() {
+      try {
+        const v = parseBig(inp.value, base);
+        const rowB = (n, b) => { const s = v.toString(b).toUpperCase(); return h('div.li', { style: { cursor: 'pointer' }, onclick: () => copy(s) }, h('div', { style: { width: '120px', color: 'var(--muted)' } }, n), h('div.grow.mono', { style: { overflowWrap: 'anywhere', fontSize: '16px' } }, b === 2 ? s.replace(/(?=(\d{4})+$)/g, ' ').trim() : s)); };
+        listEl.replaceChildren(rowB('İkilik', 2), rowB('Sekizlik', 8), rowB('Onluk', 10), rowB('Onaltılık', 16), rowB('Taban 36', 36), h('p.note', `${v.toString(2).replace('-', '').length} bit`));
+      } catch (e) { listEl.replaceChildren(note(e.message)); }
+    }
+    inp.input.addEventListener('input', run); run();
+    ctx.el.append(card(grid(2, inp.el, bs.el)), card(listEl, note('Büyük sayılar için BigInt kullanılır; sınır yok. Satıra dokunarak kopyala.')));
+  } },
+
+  '04.10': { mount(ctx) { // Geometri
+    let mode = 'sss'; const box = h('div'), out = h('div');
+    const seg = segmented([['sss', 'Üçgen (3 kenar)'], ['right', 'Dik üçgen'], ['circle', 'Çember']], mode, v => { mode = v; build(); });
+    const deg = r => r * 180 / Math.PI;
+    function build() {
+      let fs;
+      if (mode === 'sss') {
+        fs = [field('a', { value: 3 }), field('b', { value: 4 }), field('c', { value: 5 })];
+        liveForm(ctx, fs, () => { const [a, b, c] = fs.map(f => num(f.value)); if (!(a + b > c && a + c > b && b + c > a)) { out.replaceChildren(note('Bu kenarlarla üçgen oluşmaz (üçgen eşitsizliği).')); return; } const s = (a + b + c) / 2, A = Math.sqrt(s * (s - a) * (s - b) * (s - c)); const al = deg(Math.acos((b * b + c * c - a * a) / (2 * b * c))), be = deg(Math.acos((a * a + c * c - b * b) / (2 * a * c))); out.replaceChildren(grid(2, stat('Alan (Heron)', fmtNum(A, 6)).el, stat('Çevre', fmtNum(2 * s, 6)).el, stat('α (a karşısı)', fmtNum(al, 4) + '°').el, stat('β', fmtNum(be, 4) + '°').el, stat('γ', fmtNum(180 - al - be, 4) + '°').el, stat('Çevrel çember r', fmtNum(a * b * c / (4 * A), 6)).el)); }, out);
+      } else if (mode === 'right') {
+        fs = [field('Dik kenar a', { value: 3 }), field('Dik kenar b', { value: 4 })];
+        liveForm(ctx, fs, () => { const [a, b] = fs.map(f => num(f.value)); const c = Math.hypot(a, b); out.replaceChildren(grid(2, stat('Hipotenüs c', fmtNum(c, 6)).el, stat('Alan', fmtNum(a * b / 2, 6)).el, stat('α = atan(a/b)', fmtNum(deg(Math.atan2(a, b)), 4) + '°').el, stat('β', fmtNum(deg(Math.atan2(b, a)), 4) + '°').el, stat('Çevre', fmtNum(a + b + c, 6)).el, stat('Yükseklik (c’ye)', fmtNum(a * b / c, 6)).el)); }, out);
+      } else {
+        fs = [field('Yarıçap r', { value: 5 })];
+        liveForm(ctx, fs, () => { const r = num(fs[0].value); out.replaceChildren(grid(2, stat('Çap', fmtNum(2 * r, 6)).el, stat('Çevre 2πr', fmtNum(2 * Math.PI * r, 6)).el, stat('Alan πr²', fmtNum(Math.PI * r * r, 6)).el, stat('Küre hacmi', fmtNum(4 / 3 * Math.PI * r ** 3, 6)).el)); }, out);
+      }
+      box.replaceChildren(grid(fs.length === 1 ? 1 : fs.length, ...fs.map(f => f.el)));
+    }
+    build(); ctx.el.append(card(seg.el, box), card(out));
+  } },
+
+  '04.11': { mount(ctx) { // Alan ve hacim
+    const SH = {
+      'Kare': [['a'], v => [['Alan', v.a ** 2], ['Çevre', 4 * v.a]]],
+      'Dikdörtgen': [['a', 'b'], v => [['Alan', v.a * v.b], ['Çevre', 2 * (v.a + v.b)], ['Köşegen', Math.hypot(v.a, v.b)]]],
+      'Daire': [['r'], v => [['Alan', Math.PI * v.r ** 2], ['Çevre', 2 * Math.PI * v.r]]],
+      'Üçgen': [['taban', 'yükseklik'], v => [['Alan', v['taban'] * v['yükseklik'] / 2]]],
+      'Yamuk': [['a', 'c', 'h'], v => [['Alan', (v.a + v.c) / 2 * v.h]]],
+      'Elips': [['a', 'b'], v => [['Alan', Math.PI * v.a * v.b], ['Çevre (Ramanujan)', Math.PI * (3 * (v.a + v.b) - Math.sqrt((3 * v.a + v.b) * (v.a + 3 * v.b)))]]],
+      'Küp': [['a'], v => [['Hacim', v.a ** 3], ['Yüzey alanı', 6 * v.a ** 2]]],
+      'Dikdörtgenler prizması': [['a', 'b', 'c'], v => [['Hacim', v.a * v.b * v.c], ['Yüzey alanı', 2 * (v.a * v.b + v.b * v.c + v.a * v.c)]]],
+      'Silindir': [['r', 'h'], v => [['Hacim', Math.PI * v.r ** 2 * v.h], ['Yüzey alanı', 2 * Math.PI * v.r * (v.r + v.h)]]],
+      'Küre': [['r'], v => [['Hacim', 4 / 3 * Math.PI * v.r ** 3], ['Yüzey alanı', 4 * Math.PI * v.r ** 2]]],
+      'Koni': [['r', 'h'], v => [['Hacim', Math.PI * v.r ** 2 * v.h / 3], ['Yüzey alanı', Math.PI * v.r * (v.r + Math.hypot(v.r, v.h))]]],
+      'Kare piramit': [['a', 'h'], v => [['Hacim', v.a ** 2 * v.h / 3], ['Yüzey alanı', v.a ** 2 + 2 * v.a * Math.hypot(v.a / 2, v.h)]]],
+    };
+    const box = h('div'), out = h('div');
+    const sel = select('Şekil', Object.keys(SH), 'Silindir', build);
+    function build(name = sel.value) {
+      const [keys, fn] = SH[name], fs = keys.map(k => field(k, { value: 2 }));
+      box.replaceChildren(grid(Math.min(3, keys.length), ...fs.map(f => f.el)));
+      liveForm(ctx, fs, () => { const v = Object.fromEntries(keys.map((k, i) => [k, num(fs[i].value)])); out.replaceChildren(grid(2, ...fn(v).map(([l, x]) => stat(l, fmtNum(x, 6)).el))); }, out);
+    }
+    build(); ctx.el.append(card(sel.el, h('div.spacer'), box), card(out, note('Birimler girdinle aynıdır: uzunluk cm ise alan cm², hacim cm³.')));
+  } },
+
+  '04.12': { mount(ctx) { // Denklem çözücü
+    let mode = 'quad'; const box = h('div'), out = h('div');
+    const seg = segmented([['lin', 'ax+b=0'], ['quad', 'ax²+bx+c=0'], ['sys', '2×2 sistem'], ['fx', 'f(x)=0']], mode, v => { mode = v; build(); });
+    const rootsText = arr => arr.map((r, i) => stat(`x${arr.length > 1 ? i + 1 : ''}`, r).el);
+    function build() {
+      let fs;
+      if (mode === 'lin') { fs = [field('a', { value: 2 }), field('b', { value: -8 })]; liveForm(ctx, fs, () => { const [a, b] = fs.map(f => num(f.value)); out.replaceChildren(a === 0 ? note(b === 0 ? 'Sonsuz çözüm' : 'Çözüm yok') : grid(1, ...rootsText([fmtNum(-b / a)]))); }, out); }
+      if (mode === 'quad') {
+        fs = [field('a', { value: 1 }), field('b', { value: -3 }), field('c', { value: 2 })];
+        liveForm(ctx, fs, () => {
+          const [a, b, c] = fs.map(f => num(f.value)); if (a === 0) { out.replaceChildren(note('a = 0: doğrusal denklem.'), grid(1, ...rootsText([fmtNum(-c / b)]))); return; }
+          const D = b * b - 4 * a * c, v = -b / (2 * a);
+          const roots = D > 0 ? [fmtNum((-b + Math.sqrt(D)) / (2 * a)), fmtNum((-b - Math.sqrt(D)) / (2 * a))] : D === 0 ? [fmtNum(-b / (2 * a))] : [`${fmtNum(-b / (2 * a))} + ${fmtNum(Math.sqrt(-D) / (2 * a))}i`, `${fmtNum(-b / (2 * a))} − ${fmtNum(Math.sqrt(-D) / (2 * a))}i`];
+          out.replaceChildren(grid(2, ...rootsText(roots), stat('Diskriminant Δ', fmtNum(D)).el, stat('Tepe noktası', `(${fmtNum(v)}, ${fmtNum(a * v * v + b * v + c)})`).el));
+        }, out);
+      }
+      if (mode === 'sys') {
+        fs = [field('a₁', { value: 2 }), field('b₁', { value: 1 }), field('c₁', { value: 5 }), field('a₂', { value: 1 }), field('b₂', { value: -1 }), field('c₂', { value: 1 })];
+        liveForm(ctx, fs, () => { const [a1, b1, c1, a2, b2, c2] = fs.map(f => num(f.value)), D = a1 * b2 - a2 * b1; out.replaceChildren(D === 0 ? note('Determinant 0: tek çözüm yok (paralel veya çakışık doğrular).') : grid(2, stat('x', fmtNum((c1 * b2 - c2 * b1) / D)).el, stat('y', fmtNum((a1 * c2 - a2 * c1) / D)).el)); }, out);
+        box.replaceChildren(note('a₁x + b₁y = c₁ ve a₂x + b₂y = c₂'), grid(3, ...fs.map(f => f.el))); return;
+      }
+      if (mode === 'fx') {
+        fs = [field('f(x)', { value: 'x^3 - 2x - 5', inputmode: 'text' }), field('Aralık başı', { value: -10 }), field('Aralık sonu', { value: 10 })];
+        liveForm(ctx, fs, () => {
+          const f = compile(fs[0].value), lo = num(fs[1].value), hi = num(fs[2].value), N = 4000, roots = [];
+          let px = lo, py = f({ x: lo });
+          for (let i = 1; i <= N; i++) { const x = lo + (hi - lo) * i / N, y = f({ x }); if (py === 0) roots.push(px); else if (py * y < 0) { let a = px, b = x, fa = py; for (let k = 0; k < 80; k++) { const m = (a + b) / 2, fm = f({ x: m }); if (fa * fm <= 0) b = m; else { a = m; fa = fm; } } roots.push((a + b) / 2); } px = x; py = y; }
+          out.replaceChildren(roots.length ? grid(2, ...rootsText(roots.slice(0, 12).map(r => fmtNum(r, 10)))) : note('Bu aralıkta işaret değişimi bulunamadı.'));
+        }, out);
+        box.replaceChildren(fs[0].el, h('div.spacer'), grid(2, fs[1].el, fs[2].el)); return;
+      }
+      box.replaceChildren(grid(fs.length, ...fs.map(f => f.el)));
+    }
+    build(); ctx.el.append(card(seg.el, box), card(out));
+  } },
+};
+void factorial; void toast;

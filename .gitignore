@@ -1,0 +1,13 @@
+# Design spec (kept local)
+*.pdf
+# Python / test output
+__pycache__/
+*.pyc
+out/
+tests/out/
+.venv/
+venv/
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

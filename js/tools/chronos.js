@@ -1,0 +1,298 @@
+// 01 Chronos — time tools. Timers run on deadlines (Date.now based), never on tick counting.
+import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, canvasBox, copy, num } from '../ui.js';
+import { prayerTimes, PRAYER_METHODS, fmtTime } from '../lib/astro.js';
+
+const DAY = 86400000;
+const tr = new Intl.RelativeTimeFormat('tr', { numeric: 'auto' });
+const dateInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const dtInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const parseDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+function ymd(a, b) { // calendar difference a<=b
+  let y = b.getFullYear() - a.getFullYear(), m = b.getMonth() - a.getMonth(), d = b.getDate() - a.getDate();
+  if (d < 0) { m--; d += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); }
+  if (m < 0) { y--; m += 12; }
+  return { y, m, d };
+}
+const ymdText = ({ y, m, d }) => [y && `${y} yıl`, m && `${m} ay`, `${d} gün`].filter(Boolean).join(' ');
+
+// Shared deadline timer engine
+function deadlineTimer(ctx, key, onDone) {
+  const S = ctx.store; let st = S.get(key, { running: false, deadline: 0, remaining: 0, total: 0 });
+  const save = () => S.set(key, st);
+  const api = {
+    get st() { return st; },
+    remaining: () => st.running ? Math.max(0, st.deadline - Date.now()) : st.remaining,
+    start(ms) { if (ms != null) { st.total = ms; st.remaining = ms; } if (st.remaining <= 0) return; st.deadline = Date.now() + st.remaining; st.running = true; save(); ctx.fb.askNotify(); },
+    pause() { if (!st.running) return; st.remaining = Math.max(0, st.deadline - Date.now()); st.running = false; save(); },
+    reset(ms = 0) { st = { running: false, deadline: 0, remaining: ms, total: ms }; save(); },
+    check() { if (st.running && Date.now() >= st.deadline) { st.running = false; st.remaining = 0; save(); onDone(); } },
+  };
+  ctx.every(() => api.check(), 250);
+  return api;
+}
+
+css('chronos', `
+.flipclock{display:flex;justify-content:center;gap:6px;align-items:center;perspective:600px;margin:10px 0 6px}
+.flipclock .sep{font:600 clamp(28px,9vw,56px) var(--mono);color:var(--accent);opacity:.7;animation:blink 2s steps(1) infinite}
+.fc{position:relative;width:clamp(40px,12.5vw,86px);height:clamp(60px,18vw,124px);font:700 clamp(40px,13vw,92px)/clamp(60px,18vw,124px) var(--mono);text-align:center;color:#eef3ff}
+.fc>span{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:linear-gradient(180deg,#1b2233,#131927);border:1px solid rgba(255,255,255,.06)}
+.fc>span>b{display:block;height:200%;font-weight:700}
+.fc .t,.fc .ft{top:0;border-radius:10px 10px 0 0;border-bottom:1px solid #05070d}
+.fc .b,.fc .fb{bottom:0;border-radius:0 0 10px 10px;background:linear-gradient(180deg,#151b29,#10151f)}
+.fc .b>b,.fc .fb>b{transform:translateY(-50%)}
+.fc .ft{transform-origin:50% 100%;z-index:2;backface-visibility:hidden}
+.fc .fb{transform-origin:50% 0;z-index:2;transform:rotateX(90deg);backface-visibility:hidden}
+.fc.go .ft{animation:flipT .32s ease-in forwards}.fc.go .fb{animation:flipB .32s .3s ease-out forwards}
+@keyframes flipT{to{transform:rotateX(-90deg)}}@keyframes flipB{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
+.wc-time{font:600 28px var(--mono);font-variant-numeric:tabular-nums}
+.lap-best{color:#86efac}.lap-worst{color:#fca5a5}
+.knob.locked{pointer-events:none}
+.phase-dots{display:flex;gap:8px;justify-content:center;margin:4px 0 14px}.phase-dots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.12)}.phase-dots i.on{background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.next-row{border-color:var(--accent)!important;box-shadow:0 0 24px -12px var(--accent)}
+`);
+
+export default {
+  '01.01': { mount(ctx) { // Kronometre
+    const S = ctx.store; let st = S.get('st', { running: false, t0: 0, acc: 0, laps: [] });
+    const save = () => S.set('st', st);
+    const el = () => st.acc + (st.running ? Date.now() - st.t0 : 0);
+    const disp = readout('00:00.00', '', 'huge'), lapsEl = h('div.list');
+    const a = btn('Başlat', () => { if (st.running) { st.acc += Date.now() - st.t0; st.running = false; } else { st.t0 = Date.now(); st.running = true; } save(); sync(); }, 'primary big');
+    const b = btn('Tur', () => { if (st.running) { st.laps.push(el()); ctx.fb.tick(true); } else st = { running: false, t0: 0, acc: 0, laps: [] }; save(); sync(); }, 'big');
+    function sync() {
+      a.textContent = st.running ? 'Durdur' : el() ? 'Devam' : 'Başlat'; b.textContent = st.running ? 'Tur' : 'Sıfırla'; b.disabled = !st.running && !el();
+      const splits = st.laps.map((t, i) => t - (st.laps[i - 1] || 0));
+      const best = splits.length > 1 ? Math.min(...splits) : -1, worst = splits.length > 1 ? Math.max(...splits) : -1;
+      lapsEl.replaceChildren(...splits.map((s, i) => h('div.li', h('span.mono', `Tur ${i + 1}`), h('div.grow'), h('span.mono' + (s === best ? '.lap-best' : s === worst ? '.lap-worst' : ''), hms(s, true)), h('small.mono', { style: { marginLeft: '10px' } }, hms(st.laps[i], true)))).reverse());
+    }
+    ctx.loop(() => disp.set(hms(el(), true)));
+    ctx.el.append(card(disp.el, h('div.spacer'), row(b, a)), card(label('TURLAR'), lapsEl, note('Yeşil: en hızlı tur, kırmızı: en yavaş tur. Kronometre arka planda da doğru sayar.')));
+    sync();
+  } },
+
+  '01.02': { mount(ctx) { // Geri sayım
+    const k = knob({ min: 0, max: 4 * 3600, step: 5, perRev: 300, value: ctx.store.get('last', 300), label: 'SÜRE', size: 250, format: v => hms(v * 1000), onEnd: v => ctx.store.set('last', v) });
+    const T = deadlineTimer(ctx, 'timer', () => { ctx.fb.alarm(); ctx.fb.notify('Uselessless', 'Geri sayım tamamlandı'); toast('Süre doldu'); k.lock(false); k.set(T.st.total / 1000); sync(); });
+    const go = btn('Başlat', () => { if (T.st.running) T.pause(); else if (T.st.remaining > 0 && T.st.remaining < T.st.total) T.start(); else T.start(k.value * 1000); sync(); }, 'primary big');
+    const rs = btn('Sıfırla', () => { T.reset(); k.lock(false); k.refresh(); sync(); }, 'big');
+    const presets = row(...[1, 3, 5, 10, 15, 30, 60].map(m => btn(`${m} dk`, () => { if (!T.st.running) { k.set(m * 60); ctx.store.set('last', m * 60); } }, 'ghost')));
+    function sync() { go.textContent = T.st.running ? 'Duraklat' : (T.st.remaining > 0 && T.st.remaining < T.st.total) ? 'Devam' : 'Başlat'; k.lock(T.st.running || T.st.remaining > 0 && T.st.remaining < T.st.total); }
+    ctx.loop(() => { const busy = T.st.running || (T.st.remaining > 0 && T.st.remaining < T.st.total); if (busy) { const r = T.remaining(); k.show(r / 1000); k.setDisplay(hms(Math.ceil(r / 1000) * 1000)); } });
+    ctx.el.append(card(k.el, row(rs, go)), card(label('HAZIR SÜRELER'), presets, note('Kadranı çevir: her tık 5 sn, tam tur 5 dk. Ortadaki sayıya çift dokunarak saniye girebilirsin. Bildirim izni verirsen uygulama arka plandayken haber verir.')));
+    sync();
+  } },
+
+  '01.03': { mount(ctx) { // Pomodoro
+    const S = ctx.store; const cfg = S.get('cfg', { focus: 25, short: 5, long: 15, every: 4, auto: true });
+    let ph = S.get('ph', { phase: 'focus', done: 0 });
+    const names = { focus: 'ODAK', short: 'KISA MOLA', long: 'UZUN MOLA' };
+    const dots = h('div.phase-dots');
+    const k = knob({ min: 1, max: 90, step: 1, value: cfg.focus, label: names[ph.phase], size: 250, sweep: 300, format: v => `${pad(v)}:00`, onEnd: v => { cfg.focus = v; S.set('cfg', cfg); } });
+    const T = deadlineTimer(ctx, 'timer', () => {
+      ctx.fb.alarm(2);
+      if (ph.phase === 'focus') { ph.done++; ph.phase = ph.done % cfg.every === 0 ? 'long' : 'short'; } else ph.phase = 'focus';
+      S.set('ph', ph); ctx.fb.notify('Pomodoro', ph.phase === 'focus' ? 'Mola bitti — odak zamanı' : 'Harika iş! Mola zamanı');
+      T.reset(cfg[ph.phase] * 60000); if (cfg.auto) T.start(); sync();
+    });
+    const go = btn('Başlat', () => { if (T.st.running) T.pause(); else if (T.st.remaining > 0) T.start(); else T.start(cfg[ph.phase] * 60000); sync(); }, 'primary big');
+    const skip = btn('Atla', () => { T.reset(); T.check(); ph.phase = ph.phase === 'focus' ? 'short' : 'focus'; S.set('ph', ph); T.reset(); sync(); }, 'big');
+    const reset = btn('Sıfırla', () => { T.reset(); ph = { phase: 'focus', done: 0 }; S.set('ph', ph); sync(); }, 'ghost');
+    const fs = field('Kısa mola', { value: cfg.short, inputmode: 'numeric' }, 'dk'), fl = field('Uzun mola', { value: cfg.long, inputmode: 'numeric' }, 'dk'), fe = field('Uzun mola her', { value: cfg.every, inputmode: 'numeric' }, 'tur');
+    [[fs, 'short'], [fl, 'long'], [fe, 'every']].forEach(([f, key]) => f.input.addEventListener('change', () => { const v = Math.max(1, Math.round(num(f.value)) || 1); cfg[key] = v; f.value = v; S.set('cfg', cfg); sync(); }));
+    const auto = toggle('Sonraki aşamayı otomatik başlat', cfg.auto, v => { cfg.auto = v; S.set('cfg', cfg); });
+    function sync() {
+      const busy = T.st.running || T.st.remaining > 0;
+      go.textContent = T.st.running ? 'Duraklat' : busy ? 'Devam' : 'Başlat'; k.lock(busy || ph.phase !== 'focus'); k.setLabel(names[ph.phase]);
+      if (!busy) { if (ph.phase === 'focus') k.set(cfg.focus); k.show(cfg[ph.phase]); k.setDisplay(`${pad(cfg[ph.phase])}:00`); }
+      ctx.el.style.setProperty('--accent', ph.phase === 'focus' ? '' : '#86efac');
+      dots.replaceChildren(...Array.from({ length: cfg.every }, (_, i) => h('i' + (i < ph.done % cfg.every || (ph.phase === 'long' && ph.done && i < cfg.every) ? '.on' : ''))));
+    }
+    ctx.loop(() => { if (T.st.running || T.st.remaining > 0) { const r = T.remaining(); k.show(Math.min(90, r / 60000)); k.setDisplay(hms(Math.ceil(r / 1000) * 1000)); } });
+    ctx.el.append(card(k.el, dots, row(skip, go), h('div.spacer'), row(reset)), card(label('AYARLAR'), grid(3, fs.el, fl.el, fe.el), auto.el, note(`Tamamlanan odak: ${ph.done}. Kadran yalnızca odak süresini ayarlar.`)));
+    sync();
+  } },
+
+  '01.04': { mount(ctx) { // Dünya saati
+    const S = ctx.store; let zones = S.get('zones', ['Europe/Istanbul', 'Europe/London', 'America/New_York', 'Asia/Tokyo', 'Australia/Sydney']);
+    const all = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : zones);
+    const listEl = h('div.list');
+    const city = z => z.split('/').pop().replace(/_/g, ' ');
+    const offsetMin = (z, d) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(d).map(x => [x.type, x.value])); return Math.round((Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute) - d.getTime()) / 60000); };
+    function render() {
+      const now = new Date(), localOff = -now.getTimezoneOffset();
+      listEl.replaceChildren(...zones.map(z => {
+        const off = offsetMin(z, now), diff = (off - localOff) / 60, hr = new Date(now.getTime() + off * 60000).getUTCHours();
+        const localDay = new Date(now.getTime() + localOff * 60000).getUTCDate(), zDay = new Date(now.getTime() + off * 60000).getUTCDate();
+        const dl = zDay === localDay ? 'Bugün' : (off > localOff ? 'Yarın' : 'Dün');
+        return h('div.li', h('span', { style: { fontSize: '22px' } }, hr >= 6 && hr < 18 ? '☀︎' : '☾'),
+          h('div.grow', h('div', city(z)), h('small', `${dl} · ${diff === 0 ? 'yerel saat' : (diff > 0 ? '+' : '') + fmt(diff, 2) + ' sa'}`)),
+          h('span.wc-time', now.toLocaleTimeString('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit' })),
+          h('button.ghost-btn', { 'aria-label': 'Kaldır', onclick: () => { zones = zones.filter(x => x !== z); S.set('zones', zones); render(); } }, '×'));
+      }));
+    }
+    const sel = select('Saat dilimi ekle', [['', 'Seç…'], ...all.map(z => [z, z.replace(/_/g, ' ')])], '', v => { if (v && !zones.includes(v)) { zones.push(v); S.set('zones', zones); render(); ctx.fb.success(); } sel.value = ''; });
+    ctx.every(render, 1000); render();
+    ctx.el.append(card(listEl), card(sel.el, note('Saat dilimleri cihazın IANA veritabanından gelir; yaz saati geçişleri otomatik hesaplanır.')));
+  } },
+
+  '01.05': { mount(ctx) { // Analog saat
+    const mode = segmented([['sweep', 'Akıcı'], ['tick', 'Tık tık']], ctx.store.get('mode', 'sweep'), v => ctx.store.set('mode', v));
+    const cv = canvasBox(ctx, 1), dig = h('div.center.mono', { style: { fontSize: '20px', marginTop: '12px', color: 'var(--muted)' } });
+    let lastS = -1;
+    ctx.loop(() => {
+      const g = cv.g, w = cv.w, hh = cv.h, R = Math.min(w, hh) / 2 - 10, cx = w / 2, cy = hh / 2, now = new Date();
+      g.clearRect(0, 0, w, hh);
+      const face = g.createRadialGradient(cx - R * .3, cy - R * .4, R * .1, cx, cy, R);
+      face.addColorStop(0, '#1e2638'); face.addColorStop(1, '#0a0e18'); g.fillStyle = face; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 2; g.stroke();
+      for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, big = i % 5 === 0; g.strokeStyle = big ? '#dfe6f6' : 'rgba(200,210,235,.35)'; g.lineWidth = big ? 3 : 1.2; g.beginPath(); g.moveTo(cx + Math.sin(a) * R * (big ? .84 : .9), cy - Math.cos(a) * R * (big ? .84 : .9)); g.lineTo(cx + Math.sin(a) * R * .95, cy - Math.cos(a) * R * .95); g.stroke(); }
+      g.fillStyle = '#c8d2ea'; g.font = `600 ${R * .13}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI * 2; g.fillText(i, cx + Math.sin(a) * R * .7, cy - Math.cos(a) * R * .7); }
+      g.font = `700 ${R * .055}px system-ui`; g.fillStyle = ctx.color; g.fillText('USELESSLESS', cx, cy - R * .32);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx + R * .36, cy - R * .07, R * .2, R * .14); g.fillStyle = '#dfe6f6'; g.font = `600 ${R * .09}px ui-monospace,monospace`; g.fillText(now.getDate(), cx + R * .46, cy);
+      const ms = now.getMilliseconds(), s = now.getSeconds() + (mode.value === 'sweep' ? ms / 1000 : 0), m = now.getMinutes() + s / 60, hr = now.getHours() % 12 + m / 60;
+      const hand = (a, len, wid, col, tail = .12) => { g.save(); g.translate(cx, cy); g.rotate(a); g.strokeStyle = col; g.lineWidth = wid; g.lineCap = 'round'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; g.shadowOffsetY = 3; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore(); };
+      hand(hr / 12 * Math.PI * 2, .5, R * .05, '#e8eefc'); hand(m / 60 * Math.PI * 2, .76, R * .032, '#e8eefc'); hand(s / 60 * Math.PI * 2, .86, 2, ctx.color, .2);
+      g.fillStyle = ctx.color; g.beginPath(); g.arc(cx, cy, R * .035, 0, 7); g.fill();
+      if (mode.value === 'tick' && now.getSeconds() !== lastS) { lastS = now.getSeconds(); }
+      dig.textContent = now.toLocaleTimeString('tr-TR') + ' · ' + now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    });
+    ctx.el.append(card(mode.el, cv.wrap, dig));
+  } },
+
+  '01.06': { mount(ctx) { // Flip clock
+    const S = ctx.store, c24 = toggle('24 saat', S.get('h24', true), v => S.set('h24', v)), sec = toggle('Saniye', S.get('sec', true), v => { S.set('sec', v); build(); });
+    const wrap = h('div.flipclock'); let cards = [];
+    const mk = () => { const c = h('div.fc', h('span.t', h('b', '0')), h('span.b', h('b', '0')), h('span.ft', h('b', '0')), h('span.fb', h('b', '0'))); c.v = '0'; return c; };
+    function build() { const n = sec.checked ? 6 : 4; cards = Array.from({ length: n }, mk); const kids = []; cards.forEach((c, i) => { if (i && i % 2 === 0) kids.push(h('span.sep', ':')); kids.push(c); }); wrap.replaceChildren(...kids); }
+    function setCard(c, v) {
+      if (c.v === v) return; const [t, b, ft, fbk] = c.children;
+      t.firstChild.textContent = v; ft.firstChild.textContent = c.v; fbk.firstChild.textContent = v; b.firstChild.textContent = c.v;
+      c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); c.v = v;
+      setTimeout(() => { b.firstChild.textContent = v; }, 620);
+    }
+    build();
+    ctx.every(() => {
+      const d = new Date(); let hr = d.getHours(); if (!c24.checked) hr = hr % 12 || 12;
+      const s = pad(hr) + pad(d.getMinutes()) + pad(d.getSeconds()); cards.forEach((c, i) => setCard(c, s[i]));
+    }, 200);
+    ctx.el.append(card(wrap, h('p.center.note', new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))), card(row(c24.el, sec.el)));
+  } },
+
+  '01.07': { mount(ctx) { // Namaz vakitleri
+    const S = ctx.store; let loc = null, method = S.get('method', 'diyanet');
+    const dateF = field('Tarih', { type: 'date', value: dateInput(new Date()) });
+    const sel = select('Hesap yöntemi', Object.entries(PRAYER_METHODS).map(([k, v]) => [k, v.name]), method, v => { method = v; S.set('method', v); calc(); });
+    const out = h('div.list'), nextEl = readout('—', '', 'mid'), nextName = h('div.label.center');
+    const names = [['fajr', 'İmsak / Sabah'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
+    let times = null;
+    function calc() {
+      if (!loc) return; times = prayerTimes(parseDate(dateF.value), loc.lat, loc.lon, method); tickNext();
+    }
+    function tickNext() {
+      if (!times) return; const now = Date.now(), nx = names.find(([k]) => times[k] && times[k] > now);
+      out.replaceChildren(...names.map(([k, n]) => h('div.li' + (nx && nx[0] === k ? '.next-row' : ''), h('div.grow', n), h('span.mono', { style: { fontSize: '20px' } }, fmtTime(times[k])))));
+      if (nx) { nextName.textContent = `${nx[1].toUpperCase()} VAKTİNE`; nextEl.set(hms(times[nx[0]] - now)); } else { nextName.textContent = 'BUGÜNÜN VAKİTLERİ TAMAMLANDI'; nextEl.set('—'); }
+    }
+    dateF.input.addEventListener('change', calc);
+    ctx.every(tickNext, 1000);
+    ctx.el.append(card(nextName, nextEl.el), card(out), locationCard(ctx, v => { loc = v; calc(); }), card(grid(2, dateF.el, sel.el), note('Vakitler güneşin ufka göre açısından astronomik olarak hesaplanır (Meeus/NOAA). Diyanet’in yayımladığı resmî vakitler temkin düzeltmeleri nedeniyle birkaç dakika farklı olabilir; ibadet için resmî takvimi esas al.')));
+  } },
+
+  '01.08': { mount(ctx) { // Tarih farkı
+    const a = field('Başlangıç', { type: 'date', value: dateInput(new Date()) }), b = field('Bitiş', { type: 'date', value: dateInput(new Date(Date.now() + 30 * DAY)) });
+    const inc = toggle('Bitiş gününü dahil et', false, calc);
+    const main = readout('—', 'gün', 'mid'), s1 = stat('Takvim farkı'), s2 = stat('Hafta'), s3 = stat('İş günü (Pzt–Cum)'), s4 = stat('Saat');
+    function calc() {
+      let A = parseDate(a.value), B = parseDate(b.value); if (isNaN(A) || isNaN(B)) return;
+      const sign = B < A ? -1 : 1; if (sign < 0) [A, B] = [B, A];
+      const days = Math.round((Date.UTC(B.getFullYear(), B.getMonth(), B.getDate()) - Date.UTC(A.getFullYear(), A.getMonth(), A.getDate())) / DAY) + (inc.checked ? 1 : 0);
+      let work = 0; for (let i = 0; i < days; i++) { const d = new Date(A.getFullYear(), A.getMonth(), A.getDate() + i).getDay(); if (d && d < 6) work++; }
+      main.set(fmt(sign * days, 0)); s1.set(ymdText(ymd(A, B))); s2.set(`${Math.floor(days / 7)} hf ${days % 7} g`); s3.set(fmt(work, 0)); s4.set(fmt(days * 24, 0));
+    }
+    [a, b].forEach(f => f.input.addEventListener('input', calc)); calc();
+    ctx.el.append(card(grid(2, a.el, b.el), inc.el), card(main.el, h('div.spacer'), grid(2, s1.el, s2.el, s3.el, s4.el)));
+  } },
+
+  '01.09': { mount(ctx) { // Yaş hesaplama
+    const S = ctx.store, bd = field('Doğum tarihi', { type: 'date', value: S.get('bd', '1995-06-15') });
+    const age = readout('—', '', 'mid'), s1 = stat('Yaşanan gün'), s2 = stat('Doğduğun gün'), s3 = stat('Sonraki doğum günü'), s4 = stat('Yaklaşık saat');
+    function calc() {
+      const B = parseDate(bd.value), now = new Date(); if (isNaN(B) || B > now) { age.set('—'); return; }
+      S.set('bd', bd.value); const r = ymd(B, now);
+      age.set(`${r.y} yıl`, `${r.m} ay ${r.d} gün`);
+      const days = Math.floor((now - B) / DAY); s1.set(fmt(days, 0)); s4.set(fmt(days * 24, 0));
+      s2.set(B.toLocaleDateString('tr-TR', { weekday: 'long' }));
+      let nb = new Date(now.getFullYear(), B.getMonth(), B.getDate()); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (nb < today) nb = new Date(now.getFullYear() + 1, B.getMonth(), B.getDate());
+      const dn = Math.round((nb - today) / DAY); s3.set(dn === 0 ? 'Bugün! 🎉' : `${dn} gün sonra`);
+      if (dn === 0) ctx.fb.success();
+    }
+    bd.input.addEventListener('input', calc); calc();
+    ctx.el.append(card(bd.el), card(age.el, h('div.spacer'), grid(2, s1.el, s2.el, s3.el, s4.el)));
+  } },
+
+  '01.10': { mount(ctx) { // Etkinliğe geri sayım
+    const S = ctx.store; let evs = S.get('events', [{ name: 'Yılbaşı', at: new Date(new Date().getFullYear() + 1, 0, 1).getTime() }]);
+    const listEl = h('div.list'), nm = field('Etkinlik', { placeholder: 'Örn. Doğum günü', inputmode: 'text' }), dt = field('Tarih ve saat', { type: 'datetime-local', value: dtInput(new Date(Date.now() + 7 * DAY)) });
+    const save = () => S.set('events', evs);
+    function render() {
+      const now = Date.now(); evs.sort((a, b) => a.at - b.at);
+      listEl.replaceChildren(...evs.map((e, i) => {
+        const d = e.at - now, past = d < 0, ad = Math.abs(d), days = Math.floor(ad / DAY);
+        return h('div.li' + (i === evs.findIndex(x => x.at > now) ? '.next-row' : ''), h('div.grow', h('div', e.name), h('small', new Date(e.at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }))),
+          h('span.mono', { style: { fontSize: '17px', color: past ? 'var(--dim)' : 'var(--ink)' } }, past ? 'geçti' : `${days}g ${hms(ad % DAY)}`),
+          h('button.ghost-btn', { 'aria-label': 'Sil', onclick: () => { evs = evs.filter(x => x !== e); save(); render(); } }, '×'));
+      }));
+      if (!evs.length) listEl.append(note('Henüz etkinlik yok.'));
+    }
+    const add = btn('Ekle', () => { const at = new Date(dt.value).getTime(); if (!nm.value.trim() || !Number.isFinite(at)) { toast('Ad ve tarih gir'); ctx.fb.error(); return; } evs.push({ name: nm.value.trim(), at }); nm.value = ''; save(); render(); ctx.fb.success(); }, 'primary');
+    ctx.every(render, 1000); render();
+    ctx.el.append(card(listEl), card(label('YENİ ETKİNLİK'), grid(2, nm.el, dt.el), h('div.spacer'), row(add)));
+  } },
+
+  '01.11': { mount(ctx) { // Interval timer
+    const S = ctx.store, cfg = S.get('cfg', { prep: 10, work: 40, rest: 20, rounds: 8 });
+    const f = { prep: field('Hazırlık', { value: cfg.prep, inputmode: 'numeric' }, 'sn'), work: field('Çalışma', { value: cfg.work, inputmode: 'numeric' }, 'sn'), rest: field('Dinlenme', { value: cfg.rest, inputmode: 'numeric' }, 'sn'), rounds: field('Tur', { value: cfg.rounds, inputmode: 'numeric' }) };
+    Object.entries(f).forEach(([k, x]) => x.input.addEventListener('change', () => { cfg[k] = Math.max(k === 'prep' ? 0 : 1, Math.round(num(x.value)) || 0); x.value = cfg[k]; S.set('cfg', cfg); build(); }));
+    const phaseEl = h('div.label.center', { style: { fontSize: '14px' } }), disp = readout('00:00', '', 'huge'), roundEl = h('p.center.note'), bar = h('div.bar', h('i', { style: { width: '0%' } }));
+    let plan = [], st = { running: false, t0: 0, paused: 0 }, lastSec = -1, lastIdx = -1;
+    function build() { plan = []; if (cfg.prep) plan.push({ k: 'HAZIRLAN', d: cfg.prep, c: '#fde68a' }); for (let r = 1; r <= cfg.rounds; r++) { plan.push({ k: 'ÇALIŞ', d: cfg.work, r, c: '#ff7a90' }); if (r < cfg.rounds) plan.push({ k: 'DİNLEN', d: cfg.rest, r, c: '#86efac' }); } st = { running: false, t0: 0, paused: 0 }; lastIdx = -1; sync(); }
+    const elapsed = () => st.running ? (Date.now() - st.t0) / 1000 : st.paused;
+    const total = () => plan.reduce((a, p) => a + p.d, 0);
+    const go = btn('Başlat', () => { if (st.running) { st.paused = elapsed(); st.running = false; } else { st.t0 = Date.now() - st.paused * 1000; st.running = true; ctx.fb.unlock(); } sync(); }, 'primary big');
+    const rs = btn('Sıfırla', () => build(), 'big');
+    function sync() { go.textContent = st.running ? 'Duraklat' : st.paused ? 'Devam' : 'Başlat'; }
+    ctx.loop(() => {
+      let e = elapsed(), i = 0; if (e >= total()) { if (st.running) { st.running = false; st.paused = total(); ctx.fb.alarm(1); ctx.fb.success(); sync(); } phaseEl.textContent = 'BİTTİ'; disp.set('00:00'); bar.firstChild.style.width = '100%'; return; }
+      while (i < plan.length && e >= plan[i].d) { e -= plan[i].d; i++; }
+      const p = plan[i], rem = p.d - e, sec = Math.ceil(rem);
+      if (st.running && i !== lastIdx) { lastIdx = i; ctx.fb.beep(p.k === 'ÇALIŞ' ? 1046 : 660, .35, .5); }
+      if (st.running && sec !== lastSec && sec <= 3 && sec > 0) ctx.fb.beep(880, .08, .35);
+      lastSec = sec;
+      phaseEl.textContent = p.k; phaseEl.style.color = p.c; disp.set(hms(sec * 1000)); roundEl.textContent = p.r ? `Tur ${p.r} / ${cfg.rounds}` : 'Başlamaya hazırlan';
+      bar.firstChild.style.width = `${(elapsed() / total()) * 100}%`; bar.firstChild.style.background = p.c;
+    });
+    build();
+    ctx.el.append(card(phaseEl, disp.el, roundEl, bar, h('div.spacer'), row(rs, go)), card(grid(2, f.prep.el, f.work.el, f.rest.el, f.rounds.el), note('Son 3 saniyede kısa bip, aşama değişiminde uzun bip. Ekranı açık tut: tarayıcılar arka planda sesi kısıtlayabilir.')));
+  } },
+
+  '01.12': { mount(ctx) { // Zaman damgası
+    const s1 = stat('Unix (saniye)'), s2 = stat('Unix (milisaniye)'), s3 = stat('ISO 8601 (UTC)');
+    ctx.every(() => { const n = Date.now(); s1.set(Math.floor(n / 1000)); s2.set(n); s3.set(new Date(n).toISOString()); }, 200);
+    const inp = field('Unix zaman damgası', { value: Math.floor(Date.now() / 1000), inputmode: 'numeric' }), out = h('div.list');
+    const dt = field('Tarih → damga', { type: 'datetime-local', value: dtInput(new Date()) }), out2 = h('div.list');
+    const rowC = (k, v) => h('div.li', h('div.grow', h('small', k), h('div.mono', v)), h('button.ghost-btn', { onclick: () => copy(String(v)) }, 'Kopyala'));
+    function conv() {
+      const raw = inp.value.trim(); if (!/^-?\d+(\.\d+)?$/.test(raw)) { out.replaceChildren(note('Geçerli bir sayı gir.')); return; }
+      const n = parseFloat(raw), ms = Math.abs(n) > 1e11 ? n : n * 1000, d = new Date(ms);
+      if (isNaN(d)) { out.replaceChildren(note('Aralık dışı.')); return; }
+      const diff = (ms - Date.now()) / 1000, abs = Math.abs(diff);
+      const rel = abs < 60 ? tr.format(Math.round(diff), 'second') : abs < 3600 ? tr.format(Math.round(diff / 60), 'minute') : abs < 86400 ? tr.format(Math.round(diff / 3600), 'hour') : abs < 86400 * 365 ? tr.format(Math.round(diff / 86400), 'day') : tr.format(Math.round(diff / 86400 / 365.25), 'year');
+      out.replaceChildren(note(Math.abs(n) > 1e11 ? 'Milisaniye olarak algılandı.' : 'Saniye olarak algılandı.'), rowC('Yerel', d.toLocaleString('tr-TR', { dateStyle: 'full', timeStyle: 'medium' })), rowC('UTC', d.toUTCString()), rowC('ISO', d.toISOString()), rowC('Göreli', rel));
+    }
+    function conv2() { const d = new Date(dt.value); if (isNaN(d)) return; out2.replaceChildren(rowC('Saniye', Math.floor(d / 1000)), rowC('Milisaniye', d.getTime())); }
+    inp.input.addEventListener('input', conv); dt.input.addEventListener('input', conv2); conv(); conv2();
+    ctx.el.append(card(label('ŞU AN'), grid(1, s1.el, s2.el, s3.el)), card(inp.el, h('div.spacer'), out), card(dt.el, h('div.spacer'), out2));
+  } },
+};

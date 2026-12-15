@@ -1,0 +1,137 @@
+// Uselessless — Tool registry. 13 systems × 12 tools = 156 fixed IDs.
+// Only tools with a real implementation are shown (spec: "Henüz bitmeyen araç yayın ekranında gösterilmez").
+
+export const SYSTEMS = [
+  { code: '01', key: 'chronos', name: 'Chronos', tr: 'Zaman',      color: '#6ee7d2', desc: 'Zamanı ölç, say, yönet.' },
+  { code: '02', key: 'metric',  name: 'Metric',  tr: 'Ölçüm',      color: '#f2c46d', desc: 'Sensörlerle dünyayı ölç.' },
+  { code: '03', key: 'pulse',   name: 'Pulse',   tr: 'Ses',        color: '#ff7a90', desc: 'Frekans, ritim, gürültü.' },
+  { code: '04', key: 'logic',   name: 'Logic',   tr: 'Hesaplama',  color: '#8ab4ff', desc: 'Sayıların mekaniği.' },
+  { code: '05', key: 'optic',   name: 'Optic',   tr: 'Görüntü',    color: '#c792ff', desc: 'Işık, renk, kamera.' },
+  { code: '06', key: 'chaos',   name: 'Chaos',   tr: 'Rastgele',   color: '#ff9b5e', desc: 'Şansın fiziği.' },
+  { code: '07', key: 'system',  name: 'System',  tr: 'Cihaz',      color: '#7dd3fc', desc: 'Cihazının iç dünyası.' },
+  { code: '08', key: 'script',  name: 'Script',  tr: 'Metin',      color: '#e6d3a3', desc: 'Kelimelerin atölyesi.' },
+  { code: '09', key: 'terra',   name: 'Terra',   tr: 'Dünya',      color: '#86efac', desc: 'Gezegenimizin geometrisi.' },
+  { code: '10', key: 'lab',     name: 'Useless Lab', tr: 'Deney',  color: '#f472b6', desc: 'Gereksiz ama büyüleyici.' },
+  { code: '11', key: 'cosmos',  name: 'Cosmos',  tr: 'Astronomi',  color: '#a5b4fc', desc: 'Gerçek gökyüzü hesapları.' },
+  { code: '12', key: 'voyager', name: 'Voyager', tr: 'Keşif',      color: '#fde68a', desc: 'Güneş sistemi ve ötesi.' },
+  { code: '13', key: 'forge',   name: 'Forge',   tr: 'Üretkenlik', color: '#fb923c', desc: 'Küçük, keskin aletler.' },
+];
+
+// [id, Türkçe ad, English name, extra keywords]
+const RAW = [
+  ['01.01','Kronometre','Stopwatch','tur lap süre'], ['01.02','Geri sayım','Countdown','timer zamanlayıcı'],
+  ['01.03','Pomodoro','Pomodoro','odak focus çalışma'], ['01.04','Dünya saati','World clock','saat dilimi timezone'],
+  ['01.05','Analog saat','Analog clock','clock'], ['01.06','Flip clock','Flip clock','saat'],
+  ['01.07','Namaz vakitleri','Prayer times','ezan imsak'], ['01.08','Tarih farkı','Date difference','gün hesap'],
+  ['01.09','Yaş hesaplama','Age calculator','doğum birthday'], ['01.10','Etkinliğe geri sayım','Event countdown','event'],
+  ['01.11','Interval timer','Interval timer','hiit tabata antrenman'], ['01.12','Zaman damgası','Timestamp','unix epoch'],
+
+  ['02.01','Cetvel','Ruler','mm cm inç'], ['02.02','Açıölçer','Protractor','açı angle'],
+  ['02.03','Su terazisi','Bubble level','level düz'], ['02.04','Eğimölçer','Inclinometer','eğim slope tilt'],
+  ['02.05','AR mesafe ölçümü','AR measure','ar'], ['02.06','Pusula','Compass','kuzey north'],
+  ['02.07','Rakımölçer','Altimeter','yükseklik altitude'], ['02.08','Barometre','Barometer','basınç pressure'],
+  ['02.09','GPS hızölçer','GPS speedometer','hız speed'], ['02.10','İvmeölçer','Accelerometer','ivme g'],
+  ['02.11','Jiroskop','Gyroscope','dönüş rotation'], ['02.12','Manyetik alan ölçümü','Magnetometer','manyetik tesla'],
+
+  ['03.01','Desibel tahmini','Decibel meter','db ses seviyesi gürültü'], ['03.02','Frekans analizörü','Frequency analyzer','fft hz'],
+  ['03.03','Ton üreteci','Tone generator','sinüs frekans'], ['03.04','Metronom','Metronome','bpm tempo'],
+  ['03.05','Enstrüman akort cihazı','Tuner','akort gitar nota'], ['03.06','Ses kaydedici','Voice recorder','kayıt record'],
+  ['03.07','Osiloskop görselleştiricisi','Oscilloscope','dalga wave'], ['03.08','Beyaz gürültü','White noise','uyku sleep'],
+  ['03.09','Pembe gürültü','Pink noise','kahverengi brown'], ['03.10','Stereo testi','Stereo test','sol sağ kulaklık'],
+  ['03.11','BPM ölçer','BPM tapper','tap tempo'], ['03.12','Ses spektrumu','Spectrogram','spektrogram'],
+
+  ['04.01','Hesap makinesi','Calculator','hesap'], ['04.02','Bilimsel hesap makinesi','Scientific calculator','sin cos log'],
+  ['04.03','Yüzde','Percentage','oran yüzde'], ['04.04','İndirim','Discount','sale fiyat'],
+  ['04.05','KDV','VAT','vergi tax'], ['04.06','Birim dönüştürücü','Unit converter','çevir convert'],
+  ['04.07','Oran-orantı','Proportion','ratio içler dışlar'], ['04.08','Kesir','Fraction','pay payda'],
+  ['04.09','Sayı tabanı dönüştürücü','Base converter','binary hex ikilik'], ['04.10','Geometri','Geometry','üçgen triangle'],
+  ['04.11','Alan ve hacim','Area & volume','alan hacim'], ['04.12','Denklem çözücü','Equation solver','denklem ikinci derece'],
+
+  ['05.01','Renk seçici','Color picker','renk'], ['05.02','RGB/HEX dönüştürücü','RGB/HEX converter','hsl renk'],
+  ['05.03','QR okuyucu','QR scanner','qr barkod'], ['05.04','QR üretici','QR generator','qr kod'],
+  ['05.05','Büyüteç','Magnifier','zoom'], ['05.06','El feneri','Flashlight','torch ışık'],
+  ['05.07','Ekran ışığı','Screen light','lamba'], ['05.08','Görüntü sıkıştırıcı','Image compressor','jpeg fotoğraf'],
+  ['05.09','Çözünürlük dönüştürücü','Image resizer','boyut resize'], ['05.10','Renk paleti üretici','Palette generator','palet uyum'],
+  ['05.11','Kontrast testi','Contrast checker','wcag erişilebilirlik'], ['05.12','Ayna','Mirror','selfie kamera'],
+
+  ['06.01','3D zar','3D dice','zar dice'], ['06.02','Yazı tura','Coin flip','para coin'],
+  ['06.03','Karar çarkı','Decision wheel','çark spin'], ['06.04','Rastgele sayı','Random number','random'],
+  ['06.05','Rastgele renk','Random color','renk'], ['06.06','Rastgele isim','Random name','isim'],
+  ['06.07','Kura çekimi','Draw lots','çekiliş'], ['06.08','Takım oluşturucu','Team builder','takım'],
+  ['06.09','Rastgele parola','Password generator','şifre password'], ['06.10','Rastgele koordinat','Random coordinate','konum'],
+  ['06.11','Taş-kâğıt-makas','Rock paper scissors','oyun'], ['06.12','Seçenek karıştırıcı','Shuffler','karıştır shuffle'],
+
+  ['07.01','Batarya durumu','Battery status','pil şarj'], ['07.02','Depolama bilgileri','Storage info','depolama'],
+  ['07.03','Cihaz bilgileri','Device info','cihaz ekran'], ['07.04','Ağ adresi','Network info','ip ağ'],
+  ['07.05','İnternet hız testi','Speed test','hız'], ['07.06','Ping testi','Latency test','ping gecikme'],
+  ['07.07','DNS sorgulama','DNS lookup','dns alan adı'], ['07.08','BLE cihaz tarayıcı','BLE scanner','bluetooth'],
+  ['07.09','Dokunmatik test','Touch test','çoklu dokunma'], ['07.10','Ekran renk testi','Screen color test','renk ekran'],
+  ['07.11','Piksel testi','Dead pixel test','ölü piksel'], ['07.12','Sensör paneli','Sensor panel','sensör'],
+
+  ['08.01','Hızlı not','Quick note','not'], ['08.02','Kelime sayacı','Word counter','kelime'],
+  ['08.03','Karakter sayacı','Character counter','karakter'], ['08.04','Büyük-küçük harf dönüştürücü','Case converter','harf'],
+  ['08.05','Metin karşılaştırma','Text diff','fark diff'], ['08.06','Tekrar temizleyici','Remove duplicates','yinelenen'],
+  ['08.07','Satır sıralayıcı','Line sorter','sırala sort'], ['08.08','ASCII dönüştürücü','ASCII / Unicode','unicode kod'],
+  ['08.09','Mors alfabesi','Morse code','mors'], ['08.10','Base64','Base64','encode decode'],
+  ['08.11','Metin seslendirme','Text to speech','tts konuş'], ['08.12','Lorem Ipsum üretici','Lorem ipsum','dolgu metin'],
+
+  ['09.01','GPS koordinatları','GPS coordinates','konum enlem boylam'], ['09.02','Koordinat dönüştürücü','Coordinate converter','dms utm'],
+  ['09.03','İki nokta arası mesafe','Distance','mesafe haversine'], ['09.04','Güneş doğuş-batış','Sunrise & sunset','güneş'],
+  ['09.05','Ay evreleri','Moon phases','ay dolunay'], ['09.06','Kıble yönü','Qibla direction','kıble'],
+  ['09.07','Güneş açısı','Sun position','güneş yükseklik azimut'], ['09.08','Gölge uzunluğu','Shadow length','gölge'],
+  ['09.09','Gün uzunluğu','Day length','gün ışığı'], ['09.10','İrtifa farkı','Elevation difference','yükseklik'],
+  ['09.11','Rota mesafesi','Route distance','rota track'], ['09.12','Konum paylaşımı','Share location','paylaş'],
+
+  ['10.01','Çift sarkaç','Double pendulum','kaos sarkaç'], ['10.02','Parçacık simülasyonu','Particle simulation','parçacık'],
+  ['10.03','Yerçekimi simülatörü','Gravity simulator','n-body kütle'], ['10.04','Newton beşiği','Newton\'s cradle','top'],
+  ['10.05','Baloncuk patlatma','Bubble wrap','balon pop'], ['10.06','Akışkan simülasyonu','Fluid simulation','sıvı'],
+  ['10.07','Dijital kum','Falling sand','kum'], ['10.08','Fraktal üretici','Fractal explorer','mandelbrot'],
+  ['10.09','Game of Life','Game of Life','conway hücre'], ['10.10','Sonsuz sayaç','Infinite counter','sayaç'],
+  ['10.11','Dalga simülatörü','Wave simulator','girişim interference'], ['10.12','Evren ölçeği','Scale of the universe','ölçek'],
+
+  ['11.01','Ay takvimi','Lunar calendar','ay takvim'], ['11.02','Canlı yıldız haritası','Live star map','yıldız'],
+  ['11.03','Takımyıldız atlası','Constellation atlas','takımyıldız'], ['11.04','Gezegen görünürlüğü','Planet visibility','gezegen'],
+  ['11.05','Ay doğuş-batış','Moonrise & moonset','ay doğuş'], ['11.06','Ay aydınlanma oranı','Moon illumination','ay ışık'],
+  ['11.07','Yeni ay-dolunay takvimi','New & full moon dates','dolunay yeniay'], ['11.08','Astronomik alacakaranlık','Twilight','alacakaranlık'],
+  ['11.09','Gök cismi koordinatları','Celestial coordinates','ra dec'], ['11.10','Gökyüzü zaman makinesi','Sky time machine','gökyüzü'],
+  ['11.11','Samanyolu keşfi','Milky Way explorer','samanyolu galaksi'], ['11.12','Işık yılı dönüştürücü','Light-year converter','parsek au'],
+
+  ['12.01','Güneş sistemi atlası','Solar system atlas','yörünge'], ['12.02','Gezegen ölçek karşılaştırma','Planet size comparison','boyut'],
+  ['12.03','Yıldız renk atlası','Star color atlas','sıcaklık kelvin'], ['12.04','Yörünge simülatörü','Orbit simulator','kepler'],
+  ['12.05','Kaçış hızı','Escape velocity','hız roket'], ['12.06','Yerçekimi karşılaştırma','Gravity comparison','ağırlık weight'],
+  ['12.07','Işık seyahat süresi','Light travel time','ışık hızı'], ['12.08','Uzay mesafe ölçeği','Cosmic distance scale','mesafe'],
+  ['12.09','Meteor yağmuru takvimi','Meteor showers','meteor'], ['12.10','Gözlem planlayıcı','Observation planner','gözlem'],
+  ['12.11','Gece görüş ekranı','Night vision','kırmızı ekran'], ['12.12','Gök cismi bilgi kartları','Celestial cards','bilgi'],
+
+  ['13.01','Tally sayaç','Tally counter','sayaç'], ['13.02','Alışkanlık sayacı','Habit tracker','alışkanlık'],
+  ['13.03','Kişisel kontrol paneli','Dashboard','panel'], ['13.04','Kısa kontrol listesi','Checklist','yapılacak todo'],
+  ['13.05','Zaman çizelgesi','Timeline','çizelge'], ['13.06','CSV görüntüleyici','CSV viewer','tablo'],
+  ['13.07','JSON biçimlendirici','JSON formatter','json'], ['13.08','UUID üretici','UUID generator','guid'],
+  ['13.09','Hash hesaplayıcı','Hash calculator','sha256'], ['13.10','Renk gradyan üretici','Gradient generator','css gradyan'],
+  ['13.11','En-boy oranı hesaplayıcı','Aspect ratio','oran ekran'], ['13.12','Basit grafik çizici','Function plotter','grafik plot'],
+];
+
+export const TOOLS = RAW.map(([id, tr, en, kw]) => {
+  const sys = SYSTEMS[parseInt(id.slice(0, 2), 10) - 1];
+  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, keywords: `${tr} ${en} ${kw} ${sys.name} ${sys.tr}` };
+});
+
+export const toolById = Object.fromEntries(TOOLS.map(t => [t.id, t]));
+
+const fold = s => s.toLocaleLowerCase('tr-TR')
+  .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/â/g, 'a');
+
+export function search(q, available) {
+  q = fold(q.trim());
+  if (!q) return [];
+  const words = q.split(/\s+/);
+  return TOOLS.filter(t => available.has(t.id)).map(t => {
+    const name = fold(t.name), hay = fold(t.keywords + ' ' + t.id);
+    let score = 0;
+    for (const w of words) {
+      if (!hay.includes(w)) return null;
+      score += name.startsWith(w) ? 5 : name.includes(w) ? 3 : 1;
+    }
+    return { t, score };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).map(r => r.t);
+}

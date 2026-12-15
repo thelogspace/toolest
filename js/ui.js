@@ -1,0 +1,250 @@
+// DesignSystem — shared components. Model-independent: every control takes values + callbacks.
+import { fb } from './feedback.js';
+
+export function h(tag, props, ...kids) {
+  const [t, ...cls] = tag.split('.');
+  const el = document.createElement(t || 'div');
+  if (cls.length) el.className = cls.join(' ');
+  if (props && (typeof props !== 'object' || props instanceof Node || Array.isArray(props))) { kids.unshift(props); props = null; }
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || (v === false && !(k in el))) continue;
+    if (k === 'class') el.className += ' ' + v;
+    else if (k === 'style' && typeof v === 'object') { for (const [sk, sv] of Object.entries(v)) { if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv; } }
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'html') el.innerHTML = v;
+    else if (k in el && k !== 'list' && k !== 'type' || k === 'value') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  append(el, kids); return el;
+}
+function append(el, kids) { for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k instanceof Node ? k : document.createTextNode(String(k))); }
+export const svg = (tag, attrs = {}, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); kids.forEach(k => el.append(k)); return el; };
+
+export const fmt = (n, d = 2) => Number.isFinite(n) ? n.toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: 0 }) : '—';
+export const fmtFixed = (n, d = 1) => Number.isFinite(n) ? n.toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: d }) : '—';
+export const pad = (n, w = 2) => String(Math.floor(n)).padStart(w, '0');
+export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const num = v => { if (typeof v === 'number') return v; const s = String(v).trim().replace(/\s/g, ''); return parseFloat(/,\d*$/.test(s) && !/\.\d*,/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '')); };
+export function hms(ms, cs = false) {
+  const neg = ms < 0; ms = Math.abs(ms);
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, c = Math.floor(ms / 10) % 100;
+  return (neg ? '−' : '') + (h ? `${h}:${pad(m)}` : pad(m)) + `:${pad(s)}` + (cs ? `.${pad(c)}` : '');
+}
+
+// ——— Toast ———
+let toastT = 0;
+export function toast(msg, ms = 1800) {
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
+}
+export async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast('Kopyalandı'); fb.select(); }
+  catch { toast('Kopyalanamadı'); }
+}
+export function download(data, name, type = 'text/plain') {
+  const blob = data instanceof Blob ? data : new Blob([data], { type });
+  const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+// ——— Layout primitives ———
+export const card = (...kids) => h('section.card', ...kids);
+export const row = (...kids) => h('div.row', ...kids);
+export const grid = (cols, ...kids) => h('div.grid', { style: { '--cols': cols } }, ...kids);
+export const label = t => h('div.label', t);
+export const note = t => h('p.note', t);
+export function btn(text, onClick, variant = '') {
+  return h('button.btn' + (variant ? '.' + variant.split(' ').join('.') : ''), { type: 'button', onclick: e => { fb.select(); onClick && onClick(e); } }, text);
+}
+export function readout(value = '—', unit = '', cls = '') {
+  const v = h('span.ro-v', value), u = h('span.ro-u', unit), el = h('div.readout' + (cls ? '.' + cls : ''), v, u);
+  return { el, set(val, un) { v.textContent = val; if (un != null) u.textContent = un; } };
+}
+export function stat(labelText, value = '—') {
+  const v = h('div.stat-v', value); const el = h('div.stat', h('div.stat-l', labelText), v);
+  return { el, set: x => { v.textContent = x; } };
+}
+
+export function field(labelText, attrs = {}, unit) {
+  const input = h('input.input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: false, ...attrs });
+  const el = h('label.field', h('span.field-l', labelText), h('span.field-box', input, unit ? h('span.field-u', unit) : null));
+  return { el, input, get value() { return input.value; }, set value(v) { input.value = v; }, get num() { return num(input.value); } };
+}
+export function select(labelText, options, value, onChange) {
+  const s = h('select.input', { onchange: () => onChange && onChange(s.value) }, options.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return h('option', { value: v, selected: String(v) === String(value) }, t); }));
+  const el = h('label.field', h('span.field-l', labelText), h('span.field-box', s));
+  return { el, input: s, get value() { return s.value; }, set value(v) { s.value = v; } };
+}
+export function textarea(attrs = {}) { return h('textarea.input.area', { spellcheck: false, ...attrs }); }
+
+export function segmented(options, value, onChange) {
+  const el = h('div.seg', { role: 'radiogroup' });
+  const set = v => { value = v; [...el.children].forEach(b => { b.setAttribute('aria-checked', b.dataset.v === String(v)); }); };
+  options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; el.append(h('button', { type: 'button', role: 'radio', 'data-v': v, onclick: () => { if (String(value) === String(v)) return; set(v); fb.tick(); onChange && onChange(v); } }, t)); });
+  set(value); return { el, set, get value() { return value; } };
+}
+export function toggle(labelText, checked, onChange) {
+  const input = h('input', { type: 'checkbox', checked, onchange: () => { fb.tick(true); onChange && onChange(input.checked); } });
+  const el = h('label.switch', input, h('span.switch-track', h('span.switch-knob')), h('span', labelText));
+  return { el, input, get checked() { return input.checked; }, set checked(v) { input.checked = v; } };
+}
+
+// ——— Rotary knob ———
+// atan2 angle, unwrap across ±π, accumulate delta, one detent per step, min/max clamp, centre dead-zone.
+export function knob(o) {
+  const opt = { min: 0, max: 100, step: 1, value: 0, size: 230, sweep: 270, perRev: null, major: 5, label: '', format: v => fmt(v), ...o };
+  const N = 60, el = h('div.knob', { role: 'slider', tabindex: 0, 'aria-label': opt.label || 'Kadran', style: { '--size': opt.size + 'px' } });
+  const ticks = svg('svg', { class: 'knob-ticks', viewBox: '-110 -110 220 220' });
+  const tickEls = [];
+  const sweepRad = (opt.sweep === 360 ? 360 : opt.sweep) * Math.PI / 180, start = -Math.PI / 2 - sweepRad / 2;
+  for (let i = 0; i <= (opt.sweep === 360 ? N - 1 : N); i++) {
+    const a = start + sweepRad * i / N, big = i % 5 === 0, r0 = big ? 92 : 96;
+    const l = svg('line', { x1: Math.cos(a) * r0, y1: Math.sin(a) * r0, x2: Math.cos(a) * 104, y2: Math.sin(a) * 104, class: big ? 'big' : '' });
+    ticks.append(l); tickEls.push(l);
+  }
+  const mark = h('div.knob-mark'), cap = h('div.knob-cap', mark);
+  const vEl = h('span'), sub = h('small', opt.label), val = h('button.knob-value', { type: 'button', 'aria-label': 'Sayısal giriş' }, vEl, sub);
+  el.append(ticks, cap, val);
+  let value = opt.value, angle = 0, limitHit = false, accum = 0;
+  const frac = () => (value - opt.min) / (opt.max - opt.min);
+  function render(v = value) {
+    const fr = (v - opt.min) / (opt.max - opt.min);
+    if (opt.perRev) angle = (v - opt.min) / opt.perRev * 2 * Math.PI;
+    else angle = -sweepRad / 2 + fr * sweepRad;
+    cap.style.transform = `rotate(${angle}rad)`;
+    const f = opt.perRev ? ((v - opt.min) % opt.perRev) / opt.perRev : fr;
+    const on = Math.round(f * (tickEls.length - (opt.sweep === 360 ? 0 : 1)));
+    tickEls.forEach((t, i) => t.classList.toggle('on', opt.perRev ? i === on : i <= on && v > opt.min));
+    vEl.textContent = opt.format(v);
+    el.setAttribute('aria-valuenow', value); el.setAttribute('aria-valuetext', opt.format(value));
+  }
+  el.setAttribute('aria-valuemin', opt.min); el.setAttribute('aria-valuemax', opt.max);
+  function setValue(v, user) {
+    const q = Math.round(v / opt.step) * opt.step, c = Math.min(opt.max, Math.max(opt.min, q));
+    if (c !== q) { if (user && !limitHit) { fb.limit(); el.classList.add('limit'); setTimeout(() => el.classList.remove('limit'), 160); } limitHit = true; } else limitHit = false;
+    const nv = +c.toFixed(10);
+    if (nv !== value) {
+      const prev = value; value = nv;
+      if (user) { const steps = Math.round(value / opt.step); fb.tick(opt.major && steps % opt.major === 0); }
+      render(); opt.onChange && opt.onChange(value, prev);
+    }
+  }
+  let last = null;
+  const center = () => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('.knob-value') && e.detail >= 2) return;
+    el.setPointerCapture(e.pointerId); const [cx, cy] = center(); last = Math.atan2(e.clientY - cy, e.clientX - cx); accum = 0; el.classList.add('active'); opt.onStart && opt.onStart();
+  });
+  el.addEventListener('pointermove', e => {
+    if (last === null) return; const [cx, cy] = center();
+    if (Math.hypot(e.clientX - cx, e.clientY - cy) < 12) return; // dead zone
+    const a = Math.atan2(e.clientY - cy, e.clientX - cx); let d = a - last; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; last = a;
+    const perRad = opt.perRev ? opt.perRev / (2 * Math.PI) : (opt.max - opt.min) / sweepRad;
+    accum += d * perRad;
+    if (Math.abs(accum) >= opt.step * .999) { const n = Math.trunc(accum / opt.step); accum -= n * opt.step; setValue(value + n * opt.step, true); }
+  });
+  const end = () => { if (last === null) return; last = null; el.classList.remove('active'); opt.onEnd && opt.onEnd(value); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('keydown', e => {
+    const k = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+    if (k) { e.preventDefault(); setValue(value + k * opt.step, true); opt.onEnd && opt.onEnd(value); }
+  });
+  val.addEventListener('dblclick', () => {
+    const inp = h('input.knob-input', { type: 'number', inputmode: 'decimal', value, step: opt.step, min: opt.min, max: opt.max });
+    val.replaceWith(inp); inp.focus(); inp.select();
+    const done = () => { const v = parseFloat(inp.value); inp.replaceWith(val); if (Number.isFinite(v)) { setValue(v, false); fb.select(); opt.onEnd && opt.onEnd(value); } };
+    inp.addEventListener('blur', done); inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+  });
+  render();
+  return { el, get value() { return value; }, set(v) { setValue(v, false); }, setLabel(t) { sub.textContent = t; }, setDisplay(t) { vEl.textContent = t; }, refresh: () => render(), show: v => render(v), lock(on) { el.classList.toggle('locked', on); } };
+}
+
+// ——— Analog gauge ———
+export function gauge(o) {
+  const opt = { min: 0, max: 100, value: 0, label: '', unit: '', ticks: 10, sweep: 240, format: v => fmt(v, 1), ...o };
+  const sw = opt.sweep * Math.PI / 180, a0 = Math.PI / 2 + (2 * Math.PI - sw) / 2;
+  const s = svg('svg', { viewBox: '-120 -120 240 200', class: 'gauge' });
+  const arcPath = (r, f0, f1) => { const A = a0 + sw * f0, B = a0 + sw * f1; return `M ${Math.cos(A) * r} ${Math.sin(A) * r} A ${r} ${r} 0 ${(B - A) > Math.PI ? 1 : 0} 1 ${Math.cos(B) * r} ${Math.sin(B) * r}`; };
+  s.append(svg('path', { d: arcPath(100, 0, 1), class: 'g-track' }));
+  const fill = svg('path', { d: arcPath(100, 0, .001), class: 'g-fill' }); s.append(fill);
+  for (let i = 0; i <= opt.ticks * 5; i++) {
+    const A = a0 + sw * i / (opt.ticks * 5), big = i % 5 === 0;
+    s.append(svg('line', { x1: Math.cos(A) * (big ? 80 : 86), y1: Math.sin(A) * (big ? 80 : 86), x2: Math.cos(A) * 92, y2: Math.sin(A) * 92, class: big ? 'g-tick big' : 'g-tick' }));
+    if (big) { const t = svg('text', { x: Math.cos(A) * 66, y: Math.sin(A) * 66 + 4, class: 'g-num' }); t.textContent = fmt(opt.min + (opt.max - opt.min) * i / (opt.ticks * 5), 1); s.append(t); }
+  }
+  const needle = svg('g', { class: 'g-needle' }, svg('line', { x1: 0, y1: 0, x2: 0, y2: -84 }), svg('circle', { r: 7 }));
+  s.append(needle);
+  const vt = svg('text', { x: 0, y: 46, class: 'g-val' }), ut = svg('text', { x: 0, y: 64, class: 'g-unit' }); ut.textContent = opt.unit; s.append(vt, ut);
+  const el = h('div.gauge-wrap', s, opt.label ? h('div.label.center', opt.label) : null);
+  function set(v) {
+    const f = Math.min(1, Math.max(0, (v - opt.min) / (opt.max - opt.min)));
+    const ang = (a0 + sw * f) * 180 / Math.PI + 90;
+    needle.style.transform = `rotate(${ang}deg)`; fill.setAttribute('d', arcPath(100, 0, Math.max(.001, f)));
+    vt.textContent = Number.isFinite(v) ? opt.format(v) : '—';
+  }
+  set(opt.value);
+  return { el, set, setUnit: u => { ut.textContent = u; } };
+}
+
+// ——— canvas helper ———
+export function canvasBox(ctx, aspect = .75, cls = '') {
+  const c = h('canvas.cv' + (cls ? '.' + cls : '')), wrap = h('div.cv-wrap', { style: { aspectRatio: String(1 / aspect) } }, c);
+  const st = { c, wrap, g: c.getContext('2d'), w: 0, h: 0, dpr: 1 };
+  const fit = () => { const r = wrap.getBoundingClientRect(); const dpr = Math.min(devicePixelRatio || 1, 2); st.w = r.width; st.h = r.height; st.dpr = dpr; c.width = Math.max(1, r.width * dpr); c.height = Math.max(1, r.height * dpr); st.g.setTransform(dpr, 0, 0, dpr, 0, 0); st.onResize && st.onResize(); };
+  const ro = new ResizeObserver(fit); ro.observe(wrap); ctx.cleanup(() => ro.disconnect());
+  requestAnimationFrame(fit);
+  return st;
+}
+
+// ——— capability / permission gate ———
+export function gate({ title, text, button = 'Başlat', run, unsupported }) {
+  const msg = h('p.note');
+  const b = btn(button, async () => { b.disabled = true; msg.textContent = ''; try { await run(); el.remove(); } catch (e) { b.disabled = false; msg.textContent = errorText(e); fb.error(); } }, 'primary');
+  const el = h('section.card.gate', h('h3', title), h('p', text), unsupported ? h('p.note.warn', unsupported) : b, msg);
+  return el;
+}
+export function errorText(e) {
+  const n = e && (e.name || '');
+  if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || e?.code === 1) return 'İzin verilmedi. Tarayıcı/site ayarlarından izin verebilirsin; araç izinsiz modda çalışmaya devam eder.';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Gerekli donanım bulunamadı.';
+  if (n === 'NotReadableError') return 'Donanım başka bir uygulama tarafından kullanılıyor.';
+  if (e?.code === 3) return 'Konum zaman aşımına uğradı. Açık alanda tekrar dene.';
+  if (e?.code === 2) return 'Konum belirlenemedi.';
+  return (e && e.message) || 'Beklenmeyen hata.';
+}
+export const secure = () => window.isSecureContext;
+const injected = new Set();
+export function css(id, text) { if (injected.has(id)) return; injected.add(id); document.head.append(h('style', { 'data-tool': id }, text)); }
+export function list(items) { return h('div.list', items); }
+export function li(main, sub, right) { return h('div.li', h('div.grow', h('div', main), sub ? h('small', sub) : null), right ?? null); }
+
+// iOS needs explicit permission for motion/orientation, on a user gesture.
+export async function requestMotion() {
+  const D = window.DeviceOrientationEvent, M = window.DeviceMotionEvent;
+  if (!D && !M) throw new Error('Bu cihaz/tarayıcı hareket sensörlerini desteklemiyor.');
+  if (D && typeof D.requestPermission === 'function') { const r = await D.requestPermission(); if (r !== 'granted') throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); }
+  if (M && typeof M.requestPermission === 'function') { const r = await M.requestPermission(); if (r !== 'granted') throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); }
+}
+export function getPosition(opts = {}) {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('Konum servisi desteklenmiyor.'));
+    navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000, ...opts });
+  });
+}
+
+// Location picker card: GPS or manual (works when permission denied).
+export function locationCard(ctx, onChange) {
+  const st = ctx.store, saved = st.get('loc', null) || ctx.globalLoc();
+  const lat = field('Enlem', { value: saved ? saved.lat.toFixed(4) : '41.0082' }, '°'), lon = field('Boylam', { value: saved ? saved.lon.toFixed(4) : '28.9784' }, '°');
+  const info = h('p.note', saved ? 'Kayıtlı konum kullanılıyor.' : 'Varsayılan: İstanbul. Konumunu al veya elle gir.');
+  const emit = () => { const v = { lat: num(lat.value), lon: num(lon.value) }; if (Number.isFinite(v.lat) && Number.isFinite(v.lon) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180) { st.set('loc', v); ctx.setGlobalLoc(v); onChange(v); } };
+  lat.input.addEventListener('change', emit); lon.input.addEventListener('change', emit);
+  const gps = btn('Konumumu al', async () => {
+    info.textContent = 'Konum alınıyor…';
+    try { const p = await getPosition(); lat.value = p.coords.latitude.toFixed(4); lon.value = p.coords.longitude.toFixed(4); info.textContent = `GPS doğruluğu ±${Math.round(p.coords.accuracy)} m`; emit(); fb.success(); }
+    catch (e) { info.textContent = errorText(e); fb.error(); }
+  });
+  const el = card(h('div.label', 'KONUM'), grid(2, lat.el, lon.el), row(gps), info);
+  setTimeout(emit, 0);
+  return el;
+}

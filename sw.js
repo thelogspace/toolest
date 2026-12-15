@@ -1,0 +1,47 @@
+// Uselessless service worker — offline-first app shell. Bump VERSION on every release.
+const VERSION = 'uselessless-v1.0.0';
+const FILES = [
+  "./",
+  "index.html",
+  "manifest.webmanifest",
+  "css/app.css",
+  "js/feedback.js",
+  "js/galaxy.js",
+  "js/main.js",
+  "js/registry.js",
+  "js/store.js",
+  "js/ui.js",
+  "js/warp.js",
+  "js/lib/astro.js",
+  "js/lib/chart.js",
+  "js/lib/expr.js",
+  "js/lib/geo.js",
+  "js/lib/qr.js",
+  "js/lib/sky.js",
+  "js/tools/chaos.js",
+  "js/tools/chronos.js",
+  "js/tools/cosmos.js",
+  "js/tools/forge.js",
+  "js/tools/lab.js",
+  "js/tools/logic.js",
+  "js/tools/metric.js",
+  "js/tools/optic.js",
+  "js/tools/pulse.js",
+  "js/tools/script.js",
+  "js/tools/system.js",
+  "js/tools/terra.js",
+  "js/tools/voyager.js",
+  "assets/apple-touch-icon.png",
+  "assets/icon-192.png",
+  "assets/icon-512.png",
+  "assets/icon-maskable-512.png",
+  "assets/icon.svg",
+];
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return; // network tools (DNS, speed test…) always go live
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(e.request, cp)); } return r; }).catch(() => caches.match('./'))));
+});
+self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow('./'))); });

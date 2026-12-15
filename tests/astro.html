@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>astro validation</title></head>
+<body><pre id="out">running</pre>
+<script type="module">
+import * as A from '../js/lib/astro.js';
+const places = { istanbul: [41.0082, 28.9784], tromso: [69.6492, 18.9553], sydney: [-33.8688, 151.2093] };
+const instants = ['2026-12-15T12:00:00Z', '2024-06-21T06:00:00Z', '2025-03-20T18:30:00Z', '2027-09-02T00:00:00Z'];
+const out = { pos: [], times: [], phases: [] };
+for (const iso of instants) {
+  const d = new Date(iso), s = A.sun(d), m = A.moon(d), il = A.moonIllumination(d);
+  const p = {};
+  for (const pl of A.PLANETS) { const x = A.planet(pl.key, d); p[pl.key] = [x.ra, x.dec]; }
+  out.pos.push({ iso, sun: [s.ra, s.dec], moon: [m.ra, m.dec], illum: il.fraction, planets: p });
+}
+// day = local midnight in the test runner's TZ is irrelevant: use UTC-midnight-based days via fixed offsets
+for (const [name, [lat, lon]] of Object.entries(places)) {
+  for (const day of ['2026-12-15', '2026-06-21', '2026-03-20']) {
+    // search a 24h window starting at local solar midnight approx (UTC − lon/15 h)
+    const start = new Date(Date.parse(day + 'T00:00:00Z') - lon / 15 * 3600000);
+    const f = x => A.sunHorizontal(x, lat, lon).alt;
+    const c = A.crossings(f, start, 24, -0.833);
+    const mc = A.crossings(x => A.moonHorizontal(x, lat, lon).alt, start, 24, 0.125);
+    out.times.push({ name, day, start: start.toISOString(), sun: c.map(x => [x.rising ? 'rise' : 'set', x.date.toISOString()]), moon: mc.map(x => [x.rising ? 'rise' : 'set', x.date.toISOString()]) });
+  }
+}
+out.phases = A.moonPhases(new Date('2026-01-01T00:00:00Z'), 16).map(p => [p.type, p.date.toISOString()]);
+document.getElementById('out').textContent = JSON.stringify(out);
+</script></body></html>
