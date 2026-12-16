@@ -1,4 +1,4 @@
-// Uselessless — app shell: cube screen, tool view, sheets, history (Android back), settings.
+// Toolest — app shell: cube screen, tool view, sheets, history (Android back), settings.
 import { SYSTEMS, TOOLS, toolById, search } from './registry.js';
 import { Board, emptyPage, luminance } from './cubes.js';
 import { ToolView } from './toolview.js';
@@ -10,12 +10,16 @@ import { icon, glyphMarkup } from './icons.js';
 import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion } from './ui.js';
 import { checkTimers } from './timers.js';
 import { warmFonts } from './warm.js';
+import { stats } from './stats.js';
+import { openGuide } from './guide.js';
+import { APP_NAME, SLOGAN, APP_VERSION, aboutPane, notesPane, legalPane } from './about.js';
+import { collect, hasContent, shareCard } from './share.js';
 
-const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'system', 'script', 'terra', 'lab', 'cosmos', 'voyager', 'forge'];
+const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'system', 'script', 'terra', 'lab', 'cosmos', 'stars', 'sense', 'extra', 'voyager', 'forge'];
 const $ = id => document.getElementById(id);
 const IMPL = {};
 let available = new Set();
-const VERSION = '2.3.1';
+const VERSION = APP_VERSION;
 
 const DEFAULT_LAYOUT = [
   ['01.05', '01.07', '09.04', '09.05', '01.01', '04.01', '08.01', '02.06'],
@@ -66,7 +70,7 @@ async function boot() {
     onEditSlot: editSlot,
     onEditChange: on => {
       homeEl.classList.toggle('editing', on);
-      $('hhTitle').textContent = on ? 'Düzenle' : 'Uselessless';
+      $('hhTitle').textContent = on ? 'Düzenle' : 'Toolest';
       updateDate();
       if (on && !(top() && top().kind === 'edit')) pushLayer('edit', () => board.setEdit(false));
       if (!on && top() && top().kind === 'edit') { layers.pop(); history.back(); }
@@ -76,14 +80,16 @@ async function boot() {
     onBeyond: () => openLibrary({ filter: 'off' }),
   });
   tv = new ToolView($('tool'), {
-    onBack: opt => { closeV = opt && opt.v; if (top() && top().kind === 'tool') back(); else closeTool(); },
+    onBack: opt => { closeV = opt || null; if (top() && top().kind === 'tool') back(); else closeTool(); },
     onPin: togglePin,
+    onShare: shareActive,
     onProgress: p => { homeEl.style.transform = `scale(${1 - p * .06})`; dim.style.opacity = p * .7; },
     onSettled: () => board.setVisible(false),
   });
 
-  const initial = parseHash();
+  const initial = parseHash(), wantLib = location.hash === '#/lib';
   history.replaceState({ depth: 0 }, '', '#/');
+  stats.launch();
   board.render();
   if (initial) {
     const t = toolById[initial];
@@ -99,7 +105,12 @@ async function boot() {
   setupParallax();
   addEventListener('pointerdown', () => fb.unlock(), { once: true, capture: true });
   const hint = store.tool('_app');
-  if (!hint.get('hinted', false) && !initial) setTimeout(() => { toast('Basılı tut: düzenle\nAşağı çek: kitaplık', 4200); hint.set('hinted', true); }, 1400);
+  // first run: the guide (it replaces the old one-line hint); later launches go straight to the cubes
+  if (!hint.get('guided', false) && !initial && !wantLib) setTimeout(() => openGuide({ count: available.size, onDone: () => { hint.set('guided', true); hint.set('hinted', true); hint.set('backHint', true); } }), 500);
+  if (wantLib) setTimeout(() => openLibrary(), 350);
+  // home-screen widget taps arrive from the service worker
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const id = e.data && e.data.open; if (id && available.has(id)) goTool(id); });
+  addEventListener('hashchange', () => { if (location.hash === '#/lib' && !tv.isOpen) { history.replaceState(history.state, '', '#/'); openLibrary(); } });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -152,8 +163,8 @@ function renderDots(i, n) {
 
 // Ambient light: a soft glow in the colours of the cubes on the page. Cross-faded (opacity only).
 let ambKey = '', ambOn = 0;
-function ambient(page) {
-  const cols = [...new Set(board.colors(page))].slice(0, 3), key = cols.join() + store.settings.style;
+function ambient(page, force = false) {
+  const cols = [...new Set(board.colors(page))].slice(0, 3), key = cols.join() + store.settings.style + document.documentElement.dataset.theme + (force ? Math.random() : '');
   if (key === ambKey) return; ambKey = key;
   const L = $('ambient').children, next = L[1 - ambOn], c = i => cols[i % Math.max(1, cols.length)] || '#0A84FF';
   const a = store.settings.style === 'porcelain' ? 12 : 20;
@@ -177,6 +188,11 @@ function openTool(id, from) {
   const hint = store.tool('_app');
   if (!hint.get('backHint', false) && matchMedia('(pointer: coarse)').matches) setTimeout(() => { if (!tv.isOpen) return; toast('Geri dönmek için\nherhangi bir yerden sağa kaydır', 3600); hint.set('backHint', true); }, 1100);
 }
+// open a tool from outside (widget, link): turn to it if a tool is already open
+function goTool(id) {
+  if (tv.isOpen && active) { if (active.id !== id) { history.pushState({ depth: layers.length }, '', `#/t/${id}`); swapTool(id); } }
+  else if (!(top() && top().kind !== 'tool' && top().kind !== 'sheet')) openTool(id, null);
+}
 function launchFromBoard(id) { const b = board.find(id); return b ? board.launchInfo(b) : null; }
 function centerRect() { const s = Math.min(innerWidth, innerHeight) * .3; return { left: (innerWidth - s) / 2, top: (innerHeight - s) / 2, width: s, height: s }; }
 function closeTool() {
@@ -193,6 +209,22 @@ function swapTool(id) {
   const order = TOOLS.findIndex(x => x.id === id) >= TOOLS.findIndex(x => x.id === prev) ? 1 : -1;
   syncPin(id);
   tv.swap(t, t.sys.color, el => mountTool(id, el), unmountTool, order);
+}
+// Share the open tool's result as an image card. A tool can supply its own data (ctx.share = () => …);
+// otherwise the card is built from what the tool shows.
+let sharing = false;
+async function shareActive() {
+  if (!active || sharing) return;
+  const t = toolById[active.id], own = active.ctx && typeof active.ctx.share === 'function' ? active.ctx.share() : null;
+  const data = own ? { value: '', unit: '', sub: '', rows: [], image: null, ...own } : collect(active.ctx.el);
+  if (!hasContent(data)) { toast('Bu araçta paylaşılacak bir sonuç yok'); fb.error && fb.error(); return; }
+  sharing = true; fb.select();
+  try {
+    const r = await shareCard({ tool: t, color: t.sys.color, data, light: document.documentElement.dataset.theme === 'light' });
+    if (r !== 'cancelled') stats.share();
+    if (r === 'downloaded') toast('Kart indirildi');
+  } catch (e) { console.error(e); toast('Kart oluşturulamadı'); }
+  finally { sharing = false; }
 }
 function syncPin(id = active && active.id) { tv.setPinned(store.pinned().includes(id)); }
 function togglePin() {
@@ -221,10 +253,13 @@ function mountTool(id, body) {
   const dock = body.nextElementSibling && body.nextElementSibling.classList.contains('tool-dock') ? body.nextElementSibling : null;
   let docked = false;
   ctx.dock = (...els) => { if (!dock) return; docked = true; dock.append(...els); };
-  active = { id, cleanups };
+  active = { id, cleanups, ctx };
+  stats.open(id);
   try { impl.mount(ctx); }
   catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu araç başlatılamadı'), h('p.note', String(e.message || e)))); }
   [...body.children].forEach((c, i) => c.style.setProperty('--i', i));
+  // fit: the tool is laid out to fill exactly one screen (no scrolling); its .grow card takes the free height
+  body.parentElement && body.parentElement.classList.toggle('fit', !!ctx.fit);
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
 }
 // One-handed use: a tool's main action row (big or primary buttons) moves to the dock at the bottom of
@@ -251,6 +286,7 @@ function autoDock(body, dock, cleanups) {
 function unmountTool() {
   if (!active) return;
   for (const fn of active.cleanups.reverse()) { try { fn(); } catch (e) { console.error(e); } }
+  stats.close();
   active = null;
 }
 
@@ -393,11 +429,14 @@ function openSettings() {
   const s = sheet({ title: 'Ayarlar', detent: 'half', cls: 'settings' });
   const S = store.settings, set = (k, v) => store.setSetting(k, v);
   const group = (title, ...kids) => h('div.group', h('div.group-l', title), ...kids);
+  const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', text), sub ? h('small', sub) : null), icon('back', 'set-chev'));
   s.body.append(
-    group('Küp stili',
-      segmented([['aura', 'Aura'], ['graphite', 'Grafit'], ['color', 'Renkli'], ['porcelain', 'Porselen']], S.style, v => { set('style', v); applyTheme(); board.refreshFaces(); ambient(board.page); }).el),
-    group('Vurgu rengi', swatches(ACCENTS, S.accent, c => { set('accent', c || ACCENTS[0]); applyTheme(); }).el),
-    group('Derinlik', scrubber({ label: 'Küp derinliği', value: S.depth, onInput: v => { set('depth', v); board.relayout(); } }).el),
+    group('Görünüm',
+      segmented([['dark', 'Koyu'], ['light', 'Açık'], ['system', 'Sisteme uy']], S.theme || 'dark', v => { set('theme', v); applyTheme(); board.refreshFaces(); ambient(board.page, true); }).el,
+      h('div.sub-l', 'Küp stili'),
+      segmented([['aura', 'Aura'], ['graphite', 'Grafit'], ['color', 'Renkli'], ['porcelain', 'Porselen']], S.style, v => { set('style', v); applyTheme(); board.refreshFaces(); ambient(board.page, true); }).el,
+      h('div.sub-l', 'Vurgu rengi'), swatches(ACCENTS, S.accent, c => { set('accent', c || ACCENTS[0]); applyTheme(); }).el,
+      scrubber({ label: 'Küp derinliği', value: S.depth, onInput: v => { set('depth', v); board.relayout(); } }).el),
     group('His',
       segmented([['soft', 'Yumuşak'], ['tok', 'Tok'], ['snappy', 'Çevik']], S.feel, v => { set('feel', v); applyEasingVars(); fb.thock(); }).el,
       scrubber({ label: 'Ses', value: S.volume, format: v => v <= 0 ? 'Kapalı' : Math.round(v * 100) + '%', onInput: v => set('volume', v), onChange: () => { fb.unlock(); fb.thock(); } }).el,
@@ -406,17 +445,96 @@ function openSettings() {
     group('Canlılık',
       toggle('Canlı küpler', S.live, v => { set('live', v); board.refreshFaces(); }).el,
       toggle('Paralaks', S.parallax, async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); } } set('parallax', v); setupParallax(); }).el,
-      h('p.note', 'Canlı küpler saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir; kronometre ve sayaçları küpün köşesindeki düğmeyle başlatırsın. Paralaks, telefonu eğdikçe küplerin yanlarını gösterir.')),
+      h('p.note', 'Canlı küpler saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir. Paralaks, telefonu eğdikçe küplerin yanlarını gösterir.')),
     group('Düzen',
-      btn('Küpleri düzenle', () => backThen(() => board.setEdit(true))),
+      link('edit', 'Küpleri düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
+      link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       holdButton('Basılı tut: varsayılan düzene dön', () => { store.layout = sanitize(null); board.page = 0; board.first = true; board.render(); toast('Varsayılan düzen'); })),
-    h('p.note.center.dim', `Uselessless ${VERSION} · ${available.size} araç · Çevrimdışı çalışır. Hesap yok, sunucu yok; veriler yalnızca bu cihazda.`),
+    group('Sen ve Toolest',
+      link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
+      link('play', 'Rehberi göster', 'Hareketleri yeniden gör', () => backThen(() => openGuide({ count: available.size }))),
+      link('info', 'Hakkında', `${APP_NAME} ve LogSpace`, () => backThen(() => openAbout('about'))),
+      link('list', 'Sürüm notları', `Şu an ${VERSION}`, () => backThen(() => openAbout('notes'))),
+      link('shield', 'Gizlilik ve yasal metinler', 'Gizlilik, KVKK, kullanım koşulları', () => backThen(() => openAbout('legal')))),
+    h('p.note.center.dim', `${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap yok, sunucu yok; veriler yalnızca bu cihazda.`),
   );
 }
 
+// About, release notes and legal texts in one sheet with three tabs.
+function openAbout(tab = 'about') {
+  const s = sheet({ title: 'Hakkında', detent: 'full', cls: 'about' });
+  const pane = h('div.ab-pane');
+  const show = k => { pane.replaceChildren(k === 'notes' ? notesPane() : k === 'legal' ? legalPane() : aboutPane({ count: available.size })); s.body.scrollTop = 0; };
+  s.body.append(segmented([['about', 'Hakkında'], ['notes', 'Sürüm notları'], ['legal', 'Yasal']], tab, v => show(v)).el, pane);
+  show(tab);
+}
+
+// Layout backup: a small JSON file with the cube layout and settings (optionally every tool's data).
+function openBackup() {
+  const s = sheet({ title: 'Düzen yedeği', detent: 'half', cls: 'backup' });
+  let withTools = false;
+  const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
+  const doExport = async () => {
+    const json = JSON.stringify(store.exportState(withTools), null, 1), name = `toolest-duzen-${new Date().toISOString().slice(0, 10)}.json`;
+    const f = new File([json], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Toolest düzen yedeği' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = h('a', { href: URL.createObjectURL(f), download: name }); document.body.append(a); a.click(); a.remove(); toast('Yedek indirildi');
+  };
+  file.addEventListener('change', async () => {
+    const f = file.files && file.files[0]; if (!f) return;
+    try {
+      store.importState(JSON.parse(await f.text()));
+      store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); setupParallax();
+      fb.thock(); toast('Düzen geri yüklendi'); back();
+    } catch (e) { fb.error && fb.error(); toast(e.message && e.message.startsWith('Bu bir') ? e.message : 'Dosya okunamadı'); }
+    file.value = '';
+  });
+  s.body.append(
+    h('p.note', 'Küp düzenini ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da tarayıcı verilerini temizlediğinde bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
+    toggle('Araç verilerini de ekle (notlar, listeler, zamanlayıcılar)', false, v => { withTools = v; }).el,
+    h('div.group.row2', btn('Dışa aktar', doExport, 'primary'), btn('İçe aktar', () => file.click())),
+    file);
+}
+
+// Usage statistics: counted on this device only.
+function openStats() {
+  const s = sheet({ title: 'Kullanım istatistikleri', detent: 'full', cls: 'stats' });
+  const render = () => {
+    const d = stats.read(), dur = ms => { const m = Math.round(ms / 60000); return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${m % 60} dk`; };
+    const tile = (v, l) => h('div.st-tile', h('b', v), h('small', l));
+    const since = new Date(d.first).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const used = d.tools.filter(t => available.has(t.id)).length;
+    // top tools: one series, bars by time, value labels in text ink
+    const top8 = d.tools.filter(t => toolById[t.id]).slice(0, 8), maxMs = Math.max(1, ...top8.map(t => t.ms));
+    const bars = top8.length ? h('div.st-bars', top8.map(t => h('div.st-bar', { title: `${toolById[t.id].name}: ${t.n} kez, ${dur(t.ms)}` },
+      h('span.st-name', toolById[t.id].name), h('span.st-track', h('i', { style: { width: Math.max(2, t.ms / maxMs * 100) + '%' } })), h('span.st-val', dur(t.ms))))) : h('p.note', 'Henüz bir araç açmadın.');
+    // when: opens by hour of day
+    const maxH = Math.max(1, ...d.hours);
+    const hours = h('div.st-cols', { role: 'img', 'aria-label': 'Saatlere göre açılış sayısı' }, d.hours.map((n, i) => h(n ? 'i' : 'i.zero', { title: `${String(i).padStart(2, '0')}:00 · ${n} açılış`, style: { height: Math.max(n ? 4 : 1, n / maxH * 100) + '%' } })));
+    const maxD = Math.max(1, ...d.last30.map(x => x.n));
+    const days = h('div.st-cols.days', { role: 'img', 'aria-label': 'Son 30 günde kullanım' }, d.last30.map(x => h(x.n ? 'i' : 'i.zero', { title: `${x.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} · ${x.n}`, style: { height: Math.max(x.n ? 4 : 1, x.n / maxD * 100) + '%' } })));
+    s.body.replaceChildren(
+      h('div.st-tiles', tile(d.opens, 'araç açılışı'), tile(dur(d.time), 'araçlarda geçen süre'), tile(`${used}/${available.size}`, 'denenen araç'), tile(d.activeDays, 'aktif gün'), tile(d.streak, 'günlük seri'), tile(d.shares, 'paylaşılan kart')),
+      h('div.group', h('div.group-l', 'En çok kullandıkların'), bars),
+      h('div.group', h('div.group-l', 'Günün saatleri'), hours, h('div.st-axis', h('span', '00'), h('span', '06'), h('span', '12'), h('span', '18'), h('span', '23'))),
+      h('div.group', h('div.group-l', 'Son 30 gün'), days, h('div.st-axis', h('span', d.last30[0].date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })), h('span', 'bugün'))),
+      h('p.note', `${since} tarihinden beri, yalnızca bu cihazda sayılıyor. Hiçbir yere gönderilmez. Ödüller yakında.`),
+      holdButton('Basılı tut: istatistikleri sıfırla', () => { stats.reset(); render(); toast('İstatistikler sıfırlandı'); }));
+  };
+  render();
+}
+
 // ——— theme & parallax ———
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+darkMQ.addEventListener && darkMQ.addEventListener('change', () => { if (store.settings.theme === 'system') { applyTheme(); board && (board.refreshFaces(), ambient(board.page, true)); } });
 function applyTheme() {
   const S = store.settings, root = document.documentElement;
+  const theme = S.theme === 'light' || (S.theme === 'system' && !darkMQ.matches) ? 'light' : 'dark';
+  if (root.dataset.theme !== theme) {
+    root.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'light' ? '#f2f2f7' : '#000000');
+    document.querySelector('meta[name="color-scheme"]').setAttribute('content', theme);
+  }
   root.style.setProperty('--accent', S.accent);
   root.style.setProperty('--accent-ink', luminance(S.accent) > .3 ? '#000' : '#fff');
   stage.classList.remove('style-aura', 'style-graphite', 'style-color', 'style-porcelain');

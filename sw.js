@@ -1,34 +1,54 @@
-// Uselessless service worker — offline-first app shell. Bump VERSION on every release.
-const VERSION = 'uselessless-v2.3.1';
+// Toolest service worker — offline-first app shell. Bump VERSION on every release.
+const VERSION = 'toolest-v1.0.8';
 const FILES = [
   "./",
   "assets/apple-touch-icon.png",
+  "assets/brand/logspace-mark-on-dark.svg",
+  "assets/brand/logspace-mark-on-light.svg",
+  "assets/brand/logspace-on-dark.svg",
+  "assets/brand/logspace-on-light.svg",
   "assets/icon-192.png",
   "assets/icon-512.png",
   "assets/icon-maskable-512.png",
   "assets/icon.svg",
+  "assets/sc-hourglass.png",
+  "assets/sc-search.png",
+  "assets/sc-stopwatch.png",
+  "assets/sc-timers.png",
+  "assets/sc-torch.png",
+  "assets/widget/quick-data.json",
+  "assets/widget/quick.json",
   "css/app.css",
   "index.html",
+  "js/about.js",
   "js/cubes.js",
   "js/faces.js",
   "js/feedback.js",
+  "js/guide.js",
   "js/icons.js",
   "js/lib/astro.js",
   "js/lib/chart.js",
+  "js/lib/device.js",
   "js/lib/expr.js",
   "js/lib/geo.js",
   "js/lib/hourglass.js",
   "js/lib/qr.js",
   "js/lib/sky.js",
+  "js/lib/skymap.js",
+  "js/lib/stardata.js",
+  "js/lib/wmm.js",
   "js/main.js",
   "js/motion.js",
   "js/registry.js",
+  "js/share.js",
   "js/sheet.js",
+  "js/stats.js",
   "js/store.js",
   "js/timers.js",
   "js/tools/chaos.js",
   "js/tools/chronos.js",
   "js/tools/cosmos.js",
+  "js/tools/extra.js",
   "js/tools/forge.js",
   "js/tools/lab.js",
   "js/tools/logic.js",
@@ -36,6 +56,8 @@ const FILES = [
   "js/tools/optic.js",
   "js/tools/pulse.js",
   "js/tools/script.js",
+  "js/tools/sense.js",
+  "js/tools/stars.js",
   "js/tools/system.js",
   "js/tools/terra.js",
   "js/tools/voyager.js",
@@ -52,3 +74,27 @@ self.addEventListener('fetch', e => {
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(e.request, cp)); } return r; }).catch(() => caches.match('./'))));
 });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow('./'))); });
+
+// ——— home-screen widget (Windows 11 / Edge PWA widgets board; Android needs a native wrapper) ———
+// The card shows today's date and opens a tool with one tap. Data is only what the widget shows itself.
+const widgetData = () => {
+  const d = new Date();
+  return { date: d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }), line: 'Toolest · araçlarına tek dokunuşla geç' };
+};
+async function renderWidget(widget) {
+  if (!self.widgets || !widget) return;
+  const tpl = await (await fetch(widget.definition.msAcTemplate)).text();
+  await self.widgets.updateByTag(widget.definition.tag, { template: tpl, data: JSON.stringify(widgetData()) });
+}
+self.addEventListener('widgetinstall', e => e.waitUntil(renderWidget(e.widget)));
+self.addEventListener('widgetresume', e => e.waitUntil(renderWidget(e.widget)));
+self.addEventListener('periodicsync', e => { if (e.tag === 'toolest-quick' && self.widgets) e.waitUntil(self.widgets.getByTag('toolest-quick').then(renderWidget)); });
+self.addEventListener('widgetclick', e => {
+  if (e.action !== 'open') return;
+  let id = ''; try { id = JSON.parse(e.data || '{}').id || ''; } catch {}
+  const url = './#/t/' + id;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => {
+    if (cs.length) { cs[0].postMessage({ open: id }); return cs[0].focus(); }
+    return self.clients.openWindow(url);
+  }));
+});

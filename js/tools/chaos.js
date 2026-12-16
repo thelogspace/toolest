@@ -19,10 +19,20 @@ const NAMES = {
 const WORDS = 'ada ağaç akşam alev ana anahtar ateş ayna bahar balık bulut çağ çam çiçek dağ dalga deniz dere dost duman dünya ekmek elma fener fırtına gece gemi gök göl gölge gül güneş hava ışık ırmak kale kalem kanat kar kartal kedi kelebek kitap köprü kum kurt kuş liman martı mavi meşe mum nehir orman pamuk pencere rüzgar saat sabah sahil sis su şehir şimşek tarla taş tepe toprak tuz uzay vadi yaprak yağmur yıldız yol yunus zaman zeytin akrep anka atlas bal bilye çakıl çınar defne demir ekin fidan geyik gümüş hasat iz kayık kristal lale maden nar pusula sarmaşık sedef sırma tohum turna yosun zümrüt'.split(' ');
 
 css('chaos', `
-.dice-stage{display:flex;flex-wrap:wrap;justify-content:center;gap:28px;padding:26px 0;perspective:800px;min-height:160px}
-.die{position:relative;width:86px;height:86px;transform-style:preserve-3d;transition:transform 1.6s cubic-bezier(.17,.84,.29,1.02)}
-.die>div{position:absolute;inset:0;border-radius:16px;background:radial-gradient(circle at 30% 25%,#fdfdff,#d8deea 70%,#b7c0d3);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),inset 0 -6px 12px rgba(0,0,0,.12);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12px;backface-visibility:hidden}
-.die i{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a5370,#0c1020);place-self:center}
+.dice-stage{container-type:size;display:flex;justify-content:center;align-items:center;gap:var(--g,22px);padding:24px 0 20px;min-height:110px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.die-w{--s:clamp(36px,min(calc((100cqw - (var(--n) - 1) * var(--g,22px)) / var(--n) / 1.2),calc(100cqh * .74)),96px);position:relative;width:var(--s);height:var(--s);perspective:calc(var(--s) * 5);flex:none}
+.die-w::after{content:"";position:absolute;left:8%;right:8%;bottom:calc(var(--s) * -.2);height:calc(var(--s) * .14);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);z-index:-1}
+.die-w.toss .die-y{animation:dieToss var(--t,1.5s) cubic-bezier(.3,.6,.4,1) both}
+.die-w.toss::after{animation:dieShadow var(--t,1.5s) cubic-bezier(.3,.6,.4,1) both;animation-delay:var(--dl,0ms)}
+.dice-card{display:flex;flex-direction:column}.dice-card .dice-stage{flex:1 1 auto}
+@keyframes dieToss{0%{transform:none}32%{transform:translate3d(0,-46%,0)}62%{transform:none}76%{transform:translate3d(0,-9%,0)}88%,100%{transform:none}}
+@keyframes dieShadow{0%{transform:none;opacity:1}32%{transform:scale(.6);opacity:.45}62%{transform:none;opacity:1}76%{transform:scale(.9)}88%,100%{transform:none;opacity:1}}
+.die-y{width:100%;height:100%;transform-style:preserve-3d;will-change:transform}
+.die{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform var(--t,1.5s) cubic-bezier(.16,.8,.24,1);will-change:transform}
+.die>div,.die>b{position:absolute;inset:0;backface-visibility:hidden}
+.die>b{background:#aab3c6}
+.die>div{border-radius:19%;background:radial-gradient(circle at 30% 25%,#fdfdff,#dde2ec 70%,#c1c9da);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),inset 0 calc(var(--s) * -.06) calc(var(--s) * .12) rgba(0,0,0,.1);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:15%}
+.die i{width:calc(var(--s) * .17);height:calc(var(--s) * .17);border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a5370,#0c1020);place-self:center}
 .die i.red{background:radial-gradient(circle at 35% 30%,#ff8a8a,#c01d2b)}
 .coin-stage{perspective:900px;display:grid;place-items:center;height:240px}
 .coin{position:relative;width:170px;height:170px;transform-style:preserve-3d;transition:transform 2s cubic-bezier(.2,.75,.25,1)}
@@ -35,24 +45,40 @@ css('chaos', `
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const FACE_ROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
-const FACE_TF = { 1: 'translateZ(43px)', 2: 'rotateY(90deg) translateZ(43px)', 3: 'rotateX(90deg) translateZ(43px)', 4: 'rotateX(-90deg) translateZ(43px)', 5: 'rotateY(-90deg) translateZ(43px)', 6: 'rotateY(180deg) translateZ(43px)' };
+const FACE_ROT_TF = { 1: '', 2: 'rotateY(90deg) ', 3: 'rotateX(90deg) ', 4: 'rotateX(-90deg) ', 5: 'rotateY(-90deg) ', 6: 'rotateY(180deg) ' };
+const FACE_TF = Object.fromEntries(Object.entries(FACE_ROT_TF).map(([f, r]) => [f, r + 'translateZ(calc(var(--s) / 2))']));
+// a solid core a hair inside the faces: fills the gaps the rounded corners leave, so the die never looks hollow
+const CORE_TF = Object.values(FACE_ROT_TF).map(r => r + 'translateZ(calc(var(--s) / 2 - 1.5px))');
 
 export default {
   '06.01': { mount(ctx) { // 3D zar
     const S = ctx.store; let n = S.get('n', 2), rolling = false; const stage = h('div.dice-stage'), sum = readout('—', '', 'mid'), hist = h('p.note');
-    const mkDie = () => h('div.die', Object.entries(FACE_TF).map(([f, tf]) => h('div', { style: { transform: tf } }, Array.from({ length: 9 }, (_, i) => PIPS[f].includes(i) ? h('i' + (f === '1' ? '.red' : '')) : h('span')))));
-    let dice = []; const build = () => { dice = Array.from({ length: n }, mkDie); stage.replaceChildren(...dice); dice.forEach(d => { d.rx = 0; d.ry = 0; d.style.transform = 'rotateX(-25deg) rotateY(35deg)'; }); };
+    // each die has its own perspective, so a die at the side of the row is seen face-on too (no slivers of its sides)
+    const mkDie = () => { const d = h('div.die', CORE_TF.map(tf => h('b', { style: { transform: tf } })), Object.entries(FACE_TF).map(([f, tf]) => h('div', { style: { transform: tf } }, Array.from({ length: 9 }, (_, i) => PIPS[f].includes(i) ? h('i' + (f === '1' ? '.red' : '')) : h('span'))))); d.w = h('div.die-w', h('div.die-y', d)); return d; };
+    let dice = []; const build = () => { dice = Array.from({ length: n }, mkDie); stage.style.setProperty('--n', n); stage.style.setProperty('--g', n > 3 ? '18px' : '32px'); stage.replaceChildren(...dice.map(d => d.w)); dice.forEach(d => { d.rx = 0; d.ry = 0; d.style.transform = 'rotateX(-11deg) rotateY(13deg) rotateX(-12deg) rotateY(20deg)'; }); };
     const seg = segmented([1, 2, 3, 4, 5].map(i => [i, String(i)]), n, v => { n = +v; S.set('n', n); build(); });
     const results = [];
     const roll = () => {
       if (rolling) return; rolling = true; const r = dice.map(() => rint(6) + 1); // decided first
       ctx.fb.play('select', .4); ctx.fb.haptic([10, 40, 10, 40, 10]);
-      dice.forEach((d, i) => { const [x, y] = FACE_ROT[r[i]]; d.rx = (Math.floor(d.rx / 360) + 3 + rint(2)) * 360 + x; d.ry = (Math.floor(d.ry / 360) + 3 + rint(2)) * 360 + y; d.style.transform = `rotateX(${d.rx}deg) rotateY(${d.ry}deg)`; });
+      const T = 1500;
+      dice.forEach(d => d.w.classList.remove('toss')); void stage.offsetWidth;    // one restyle for all dice, not one each
+      dice.forEach((d, i) => {
+        const [x, y] = FACE_ROT[r[i]], dl = i * 70;
+        d.rx = (Math.ceil(d.rx / 360) + 2 + rint(2)) * 360 + x; d.ry = (Math.ceil(d.ry / 360) + 2 + rint(2)) * 360 + y;
+        d.style.transitionDelay = dl + 'ms'; d.w.style.setProperty('--t', T + 'ms'); d.w.style.setProperty('--dl', dl + 'ms');
+        d.w.firstChild.style.animationDelay = dl + 'ms'; d.w.classList.add('toss');
+        // lands with the result face to the front, turned a touch so it still reads as a solid die
+        d.style.transform = `rotateX(-11deg) rotateY(13deg) rotateX(${d.rx}deg) rotateY(${d.ry}deg)`;
+      });
       let k = 0; const tk = setInterval(() => { ctx.fb.tick(k++ % 3 === 0); if (k > 9) clearInterval(tk); }, 130);
-      setTimeout(() => { rolling = false; const s = r.reduce((a, b) => a + b, 0); sum.set(n > 1 ? `${r.join(' + ')} = ${s}` : String(s)); results.unshift(s); hist.textContent = 'Son atışlar: ' + results.slice(0, 12).join(' · '); ctx.fb.tick(true); }, 1650);
+      setTimeout(() => { rolling = false; const s = r.reduce((a, b) => a + b, 0); sum.set(n > 1 ? `${r.join(' + ')} = ${s}` : String(s)); sum.el.firstChild.style.fontSize = n > 3 ? 'clamp(24px, 7.5vw, 40px)' : ''; results.unshift(s); hist.textContent = 'Son atışlar: ' + results.slice(0, 12).join(' · '); ctx.fb.tick(true); }, T + (n - 1) * 70 + 60);
     };
     stage.addEventListener('click', roll); build();
-    ctx.el.append(card(seg.el, stage, sum.el, h('div.spacer'), row(btn('At', roll, 'primary big')), hist), card(note('Sonuç kriptografik rastgele sayı üretecinden animasyon başlamadan önce seçilir; zarın dönüşü yalnızca gösterimdir.')));
+    ctx.fit = true;
+    const main = card(seg.el, stage, sum.el, h('div.spacer'), row(btn('At', roll, 'primary big')), hist); main.classList.add('dice-card', 'grow');
+    const info = card(note('Sonuç kriptografik rastgele sayı üretecinden animasyon başlamadan önce seçilir; zarın dönüşü yalnızca gösterimdir.')); info.classList.add('fit-hide');
+    ctx.el.append(main, info);
   } },
 
   '06.02': { mount(ctx) { // Yazı tura

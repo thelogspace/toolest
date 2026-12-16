@@ -28,6 +28,13 @@ const P = {
   cubeFill: '<path d="M12 3.2l7.6 4.4v8.8L12 20.8l-7.6-4.4V7.6z" fill="currentColor" fill-opacity=".22"/><path d="M4.4 7.6L12 12l7.6-4.4M12 12v8.8"/>',
   trash: '<path d="M4.5 6.5h15M9.5 6.5V4.6h5v1.9M6.5 6.5l.9 13h9.2l.9-13M10.2 10v6.5M13.8 10v6.5"/>',
   shuffle: '<path d="M4 7h3.2l9.6 10H20M4 17h3.2l3-3.1m3.6-3.8l3-3.1H20M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"/>',
+  chart: '<path d="M4.5 19.5h15"/><path d="M7.5 16.5v-5M12 16.5V7M16.5 16.5v-8"/>',
+  play: '<path d="M8 5.6v12.8a.6.6 0 0 0 .9.5l10-6.4a.6.6 0 0 0 0-1L8.9 5.1a.6.6 0 0 0-.9.5z"/>',
+  info: '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.4M12 7.7v.2"/>',
+  list: '<path d="M9 6.5h10.5M9 12h10.5M9 17.5h10.5"/><circle cx="5" cy="6.5" r=".6"/><circle cx="5" cy="12" r=".6"/><circle cx="5" cy="17.5" r=".6"/>',
+  shield: '<path d="M12 3.4l7 2.7v5.2c0 4.5-3 7.9-7 9.3-4-1.4-7-4.8-7-9.3V6.1z"/><path d="M9 12.2l2.2 2.2 4-4.4"/>',
+  share: '<path d="M12 3.8v11M8.2 7.4L12 3.6l3.8 3.8"/><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5H16"/>',
+  flipPhone: '<rect x="8.2" y="4" width="7.6" height="16" rx="2"/><path d="M4 9.2a8.2 8.2 0 0 1 2.6-4.1M20 14.8a8.2 8.2 0 0 1-2.6 4.1M3.4 5.6l.6 3.6 3.5-.8M20.6 18.4l-.6-3.6-3.5.8"/>',
   palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.9 1.6-2-.4-1.4.6-2.6 2-2.6h1.6a3.3 3.3 0 0 0 3.3-3.3C20.5 7.6 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11.5" r=".8"/><circle cx="10.4" cy="7.6" r=".8"/><circle cx="15" cy="7.8" r=".8"/>',
 };
 
@@ -38,4 +45,6 @@ export function icon(name, cls = '') {
   s.innerHTML = P[name] || P.cube;
   return s;
 }
+// standalone SVG of a glyph (for drawing into a canvas)
+export const glyphSvg = (name, color = '#000', size = 96) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[name] || P.cube}</svg>`;
 export const glyphMarkup = name => `<svg viewBox="0 0 24 24" class="ico" aria-hidden="true">${P[name] || P.cube}</svg>`;

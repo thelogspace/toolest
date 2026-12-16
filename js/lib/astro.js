@@ -238,7 +238,9 @@ export function planetTimes(key, day, lat, lon) {
 
 // ——— Prayer times ———
 export const PRAYER_METHODS = {
-  diyanet: { name: 'Diyanet (TR) yaklaşık', fajr: 18, isha: 17, asr: 1 },
+  // Diyanet: 18° / 17° with its fixed "temkin" safety margins (minutes). Checked against Diyanet's
+  // published times for Erzurum, İstanbul and Ankara: within a minute.
+  diyanet: { name: 'Diyanet İşleri (TR)', fajr: 18, isha: 17, asr: 1, adj: { sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7 } },
   mwl:     { name: 'Muslim World League', fajr: 18, isha: 17, asr: 1 },
   isna:    { name: 'ISNA (K. Amerika)', fajr: 15, isha: 15, asr: 1 },
   egypt:   { name: 'Mısır', fajr: 19.5, isha: 17.5, asr: 1 },
@@ -254,7 +256,8 @@ export function prayerTimes(day, lat, lon, method = 'diyanet') {
   const asr = after(asrAlt);
   const maghrib = st.set;
   const isha = m.ishaMin ? (maghrib ? new Date(maghrib.getTime() + m.ishaMin * 60000) : null) : after(-m.isha);
-  return { fajr, sunrise: st.rise, dhuhr: new Date(noon.getTime() + 60000), asr, maghrib, isha };
+  const adj = m.adj || { dhuhr: 1 }, sh = (d, k) => d && adj[k] ? new Date(d.getTime() + adj[k] * 60000) : d;
+  return { fajr: sh(fajr, 'fajr'), sunrise: sh(st.rise, 'sunrise'), dhuhr: sh(noon, 'dhuhr'), asr: sh(asr, 'asr'), maghrib: sh(maghrib, 'maghrib'), isha: sh(isha, 'isha') };
 }
 
 // ——— Geodesy ———

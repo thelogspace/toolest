@@ -1,4 +1,4 @@
-// Uselessless — Tool registry. 13 categories × 12 tools = 156 fixed IDs from the spec, plus additions (01.13 Kum saati).
+// Toolest — Tool registry. 13 categories × 12 tools = 156 fixed IDs from the spec, plus additions (01.13 Kum saati, 01.14 Çoklu zamanlayıcı, 07.13 Cihaz durumu).
 // Only tools with a real implementation are shown (spec: "Henüz bitmeyen araç yayın ekranında gösterilmez").
 
 export const SYSTEMS = [
@@ -25,7 +25,7 @@ const RAW = [
   ['01.07','Namaz vakitleri','Prayer times','ezan imsak'], ['01.08','Tarih farkı','Date difference','gün hesap'],
   ['01.09','Yaş hesaplama','Age calculator','doğum birthday'], ['01.10','Etkinliğe geri sayım','Event countdown','event'],
   ['01.11','Interval timer','Interval timer','hiit tabata antrenman'], ['01.12','Zaman damgası','Timestamp','unix epoch'],
-  ['01.13','Kum saati','Hourglass','kum saati sand timer yumurta'],
+  ['01.13','Kum saati','Hourglass','kum saati sand timer yumurta'], ['01.14','Çoklu zamanlayıcı','Multi timer','birden çok zamanlayıcı mutfak çay yumurta'],
 
   ['02.01','Cetvel','Ruler','mm cm inç'], ['02.02','Açıölçer','Protractor','açı angle'],
   ['02.03','Su terazisi','Bubble level','level düz'], ['02.04','Eğimölçer','Inclinometer','eğim slope tilt'],
@@ -68,6 +68,7 @@ const RAW = [
   ['07.07','DNS sorgulama','DNS lookup','dns alan adı'], ['07.08','BLE cihaz tarayıcı','BLE scanner','bluetooth'],
   ['07.09','Dokunmatik test','Touch test','çoklu dokunma'], ['07.10','Ekran renk testi','Screen color test','renk ekran'],
   ['07.11','Piksel testi','Dead pixel test','ölü piksel'], ['07.12','Sensör paneli','Sensor panel','sensör'],
+  ['07.13','Cihaz durumu','Device status','ram işlemci cpu pil batarya şarj hızı bellek'],
 
   ['08.01','Hızlı not','Quick note','not'], ['08.02','Kelime sayacı','Word counter','kelime'],
   ['08.03','Karakter sayacı','Character counter','karakter'], ['08.04','Büyük-küçük harf dönüştürücü','Case converter','harf'],

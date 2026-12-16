@@ -1,0 +1,164 @@
+// About: the app, LogSpace, every release note, and the legal texts (privacy, KVKK notice, terms).
+// The legal texts state facts about the app; when the app changes, keep them true (and bump LEGAL_UPDATED):
+// - no account, ads, analytics, cookies, crash reports or third-party code; settings, layout, tool data and
+//   usage statistics live in localStorage on the device; the app's files are cached for offline use;
+// - camera, microphone, motion sensors, location and Bluetooth are used only when the user starts the
+//   tool that needs them, and are processed on the device;
+// - network tools reach third parties only when the user runs them: Cloudflare (IP / speed test / DNS),
+//   Google (latency check, DNS), Open-Meteo (barometer: the rounded location is sent to get the pressure);
+// - sharing goes through the device's own share sheet; links to maps open in the browser;
+// - the site is hosted on GitHub Pages.
+import { h } from './ui.js';
+
+export const APP_NAME = 'Toolest';
+export const SLOGAN = 'The Best Toolset';
+export const APP_VERSION = '1.0.8';
+export const LEGAL_CONTACT = 'info@logspace.xyz';
+export const LEGAL_UPDATED = '2026-12-16';
+export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
+
+// Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
+export const CHANGELOG = [
+  { v: '1.0.8', date: '2026-12-16', title: 'Toolest', notes: [
+    'Uygulamanın yeni adı Toolest, sloganı “The Best Toolset”. Yeni, sade bir ikon: iki tuştan kurulmuş bir T.',
+    'Ana ekran simgesine basılı tutunca kısayollar: Kronometre, Kum saati, Çoklu zamanlayıcı, El feneri ve Araç ara.',
+    'İlk açılış rehberi; Ayarlar › Rehberi göster ile istediğin zaman yeniden açılır.',
+    'Ayarlar yenilendi: tema (koyu varsayılan, açık, sisteme uy), düzen yedeği (dışa / içe aktar), kullanım istatistikleri, Hakkında, sürüm notları ve yasal metinler.',
+    'Açık tema.',
+    'Sonuç paylaşma: bir aracın sonucunu LogSpace imzalı bir görsel kart olarak paylaş ya da indir.',
+    'Yeni araçlar: Çoklu zamanlayıcı, Cihaz durumu (RAM, işlemci, pil, şarj hızı; küpte görünecek bilgileri sen seçersin), AR mesafe ölçümü, Barometre, Manyetik alan ölçümü, Canlı yıldız haritası, Takımyıldız atlası ve Samanyolu keşfi.',
+    'Namaz vakitleri Diyanet’in temkin süreleriyle hesaplanıyor; Erzurum, İstanbul ve Ankara’da resmî takvimle 1 dakika içinde örtüşüyor.',
+    'Yeni yıldız kataloğu (2.851 yıldız, 88 takımyıldız, Samanyolu sınırları; d3-celestial) ve NOAA WMM2025 manyetik alan modeli; ikisi de çevrimdışı çalışır.',
+    'Geri kaydırma yeniden tasarlandı: sayfa parmağı birebir izler ve bırakınca aynı yöne kayarak kapanır; artık önce sağa gidip sonra geri dönmez.',
+    '3D zar baştan: her zarın kendi perspektifi ve dolu bir gövdesi var, yanlarda kopuk dilimler görünmez; zarlar havaya atılıp düşerek döner.',
+    'Hesap makineleri kaydırmasız: geçmiş yukarıda (son 12 işlem, dokununca geri gelir), tuşlar alta sabit; yatay ekranda iki sütun.',
+    'Kum saati: kaydırmasız tek ekran düzeni, tek dokunuşla süre seçimi, keskin çizim; çevirince rakamlar dönerek yeni değere geçer.',
+    'Çizim alanları araç açılırken küçültülmüş boyutta ölçülüp bulanık kalabiliyordu; artık her zaman tam çözünürlükte.',
+    'Ana ekran: yarıda kalmış bir sayfa dönüşü kendiliğinden düzelir, komşu sayfa küplerin üstünde asılı kalamaz.',
+    'Windows 11’de (Edge) ana ekran widget’ı. Android widget’ı uygulama mağaza paketiyle gelecek.',
+  ] },
+  { v: '1.0.7', was: '2.3.1', date: '2026-12-16', title: 'Kolay geri', notes: [
+    'Bir araçtan çıkmak için ekranın kenarına uzanmak gerekmez: aracın herhangi bir yerinden sağa kaydırmak yeter.',
+    'Kaydırıcılar, çizim alanları, yazı kutuları ve yatay kayan listeler bu hareketten etkilenmez.',
+  ] },
+  { v: '1.0.6', was: '2.3.0', date: '2026-12-16', title: 'Kum saati ve tek elle kullanım', notes: [
+    'Yeni araç: Kum saati. Gerçek cam profili, huni çukuru ve 32° şevle büyüyen kum konisi; çevirince düşmüş kum üste geçer, duraklatınca yan yatar.',
+    'Dijital kum baştan yazıldı: kum ivmelenerek düşer, su seviyesini bulur, duvarlar sızdırmaz, çizgiler kesintisiz, fırça kalınlığı ve eğime göre akış.',
+    'Araçların ana düğmeleri ekranın altındaki sabit şeritte; başparmakla erişilir.',
+  ] },
+  { v: '1.0.5', was: '2.2.1', date: '2026-12-16', title: 'Küplü ikon', notes: [
+    'Uygulama ikonu dört tuş küpten yeniden çizildi.',
+  ] },
+  { v: '1.0.4', was: '2.2.0', date: '2026-12-16', title: 'Tuş küpler', notes: [
+    'Her küp bir klavye tuşu gibi tabanına oturur; köşeler dolu ve eşmerkezli.',
+    'Araç, küpün gerçek yüzünden büyüyerek açılır ve kapanırken tam o yüze geri oturur.',
+    'Sayfa çevrilince küplerde dalga, yüzeylerde ara sıra ışık; telefonu sallayınca küpler zıplar.',
+    'Kitaplıkta her araç iki harfli bir sembolle ayırt edilir.',
+    'İkincil yazıların kontrastı yükseltildi.',
+    'Düzeltme: aracı soldan kaydırarak kapatmak uygulamadan çıkabiliyordu.',
+  ] },
+  { v: '1.0.3', was: '2.1.1', date: '2026-12-16', title: 'Güvenilir kaydırma', notes: [
+    'Ana ekranda sayfalar ilk kaydırmada döner; hızlı ardışık kaydırmalar kaybolmaz.',
+  ] },
+  { v: '1.0.2', was: '2.1', date: '2026-12-16', title: 'Akıcı küpler, canlı yüzler', notes: [
+    'Izgara her ekran oranında simetrik; yazılar küp boyuna göre ölçeklenir.',
+    '60 fps için yeniden yazıldı: küpler yalnızca GPU dönüşümüyle hareket eder.',
+    'Kronometre, geri sayım ve pomodoro ana ekranda sayar ve küpün düğmesiyle başlatılır.',
+    'Araç kapalıyken de süre dolunca alarm ve bildirim.',
+    'Kitaplıkta “Eklenmemiş” süzgeci; tek parmakla sayı ayarı; paralaks.',
+  ] },
+  { v: '1.0.1', was: '2.0', date: '2026-12-16', title: 'Küp ekranı', notes: [
+    'Galaksinin yerini, kendi kurduğun 2×4 küplü ana ekran aldı.',
+    'Küpler düzenlenir, renklendirilir, sayfalar arasında taşınır; bazı küplerin yüzü canlıdır.',
+    'Bütün hareketler tek bir yay fiziğiyle çalışır ve yarıda kesilebilir.',
+  ] },
+  { v: '1.0.0', was: '1.0', date: '2026-12-15', title: 'İlk sürüm', notes: [
+    '150 gerçek araç, 13 kategori; tek HTML5 uygulaması.',
+    'Çevrimdışı çalışır; hesap, sunucu ve reklam yok.',
+  ] },
+];
+
+export const ABOUT = {
+  lead: 'Toolest, her gün işine yarayacak küçük araçları tek bir yerde toplayan bir araç kutusu. Kronometreden kıble yönüne, desibel ölçerden gerçek gökyüzü hesaplarına kadar {n} araç; hepsi gerçekten çalışır, sahte veri göstermez.',
+  how: 'Ana ekranı kendin kurarsın: her küp bir araçtır, istediğini ekler, renklendirir, taşırsın. Uygulama tarayıcıda çalışır, ana ekrana eklenince bir uygulama gibi açılır ve internet olmadan da kullanılır.',
+  logspace: 'Toolest bir LogSpace uygulamasıdır. LogSpace; Flustic ve ilmek gibi, cihazında çalışan, hesap istemeyen ve verini toplamayan uygulamalar geliştirir.',
+  privacy: 'Toolest hiçbir kişisel veri toplamaz. Ayarların, küp düzenin, araç verilerin ve kullanım istatistiklerin yalnızca bu cihazda saklanır. Kamera, mikrofon, konum ve sensörler yalnızca ilgili aracı sen açtığında çalışır ve veriler cihazında işlenir.',
+  disclaimer: 'Toolest’teki ölçümler telefonun sensörlerine ve tarayıcının izin verdiği verilere dayanır; profesyonel ölçüm aletlerinin yerini tutmaz. Namaz vakitleri, astronomi ve hava değerleri hesaplanmış ya da modellenmiş değerlerdir; ibadet, seyir ve güvenlik kararlarında resmî kaynakları esas al.',
+};
+
+const TR_LEGAL = [
+  { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
+    { h: 'Kısaca', p: ['Toolest hiçbir kişisel veri toplamaz, bize ya da başka birine göndermez. Hesap, üyelik, reklam, analiz, çerez, çökme raporu veya üçüncü taraf yazılım yoktur. Toolest tarayıcınızda çalışır; bir kez açıldıktan sonra internet bağlantısı olmadan da kullanılabilir.'] },
+    { h: 'Cihazınızda kalan bilgiler', p: [
+      'Ayarlarınız, küp düzeniniz, araçlara girdiğiniz veriler (notlar, listeler, zamanlayıcılar gibi) ve kullanım istatistikleriniz (hangi aracı kaç kez ve ne kadar süre açtığınız) tarayıcınızın yerel depolamasında (localStorage) tutulur.',
+      'Uygulamanın kendi dosyaları çevrimdışı çalışabilmesi için tarayıcı önbelleğine alınır.',
+      'Bu bilgilerin hiçbiri cihazınızdan çıkmaz. İstatistikleri Ayarlar › Kullanım istatistikleri ekranından sıfırlayabilir, düzeninizi dosya olarak dışa aktarabilir ya da tarayıcınızın site verilerini temizleyerek hepsini kaldırabilirsiniz.'] },
+    { h: 'Kamera, mikrofon, konum ve sensörler', p: [
+      'Kamera, mikrofon, konum, hareket sensörleri ve Bluetooth yalnızca ilgili aracı siz açtığınızda ve tarayıcınız izin istedikten sonra kullanılır. Görüntü, ses ve sensör verileri cihazınızın belleğinde işlenir; siz kaydetmedikçe saklanmaz ve hiçbir yere gönderilmez.'] },
+    { h: 'İnternete bağlanan araçlar', p: [
+      'Bazı araçlar yalnızca siz çalıştırdığınızda üçüncü taraf hizmetlere bağlanır: İnternet hız testi, Ağ adresi ve DNS sorgulama Cloudflare’e; Ping testi ve DNS sorgulama Google’a; Barometre ise bulunduğunuz yerin hava basıncını almak için yuvarlanmış konumunuzu Open-Meteo’ya gönderir. Bu hizmetler isteği kendi gizlilik politikalarına göre işler. Bu araçları çalıştırmadığınız sürece hiçbir bağlantı kurulmaz.',
+      'Harita bağlantıları (OpenStreetMap, Google Haritalar) yalnızca dokunduğunuzda tarayıcınızda açılır.'] },
+    { h: 'Paylaşma', p: ['Bir sonucu paylaştığınızda görsel kart cihazınızda oluşturulur ve telefonunuzun kendi paylaşım menüsüne verilir; nereye gideceğini siz seçersiniz. Kartı indirdiğinizde yalnızca sizin seçtiğiniz yere kaydedilir.'] },
+    { h: 'Barındırma (GitHub Pages)', p: ['Toolest’in sitesi GitHub Pages üzerinde barınır. Sayfayı açtığınızda tarayıcınızın IP adresi ve teknik bilgileri, sayfayı size iletmek ve güvenliği sağlamak amacıyla GitHub tarafından kendi gizlilik bildirimine göre ve kendi sorumluluğunda işlenir. Bu kayıtlara erişimimiz yoktur.'] },
+    { h: 'Çocuklar', p: ['Toolest, çocuklar dahil hiçbir kullanıcıdan kişisel veri toplamaz.'] },
+    { h: 'Açık rıza', p: ['Toolest’te açık rızanıza dayanan bir veri işleme yoktur; bu yüzden sizden açık rıza istenmez. İleride rızaya dayanan bir özellik eklenirse ayrı bir metinle ve isteğe bağlı olarak sorulur.'] },
+    { h: 'Değişiklikler ve iletişim', p: ['Bu politika değişirse güncel hali uygulamada yayımlanır; önemli değişiklikler sürüm notlarında belirtilir.', `Sorularınız için: ${LEGAL_CONTACT}`] },
+  ] },
+  { id: 'kvkk', title: 'KVKK Aydınlatma Metni', sub: '6698 sayılı Kanun m. 10 uyarınca', sections: [
+    { h: 'Veri sorumlusu', p: [`Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (“KVKK”) m. 10 uyarınca veri sorumlusu sıfatıyla LogSpace tarafından hazırlanmıştır. İletişim: ${LEGAL_CONTACT}`] },
+    { h: 'İşlenen kişisel veriler', p: [
+      'Toolest kişisel veri toplamaz. Ayarlarınız, araç verileriniz, kullanım istatistikleriniz ile kamera, mikrofon, konum ve sensörlerden gelen veriler yalnızca kendi cihazınızda işlenir ve tarafımıza ulaşmaz. İnternete bağlanan araçları çalıştırdığınızda yapılan istekler doğrudan ilgili hizmete (Cloudflare, Google, Open-Meteo) gider, bize ulaşmaz.',
+      'Bize e-posta ile başvurursanız yalnızca e-posta adresiniz ve mesajınızın içeriği işlenir.'] },
+    { h: 'İşleme amacı ve hukuki sebep', p: ['E-posta yazışmaları, başvurunuzun yanıtlanması amacıyla KVKK m. 5/2-c (bir sözleşmenin kurulması veya ifası) ve m. 5/2-f (meşru menfaat) hukuki sebeplerine dayanılarak işlenir.', 'Açık rızaya dayanan bir işleme faaliyeti yoktur; bu nedenle açık rıza metni sunulmamaktadır.'] },
+    { h: 'Toplama yöntemi', p: ['E-posta verileri, bize yazdığınızda tarafınızdan elektronik ortamda iletilerek toplanır.'] },
+    { h: 'Aktarım', p: ['Kişisel verileriniz yalnızca kanunen yetkili kamu kurum ve kuruluşlarının talebi halinde ve hukuki yükümlülük kapsamında bu mercilere aktarılabilir. Başka hiçbir üçüncü kişiye aktarılmaz, satılmaz ve reklam amacıyla kullanılmaz.', 'Sitenin barındığı GitHub Pages hizmetini sunan GitHub, sayfayı açtığınızda işlediği IP adresi gibi teknik veriler bakımından kendi gizlilik bildirimine tabi, ayrı bir veri sorumlusudur.'] },
+    { h: 'Saklama süresi', p: ['E-posta yazışmaları, başvurunun sonuçlanmasından sonra olası uyuşmazlıklar için zamanaşımı süresi boyunca saklanır, ardından silinir.'] },
+    { h: 'KVKK m. 11 kapsamındaki haklarınız', p: [
+      'Kişisel verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini, KVKK m. 7 çerçevesinde silinmesini veya yok edilmesini ve bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme, münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonuç çıkmasına itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğramanız halinde zararın giderilmesini talep etme haklarına sahipsiniz.',
+      `Başvurularınızı, Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ’e uygun olarak ${LEGAL_CONTACT} adresine e-posta ile iletebilirsiniz. Başvurular en geç 30 gün içinde ücretsiz olarak sonuçlandırılır.`] },
+  ] },
+  { id: 'terms', title: 'Kullanım Koşulları', sub: 'Uygulamayı kullanırken geçerli kurallar', sections: [
+    { h: 'Hizmet', p: ['Toolest, LogSpace tarafından ücretsiz sunulan, cihazınızda çalışan bir araç koleksiyonudur. Uygulamayı kullanarak bu koşulları kabul etmiş olursunuz.'] },
+    { h: 'Ölçümler ve hesaplar', p: ['Ölçüm araçları telefonunuzun sensörlerine ve tarayıcının izin verdiği verilere dayanır; doğrulukları cihaza göre değişir ve profesyonel ölçüm aletlerinin yerini tutmaz. Namaz vakitleri, astronomi, hava ve sağlıkla ilgili hesaplar bilgilendirme amaçlıdır; ibadet, seyir, sağlık ve güvenlik kararlarında resmî ve uzman kaynakları esas alın.'] },
+    { h: 'Sağlık ve güvenlik', p: ['El feneri, ekran testleri ve bazı görsel araçlar parlak ya da hızla değişen ışık gösterebilir; ışığa duyarlıysanız dikkatli kullanın. Uzun kullanımda cihaz ısınabilir ve pil daha hızlı tükenebilir.'] },
+    { h: 'Fikri haklar', p: ['Uygulamanın yazılımı, görünümü, logosu ve adı LogSpace’e aittir. Araçlarla ürettiğiniz notlar, listeler ve sonuçlar sizindir.', 'Anılan marka ve ürün adları sahiplerine aittir; Toolest bu kuruluşlarla bağlantılı değildir.'] },
+    { h: 'Kullanım kuralları', p: ['Uygulamayı kanuna aykırı amaçlarla, başkalarının kişilik haklarını ihlal edecek biçimde (ör. habersiz kayıt) ya da başkalarının ağlarına ve cihazlarına izinsiz erişmek için kullanamaz; uygulamayı kopyalayıp başka bir ad altında yayımlayamaz ve güvenliğini veya çalışmasını bozacak girişimlerde bulunamazsınız.'] },
+    { h: 'Garanti ve sorumluluk', p: ['Uygulama “olduğu gibi” ve herhangi bir garanti verilmeksizin sunulur. Kanunen sınırlandırılamayan haller (kast ve ağır kusur dahil) ile tüketici olarak sahip olduğunuz yasal haklar saklı kalmak üzere LogSpace; ölçüm hataları, cihaz ısınması, pil yıpranması, veri kaybı ve benzeri doğrudan veya dolaylı zararlardan sorumlu değildir. Verileriniz yalnızca tarayıcınızda saklandığından, düzeninizi Ayarlar › Düzen yedeği ile dosya olarak saklamanızı öneririz.'] },
+    { h: 'Değişiklikler, uygulanacak hukuk ve iletişim', p: ['Bu koşullar güncellenebilir; güncel hali her zaman uygulamada yer alır. Bu koşullara Türkiye Cumhuriyeti hukuku uygulanır; tüketici olarak yerleşim yerinizdeki tüketici hakem heyetlerine ve mahkemelere başvurma hakkınız saklıdır.', `İletişim: ${LEGAL_CONTACT}`] },
+  ] },
+];
+export const LEGAL = TR_LEGAL;
+
+// ——— views ———
+export const logoSrc = () => document.documentElement.dataset.theme === 'light' ? 'assets/brand/logspace-on-light.svg' : 'assets/brand/logspace-on-dark.svg';
+
+export function aboutPane(extra = {}) {
+  const sec = (t, p) => h('div.ab-sec', h('h4', t), h('p', p));
+  return h('div.ab',
+    h('div.ab-hero',
+      h('img.ab-icon', { src: 'assets/icon.svg', alt: '', width: 72, height: 72 }),
+      h('div', h('h2', APP_NAME), h('p.ab-slogan', SLOGAN), h('p.ab-ver', `Sürüm ${APP_VERSION}${extra.count ? ` · ${extra.count} araç` : ''}`))),
+    h('p.ab-lead', ABOUT.lead.replace('{n}', extra.count || 'yüzlerce')),
+    sec('Nasıl çalışır', ABOUT.how),
+    sec('Gizlilik', ABOUT.privacy),
+    sec('Sorumluluk reddi', ABOUT.disclaimer),
+    h('div.ab-ls', h('img.ab-logo', { src: logoSrc(), alt: 'LogSpace', width: 160, height: 80 }), h('p', ABOUT.logspace)),
+    h('p.ab-cred', 'Yıldız kataloğu: d3-celestial © 2015 Olaf Frohn (BSD 3-Clause). Manyetik model: NOAA NCEI / BGS WMM2025. Hava modeli: Open-Meteo (CC BY 4.0).'),
+    h('p.ab-cred', `© ${new Date().getFullYear()} LogSpace · ${APP_NAME} · İletişim: `, h('a', { href: `mailto:${LEGAL_CONTACT}` }, LEGAL_CONTACT)),
+  );
+}
+
+export function notesPane() {
+  return h('div.ab-notes', CHANGELOG.map((c, i) => h('article.ab-cl',
+    h('header', h('b', `v${c.v}`), h('span', c.title), i === 0 ? h('em', 'Şu anki') : null),
+    h('small', c.date + (c.was ? ` · ilk yayın numarası ${c.was}` : '')),
+    h('ul', c.notes.map(n => h('li', n))))));
+}
+
+export function legalPane() {
+  return h('div.ab-legal',
+    h('p.ab-meta', `Son güncelleme: ${LEGAL_UPDATED}`),
+    LEGAL.map(d => h('details.ab-doc', h('summary', h('span', h('b', d.title), h('small', d.sub))),
+      h('div.ab-doc-body', d.sections.flatMap(s => [h('h5', s.h), ...s.p.map(p => h('p', p))])))),
+    h('p.ab-cred', 'İletişim: ', h('a', { href: `mailto:${LEGAL_CONTACT}` }, LEGAL_CONTACT)));
+}

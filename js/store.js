@@ -10,6 +10,7 @@ const SETTINGS = {
   feel: 'tok',          // motion preset: soft · tok · snappy
   parallax: true,       // faces slide over their sides with device tilt / pointer
   live: true,           // live cube faces
+  theme: 'dark',        // dark (default) · light · system
 };
 const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
 
@@ -50,6 +51,19 @@ export const store = {
 
   visit(id) { state.recents = [id, ...state.recents.filter(x => x !== id)].slice(0, 12); save(); },
   get recents() { return state.recents; },
+
+  // backup: layout + settings, optionally every tool's data (usage statistics stay on the device)
+  exportState(withTools = false) {
+    const tools = withTools ? Object.fromEntries(Object.entries(state.tools).filter(([k]) => k !== '_stats')) : undefined;
+    return { app: 'Toolest', kind: 'layout-backup', v: 1, date: new Date().toISOString(), settings: state.settings, layout: state.layout, ...(tools ? { tools } : {}) };
+  },
+  importState(o) {
+    if (!o || o.kind !== 'layout-backup' || !Array.isArray(o.layout)) throw new Error('Bu bir Toolest düzen yedeği değil.');
+    state.layout = o.layout;
+    if (o.settings && typeof o.settings === 'object') state.settings = { ...SETTINGS, ...state.settings, ...o.settings };
+    if (o.tools && typeof o.tools === 'object') for (const [k, v] of Object.entries(o.tools)) if (k !== '_stats' && v && typeof v === 'object') state.tools[k] = v;
+    save(); listeners.forEach(fn => fn('*'));
+  },
 
   // per-tool data bucket
   tool(id) {

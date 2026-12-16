@@ -21,7 +21,9 @@ export class ToolView {
     this.backBtn = document.createElement('button'); this.backBtn.className = 'round-btn glass'; this.backBtn.setAttribute('aria-label', 'Geri'); this.backBtn.append(icon('back'));
     this.barTitle = div('tv-bar-title');
     this.pinBtn = document.createElement('button'); this.pinBtn.className = 'pill-btn glass'; this.pinBtn.type = 'button';
-    this.bar.append(this.backBtn, this.barTitle, this.pinBtn);
+    this.shareBtn = document.createElement('button'); this.shareBtn.className = 'round-btn glass tv-share'; this.shareBtn.setAttribute('aria-label', 'Sonucu paylaş'); this.shareBtn.append(icon('share'));
+    const right = div('tv-bar-r'); right.append(this.shareBtn, this.pinBtn);
+    this.bar.append(this.backBtn, this.barTitle, right);
     this.card.append(this.cube, this.bar);
     this.clip.append(this.morph, this.card);
     // The left edge belongs to the dismiss gesture: touch-action none there, so the browser's own
@@ -30,6 +32,7 @@ export class ToolView {
     el.append(this.clip, this.glyph, this.edge);
     this.backBtn.addEventListener('click', () => { fb.select(); cb.onBack && cb.onBack(); });
     this.pinBtn.addEventListener('click', () => cb.onPin && cb.onPin());
+    this.shareBtn.addEventListener('click', () => { fb.select(); cb.onShare && cb.onShare(); });
     this.rect = new Spring([0, 0, 1, 1, 0], { precision: .25, kind: 'ui', onUpdate: v => this.apply(v) });
     this.gestures();
   }
@@ -90,6 +93,12 @@ export class ToolView {
     this.clip.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${sx.toFixed(5)}, ${sy.toFixed(5)})`;
     this.clip.style.borderRadius = `${(r / sx).toFixed(1)}px / ${(r / sy).toFixed(1)}px`;
     this.card.style.transform = `scale(1, ${(sx / sy).toFixed(5)})`;    // content stays uniform (scale = sx)
+    if (this.slide) {         // back swipe: the page slides away to the right, the home screen comes forward
+      const p = clamp01(1 - x / W); this.p = p;
+      this.morph.style.opacity = 0; this.glyph.style.opacity = 0; this.card.style.opacity = 1;
+      this.cb.onProgress && this.cb.onProgress(p);
+      return;
+    }
     const w0 = src && src.rect ? src.rect.width : W * .3;
     const p = clamp01((w - w0) / Math.max(1, W - w0));
     this.p = p;
@@ -108,7 +117,7 @@ export class ToolView {
 
   // info: { rect, radius, color, ink, tool }. mount(body) mounts the tool.
   async open(info, mount) {
-    this.src = info; this.open_ = true;
+    this.src = info; this.open_ = true; this.slide = false;
     const t = info.tool, pg = this.page(t, info.color);
     this.cube.replaceChildren(pg.scroll); this.cur = pg;
     this.barTitle.textContent = t.name; this.barTitle.classList.remove('show'); this.bar.classList.remove('scrolled');
@@ -126,7 +135,7 @@ export class ToolView {
     const ok = await this.rect.to(this.full(), { kind: 'ui' });
     if (ok && this.open_) this.settle();
   }
-  settle() { this.dropSnap(); this.clip.style.transform = 'none'; this.clip.style.borderRadius = '0'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
+  settle() { this.slide = false; this.dropSnap(); this.clip.style.transform = 'none'; this.clip.style.borderRadius = '0'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
   // Jump straight in (deep link / reload).
   show(info, mount) {
     this.src = info; this.open_ = true;
@@ -138,15 +147,29 @@ export class ToolView {
     this.rect.set(this.full()); this.settle();
   }
   // target(): { rect, radius } of where to land (or null → shrink to centre).
-  async close(target, unmount, v = null) {
+  // opt: { v, slide }. slide: a back swipe — the page keeps going the way the finger threw it.
+  async close(target, unmount, opt = null) {
     if (!this.open_) return;
     this.open_ = false; this.el.classList.remove('settled');
+    if (opt && opt.slide) {
+      const [x, y, w, h, r] = this.rect.value;
+      this.slide = true; fb.close();
+      await this.rect.to([innerWidth + 24, y, w, h, r], { kind: 'ui', v: [Math.max(0, opt.v ? opt.v[0] : 0), 0, 0, 0, 0] });
+      if (this.open_) return;
+      this.slide = false; this.el.hidden = true; this.cube.replaceChildren(); this.dropSnap();
+      unmount && unmount(); this.cb.onClosed && this.cb.onClosed();
+      return;
+    }
+    this.slide = false;
+    let v = opt && opt.v;
     const dst = target && target();
     if (dst) this.src = { ...this.src, rect: dst.rect };
     this.snapFace(dst && dst.face);
     const W = innerWidth, H = innerHeight;
     const to = dst ? [dst.rect.left, dst.rect.top, dst.rect.width, dst.rect.height, dst.radius] : [W * .35, H * .4, W * .3, W * .3, 28];
     if (!dst) this.src = { ...this.src, rect: { width: W * .3 } };
+    // keep only the part of the throw that points where the tool is going: no swinging out and back
+    if (v) { const cur = this.rect.value; v = v.map((c, i) => (to[i] - cur[i]) * c > 0 ? c : 0); }
     fb.close();
     await this.rect.to(to, { kind: 'ui', v: v || undefined });
     if (this.open_) return; // reopened meanwhile
@@ -214,10 +237,15 @@ export class ToolView {
       const W = innerWidth, H = innerHeight;
       const side = g.kind === 'edge' || g.kind === 'swipe';
       const q = Math.max(0, side ? dx / (W * .8) : dy / (H * .7));
-      const s = 1 - Math.min(.5, q * .5);
-      const w = W * s, h = H * s;
-      this.rect.set([(W - w) / 2 + dx * .72, (H - h) / 2 + Math.max(dy, 0) * .72 + (side ? dy * .3 : 0), w, h, 14 + 40 * Math.min(1, q * 1.4)]);
-      const pq = Math.min(1, q / .25);
+      if (side) {             // the page rides the finger 1:1 and only settles back a touch (iOS-like back)
+        this.slide = true;
+        const t = Math.min(1, Math.max(0, dx) / W), s = 1 - .06 * t, w = W * s, h = H * s;
+        this.rect.set([Math.max(0, dx) + (W - w) / 2, (H - h) / 2, w, h, 28 * Math.min(1, t * 4)]);
+      } else {
+        const s = 1 - Math.min(.5, q * .5), w = W * s, h = H * s;
+        this.rect.set([(W - w) / 2 + dx * .72, (H - h) / 2 + Math.max(dy, 0) * .72, w, h, 14 + 40 * Math.min(1, q * 1.4)]);
+      }
+      const pq = Math.min(1, side ? Math.max(0, dx) / innerWidth / .28 : q / .25);
       if (pq >= 1 && !g.armed) { g.armed = true; fb.tick(true); } else if (pq < 1 && g.armed) { g.armed = false; fb.tick(); }
     });
     const end = e => {
@@ -226,9 +254,10 @@ export class ToolView {
       if (!was.on) return;
       this.blockClick = performance.now();   // the finger lifted over tool content: don't let it click
       const [vx, vy] = vel.get(), [x, y, w, h] = this.rect.value, W = innerWidth;
-      const q = 1 - w / W;
-      if (was.armed || q > .14 || (was.kind === 'head' ? vy : vx) > 700) {
-        this.cb.onBack && this.cb.onBack({ v: [vx, vy, -Math.abs(vx + vy) * .3, -Math.abs(vx + vy) * .3, 0] });
+      const side = was.kind !== 'head';
+      const q = side ? x / W : 1 - w / W;
+      if (side ? (vx > 400 || (q > .28 && vx > -200)) : (was.armed || q > .14 || vy > 700)) {
+        this.cb.onBack && this.cb.onBack(side ? { slide: true, v: [vx, 0, 0, 0, 0] } : { v: [vx, vy, -Math.abs(vx + vy) * .3, -Math.abs(vx + vy) * .3, 0] });
       } else {
         this.rect.to(this.full(), { v: [vx, vy, 0, 0, 0], kind: 'pop' }).then(ok => { if (ok && this.open_) this.settle(); });
       }

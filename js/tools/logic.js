@@ -2,23 +2,38 @@
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, css, num, fmt, copy, toast } from '../ui.js';
 import { compile, clean, fmtNum, factorial } from '../lib/expr.js';
 
-css('logic', `.calc-hist{display:grid;gap:4px;max-height:160px;overflow:auto;font:13px var(--mono);color:var(--muted)}.calc-hist button{all:unset;cursor:pointer;text-align:right;padding:4px 2px}.calc-hist button:hover{color:var(--ink)}
+css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;row-gap:8px;padding-bottom:14px}
+.calc-hist{min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:14px var(--mono);color:var(--muted);-webkit-mask:linear-gradient(to bottom,transparent,#000 46px);mask:linear-gradient(to bottom,transparent,#000 46px)}
+.calc-hist button{all:unset;cursor:pointer;text-align:right;padding:3px 8px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px}.calc-hist button:hover,.calc-hist button:focus-visible{color:var(--ink);background:rgba(255,255,255,.06)}
+.calc-hist .empty{text-align:right;padding:3px 8px;opacity:.7;font-family:var(--font);font-size:13px}
+.calc-card .screen{cursor:copy;padding:0 8px 6px}.calc-card .screen .expr{display:flex;justify-content:flex-end;white-space:nowrap;overflow:hidden;overflow-wrap:normal}
+.calc-card .screen .res{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calc-card .kbd{min-height:0;grid-auto-rows:minmax(30px,72px)}.calc-card .kbd button{min-height:0}
+.calc-card .kbd.k5{grid-auto-rows:minmax(28px,56px);gap:7px}
+@media (max-height:700px){.calc-card .kbd{gap:8px}.calc-card .screen .res{font-size:clamp(34px,10vw,52px)}}
+@media (orientation:landscape) and (max-height:560px){.calc-card{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) auto;column-gap:18px}
+.calc-card .calc-hist{grid-area:1/1}.calc-card .screen{grid-area:2/1}.calc-card .kbd{grid-area:1/2/3/3;grid-auto-rows:minmax(22px,1fr);gap:7px}
+.calc-card .kbd.k5{gap:5px}.calc-card .kbd button{font-size:22px}.calc-card .kbd.k5 button{font-size:15px}.calc-card .screen .res{font-size:clamp(32px,7vh,56px)}}
 .frac{display:inline-grid;text-align:center;font:600 26px var(--mono);vertical-align:middle}.frac i{display:block;border-top:2px solid var(--ink);font-style:normal}`);
 
 function calculator(ctx, layout, cols, sci) {
   const S = ctx.store; let expr = '', ans = S.get('ans', 0), deg = S.get('deg', true), hist = S.get('hist', []), justEval = false;
   const exprEl = h('div.expr'), resEl = h('div.res', '0'), histEl = h('div.calc-hist');
   const prep = s => s.replace(/(\d+(?:\.\d+)?|\))%/g, '($1/100)').replace(/ans/gi, `(${ans})`);
+  const pretty = s => s.replace(/\./g, ',').replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
   const show = () => {
-    exprEl.textContent = expr.replace(/\./g, ',').replace(/\*/g, '×').replace(/\//g, '÷') || ' ';
+    exprEl.textContent = pretty(expr) || ' ';
     try { const v = compile(prep(expr), { deg })({}); resEl.textContent = expr ? fmtNum(v) : '0'; resEl.style.opacity = .55; } catch { resEl.style.opacity = .35; }
+    fitRes();
   };
-  const renderHist = () => histEl.replaceChildren(...hist.map(([e, r]) => h('button', { type: 'button', onclick: () => { expr = e; justEval = false; show(); } }, `${e.replace(/\./g, ',')} = ${r}`)));
+  // newest line sits right above the display; older ones climb up and fade out (no scrolling, at most 12 kept)
+  const renderHist = () => histEl.replaceChildren(...(hist.length ? hist.slice(0, 12).reverse().map(([e, r]) => h('button', { type: 'button', title: 'Tekrar kullan', onclick: () => { expr = e; justEval = false; show(); } }, `${pretty(e)} = ${r}`)) : [h('div.empty', sci ? 'Örtük çarpım: 2π, 3(4+1) · Sonuca dokun: kopyala' : 'Sonuca dokunarak kopyala · klavye de çalışır')]));
+  const fitRes = () => { const n = resEl.textContent.length; resEl.style.fontSize = n > 9 ? `clamp(28px, ${Math.max(6, 13 - (n - 9) * .7)}vw, ${Math.max(34, 72 - (n - 9) * 3.6)}px)` : ''; };
   function equals() {
     try {
       const v = clean(compile(prep(expr), { deg })({})); const r = fmtNum(v);
       if (expr) { hist = [[expr, r], ...hist].slice(0, 12); S.set('hist', hist); renderHist(); }
-      ans = v; S.set('ans', v); resEl.textContent = r; resEl.style.opacity = 1; exprEl.textContent = expr.replace(/\./g, ',') + ' ='; expr = Number.isFinite(v) ? String(v) : ''; justEval = true; ctx.fb.success();
+      ans = v; S.set('ans', v); resEl.textContent = r; resEl.style.opacity = 1; fitRes(); exprEl.textContent = pretty(expr) + ' ='; expr = Number.isFinite(v) ? String(v) : ''; justEval = true; ctx.fb.success();
     } catch (e) { resEl.textContent = 'Hata'; resEl.style.opacity = 1; exprEl.textContent = e.message; ctx.fb.error(); }
   }
   function press(k) {
@@ -47,7 +62,10 @@ function calculator(ctx, layout, cols, sci) {
   renderHist(); show();
   const screen = h('div.screen', exprEl, resEl);
   screen.addEventListener('click', () => copy(resEl.textContent));
-  return [card(screen, keys), card(label('GEÇMİŞ'), histEl, sci ? note('Örtük çarpım desteklenir (2π, 3(4+1)). Açı modu DEG/RAD. Sonuca dokunarak kopyala.') : note('Sonuca dokunarak kopyala. Klavye ile de kullanılabilir.'))];
+  ctx.fit = true;
+  ctx.share = () => ({ value: resEl.textContent, sub: exprEl.textContent.trim(), rows: hist.slice(0, 4).map(([e, r]) => [pretty(e), r]) });
+  const c = card(histEl, screen, keys); c.classList.add('calc-card', 'grow');
+  return [c];
 }
 
 const UNITS = {

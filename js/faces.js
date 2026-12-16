@@ -3,7 +3,8 @@
 // api: { ink(), accent(), active(), store(id), loc(), size() }
 import { sunTimes, sunHorizontal, moonIllumination, phaseName, prayerTimes, fmtTime, helio, PLANETS } from './lib/astro.js';
 import { drawMoon } from './lib/sky.js';
-import { stopwatch, countdown, pomodoro, hourglass } from './timers.js';
+import { stopwatch, countdown, pomodoro, hourglass, multi } from './timers.js';
+import { battery as devBattery, cpuWatch, readAll as devRead } from './lib/device.js';
 import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
 import { store } from './store.js';
@@ -27,7 +28,7 @@ const durTR = ms => { const m = Math.max(0, Math.round(ms / 60000)); const h = M
 function canvasIn(el, draw) {
   const c = document.createElement('canvas'); c.className = 'cf-canvas'; el.append(c);
   const g = c.getContext('2d'); let w = 0, h = 0;
-  const fit = () => { const r = el.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); w = el.clientWidth; h = el.clientHeight; if (!w || !h) return; c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); draw && draw(g, w, h); };
+  const fit = () => { const d = Math.min(2, devicePixelRatio || 1); w = el.clientWidth; h = el.clientHeight; if (!w || !h) return; c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); draw && draw(g, w, h); };
   const ro = new ResizeObserver(fit); ro.observe(el);
   return { c, g, get w() { return w; }, get h() { return h; }, fit, stop: () => ro.disconnect() };
 }
@@ -102,6 +103,15 @@ export const FACES = {
     draw();
     return { update: draw, action() { const on = hourglass.toggle(); on ? fb.select() : fb.thock(.6); draw(); }, cleanup() { cv.stop(); } };
   } },
+  '01.14': { mount(el) { // multi timer: the soonest one, and how many run
+    const t = dh('cf-count mono'), bar = dh('cf-bar acc', '<i></i>'), sub = dh('cf-sub'); el.append(t, bar, sub);
+    const set = () => {
+      const l = multi.list(), n = multi.next(), run = l.filter(x => x.running).length, done = l.filter(x => x.done).length;
+      if (n) { const r = multi.rem(n); t.textContent = clock(r); t.classList.toggle('l', r < 3600000); bar.firstChild.style.width = (1 - r / n.dur) * 100 + '%'; sub.textContent = run > 1 ? `${n.name} · +${run - 1} daha` : n.name; }
+      else { t.textContent = l.length ? '00:00' : '—'; t.classList.add('l'); bar.firstChild.style.width = '0%'; sub.textContent = done ? `${done} tanesi bitti` : l.length ? `${l.length} zamanlayıcı hazır` : 'Zamanlayıcı yok'; }
+    };
+    set(); return { update: set };
+  } },
   '01.03': { mount(el) { // pomodoro: phase, time left, start / pause in place
     const lab = dh('cf-sub up'), t = dh('cf-count mono l'), bar = dh('cf-bar acc', '<i></i>'); el.append(lab, t, bar);
     const act = actButton(el), NAMES = { focus: 'Odak', short: 'Kısa mola', long: 'Uzun mola' };
@@ -127,7 +137,7 @@ export const FACES = {
     let day = '', times = null, tomorrow = null;
     const set = () => {
       const now = new Date(), k = now.toDateString(), loc = api.loc();
-      if (k !== day) { day = k; times = prayerTimes(now, loc.lat, loc.lon, api.store('01.07').get('method', 'diyanet')); tomorrow = prayerTimes(new Date(now.getTime() + 864e5), loc.lat, loc.lon); }
+      if (k !== day) { day = k; times = prayerTimes(now, loc.lat, loc.lon, api.store('01.07').get('method', 'diyanet')); tomorrow = prayerTimes(new Date(now.getTime() + 864e5), loc.lat, loc.lon, api.store('01.07').get('method', 'diyanet')); }
       let nx = N.find(([key]) => times[key] && times[key] > now), when;
       if (nx) when = times[nx[0]]; else { nx = N[0]; when = tomorrow.fajr; }
       const ms = when ? when - now : 0;
@@ -175,6 +185,20 @@ export const FACES = {
     if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; set(); ['levelchange', 'chargingchange'].forEach(e => b.addEventListener(e, set)); }).catch(() => { st.textContent = 'Desteklenmiyor'; });
     else st.textContent = 'Tarayıcı bildirmiyor';
     return { cleanup() { if (bat) ['levelchange', 'chargingchange'].forEach(e => bat.removeEventListener(e, set)); } };
+  } },
+  '07.13': { mount(el, api) { // device status: the 1–3 metrics chosen in the tool
+    const box = dh('cf-dv'); el.append(box);
+    const keys = () => store.tool('07.13').get('face', ['battery', 'rate', 'cpu']);
+    let watching = false;
+    const set = () => {
+      const ks = keys(), m = devRead();
+      const wantCpu = ks.includes('cpu') && api.active();
+      if (wantCpu !== watching) { cpuWatch(wantCpu); watching = wantCpu; }
+      box.replaceChildren(...ks.filter(k => m[k]).map(k => { const r = dh('cf-dv-r'); r.append(dh('cf-dv-l', m[k].label), dh('cf-dv-v mono', m[k].value)); return r; }));
+      box.dataset.n = ks.length;
+    };
+    devBattery().then(set); set();
+    return { update: set, cleanup() { if (watching) cpuWatch(false); } };
   } },
   '07.03': { mount(el) { // screen
     const v = dh('cf-mid mono'), s = dh('cf-sub'); el.append(v, s);

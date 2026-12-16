@@ -97,7 +97,7 @@ export default {
     ta.addEventListener('input', run);
     const wifi = btn('Wi-Fi şablonu', () => { ta.value = 'WIFI:T:WPA;S:AğAdı;P:şifre;;'; run(); }, 'ghost');
     run();
-    ctx.el.append(card(ta, h('div.spacer'), seg.el, row(wifi)), card(h('div.qr-out', cv), info, h('div.spacer'), row(btn('PNG indir', () => cv.toBlob(b => download(b, 'uselessless-qr.png'))), btn('SVG indir', () => qr && download(qrToSvg(qr), 'uselessless-qr.svg', 'image/svg+xml')))),
+    ctx.el.append(card(ta, h('div.spacer'), seg.el, row(wifi)), card(h('div.qr-out', cv), info, h('div.spacer'), row(btn('PNG indir', () => cv.toBlob(b => download(b, 'toolest-qr.png'))), btn('SVG indir', () => qr && download(qrToSvg(qr), 'toolest-qr.svg', 'image/svg+xml')))),
       card(note('QR kodlayıcı cihazda çalışır (ISO/IEC 18004, bayt modu, sürüm 1–40). Sığıyorsa hata düzeltme seviyesi otomatik yükseltilir.')));
   } },
 

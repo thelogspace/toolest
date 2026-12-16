@@ -46,7 +46,8 @@ export class Board {
     stage.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const b = this.blockOf(e.target); if (b) { e.preventDefault(); this.tap(b); } });
     stage.addEventListener('contextmenu', e => e.preventDefault());
     new ResizeObserver(() => this.relayout()).observe(stage);
-    setInterval(() => this.tickFaces(), 1000);
+    setInterval(() => { this.tickFaces(); this.heal(); }, 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.heal(); });
     setInterval(() => this.shine(), 14000);
   }
 
@@ -253,6 +254,15 @@ export class Board {
     return inst;
   }
   unmountFace(b) { try { b.inst && b.inst.cleanup && b.inst.cleanup(); } catch {} b.inst = null; }
+  // Safety net: with no finger down and nothing animating, the board must rest flat on one page. If a
+  // turn was ever left half-way (an interrupted gesture, the app sent to the background mid-turn…),
+  // ease it back instead of leaving the neighbour page standing on its edge over the cubes.
+  heal() {
+    if (this.g || this.turning || this.angle.moving || this.pullS.moving) return;
+    if (Math.abs(this.angle.value) > .01) { this.turnTo = null; this.angle.to(0, { kind: 'page' }); }
+    else if (Math.abs(this.pullY || 0) > .5) this.pullS.to(0, { kind: 'pop' });
+    else for (const p of this.pages.values()) if (p.k !== 0 && p.el.style.visibility !== 'hidden') this.applyWorld();
+  }
   tickFaces() {
     if (!this.visible || !store.settings.live || document.hidden) return;
     const p = this.cur(); if (!p) return;

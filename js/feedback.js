@@ -146,7 +146,7 @@ export const fb = {
     try {
       if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
       const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-      if (reg) reg.showNotification(title, { body, icon: 'assets/icon-192.png', tag: 'uselessless' }); else new Notification(title, { body });
+      if (reg) reg.showNotification(title, { body, icon: 'assets/icon-192.png', tag: 'toolest' }); else new Notification(title, { body });
     } catch {}
   },
   async askNotify() { try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch {} },

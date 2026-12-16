@@ -161,7 +161,7 @@ export default {
 
   '08.11': { mount(ctx) { // TTS
     if (!('speechSynthesis' in window)) { ctx.el.append(card(note('Bu tarayıcı metin seslendirmeyi desteklemiyor.'))); return; }
-    const ss = speechSynthesis, ta = persistArea(ctx, 'text', 'Merhaba! Ben Uselessless. Yazdığın her şeyi sesli okuyabilirim.', { rows: 6 }), vs = h('select.input'); let voices = [];
+    const ss = speechSynthesis, ta = persistArea(ctx, 'text', 'Merhaba! Ben Toolest. Yazdığın her şeyi sesli okuyabilirim.', { rows: 6 }), vs = h('select.input'); let voices = [];
     const rate = h('input', { type: 'range', min: .5, max: 2, step: .05, value: ctx.store.get('rate', 1) }), pitch = h('input', { type: 'range', min: 0, max: 2, step: .05, value: ctx.store.get('pitch', 1) }), prog = h('div.out', { style: { minHeight: '2.6em' } });
     const load = () => { voices = ss.getVoices().sort((a, b) => (b.lang.startsWith('tr') - a.lang.startsWith('tr')) || a.lang.localeCompare(b.lang)); const keep = ctx.store.get('voice', ''); vs.replaceChildren(...voices.map((v, i) => h('option', { value: i, selected: v.voiceURI === keep }, `${v.name} · ${v.lang}${v.localService ? '' : ' (çevrimiçi)'}`))); if (!voices.length) vs.append(h('option', 'Varsayılan ses')); };
     load(); ctx.listen(ss, 'voiceschanged', load); vs.addEventListener('change', () => ctx.store.set('voice', voices[+vs.value]?.voiceURI || ''));

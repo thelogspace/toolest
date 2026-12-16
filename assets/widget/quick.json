@@ -1,0 +1,14 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "${date}", "size": "Large", "weight": "Bolder", "wrap": true },
+    { "type": "TextBlock", "text": "${line}", "isSubtle": true, "wrap": true, "spacing": "Small" }
+  ],
+  "actions": [
+    { "type": "Action.Execute", "title": "Kronometre", "verb": "open", "data": { "id": "01.01" } },
+    { "type": "Action.Execute", "title": "Kum saati", "verb": "open", "data": { "id": "01.13" } },
+    { "type": "Action.Execute", "title": "Zamanlayıcılar", "verb": "open", "data": { "id": "01.14" } }
+  ]
+}

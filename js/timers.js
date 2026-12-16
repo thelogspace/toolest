@@ -73,6 +73,40 @@ export const hourglass = {
   done() { const st = HG(); if (st.running && this.top(st) <= 0) { this.save({ ...st, top: 0, t: Date.now(), running: false }); return true; } return false; },
 };
 
+// Multi timer (01.14): up to 8 named timers, each a deadline record like the countdown's.
+const MT = () => S('01.14').get('list', []);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export const multi = {
+  MAX: 8,
+  list: MT,
+  save: l => S('01.14').set('list', l),
+  rem: (t, now = Date.now()) => t.running ? Math.max(0, t.deadline - now) : t.remaining,
+  add(dur, name) {
+    const l = MT(); if (l.length >= this.MAX) return null;
+    const t = { id: uid(), name: name || `Zamanlayıcı ${l.length + 1}`, dur, remaining: dur, running: true, deadline: Date.now() + dur, done: false };
+    this.save([...l, t]); fb.askNotify && fb.askNotify(); return t;
+  },
+  edit(id, fn) { const l = MT().map(t => t.id === id ? fn({ ...t }) : t).filter(Boolean); this.save(l); return l.find(t => t.id === id); },
+  toggle(id) {
+    return this.edit(id, t => {
+      if (t.done || (!t.running && t.remaining <= 0)) return { ...t, done: false, remaining: t.dur, running: true, deadline: Date.now() + t.dur };
+      if (t.running) return { ...t, running: false, remaining: Math.max(0, t.deadline - Date.now()) };
+      return { ...t, running: true, deadline: Date.now() + t.remaining };
+    });
+  },
+  reset(id) { return this.edit(id, t => ({ ...t, running: false, done: false, remaining: t.dur })); },
+  remove(id) { this.save(MT().filter(t => t.id !== id)); },
+  rename(id, name) { return this.edit(id, t => ({ ...t, name: String(name).slice(0, 24) || t.name })); },
+  // marks finished timers as done and returns them (each one exactly once)
+  due(now = Date.now()) {
+    const l = MT(), fin = [];
+    for (const t of l) if (t.running && now >= t.deadline) { t.running = false; t.remaining = 0; t.done = true; fin.push(t); }
+    if (fin.length) this.save(l);
+    return fin;
+  },
+  next(now = Date.now()) { return MT().filter(t => t.running).sort((a, b) => a.deadline - b.deadline)[0] || null; },
+};
+
 // Called every second by the app. Skips the tool that is open (it runs its own engine).
 export function checkTimers(openId) {
   const now = Date.now();
@@ -80,9 +114,10 @@ export function checkTimers(openId) {
     const st = rec('01.02');
     if (st.running && now >= st.deadline) {
       S('01.02').set('timer', { ...st, running: false, remaining: 0 });
-      fb.alarm(); fb.notify('Uselessless', 'Geri sayım tamamlandı'); toast('Geri sayım bitti');
+      fb.alarm(); fb.notify('Toolest', 'Geri sayım tamamlandı'); toast('Geri sayım bitti');
     }
   }
+  if (openId !== '01.14') for (const t of multi.due(now)) { fb.alarm(); fb.notify(t.name, 'Süre doldu'); toast(`${t.name} bitti`); }
   if (openId !== '01.13' && hourglass.done()) {
     fb.alarm(); fb.notify('Kum saati', 'Kumlar bitti'); toast('Kum saati bitti');
   }

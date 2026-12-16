@@ -84,7 +84,7 @@ export default {
   } },
 
   '13.04': { mount(ctx) { // Kontrol listesi
-    const S = ctx.store; let L = S.get('list', [{ t: 'Uselessless’i keşfet', d: true }, { t: 'Bir aracı küp olarak ekle', d: false }]); const box = h('div'), nf = field('Yeni madde', { inputmode: 'text', placeholder: 'Ekle ve Enter’a bas' }), st = h('p.note');
+    const S = ctx.store; let L = S.get('list', [{ t: 'Toolest’i keşfet', d: true }, { t: 'Bir aracı küp olarak ekle', d: false }]); const box = h('div'), nf = field('Yeni madde', { inputmode: 'text', placeholder: 'Ekle ve Enter’a bas' }), st = h('p.note');
     const render = () => { S.set('list', L); const done = L.filter(x => x.d).length; st.textContent = L.length ? `${done}/${L.length} tamamlandı` : 'Liste boş';
       box.replaceChildren(...L.map((it, i) => h('div.chk' + (it.d ? '.done' : ''), h('input', { type: 'checkbox', checked: it.d, onchange: e => { it.d = e.target.checked; if (it.d) ctx.fb.success(); else ctx.fb.tick(); if (L.length && L.every(x => x.d)) toast('Hepsi tamam! 🎉'); render(); } }), h('span', it.t),
         h('button.btn.ghost', { type: 'button', 'aria-label': 'Yukarı', onclick: () => { if (i) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; render(); } } }, '↑'), h('button.btn.ghost', { type: 'button', 'aria-label': 'Sil', onclick: () => { L.splice(i, 1); render(); } }, '✕')))); };
@@ -119,7 +119,7 @@ export default {
   } },
 
   '13.07': { mount(ctx) { // JSON
-    const ta = textarea({ rows: 10, class: 'mono', value: ctx.store.get('j', '{"ad":"Uselessless","araç":156,"kategoriler":["Zaman","Ölçüm","Ses"],"çevrimdışı":true,"sürüm":{"büyük":2,"küçük":0}}') }), out = textarea({ rows: 10, class: 'mono', readOnly: true }), err = h('p.note'), tree = h('div.jtree'); let ind = 2;
+    const ta = textarea({ rows: 10, class: 'mono', value: ctx.store.get('j', '{"ad":"Toolest","araç":157,"kategoriler":["Zaman","Ölçüm","Ses"],"çevrimdışı":true,"sürüm":{"büyük":2,"küçük":0}}') }), out = textarea({ rows: 10, class: 'mono', readOnly: true }), err = h('p.note'), tree = h('div.jtree'); let ind = 2;
     const node = (k, v) => { const key = k != null ? h('span.k', JSON.stringify(k) + ': ') : null; if (v && typeof v === 'object') { const arr = Array.isArray(v), ent = Object.entries(v); return h('details', { open: true }, h('summary', key, arr ? `[ ${ent.length} ]` : `{ ${ent.length} }`), ...ent.map(([kk, vv]) => node(arr ? null : kk, vv))); }
       return h('div', key, h('span.' + (typeof v === 'string' ? 's' : typeof v === 'number' ? 'n' : 'b'), JSON.stringify(v))); };
     const run = () => { ctx.store.set('j', ta.value); try { const v = JSON.parse(ta.value); out.value = ind === 0 ? JSON.stringify(v) : JSON.stringify(v, null, ind === 9 ? '\t' : ind); err.textContent = `✓ Geçerli JSON · ${fmt(new TextEncoder().encode(out.value).length, 0)} bayt`; err.style.color = '#86efac'; tree.replaceChildren(node(null, v)); }
@@ -139,7 +139,7 @@ export default {
   } },
 
   '13.09': { mount(ctx) { // Hash
-    const ta = textarea({ rows: 5, value: ctx.store.get('t', 'Uselessless') }), out = h('div.list'), info = h('p.note'); let bytes = null, fname = null; const cmp = field('Karşılaştır (beklenen hash)', { inputmode: 'text', autocapitalize: 'off' });
+    const ta = textarea({ rows: 5, value: ctx.store.get('t', 'Toolest') }), out = h('div.list'), info = h('p.note'); let bytes = null, fname = null; const cmp = field('Karşılaştır (beklenen hash)', { inputmode: 'text', autocapitalize: 'off' });
     const run = async () => { const b = bytes || new TextEncoder().encode(ta.value); if (!bytes) ctx.store.set('t', ta.value); info.textContent = fname ? `${fname} · ${fmt(b.length, 0)} bayt` : `${fmt(b.length, 0)} bayt (UTF-8)`;
       const R = [['MD5', md5(b), 'yalnızca bütünlük kontrolü, güvenli değil'], ['CRC32', crc32(b), 'sağlama toplamı']];
       if (crypto.subtle) for (const a of ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512']) { const d = await crypto.subtle.digest(a, b); R.push([a, [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join(''), a === 'SHA-1' ? 'eski, çakışma bulundu' : 'güvenli']); }

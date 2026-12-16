@@ -1,6 +1,22 @@
-# Uselessless
+# Toolest
 
-**Unnecessarily useful.** Gerçekten çalışan 151 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır.
+**The Best Toolset.** Gerçekten çalışan 159 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
+
+> Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
+
+## 1.0.8: Toolest
+
+- **Yeni ad ve ikon:** Toolest, “The Best Toolset”. İki tuştan kurulmuş sade bir T.
+- **Kısayollar:** ana ekran simgesine basılı tutunca Kronometre, Kum saati, Çoklu zamanlayıcı, El feneri ve Araç ara.
+- **İlk açılış rehberi**, Ayarlar › Rehberi göster ile yeniden açılır.
+- **Ayarlar:** koyu (varsayılan) / açık / sisteme uyan tema, düzen yedeği (dışa / içe aktar), kullanım istatistikleri, Hakkında, sürüm notları ve yasal metinler (gizlilik, KVKK, kullanım koşulları).
+- **Sonuç paylaşma:** aracın sonucu LogSpace imzalı 1080×1350 bir görsel kart olarak paylaşılır ya da indirilir.
+- **Yeni araçlar:** Çoklu zamanlayıcı (01.14), Cihaz durumu (07.13; RAM, işlemci yükü tahmini, pil, ölçülen şarj hızı; küpte görünecek bilgileri sen seçersin), AR mesafe ölçümü (02.05, WebXR), Barometre (02.08), Manyetik alan (02.12, WMM2025), Canlı yıldız haritası (11.02), Takımyıldız atlası (11.03), Samanyolu keşfi (11.11). Artık gizli araç yok.
+- **Namaz vakitleri** Diyanet’in temkin süreleriyle: Erzurum, İstanbul ve Ankara’da resmî takvimle 1 dakika içinde.
+- **Geri kaydırma:** sayfa parmağı birebir izler, bırakınca aynı yöne kayarak kapanır.
+- **Kaydırmasız düzenler:** kum saati, hesap makineleri, 3D zar, yeni gökyüzü araçları tek ekrana sığar; yatay ekranda iki sütun.
+- **3D zar** baştan: dolu gövde, zar başına perspektif, havaya atılıp düşerek dönüş.
+- **Widget:** Windows 11 (Edge) widget panosu için hızlı erişim kartı. Android widget’ı yerel paketle gelecek.
 
 ## 2.3: Kum saati, yeni kum ve tek elle kullanım
 
@@ -38,7 +54,7 @@ Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hız�
 |---|---|
 | Küpe dokun | Küp tepsiye gömülür, sonra araç küpün içinden büyüyerek açılır |
 | Sola / sağa kaydır | Bütün ekran büyük bir küp gibi bir sonraki yüzüne döner |
-| Aşağı çek | Kitaplık açılır: arama, kategoriler, 151 aracın tamamı |
+| Aşağı çek | Kitaplık açılır: arama, kategoriler, 159 aracın tamamı |
 | Küpe basılı tut | Düzenleme modu açılır |
 | Düzenlemede sürükle | Küpün yerini değiştirir. Ekranın kenarına götürürsen sayfa da değişir |
 | Düzenlemede dokun | Renk seçilir, modül değiştirilir ya da küp kaldırılır |
@@ -93,7 +109,7 @@ Safari → Paylaş → **Ana Ekrana Ekle**. iOS'ta hareket sensörleri için uyg
 | 08 | Metin | Notlar, kelime ve karakter sayacı, Türkçe büyük-küçük harf, metin farkı, Mors, Base64, seslendirme |
 | 09 | Dünya | GPS, koordinat/UTM dönüştürücü, Vincenty mesafe, güneş doğuş-batış, ay evreleri, kıble, gölge, rota kaydı (GPX) |
 | 10 | Deney | Çift sarkaç (RK4), n-cisim, Newton beşiği, akışkan (Stam), kum, Mandelbrot, Hayat Oyunu, dalga girişimi |
-| 11 | Gökyüzü | Ay takvimi, gezegen görünürlüğü, ay doğuş-batış, alacakaranlık, gök koordinatları, gökyüzü zaman makinesi |
+| 11 | Gökyüzü | Canlı yıldız haritası, takımyıldız atlası, Samanyolu keşfi, ay takvimi, gezegen görünürlüğü, alacakaranlık, gökyüzü zaman makinesi |
 | 12 | Gezegenler | Gerçek konumlu güneş sistemi, ölçek karşılaştırma, yıldız renkleri, yörünge simülatörü, meteor yağmurları |
 | 13 | Üretkenlik | Sayaç, alışkanlık takibi, kontrol listesi, CSV, JSON, UUID v4/v7, hash, gradyan, fonksiyon çizici |
 
@@ -113,8 +129,10 @@ Safari → Paylaş → **Ana Ekrana Ekle**. iOS'ta hareket sensörleri için uyg
 | UTM dönüşümü (308 nokta) | PROJ (pyproj) | ileri 0,06 mm, gidiş-dönüş 0,7 mm |
 | QR kodlayıcı (v1–v40, L/M/Q/H) | OpenCV çözücü | tüm geçerli kombinasyonlar çözüldü |
 | MD5 / CRC32 | RFC 1321 test vektörleri | birebir |
+| Manyetik alan (WMM2025) | NOAA resmî 100 test noktası | sapma/eğim ≤ 0,005°, şiddet birebir |
+| Yıldız konumları | Meeus ekvator→ufuk (astro.js) | farklar yalnızca presesyon kadar (~0,3°) |
 
-Astronomi testleri İstanbul, Tromsø ve Sydney için yapıldı. Ek olarak `tests/smoke_tools.py` her aracı gerçek Chrome'da açar. Son çalıştırmada 151 aracın tamamı konsol hatası olmadan açıldı.
+Astronomi testleri İstanbul, Tromsø ve Sydney için yapıldı. Ek olarak `tests/smoke_tools.py` her aracı gerçek Chrome'da açar. Son çalıştırmada 159 aracın tamamı konsol hatası olmadan açıldı.
 
 ```bash
 node tests/check_hash.mjs
@@ -124,17 +142,13 @@ python tests/smoke_tools.py out/     # pip install playwright; sunucu 8765'te a�
 
 ## Dürüst sınırlar
 
-- **Henüz olmayan 6 araç gizlidir.** Yayın ekranında yarım araç gösterilmez:
-  - AR mesafe ölçümü (02.05)
-  - Barometre (02.08)
-  - Manyetometre (02.12)
-  - Canlı yıldız haritası (11.02)
-  - Takımyıldız atlası (11.03)
-  - Samanyolu keşfi (11.11)
-- Yıldız haritası araçları doğrulanmış bir yıldız kataloğu eklenene kadar bilerek yayınlanmadı. Barometre ve manyetometre için tarayıcılarda henüz yaygın bir API yok.
+- **Barometre:** tarayıcılar telefonun basınç sensörüne erişemez. Araç, konumun için Open-Meteo hava modelinin basıncını gösterir ve bunu ekranda açıkça yazar.
+- **Manyetik alan:** model değerleri (WMM2025) her yerde çalışır. Canlı manyetometre yalnızca bu sensörü sitelere açan tarayıcılarda çalışır (Chrome’da bir ayar gerekir).
+- **AR mesafe:** WebXR gerektirir: Android’de güncel Chrome ve ARCore. iPhone Safari web AR’yi desteklemez; araç bunu söyler.
+- **Cihaz durumu:** RAM tarayıcının yuvarladığı değerdir, işlemci yükü bir tahmindir, şarj hızı pil yüzdesi değiştikçe ölçülür.
 - Tarayıcılar ICMP ping gönderemez. "Ping testi" HTTP gecikmesini ölçer ve bunu ekranda açıkça yazar. Hız testi Cloudflare'in herkese açık sunucusunu kullanır.
 - Web Bluetooth ve pil bilgisi iOS'ta yoktur. Bu araçlar orada desteklenmediklerini belirtir.
-- Namaz vakitleri astronomik olarak hesaplanır. Diyanet'in temkin düzeltmeleri nedeniyle birkaç dakika fark olabilir; uygulama bunu belirtir.
+- Namaz vakitleri astronomik hesap ve Diyanet temkin süreleriyle bulunur; yerel farklarda 1–2 dakika sapma olabilir.
 - Meteor yağmuru tarihleri IMO takvimindeki tipik tepe geceleridir (±1 gün).
 
 ## Mimari
@@ -154,15 +168,17 @@ js/icons.js           kategori sembolleri ve arayüz ikonları
 js/store.js           yerel kayıt: düzen, ayarlar, araç verileri
 js/feedback.js        sentezlenmiş sesler (Web Audio) ve dokunsal geri bildirim
 js/ui.js              bileşenler: kaydırmalı ayar, segment, anahtar, renk paleti, basılı tutma düğmesi
-js/lib/               astro (Meeus/JPL), geo (UTM), qr, expr (güvenli ifade ayrıştırıcı), chart, sky
+js/lib/               astro (Meeus/JPL), geo (UTM), qr, expr, chart, sky, skymap + stardata (yıldız kataloğu), wmm (WMM2025), device
 js/tools/*.js         13 kategorinin araçları
 sw.js                 çevrimdışı önbellek (her sürümde VERSION artırılır)
 ```
 
+Yıldız verisi: d3-celestial, © Olaf Frohn, BSD 3-clause. Manyetik model: NOAA NCEI / BGS WMM2025 (kamu malı).
+
 Derleme adımı ve harici bağımlılık yoktur. Küpler gerçek CSS 3D dönüşümleriyle çizilir. Yuvarlatılmış kenarlar, ışığa göre gölgelenmiş dilimlerden oluşur. Android'in geri tuşu her katmanı sırayla kapatır.
 
-Tüm veriler (küp düzeni, notlar, sayaçlar, ayarlar) yalnızca cihazdaki `localStorage` içinde tutulur. Ağ kullanan araçlar (hız testi, DNS, genel IP) yalnızca kullanıcı düğmeye bastığında istek gönderir.
+Tüm veriler (küp düzeni, notlar, sayaçlar, ayarlar) yalnızca cihazdaki `localStorage` içinde tutulur. Ağ kullanan araçlar (hız testi, DNS, genel IP, barometre) yalnızca o araç açıkken istek gönderir.
 
 ## Lisans
 
-© Logspace. Tüm hakları saklıdır.
+© LogSpace. Tüm hakları saklıdır.

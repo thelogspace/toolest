@@ -58,6 +58,41 @@ export function btn(text, onClick, variant = '') {
 }
 // Write text only when it changes: an identical write still dirties layout on every animation frame.
 export const setText = (node, t) => { t = String(t); if (node.textContent !== t) node.textContent = t; };
+
+// Rolling digits. set(text) slides each changed character in (down when the value grows, up when it
+// shrinks); count(from, to, format) runs through the values in between first, so a big jump (flipping
+// the hourglass, picking a preset) spins the digits like an odometer instead of snapping.
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function roller(el) {
+  let txt = el.textContent || '', job = 0;
+  const put = (t, dir = 1, fast = false) => {
+    t = String(t); if (t === txt) return;
+    const old = txt; txt = t; el.setAttribute('aria-label', t);
+    if (reducedMotion() || !old || old.length !== t.length) { el.textContent = t; return; }
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < t.length; i++) {
+      if (old[i] === t[i]) { frag.append(t[i]); continue; }
+      frag.append(h('span.rl' + (dir < 0 ? '.up' : '') + (fast ? '.fast' : ''), { 'aria-hidden': 'true' }, t[i]));
+    }
+    el.replaceChildren(frag);
+  };
+  return {
+    el,
+    set(t, dir) { job++; put(t, dir); },
+    count(from, to, format, ms = 750) {
+      const my = ++job, t0 = performance.now(), dir = to >= from ? 1 : -1; let last = 0;
+      if (reducedMotion() || from === to) { put(format(to), dir); return; }
+      // ~16 steps a second: each new digit gets to land before the next one rolls in
+      const step = now => { if (my !== job) return;
+        const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+        if (p >= 1) { put(format(to), dir); return; }
+        if (now - last >= 60) { last = now; put(format(from + (to - from) * e), dir, true); }
+        requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    },
+    get text() { return txt; },
+  };
+}
 export function readout(value = '—', unit = '', cls = '') {
   const v = h('span.ro-v', value), u = h('span.ro-u', unit), el = h('div.readout' + (cls ? '.' + cls : ''), v, u);
   return { el, set(val, un) { setText(v, val); if (un != null) setText(u, un); } };
@@ -306,10 +341,14 @@ export function gauge(o) {
 }
 
 // ——— canvas helper ———
-export function canvasBox(ctx, aspect = .75, cls = '') {
+// The backing store follows the layout size (clientWidth/Height), never the on-screen rect: a tool is
+// measured while it is still growing out of its cube (scaled down), and a rect would leave it blurry.
+export function canvasBox(ctx, aspect = .75, cls = '', maxDpr = 2) {
   const c = h('canvas.cv' + (cls ? '.' + cls : '')), wrap = h('div.cv-wrap', { style: { aspectRatio: String(1 / aspect) } }, c);
   const st = { c, wrap, g: c.getContext('2d'), w: 0, h: 0, dpr: 1 };
-  const fit = () => { const r = wrap.getBoundingClientRect(); const dpr = Math.min(devicePixelRatio || 1, 2); st.w = r.width; st.h = r.height; st.dpr = dpr; c.width = Math.max(1, r.width * dpr); c.height = Math.max(1, r.height * dpr); st.g.setTransform(dpr, 0, 0, dpr, 0, 0); st.onResize && st.onResize(); };
+  const fit = () => { const w = wrap.clientWidth, hh = wrap.clientHeight; if (!w || !hh) return; const dpr = Math.min(devicePixelRatio || 1, maxDpr);
+    if (st.w === w && st.h === hh && st.dpr === dpr) return;
+    st.w = w; st.h = hh; st.dpr = dpr; c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(hh * dpr)); st.g.setTransform(dpr, 0, 0, dpr, 0, 0); st.onResize && st.onResize(); };
   const ro = new ResizeObserver(fit); ro.observe(wrap); ctx.cleanup(() => ro.disconnect());
   requestAnimationFrame(fit);
   return st;

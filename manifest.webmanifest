@@ -1,7 +1,7 @@
 {
-  "name": "Uselessless",
-  "short_name": "Uselessless",
-  "description": "Küplerden kurduğun kendi ekranın: 150 gerçek araç. Zaman, ölçüm, ses, hesap, gökyüzü ve daha fazlası. Çevrimdışı çalışır.",
+  "name": "Toolest — The Best Toolset",
+  "short_name": "Toolest",
+  "description": "The Best Toolset. Küplerden kurduğun kendi ekranın: 159 gerçek araç. Zaman, ölçüm, ses, hesap, gökyüzü ve daha fazlası. Hesap yok, reklam yok, çevrimdışı çalışır.",
   "lang": "tr",
   "dir": "ltr",
   "start_url": "./",
@@ -49,23 +49,94 @@
   "shortcuts": [
     {
       "name": "Kronometre",
+      "short_name": "Kronometre",
+      "description": "Kronometreyi aç",
       "url": "./#/t/01.01",
       "icons": [
         {
-          "src": "assets/icon-192.png",
-          "sizes": "192x192"
+          "src": "assets/sc-stopwatch.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
     {
-      "name": "Pusula",
-      "url": "./#/t/02.06",
+      "name": "Kum saati",
+      "short_name": "Kum saati",
+      "description": "Kum saatini aç",
+      "url": "./#/t/01.13",
+      "icons": [
+        {
+          "src": "assets/sc-hourglass.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Çoklu zamanlayıcı",
+      "short_name": "Zamanlayıcılar",
+      "description": "Birden çok zamanlayıcı",
+      "url": "./#/t/01.14",
+      "icons": [
+        {
+          "src": "assets/sc-timers.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "El feneri",
+      "short_name": "Fener",
+      "description": "Feneri aç",
+      "url": "./#/t/05.06",
+      "icons": [
+        {
+          "src": "assets/sc-torch.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Araç ara",
+      "short_name": "Ara",
+      "description": "Kitaplıkta ara",
+      "url": "./#/lib",
+      "icons": [
+        {
+          "src": "assets/sc-search.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "Toolest · Hızlı başlat",
+      "short_name": "Toolest",
+      "description": "Tarih ve en sık kullandığın araçlara tek dokunuşla geçiş.",
+      "tag": "toolest-quick",
+      "ms_ac_template": "assets/widget/quick.json",
+      "data": "assets/widget/quick-data.json",
+      "type": "application/json",
+      "screenshots": [
+        {
+          "src": "assets/icon-512.png",
+          "sizes": "512x512",
+          "label": "Toolest widget"
+        }
+      ],
       "icons": [
         {
           "src": "assets/icon-192.png",
           "sizes": "192x192"
         }
-      ]
+      ],
+      "auth": false,
+      "update": 900
     }
   ]
 }
