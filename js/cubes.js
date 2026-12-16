@@ -47,6 +47,7 @@ export class Board {
     stage.addEventListener('contextmenu', e => e.preventDefault());
     new ResizeObserver(() => this.relayout()).observe(stage);
     setInterval(() => this.tickFaces(), 1000);
+    setInterval(() => this.shine(), 14000);
   }
 
   // ——— data ———
@@ -63,13 +64,15 @@ export class Board {
     let cw = (W - 2 * m - (cols - 1) * G) / cols, ch = (H - 2 * m - (rows - 1) * G) / rows;
     if (cw / ch > 1.3) cw = ch * 1.3; else if (cw / ch < .8) ch = cw / .8;
     cw = Math.floor(cw); ch = Math.floor(ch);
-    const e = Math.round(Math.min(cw, ch) * (.03 + set.depth * .09));     // visible side ("skirt")
-    const fh = ch - e, r = Math.round(Math.min(cw, fh) * RADIUS);
+    // Keycap: the top face sits inside its base, so a wall shows on every side, deepest at the front.
+    const e = Math.round(Math.min(cw, ch) * (.035 + set.depth * .09));    // front wall
+    const sw = Math.max(2, Math.round(e * .42)), tw = Math.max(2, Math.round(sw * .7));   // side / back wall
+    const ro = Math.round(Math.min(cw, ch - e) * RADIUS);                 // base radius
+    const fw = cw - 2 * sw, fh = ch - e - tw, r = Math.max(4, ro - Math.round(sw * .8));   // face, concentric with the base
     const bw = cols * cw + (cols - 1) * G, bh = rows * ch + (rows - 1) * G;
-    Object.assign(this, { W, H, cols, rows, cw, ch, G, e, fh, r, bw, bh, R: bw / 2, S: Math.min(cw, fh), f: 1 });
+    Object.assign(this, { W, H, cols, rows, cw, ch, G, e, sw, tw, fw, fh, r, ro, bw, bh, R: bw / 2, S: Math.min(fw, fh), f: 1 });
     const st = this.stage.style;
-    st.setProperty('--cw', cw + 'px'); st.setProperty('--ch', ch + 'px'); st.setProperty('--fh', fh + 'px');
-    st.setProperty('--e', e + 'px'); st.setProperty('--r', r + 'px'); st.setProperty('--G', G + 'px');
+    for (const [k, v] of Object.entries({ cw, ch, fw, fh, e, sw, tw, r, ro, G })) st.setProperty('--' + k, v + 'px');
     const left = Math.round((W - bw) / 2), top = Math.round((H - bh) / 2);
     for (const el of [this.world, this.float]) Object.assign(el.style, { width: bw + 'px', height: bh + 'px', left: left + 'px', top: top + 'px' });
     this.world.style.perspective = Math.round(Math.max(W, H) * 1.5) + 'px';
@@ -157,7 +160,7 @@ export class Board {
     this.turnTo = target;
     const ok = await this.angle.to(-dir * 90, { v, kind: 'page' });
     if (this.turnTo === target) this.turnTo = null;
-    if (ok) this.settle(target);
+    if (ok) { this.settle(target); this.wave(dir > 0 ? 0 : this.bw, this.bh / 2, .32, false); }
   }
   // A finger lands while a turn is still running. Past halfway the turn counts as done: commit it and
   // carry the angle over, so the new swipe continues to the following page instead of redoing this one.
@@ -204,15 +207,16 @@ export class Board {
     b.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)${tilt} scale(${s.toFixed(4)})`;
     // the face travels over the skirt: pressed → sinks (skirt shrinks), lifted → rises
     const [px, py] = b.page.index === this.page ? this.par : [0, 0];
-    const fy = (z < 0 ? -z * e * .82 : -z * e * .4) + py;
+    const fy = (z < 0 ? -z * e * .82 : -Math.min(z * e * .4, this.tw * .8)) + py;
     b.face.style.transform = `translate3d(${px.toFixed(2)}px, ${fy.toFixed(2)}px, 0)${b.flipT}`;
     const lz = Math.max(0, z), sz = Math.round(lz * 100) + ':' + Math.round(px) + ':' + Math.round(py);
     if (sz !== b.sz) { b.sz = sz; b.shadow.style.transform = `translate3d(${(-px * .6).toFixed(1)}px, ${(lz * e * 1.6 - py * .4).toFixed(1)}px, 0) scale(${(1 + lz * .05).toFixed(3)})`; b.shadow.style.opacity = (1 - lz * .3).toFixed(3); }
   }
   // Parallax: the faces slide over their skirts the way the light would show the sides.
   applyTilt() {
-    const [ux, uy] = this.tilt.value, e = this.e;
-    this.par = [-ux * e * .5, -uy * e * .38];
+    // never more than the wall is wide, so the face can't slide off its base
+    const [ux, uy] = this.tilt.value;
+    this.par = [-ux * this.sw * .85, uy < 0 ? -uy * this.e * .35 : -uy * this.tw * .8];
     const p = this.cur(); if (!p) return;
     for (const b of p.blocks.values()) if (!b.sp.moving) this.applyBlock(b);
   }
@@ -222,7 +226,7 @@ export class Board {
     const tinted = !!data.color || style === 'color';
     b.el.style.setProperty('--c', c);
     b.el.classList.toggle('tinted', tinted);
-    b.el.classList.toggle('ink-dark', (tinted && luminance(c) > .42) || (!tinted && style === 'porcelain'));
+    b.el.classList.toggle('ink-dark', (tinted && luminance(c) > .3) || (!tinted && style === 'porcelain'));
   }
   mountFace(b, data) {
     const t = toolById[data.id], F = FACES[data.id], live = store.settings.live && F, faceEl = b.face;
@@ -230,6 +234,7 @@ export class Board {
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : ''));
     const head = div('cf-head', glyphMarkup(t.sys.key)), body = div('cf-live'), foot = div('cf-foot');
     foot.append(div('cf-name', esc(t.name)), div('cf-cat', esc(t.sys.name)));
+    if (!live) cf.append(div('cf-mark', glyphMarkup(t.sys.key)));
     cf.append(head, body, foot);
     cf.append(div('rm', '<svg viewBox="0 0 24 24" class="ico"><path d="M7 12h10"/></svg>'));
     faceEl.append(cf);
@@ -270,6 +275,30 @@ export class Board {
         setTimeout(() => { fb.thock(.5); b.el.classList.remove('fade'); }, 220);
       }, 80 + n * 50);
     });
+    setTimeout(() => this.shine(), 1600);
+  }
+
+  // ——— play ———
+  // A wave through the page: every cube hops, later the farther it is from (ox, oy) in board pixels.
+  wave(ox = this.bw / 2, oy = this.bh / 2, power = 1, wobble = true) {
+    const p = this.cur(); if (!p || reduced() || this.edit || !this.visible) return;
+    const span = Math.max(this.cw, this.ch), rnd = () => (Math.random() - .5) * 2;
+    for (const b of p.blocks.values()) {
+      const [x, y] = this.pos(b.slot), d = Math.hypot(x + this.cw / 2 - ox, y + this.ch / 2 - oy) / span;
+      setTimeout(() => {
+        if (b.page.index !== this.page || this.edit || (this.g && this.g.b === b)) return;
+        const t = wobble ? 150 * power : 0;
+        b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop', v: [0, -this.ch * 2.2 * power, 30 * power, rnd() * t, rnd() * t, 2.2 * power] });
+      }, d * 75);
+    }
+  }
+  // A sheen of light runs across the faces, corner to corner.
+  shine() {
+    const p = this.cur(); if (!p || reduced() || !this.visible || this.edit || this.g || this.angle.moving || document.hidden) return;
+    for (const b of p.blocks.values()) {
+      const [x, y] = this.pos(b.slot), d = (x + y) / (this.bw + this.bh);
+      setTimeout(() => { b.el.classList.remove('shine'); void b.face.offsetWidth; b.el.classList.add('shine'); setTimeout(() => b.el.classList.remove('shine'), 1300); }, d * 700);
+    }
   }
 
   // ——— press / tap ———
@@ -306,8 +335,9 @@ export class Board {
     if (!b) return;
     this.launched(b, false);
     const [x, y] = this.pos(b.slot);
-    b.sp.set([x, y, this.restZ() - .75, 0, 0, .985]);
-    b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' });
+    // the face lands where the tool left it, then the key dips and springs back: no jump at hand-over
+    b.sp.set([x, y, this.restZ(), 0, 0, 1]);
+    b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop', v: [0, 0, -9, 0, 0, -.12] });
     fb.thock(.8);
   }
   setVisible(v) { this.visible = v; this.stage.classList.toggle('inert', !v); if (v) this.tickFaces(); }

@@ -2,6 +2,15 @@
 
 **Unnecessarily useful.** Gerçekten çalışan 150 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır.
 
+## 2.2: Tuş küpler ve daha canlı bir ekran
+
+- **Yeni küp malzemesi:** her küp bir klavye tuşu gibi tabanına oturur; dört yanda da duvar görünür, köşeler dolu ve eşmerkezlidir. Canlı içeriği olmayan küplerde köşeye taşan büyük, soluk bir kategori simgesi durur.
+- **Kusursuz açılış ve dönüş:** araç, küpün gerçek yüzünün birebir kopyasından büyür ve kapanırken tam o yüze geri oturur. Geçişte arka plan içeriden görünmez.
+- **Daha eğlenceli:** sayfa çevrilince küplerde bir dalga yayılır, yüzeylerden ara sıra bir ışık geçer, telefonu sallayınca ya da başlığa dokununca küpler zıplar.
+- **Kitaplık:** kutucuklar ana ekrandaki küplerle aynı malzemede; her araç periyodik tablodaki gibi iki harfli bir sembolle (Kronometre → Kr) kolayca ayırt edilir.
+- **Okunabilirlik:** ikincil yazıların kontrastı yükseltildi, renkli zeminlerde yazı rengi zemine göre seçilir.
+- **Düzeltme:** aracı soldan kaydırarak kapatmak tarayıcının geri hareketini de tetikleyip uygulamadan çıkabiliyordu.
+
 ## 2.1: Akıcı küpler ve canlı yüzler
 
 - **Ekranı tam kaplar:** ızgara her ekran oranında simetrik olarak yeniden hesaplanır, yazılar küp boyuna göre ölçeklenir ve köşelere taşmaz.

@@ -7,7 +7,7 @@ css('script', `
 .diff .add{background:rgba(74,222,128,.16);color:#bbf7d0}.diff .del{background:rgba(248,113,113,.16);color:#fecaca;text-decoration:line-through;text-decoration-color:rgba(248,113,113,.6)}
 .diff div{padding:0 6px;border-radius:4px}.diff div.add::before{content:'+ ';opacity:.6}.diff div.del::before{content:'− ';opacity:.6}.diff div.same::before{content:'  '}
 .morse-lamp{width:110px;height:110px;margin:8px auto;border-radius:50%;background:#1b2030;transition:background .03s,box-shadow .03s}.morse-lamp.on{background:#fff7d6;box-shadow:0 0 60px 10px rgba(255,240,180,.7)}
-.chips .chip.on{border-color:var(--accent);box-shadow:0 0 22px -8px var(--accent);color:#fff}
+.chips .chip.on{border-color:var(--accent);box-shadow:0 0 22px -8px var(--accent);color:var(--accent-ink)}
 .chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.chars>div{background:rgba(255,255,255,.04);border-radius:10px;padding:8px;text-align:center}.chars b{display:block;font-size:26px}.chars small{font-family:var(--mono);color:var(--dim)}`);
 
 const TR = 'tr-TR';

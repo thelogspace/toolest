@@ -23,7 +23,10 @@ export class ToolView {
     this.bar.append(this.backBtn, this.barTitle, this.pinBtn);
     this.card.append(this.cube, this.bar);
     this.clip.append(this.morph, this.card);
-    el.append(this.clip, this.glyph);
+    // The left edge belongs to the dismiss gesture: touch-action none there, so the browser's own
+    // swipe-back can't also fire and leave the app.
+    this.edge = div('tv-edge');
+    el.append(this.clip, this.glyph, this.edge);
     this.backBtn.addEventListener('click', () => { fb.select(); cb.onBack && cb.onBack(); });
     this.pinBtn.addEventListener('click', () => cb.onPin && cb.onPin());
     this.rect = new Spring([0, 0, 1, 1, 0], { precision: .25, kind: 'ui', onUpdate: v => this.apply(v) });
@@ -45,7 +48,7 @@ export class ToolView {
   }
   theme(info) {
     const st = this.el.style;
-    st.setProperty('--accent', info.color); st.setProperty('--accent-ink', lum(info.color) > .42 ? '#000' : '#fff');
+    st.setProperty('--accent', info.color); st.setProperty('--accent-ink', lum(info.color) > .3 ? '#000' : '#fff');
     st.setProperty('--face', info.base || info.color); st.setProperty('--face-glyph', info.glyph || '#fff');
     this.glyph.innerHTML = glyphMarkup(info.tool.sys.key);
   }
@@ -53,6 +56,29 @@ export class ToolView {
     this.pinBtn.replaceChildren(icon(on ? 'cubeFill' : 'cube'), document.createTextNode(on ? 'Küplerde' : 'Küp ekle'));
     this.pinBtn.classList.toggle('on', on); this.pinBtn.setAttribute('aria-pressed', on);
   }
+
+  // A still copy of the cube's real face (same classes, same CSS, canvases copied), so the tool grows out
+  // of exactly what was on the cube and shrinks back into exactly what will be there.
+  snapFace(face) {
+    this.dropSnap();
+    if (!face || !face.isConnected) return;
+    const block = face.closest('.block'), stage = face.closest('.stage'); if (!block || !stage) return;
+    const wrap = div('tv-snap ' + [...stage.classList].filter(c => c.startsWith('style-')).join(' '));
+    const bl = div([...block.classList].filter(c => !['launched', 'pressed', 'dragging', 'fade', 'leaving'].includes(c)).join(' '));
+    const ss = getComputedStyle(stage), bs = getComputedStyle(block);
+    for (const k of ['--cw', '--ch', '--fw', '--fh', '--r', '--sw', '--tw', '--e']) wrap.style.setProperty(k, ss.getPropertyValue(k));
+    bl.style.setProperty('--c', bs.getPropertyValue('--c'));
+    const c = face.cloneNode(true); c.removeAttribute('tabindex'); c.removeAttribute('role');
+    c.querySelectorAll('.rm').forEach(e => e.remove());
+    const src = face.querySelectorAll('canvas'), dst = c.querySelectorAll('canvas');
+    src.forEach((cv, i) => { const d = dst[i]; if (!d) return; d.width = cv.width; d.height = cv.height; try { d.getContext('2d').drawImage(cv, 0, 0); } catch {} });
+    bl.append(c); wrap.append(bl);
+    this.snapW = face.offsetWidth; this.snapH = face.offsetHeight;
+    wrap.style.width = this.snapW + 'px'; wrap.style.height = this.snapH + 'px';
+    this.morph.style.background = getComputedStyle(face).backgroundImage.replace(/^none$/, '') || '';
+    this.morph.append(wrap); this.snap = wrap; this.el.classList.add('has-snap');
+  }
+  dropSnap() { if (this.snap) { this.snap.remove(); this.snap = null; } this.morph.style.background = ''; this.el.classList.remove('has-snap'); }
 
   apply([x, y, w, h, r]) {
     const W = innerWidth, H = innerHeight, src = this.src;
@@ -63,11 +89,16 @@ export class ToolView {
     const w0 = src && src.rect ? src.rect.width : W * .3;
     const p = clamp01((w - w0) / Math.max(1, W - w0));
     this.p = p;
-    const mo = 1 - smooth(.12, .62, p);
+    // Cross-fade without see-through: the card underneath turns opaque first, then only the face on top fades.
+    const mo = 1 - smooth(.14, .5, p);
     this.morph.style.opacity = mo; this.glyph.style.opacity = mo;
-    this.card.style.opacity = smooth(.18, .7, p);
+    this.card.style.opacity = smooth(0, .1, p);
     const gs = Math.max(.4, Math.min(w, h) * .34 / 64);
     this.glyph.style.transform = `translate3d(${x + w / 2 - 32}px, ${y + h / 2 - 32}px, 0) scale(${gs})`;
+    if (this.snap && mo > 0) {      // the face keeps its own proportions: fit the width, centre it vertically
+      const u = w / this.snapW, ty = (h - u * this.snapH) / 2 / sy;
+      this.snap.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${(u / sx).toFixed(5)}, ${(u / sy).toFixed(5)})`;
+    }
     this.cb.onProgress && this.cb.onProgress(p);
   }
 
@@ -78,6 +109,8 @@ export class ToolView {
     this.cube.replaceChildren(pg.scroll); this.cur = pg;
     this.barTitle.textContent = t.name; this.barTitle.classList.remove('show'); this.bar.classList.remove('scrolled');
     this.theme(info);
+    this.snapFace(info.block && info.block.face);
+    if (!this.snap && info.bg) this.morph.style.background = info.bg;     // e.g. a library tile
     this.el.hidden = false;
     mount(pg.body);
     const r = info.rect;
@@ -89,7 +122,7 @@ export class ToolView {
     const ok = await this.rect.to(this.full(), { kind: 'ui' });
     if (ok && this.open_) this.settle();
   }
-  settle() { this.clip.style.transform = 'none'; this.clip.style.borderRadius = '0'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
+  settle() { this.dropSnap(); this.clip.style.transform = 'none'; this.clip.style.borderRadius = '0'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
   // Jump straight in (deep link / reload).
   show(info, mount) {
     this.src = info; this.open_ = true;
@@ -106,13 +139,14 @@ export class ToolView {
     this.open_ = false; this.el.classList.remove('settled');
     const dst = target && target();
     if (dst) this.src = { ...this.src, rect: dst.rect };
+    this.snapFace(dst && dst.face);
     const W = innerWidth, H = innerHeight;
     const to = dst ? [dst.rect.left, dst.rect.top, dst.rect.width, dst.rect.height, dst.radius] : [W * .35, H * .4, W * .3, W * .3, 28];
     if (!dst) this.src = { ...this.src, rect: { width: W * .3 } };
     fb.close();
     await this.rect.to(to, { kind: 'ui', v: v || undefined });
     if (this.open_) return; // reopened meanwhile
-    this.el.hidden = true; this.cube.replaceChildren();
+    this.el.hidden = true; this.cube.replaceChildren(); this.dropSnap();
     unmount && unmount();
     this.cb.onClosed && this.cb.onClosed();
   }
@@ -120,7 +154,7 @@ export class ToolView {
   async swap(t, color, mount, unmountOld, dir = 1) {
     const old = this.cur, pg = this.page(t, color);
     this.cur = pg; this.barTitle.textContent = t.name; this.barTitle.classList.remove('show');
-    this.el.style.setProperty('--accent', color); this.el.style.setProperty('--accent-ink', lum(color) > .42 ? '#000' : '#fff');
+    this.el.style.setProperty('--accent', color); this.el.style.setProperty('--accent-ink', lum(color) > .3 ? '#000' : '#fff');
     unmountOld && unmountOld();
     mount(pg.body);
     if (reduced()) { this.cube.replaceChildren(pg.scroll); return; }
@@ -142,7 +176,7 @@ export class ToolView {
     const begin = (e, kind) => { g = { kind, x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false }; vel.reset(); vel.add(e.clientX, e.clientY); };
     this.el.addEventListener('pointerdown', e => {
       if (!this.open_ || g) return;
-      if (e.clientX < 22 && e.pointerType !== 'mouse') { begin(e, 'edge'); e.stopPropagation(); try { this.el.setPointerCapture(e.pointerId); } catch {} return; }
+      if ((e.target === this.edge || e.clientX < 22) && e.pointerType !== 'mouse') { begin(e, 'edge'); e.stopPropagation(); try { this.el.setPointerCapture(e.pointerId); } catch {} return; }
       if (e.target.closest('.tv-bar, .tv-head') && !e.target.closest('button')) { begin(e, 'head'); g.scroll0 = this.cur.scroll.scrollTop; try { this.el.setPointerCapture(e.pointerId); } catch {} }
     }, true);
     this.el.addEventListener('pointermove', e => {

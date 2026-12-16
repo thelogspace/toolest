@@ -15,7 +15,7 @@ const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'syste
 const $ = id => document.getElementById(id);
 const IMPL = {};
 let available = new Set();
-const VERSION = '2.1.1';
+const VERSION = '2.2.0';
 
 const DEFAULT_LAYOUT = [
   ['01.05', '01.07', '09.04', '09.05', '01.01', '04.01', '08.01', '02.06'],
@@ -99,7 +99,7 @@ async function boot() {
   setupParallax();
   addEventListener('pointerdown', () => fb.unlock(), { once: true, capture: true });
   const hint = store.tool('_app');
-  if (!hint.get('hinted', false) && !initial) setTimeout(() => { toast('Küpe basılı tut: düzenle · Aşağı çek: ara', 4200); hint.set('hinted', true); }, 1400);
+  if (!hint.get('hinted', false) && !initial) setTimeout(() => { toast('Basılı tut: düzenle\nAşağı çek: kitaplık', 4200); hint.set('hinted', true); }, 1400);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -122,6 +122,13 @@ $('editBtn').onclick = () => { fb.lift(); board.setEdit(true); };
 $('doneBtn').onclick = () => { fb.select(); board.setEdit(false); };
 
 // Page dots — tap or slide a finger along them. The last mark (a small grid) is the library.
+// Two-letter symbol for a tool, like an element in a periodic table: "Kronometre" → Kr, "Analog saat" → As.
+function symbolOf(name) {
+  const w = name.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+  if (!w.length) return '·';
+  const up = c => c.toLocaleUpperCase('tr'), lo = c => c.toLocaleLowerCase('tr');
+  return w.length > 1 ? up(w[0][0]) + lo(w[1][0]) : up(w[0][0]) + lo(w[0][1] || '');
+}
 function renderDots(i, n) {
   const el = $('dots');
   if (el.querySelectorAll('i').length !== n || !el.querySelector('b')) el.replaceChildren(...Array.from({ length: n }, (_, k) => h('i', { 'data-k': k })), h('b', { 'aria-label': 'Kitaplık' }, h('span'), h('em')));
@@ -175,7 +182,9 @@ function closeTool() {
   const id = active && active.id, v = closeV; closeV = null;
   board.setVisible(true);
   const land = id && board.landing(id), b = land && land.block;
-  tv.close(() => land ? { rect: b.face.getBoundingClientRect(), radius: land.radius } : null, () => { unmountTool(); if (b) board.receive(b); }, v);
+  // measure where the face will be once the home screen has grown back to full size
+  const target = () => { if (!land) return null; const ht = homeEl.style.transform; homeEl.style.transform = 'none'; const rect = b.face.getBoundingClientRect(); homeEl.style.transform = ht; return { rect, radius: land.radius, face: b.face }; };
+  tv.close(target, () => { unmountTool(); if (b) board.receive(b); }, v);
 }
 function swapTool(id) {
   const t = toolById[id], prev = active && active.id;
@@ -237,15 +246,15 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   const info = h('p.lib-info');
   const seg = pick ? null : segmented([['all', 'Tümü'], ['off', 'Eklenmemiş'], ['on', 'Ana ekranda']], filter, v => { filter = v; fb.tick(); render(); });
   const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1 }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
-  const list = h('div.lib-list');
+  const list = h('div.lib-list.st-' + store.settings.style);
   s.body.append(box, seg ? seg.el : null, info, chips, list);
   chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); });
   const isOn = id => store.pinned().includes(id);
   const keep = t => filter === 'all' || pick || (filter === 'on') === isOn(t.id);
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color;
-    return h('div.tile' + (luminance(c) > .42 ? '.ink-dark' : '') + (on && !pick ? '.on' : ''), { style: { '--c': c }, 'data-id': t.id },
-      h('button.tile-cube', { type: 'button', 'aria-label': t.name, html: glyphMarkup(t.sys.key) }),
+    return h('div.tile' + (luminance(c) > .3 ? '.ink-dark' : '') + (on && !pick ? '.on' : ''), { style: { '--c': c }, 'data-id': t.id },
+      h('button.tile-cube', { type: 'button', 'aria-label': t.name }, h('span.tile-sym', symbolOf(t.name))),
       h('span.tile-name', t.name),
       pick ? null : h('button.tile-add', { type: 'button', 'aria-label': on ? 'Ana ekrandan kaldır' : 'Ana ekrana ekle' }, icon('plus'), icon('check')));
   };
@@ -290,7 +299,8 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
     fb.select();
     if (pick) { backThen(() => pick(id)); return; }
     const t = toolById[id], r = el ? el.querySelector('.tile-cube').getBoundingClientRect() : centerRect();
-    openTool(id, { tool: t, color: t.sys.color, rect: r, radius: r.width * .26, base: t.sys.color, glyph: luminance(t.sys.color) > .42 ? 'rgba(0,0,0,.75)' : '#fff' });
+    const tc = el && el.querySelector('.tile-cube'), cs = tc && getComputedStyle(tc);
+    openTool(id, { tool: t, color: t.sys.color, rect: r, radius: r.width * .26, base: t.sys.color, glyph: cs ? cs.color : '#fff', bg: cs ? cs.backgroundImage : null });
   }
   render();
   return s;
@@ -316,20 +326,37 @@ function editSlot({ page, slot, data }) {
   );
 }
 
-// A small cube you can spin with one finger (spring returns it, with your momentum).
+// The cube as it stands on the board (same keycap, same style), big. Tilt it with a finger; tap to press it.
 function miniCube(t, color) {
-  const cube = h('div.mc-cube'), faces = ['front', 'back', 'right', 'left', 'top', 'bottom'].map(f => h('div.mc-f.' + f));
-  faces[0].innerHTML = `<span class="mc-g">${glyphMarkup(t.sys.key)}</span><b>${t.name}</b>`;
-  cube.append(...faces);
-  const wrap = h('div.mc-stage', cube);
-  const setC = c => { const col = c || t.sys.color; wrap.style.setProperty('--c', col); wrap.classList.toggle('ink-dark', luminance(col) > .42); };
+  const S = store.settings, cw = 150, ch = 158;
+  const e = Math.round(Math.min(cw, ch) * (.035 + S.depth * .09)), sw = Math.max(2, Math.round(e * .42)), tw = Math.max(2, Math.round(sw * .7));
+  const ro = Math.round(Math.min(cw, ch - e) * .21), r = Math.max(4, ro - Math.round(sw * .8));
+  const vars = { cw, ch, fw: cw - 2 * sw, fh: ch - e - tw, e, sw, tw, r, ro };
+  const face = h('div.cb-face', { html: `<div class="cf"><span class="cf-mark">${glyphMarkup(t.sys.key)}</span><div class="cf-head">${glyphMarkup(t.sys.key)}</div><div class="cf-live"></div><div class="cf-foot"><div class="cf-name"></div><div class="cf-cat"></div></div></div>` });
+  face.querySelector('.cf-name').textContent = t.name; face.querySelector('.cf-cat').textContent = t.sys.name;
+  const block = h('div.block.mc-block', h('div.cb-bob', h('div.cb-shadow'), h('div.cb-skirt'), face));
+  const wrap = h('div.mc-stage.stage.style-' + S.style, block);
+  for (const [k, v] of Object.entries(vars)) wrap.style.setProperty('--' + k, v + 'px');
+  const setC = c => {
+    const col = c || t.sys.color, tinted = !!c || S.style === 'color';
+    block.style.setProperty('--c', col); block.classList.toggle('tinted', tinted);
+    block.classList.toggle('ink-dark', (tinted && luminance(col) > .3) || (!tinted && S.style === 'porcelain'));
+  };
   setC(color);
-  const rot = new Spring([-18, -28], { kind: 'pop', precision: .05, onUpdate: ([x, y]) => { cube.style.transform = `rotateX(${x}deg) rotateY(${y}deg)`; } });
-  rot.set([-18, -28]);
-  let g = null, last = 0;
-  wrap.addEventListener('pointerdown', e => { g = { x: e.clientX, y: e.clientY, r: rot.value.slice(), t: performance.now() }; wrap.setPointerCapture(e.pointerId); rot.stop(); fb.press(); });
-  wrap.addEventListener('pointermove', e => { if (!g) return; const r = [g.r[0] - (e.clientY - g.y) * .5, g.r[1] + (e.clientX - g.x) * .5]; rot.set(r); const q = Math.round(r[1] / 45); if (q !== last) { last = q; fb.tick(); } });
-  const end = () => { if (!g) return; g = null; const [x, y] = rot.value; rot.to([-18, Math.round((y + 28) / 360) * 360 - 28], { kind: 'pop' }); fb.release(); };
+  // [tilt x, tilt y, press 0…1]
+  const sp = new Spring([0, 0, 0], { kind: 'pop', precision: .02, onUpdate: ([x, y, z]) => {
+    block.style.transform = `perspective(700px) rotateX(${x.toFixed(2)}deg) rotateY(${y.toFixed(2)}deg)`;
+    face.style.transform = `translate3d(${(-y * .12).toFixed(2)}px, ${(z * e * .8 + x * .12).toFixed(2)}px, 0)`;
+  } });
+  sp.set([0, 0, 0]);
+  let g = null;
+  wrap.addEventListener('pointerdown', e => { g = { x: e.clientX, y: e.clientY, moved: false }; try { wrap.setPointerCapture(e.pointerId); } catch {} sp.to([0, 0, 1], { kind: 'press' }); fb.press(); });
+  wrap.addEventListener('pointermove', e => {
+    if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.moved && Math.hypot(dx, dy) > 6) g.moved = true;
+    if (g.moved) sp.to([Math.max(-24, Math.min(24, -dy * .35)), Math.max(-24, Math.min(24, dx * .35)), .4], { kind: 'drag' });
+  });
+  const end = () => { if (!g) return; g = null; sp.to([0, 0, 0], { kind: 'pop', v: [0, 0, -4] }); fb.release(); };
   wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
   return { el: wrap, color: setC };
 }
@@ -364,7 +391,7 @@ function openSettings() {
 function applyTheme() {
   const S = store.settings, root = document.documentElement;
   root.style.setProperty('--accent', S.accent);
-  root.style.setProperty('--accent-ink', luminance(S.accent) > .42 ? '#000' : '#fff');
+  root.style.setProperty('--accent-ink', luminance(S.accent) > .3 ? '#000' : '#fff');
   stage.classList.remove('style-aura', 'style-graphite', 'style-color', 'style-porcelain');
   stage.classList.add('style-' + S.style);
   applyEasingVars();
@@ -392,6 +419,18 @@ function setupParallax() {
     addEventListener('deviceorientation', on); orientOff = () => { removeEventListener('deviceorientation', on); board.setParallax(0, 0); };
   }
 }
+
+// Play: shake the phone or tap the title, and the cubes hop.
+let lastShake = 0, lastAcc = null;
+addEventListener('devicemotion', e => {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null || !board || !board.visible || tv.isOpen || layers.length) { lastAcc = null; return; }
+  const v = [a.x, a.y, a.z], now = performance.now();
+  if (lastAcc && Math.hypot(v[0] - lastAcc[0], v[1] - lastAcc[1], v[2] - lastAcc[2]) > 24 && now - lastShake > 1400) {
+    lastShake = now; board.wave(board.bw / 2, board.bh / 2, 1.3); fb.lift(); fb.thock(1);
+  }
+  lastAcc = v;
+});
+$('hhTitle').addEventListener('click', () => { if (!board || board.edit) return; board.wave(0, 0, 1); fb.lift(); });
 
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && layers.length) { e.preventDefault(); back(); }
