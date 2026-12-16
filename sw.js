@@ -1,5 +1,5 @@
 // Toolest service worker — offline-first app shell. Bump VERSION on every release.
-const VERSION = 'toolest-v1.0.10';
+const VERSION = 'toolest-v1.0.11';
 const FILES = [
   "./",
   "assets/apple-touch-icon.png",
@@ -67,7 +67,9 @@ const FILES = [
   "js/warm.js",
   "manifest.webmanifest"
 ];
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
+// cache: 'reload' skips the browser's HTTP cache (GitHub Pages keeps files 10 min), so a release is never
+// installed with a mix of new and old files
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);

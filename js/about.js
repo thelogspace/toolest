@@ -12,18 +12,25 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.10';
+export const APP_VERSION = '1.0.11';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.11', date: '2026-12-16', title: 'Titreşen küpler', notes: [
+    'Düzenleme modunda küpler iOS ana ekranındaki gibi titrer; hem ana ekranda hem Tüm araçlar sayfasında.',
+    'Ayarlar daha yukarıdan açılır; açık sayfaların arkası bulanıklaşır.',
+    'Güncellemeler artık hiçbir zaman eski ve yeni dosyaları karıştırmaz. Bir önceki sürümde bazı cihazlarda araç sayısı 159 görünebiliyordu. Yeni sürüm, uygulama ana ekrandayken arka plana geçtiğinde sessizce yüklenir.',
+    'Ad değişiklikleri: Pomodoro artık Odak zamanlayıcı, Interval timer Aralıklı zamanlayıcı, Flip clock Paletli saat, Tally sayaç Tık sayacı. Flip clock, Interval timer ve Tally adlarıyla arama yine çalışır.',
+    'Gizlilik politikasının özeti, internete bağlanan araçları anlatan bölümle uyumlu hale getirildi; kullanım koşullarına marka bildirimleri eklendi.',
+  ] },
   { v: '1.0.10', date: '2026-12-16', title: 'Zar ve Üç cisim', notes: [
     'Zar baştan yapıldı, artık 3D değil: masaya yukarıdan bakılıyor. Zarlar fırlatılır, duvarlara ve birbirine çarpıp seker, kenarları üzerinden yuvarlanır; havadayken büyür, gölgesi uzaklaşır. Hızlı hareket gerçek hareket bulanıklığıyla çizilir. Parmakla fiskeleyerek de atılır.',
     'Yeni araç: Üç cisim (10.13). Üç cismin birbirini çekişi canlı hesaplanır; Sekiz, Üçgen, İkili, Kelebek gibi bilinen yörüngeler ve rastgele kaotik başlangıçlar. Bir cismi sürükleyip fırlatabilir, hızı ve iz uzunluğunu değiştirebilirsin.',
-    'Daha az kaydırma: araçların kullanım açıklamaları üst çubuktaki ⓘ düğmesine taşındı. Simülasyonlar, ses görselleştiricileri, dijital kum ve dokunmatik test ekrana göre boyutlanır; kaydırmadan sığar. Geri sayımın hazır süreleri tek satırda, Pomodoro ayarları katlanır kartta.',
-    'Aralıklı zamanlayıcı, Tally sayaç ve Sonsuz sayaçta rakamlar artık kayarak değişir.',
+    'Daha az kaydırma: araçların kullanım açıklamaları üst çubuktaki ⓘ düğmesine taşındı. Simülasyonlar, ses görselleştiricileri, dijital kum ve dokunmatik test ekrana göre boyutlanır; kaydırmadan sığar. Geri sayımın hazır süreleri tek satırda, Odak zamanlayıcısının ayarları katlanır kartta.',
+    'Aralıklı zamanlayıcı, Tık sayacı ve Sonsuz sayaçta rakamlar artık kayarak değişir.',
     'Pil: ana ekrandaki canlı küpler görünmezken çalışmaz; yavaş olanlar yalnızca kendi hızında uyanır.',
   ] },
   { v: '1.0.9', date: '2026-12-16', title: 'Tüm araçlar sayfası', notes: [
@@ -76,7 +83,7 @@ export const CHANGELOG = [
   { v: '1.0.2', was: '2.1', date: '2026-12-16', title: 'Akıcı küpler, canlı yüzler', notes: [
     'Izgara her ekran oranında simetrik; yazılar küp boyuna göre ölçeklenir.',
     '60 fps için yeniden yazıldı: küpler yalnızca GPU dönüşümüyle hareket eder.',
-    'Kronometre, geri sayım ve pomodoro ana ekranda sayar ve küpün düğmesiyle başlatılır.',
+    'Kronometre, geri sayım ve odak zamanlayıcı ana ekranda sayar ve küpün düğmesiyle başlatılır.',
     'Araç kapalıyken de süre dolunca alarm ve bildirim.',
     'Kitaplıkta “Eklenmemiş” süzgeci; tek parmakla sayı ayarı; paralaks.',
   ] },
@@ -87,7 +94,7 @@ export const CHANGELOG = [
   ] },
   { v: '1.0.0', was: '1.0', date: '2026-12-15', title: 'İlk sürüm', notes: [
     '150 gerçek araç, 13 kategori; tek HTML5 uygulaması.',
-    'Çevrimdışı çalışır; hesap, sunucu ve reklam yok.',
+    'Çevrimdışı çalışır; hesap gerektirmez, verilerin cihazında kalır.',
   ] },
 ];
 
@@ -101,7 +108,7 @@ export const ABOUT = {
 
 const TR_LEGAL = [
   { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
-    { h: 'Kısaca', p: ['Toolest hiçbir kişisel veri toplamaz, bize ya da başka birine göndermez. Hesap, üyelik, reklam, analiz, çerez, çökme raporu veya üçüncü taraf yazılım yoktur. Toolest tarayıcınızda çalışır; bir kez açıldıktan sonra internet bağlantısı olmadan da kullanılabilir.'] },
+    { h: 'Kısaca', p: ['Toolest hiçbir kişisel veri toplamaz ve bize hiçbir veri göndermez. Hesap, üyelik, reklam, analiz, çerez, çökme raporu veya üçüncü taraf yazılım yoktur. Yalnızca sizin çalıştırdığınız birkaç araç, işini yapmak için ilgili hizmete doğrudan bağlanır (aşağıda “İnternete bağlanan araçlar”). Toolest tarayıcınızda çalışır; bir kez açıldıktan sonra internet bağlantısı olmadan da kullanılabilir.'] },
     { h: 'Cihazınızda kalan bilgiler', p: [
       'Ayarlarınız, küp düzeniniz, araçlara girdiğiniz veriler (notlar, listeler, zamanlayıcılar gibi) ve kullanım istatistikleriniz (hangi aracı kaç kez ve ne kadar süre açtığınız) tarayıcınızın yerel depolamasında (localStorage) tutulur.',
       'Uygulamanın kendi dosyaları çevrimdışı çalışabilmesi için tarayıcı önbelleğine alınır.',
@@ -134,7 +141,7 @@ const TR_LEGAL = [
     { h: 'Hizmet', p: ['Toolest, LogSpace tarafından ücretsiz sunulan, cihazınızda çalışan bir araç koleksiyonudur. Uygulamayı kullanarak bu koşulları kabul etmiş olursunuz.'] },
     { h: 'Ölçümler ve hesaplar', p: ['Ölçüm araçları telefonunuzun sensörlerine ve tarayıcının izin verdiği verilere dayanır; doğrulukları cihaza göre değişir ve profesyonel ölçüm aletlerinin yerini tutmaz. Namaz vakitleri, astronomi, hava ve sağlıkla ilgili hesaplar bilgilendirme amaçlıdır; ibadet, seyir, sağlık ve güvenlik kararlarında resmî ve uzman kaynakları esas alın.'] },
     { h: 'Sağlık ve güvenlik', p: ['El feneri, ekran testleri ve bazı görsel araçlar parlak ya da hızla değişen ışık gösterebilir; ışığa duyarlıysanız dikkatli kullanın. Uzun kullanımda cihaz ısınabilir ve pil daha hızlı tükenebilir.'] },
-    { h: 'Fikri haklar', p: ['Uygulamanın yazılımı, görünümü, logosu ve adı LogSpace’e aittir. Araçlarla ürettiğiniz notlar, listeler ve sonuçlar sizindir.', 'Anılan marka ve ürün adları sahiplerine aittir; Toolest bu kuruluşlarla bağlantılı değildir.'] },
+    { h: 'Fikri haklar', p: ['Uygulamanın yazılımı, görünümü, logosu ve adı LogSpace’e aittir. Araçlarla ürettiğiniz notlar, listeler ve sonuçlar sizindir.', 'Anılan marka ve ürün adları sahiplerine aittir; Toolest bu kuruluşlarla bağlantılı değildir. QR Code, DENSO WAVE INCORPORATED’ın tescilli markasıdır. Bluetooth® kelime markası Bluetooth SIG, Inc.’e aittir. Namaz vakitleri Diyanet İşleri Başkanlığı’nın yöntemiyle hesaplanır; Toolest Diyanet’in resmî uygulaması değildir.'] },
     { h: 'Kullanım kuralları', p: ['Uygulamayı kanuna aykırı amaçlarla, başkalarının kişilik haklarını ihlal edecek biçimde (ör. habersiz kayıt) ya da başkalarının ağlarına ve cihazlarına izinsiz erişmek için kullanamaz; uygulamayı kopyalayıp başka bir ad altında yayımlayamaz ve güvenliğini veya çalışmasını bozacak girişimlerde bulunamazsınız.'] },
     { h: 'Garanti ve sorumluluk', p: ['Uygulama “olduğu gibi” ve herhangi bir garanti verilmeksizin sunulur. Kanunen sınırlandırılamayan haller (kast ve ağır kusur dahil) ile tüketici olarak sahip olduğunuz yasal haklar saklı kalmak üzere LogSpace; ölçüm hataları, cihaz ısınması, pil yıpranması, veri kaybı ve benzeri doğrudan veya dolaylı zararlardan sorumlu değildir. Verileriniz yalnızca tarayıcınızda saklandığından, düzeninizi Ayarlar › Düzen yedeği ile dosya olarak saklamanızı öneririz.'] },
     { h: 'Değişiklikler, uygulanacak hukuk ve iletişim', p: ['Bu koşullar güncellenebilir; güncel hali her zaman uygulamada yer alır. Bu koşullara Türkiye Cumhuriyeti hukuku uygulanır; tüketici olarak yerleşim yerinizdeki tüketici hakem heyetlerine ve mahkemelere başvurma hakkınız saklıdır.', `İletişim: ${LEGAL_CONTACT}`] },

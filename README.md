@@ -4,12 +4,20 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.11: Titreşen küpler
+
+- **Düzenleme modu:** küpler iOS ana ekranındaki gibi titrer (ana ekran ve Tüm araçlar).
+- **Ayarlar** daha yukarıdan açılır, arkası bulanıklaşır.
+- **Güncelleme düzeltmesi:** service worker kurulum dosyalarını HTTP önbelleğini atlayarak alır; yeni sürüm eski dosyalarla karışmaz. Yeni sürüm, uygulama ana ekrandayken arka plana geçince sessizce yüklenir.
+- **Adlar:** Odak zamanlayıcı (eski Pomodoro), Aralıklı zamanlayıcı, Paletli saat, Tık sayacı.
+- **Hukuki metinler:** gizlilik özeti internete bağlanan araçlarla uyumlu; QR Code, Bluetooth ve Diyanet bildirimleri.
+
 ## 1.0.10: Zar ve Üç cisim
 
 - **Zar (06.01) baştan:** 3D yerine masaya yukarıdan bakış. Zarlar fırlatılır, duvarlara ve birbirine çarpıp seker, kenarları üzerinden yuvarlanır; hızlı hareket gerçek hareket bulanıklığıyla (kare başına 12'ye kadar ara poz ortalaması) çizilir. Parmakla fiskeleyerek atılır. Sonuç yine atıştan önce kriptografik olarak seçilir.
 - **Yeni araç, Üç cisim (10.13):** düzlemde üç cisim problemi, değişken adımlı Velocity Verlet ile. Sekiz (Chenciner–Montgomery), Lagrange üçgeni, hiyerarşik üçlü, kelebek ve rastgele kaotik başlangıçlar; cisimleri sürükleyip fırlatma.
 - **Daha az kaydırma:** kullanım açıklamaları üst çubuktaki ⓘ sayfasında (metni sonradan değişen canlı durum satırları sayfada kalır). Canvas'lı simülasyon ve görselleştiriciler ekranın kalan yüksekliğini doldurur. 390×844'te kaydırmasız araç sayısı 66'dan 95'e çıktı.
-- **Kayan rakamlar:** Aralıklı zamanlayıcı, Tally sayaç, Sonsuz sayaç.
+- **Kayan rakamlar:** Aralıklı zamanlayıcı, Tık sayacı, Sonsuz sayaç.
 - **Daha az pil:** canlı küp yüzleri ekran dışındayken kare istemez; düşük hızlı olanlar zamanlayıcıyla uyanır.
 
 ## 1.0.9: Tüm araçlar sayfası
@@ -52,7 +60,7 @@
 
 - **Ekranı tam kaplar:** ızgara her ekran oranında simetrik olarak yeniden hesaplanır, yazılar küp boyuna göre ölçeklenir ve köşelere taşmaz.
 - **60 fps için yeniden yazıldı:** her küp üç düz katmandan oluşur ve yalnızca GPU dönüşümüyle hareket eder. Katman sayısı 206'dan 51'e indi. Sesler ve yazı tipleri boşta hazırlanır, ilk dokunuş takılmaz.
-- **Canlı yüzler:** kronometre, geri sayım ve pomodoro ana ekranda sayar ve küpün üstündeki düğmeyle başlatılıp durdurulur. Namaz vakti küpü sıradaki vakte kalan süreyi saniye saniye gösterir. Sayaç küpü dokunuşla artar.
+- **Canlı yüzler:** kronometre, geri sayım ve odak zamanlayıcı ana ekranda sayar ve küpün üstündeki düğmeyle başlatılıp durdurulur. Namaz vakti küpü sıradaki vakte kalan süreyi saniye saniye gösterir. Sayaç küpü dokunuşla artar.
 - **Arka plan zamanlayıcıları:** araç kapalıyken süre dolarsa alarm ve bildirim yine çalar.
 - **Kitaplıkta ana ekranda olmayan küpler:** "Eklenmemiş" süzgeci ve her araçta tek dokunuşla ekle/kaldır düğmesi. Son sayfadan sola kaydırmak ya da sayfa noktalarının sonundaki ızgaraya gitmek kitaplığı açar.
 - **Tek parmakla sayı ayarı:** sayı alanlarında yana sürüklemek değeri değiştirir, klavye açmaya gerek yok.
@@ -113,7 +121,7 @@ Safari → Paylaş → **Ana Ekrana Ekle**. iOS'ta hareket sensörleri için uyg
 
 | # | Kategori | İçerik |
 |---|---|---|
-| 01 | Zaman | Kronometre, geri sayım, Pomodoro, kum saati, dünya saati, namaz vakitleri, tarih ve yaş hesapları… |
+| 01 | Zaman | Kronometre, geri sayım, odak zamanlayıcı, kum saati, dünya saati, namaz vakitleri, tarih ve yaş hesapları… |
 | 02 | Ölçüm | Cetvel (kart kalibrasyonlu), açıölçer, su terazisi, pusula, rakım, GPS hız, ivmeölçer… |
 | 03 | Ses | Desibel ölçer, spektrum, spektrogram, akort, metronom, ton üreteci… |
 | 04 | Hesap | Hesap makinesi, bilimsel hesap, birim çevirici, denklem çözücü, taban dönüşümü… |
@@ -174,7 +182,7 @@ js/main.js            yönlendirme (#/, #/t/NN.MM), geçmiş katmanları, kitapl
 js/motion.js          yay fiziği (sönümlü yaylar, hız aktarımı, his ayarları), CSS linear() eğrileri
 js/cubes.js           küp tahtası: yerleşim, basma, sayfa dönüşü, düzenleme ve sürükle-bırak (yalnızca GPU dönüşümleri)
 js/faces.js           canlı küp yüzleri ve yüz düğmeleri
-js/timers.js          kronometre / geri sayım / pomodoro durumu, araç kapalıyken alarm
+js/timers.js          kronometre / geri sayım / odak zamanlayıcı durumu, araç kapalıyken alarm
 js/warm.js            yazı tiplerini boşta ısıtır (ilk açılış takılmasın)
 js/toolview.js        aracın küpten açılıp küpe dönmesi, her yerden sağa kaydırarak geri, araçtan araca geçiş
 js/sheet.js           tek parmakla sürüklenen alt paneller (yarım ve tam konum)

@@ -5,7 +5,7 @@ import { h, css } from './ui.js';
 import { fb } from './feedback.js';
 
 const STEPS = [
-  { k: 'hello', t: 'Toolest’e hoş geldin', p: 'The Best Toolset. {n} gerçek araç, kendi kurduğun tek bir ekranda. Hesap yok, reklam yok, internetsiz de çalışır.' },
+  { k: 'hello', t: 'Toolest’e hoş geldin', p: 'The Best Toolset. {n} gerçek araç, kendi kurduğun tek bir ekranda. Hesap gerekmez, internetsiz de çalışır.' },
   { k: 'tap', t: 'Küpe dokun', p: 'Her küp bir araçtır. Dokununca araç küpün içinden büyüyerek açılır. Bazı küpler canlıdır: saati, sayacı ya da pili gösterir.' },
   { k: 'swipe', t: 'Kaydır: sonraki sayfa', p: 'Sola ya da sağa kaydırınca bütün ekran büyük bir küp gibi döner. Son sayfadan sonra kitaplık açılır.' },
   { k: 'pull', t: 'Aşağı çek: ara', p: 'Ekranı aşağı çekince bütün araçların kitaplığı açılır. Yazmaya başla, ilk sonuca Enter ile git.' },

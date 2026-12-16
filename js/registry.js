@@ -20,11 +20,11 @@ export const SYSTEMS = [
 // [id, Türkçe ad, English name, extra keywords]
 const RAW = [
   ['01.01','Kronometre','Stopwatch','tur lap süre'], ['01.02','Geri sayım','Countdown','timer zamanlayıcı'],
-  ['01.03','Pomodoro','Pomodoro','odak focus çalışma'], ['01.04','Dünya saati','World clock','saat dilimi timezone'],
-  ['01.05','Analog saat','Analog clock','clock'], ['01.06','Flip clock','Flip clock','saat'],
+  ['01.03','Odak zamanlayıcı','Focus timer','odak focus çalışma mola ders 25 dakika'], ['01.04','Dünya saati','World clock','saat dilimi timezone'],
+  ['01.05','Analog saat','Analog clock','clock'], ['01.06','Paletli saat','Flip clock','flip clock saat masa saati'],
   ['01.07','Namaz vakitleri','Prayer times','ezan imsak'], ['01.08','Tarih farkı','Date difference','gün hesap'],
   ['01.09','Yaş hesaplama','Age calculator','doğum birthday'], ['01.10','Etkinliğe geri sayım','Event countdown','event'],
-  ['01.11','Interval timer','Interval timer','hiit tabata antrenman'], ['01.12','Zaman damgası','Timestamp','unix epoch'],
+  ['01.11','Aralıklı zamanlayıcı','Interval timer','interval hiit antrenman egzersiz set'], ['01.12','Zaman damgası','Timestamp','unix epoch'],
   ['01.13','Kum saati','Hourglass','kum saati sand timer yumurta'], ['01.14','Çoklu zamanlayıcı','Multi timer','birden çok zamanlayıcı mutfak çay yumurta'],
 
   ['02.01','Cetvel','Ruler','mm cm inç'], ['02.02','Açıölçer','Protractor','açı angle'],
@@ -106,7 +106,7 @@ const RAW = [
   ['12.09','Meteor yağmuru takvimi','Meteor showers','meteor'], ['12.10','Gözlem planlayıcı','Observation planner','gözlem'],
   ['12.11','Gece görüş ekranı','Night vision','kırmızı ekran'], ['12.12','Gök cismi bilgi kartları','Celestial cards','bilgi'],
 
-  ['13.01','Tally sayaç','Tally counter','sayaç'], ['13.02','Alışkanlık sayacı','Habit tracker','alışkanlık'],
+  ['13.01','Tık sayacı','Tally counter','tally sayaç zikirmatik sayım'], ['13.02','Alışkanlık sayacı','Habit tracker','alışkanlık'],
   ['13.03','Kişisel kontrol paneli','Dashboard','panel'], ['13.04','Kısa kontrol listesi','Checklist','yapılacak todo'],
   ['13.05','Zaman çizelgesi','Timeline','çizelge'], ['13.06','CSV görüntüleyici','CSV viewer','tablo'],
   ['13.07','JSON biçimlendirici','JSON formatter','json'], ['13.08','UUID üretici','UUID generator','guid'],

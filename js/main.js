@@ -112,7 +112,15 @@ async function boot() {
   // home-screen widget taps arrive from the service worker
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const id = e.data && e.data.open; if (id && available.has(id)) goTool(id); });
   addEventListener('hashchange', () => { if (location.hash === '#/lib' && !tv.isOpen) { history.replaceState(history.state, '', '#/'); openAppLibrary(); } });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // A new release took over: reload quietly the next time the app is in the background on the home
+    // screen, never in the middle of a tool (a recording, a running timer screen…).
+    const had = !!navigator.serviceWorker.controller; let fresh = false;
+    const maybe = () => { if (fresh && document.hidden && !tv.isOpen) location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { fresh = true; maybe(); } });
+    document.addEventListener('visibilitychange', maybe);
+  }
 }
 
 function sanitize(L) {
@@ -580,7 +588,7 @@ function miniCube(t, color) {
 
 // ——— settings: every control works with a single finger ———
 function openSettings() {
-  const s = sheet({ title: 'Ayarlar', detent: 'half', cls: 'settings' });
+  const s = sheet({ title: 'Ayarlar', detent: 'tall', cls: 'settings' });
   const S = store.settings, set = (k, v) => store.setSetting(k, v);
   const group = (title, ...kids) => h('div.group', h('div.group-l', title), ...kids);
   const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', text), sub ? h('small', sub) : null), icon('back', 'set-chev'));
@@ -610,7 +618,7 @@ function openSettings() {
       link('info', 'Hakkında', `${APP_NAME} ve LogSpace`, () => backThen(() => openAbout('about'))),
       link('list', 'Sürüm notları', `Şu an ${VERSION}`, () => backThen(() => openAbout('notes'))),
       link('shield', 'Gizlilik ve yasal metinler', 'Gizlilik, KVKK, kullanım koşulları', () => backThen(() => openAbout('legal')))),
-    h('p.note.center.dim', `${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap yok, sunucu yok; veriler yalnızca bu cihazda.`),
+    h('p.note.center.dim', `${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
   );
 }
 

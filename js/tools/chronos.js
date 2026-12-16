@@ -95,7 +95,7 @@ export default {
     const T = deadlineTimer(ctx, 'timer', () => {
       ctx.fb.alarm(2);
       if (ph.phase === 'focus') { ph.done++; ph.phase = ph.done % cfg.every === 0 ? 'long' : 'short'; } else ph.phase = 'focus';
-      S.set('ph', ph); ctx.fb.notify('Pomodoro', ph.phase === 'focus' ? 'Mola bitti — odak zamanı' : 'Harika iş! Mola zamanı');
+      S.set('ph', ph); ctx.fb.notify('Odak zamanlayıcı', ph.phase === 'focus' ? 'Mola bitti — odak zamanı' : 'Harika iş! Mola zamanı');
       T.reset(cfg[ph.phase] * 60000); if (cfg.auto) T.start(); sync();
     });
     const go = btn('Başlat', () => { if (T.st.running) T.pause(); else if (T.st.remaining > 0) T.start(); else T.start(cfg[ph.phase] * 60000); sync(); }, 'primary big');

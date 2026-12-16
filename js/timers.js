@@ -132,7 +132,7 @@ export function checkTimers(openId) {
       S('01.03').set('timer', next);
       fb.alarm(2);
       const msg = ph.phase === 'focus' ? 'Mola bitti — odak zamanı' : 'Harika iş! Mola zamanı';
-      fb.notify('Pomodoro', msg); toast(msg);
+      fb.notify('Odak zamanlayıcı', msg); toast(msg);
     }
   }
 }
