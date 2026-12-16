@@ -4,6 +4,7 @@ import { sunTimes, sunHorizontal, moonTimes, moonPhases, PHASE_NAMES, PHASE_ICON
 import { toUTM, fromUTM, fmtLat, fmtLon, ddm, parseAngle } from '../lib/geo.js';
 import { refraction, drawMoon, moonInfo } from '../lib/sky.js';
 import { sensors, geoWatch } from './metric.js';
+import { headingFrom } from '../lib/heading.js';
 import { encodeQR, qrToCanvas } from '../lib/qr.js';
 
 css('terra', `
@@ -105,7 +106,7 @@ export default {
       else dial.querySelector('.kaaba').style.opacity = 0; };
     const calc = v => { loc = v; q = bearing(v.lat, v.lon, KAABA.lat, KAABA.lon); deg.set(fmt(q, 1)); dd.set(`${fmt((vincenty(v.lat, v.lon, KAABA.lat, KAABA.lon) ?? haversine(v.lat, v.lon, KAABA.lat, KAABA.lon)) / 1000, 0)} km`); render(); };
     let sm = null; const apply = hd => { if (sm == null) sm = hd; let d = hd - sm; if (d > 180) d -= 360; if (d < -180) d += 360; sm = (sm + d * .25 + 360) % 360; heading = sm; render(); };
-    const sens = sensors(ctx, { deviceorientation: e => { if (e.webkitCompassHeading != null) apply(e.webkitCompassHeading); }, deviceorientationabsolute: e => { if (e.alpha != null) apply((360 - e.alpha + (screen.orientation?.angle || 0)) % 360); } }, 'Canlı yön için pusula sensörü gerekir.');
+    const sens = sensors(ctx, { deviceorientation: e => { if (e.webkitCompassHeading != null || e.absolute) { const hd = headingFrom(e); if (hd != null) apply(hd); } }, deviceorientationabsolute: e => { const hd = headingFrom(e); if (hd != null) apply(hd); } }, 'Canlı yön için pusula sensörü gerekir.');
     ctx.el.append(card(dial, deg.el, h('p.note.center', 'Kuzeyden saat yönünde, büyük daire (en kısa yol) yönü'), st), sens, locationCard(ctx, calc), card(dd.el), card(note('Yön, konumundan Kâbe’ye (21,4225° K, 39,8262° D) olan büyük daire başlangıç açısıdır. Pusula manyetik kuzeyi gösterir; Türkiye’de manyetik sapma ≈ 5–6° doğudur, bu nedenle canlı gösterge birkaç derece kayabilir. Metal ve mıknatıslardan uzak tut.')));
   } },
 

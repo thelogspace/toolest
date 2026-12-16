@@ -7,6 +7,7 @@ import { stopwatch, countdown, pomodoro, hourglass, multi } from './timers.js';
 import { battery as devBattery, cpuWatch, readAll as devRead } from './lib/device.js';
 import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
+import { headingFrom } from './lib/heading.js';
 import { store } from './store.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -173,8 +174,8 @@ export const FACES = {
     el.append(svg, msg, deg);
     // Android reports an absolute heading without asking; iOS only after the permission is given in the tool
     let hd = null, shown = null;
-    const onAbs = e => { if (e.alpha != null) hd = (360 - e.alpha + (screen.orientation?.angle || 0)) % 360; };
-    const onIos = e => { if (e.webkitCompassHeading != null) hd = e.webkitCompassHeading; };
+    const onAbs = e => { const v = headingFrom(e); if (v != null) hd = v; };   // tilt-compensated, see lib/heading.js
+    const onIos = e => { if (e.webkitCompassHeading != null || e.absolute) onAbs(e); };
     addEventListener('deviceorientationabsolute', onAbs); addEventListener('deviceorientation', onIos);
     const stop = animLoop(api, 20, () => {
       if (hd == null) return;

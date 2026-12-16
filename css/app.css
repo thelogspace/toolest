@@ -119,6 +119,10 @@ svg { display: block; }
 .block.dragging .cb-bob, .block.pressed .cb-bob, .stage.editing .block.dragging .cb-bob, .stage.editing .block.pressed .cb-bob { animation: none; }
 .block.dragging { z-index: 3; }
 .block.launched .cf { opacity: 0; transition: opacity .16s; }
+/* first run: the cube to tap pulses until a tool is opened */
+.block.coach .cb-bob::after { content: ''; position: absolute; left: var(--sw); top: var(--tw); width: var(--fw); height: var(--fh); border-radius: var(--r); pointer-events: none; box-shadow: 0 0 0 2.5px var(--accent); animation: coach 2s ease-out infinite; }
+@keyframes coach { 0% { box-shadow: 0 0 0 2.5px var(--accent), 0 0 0 2.5px color-mix(in srgb, var(--accent) 80%, transparent); } 75%, 100% { box-shadow: 0 0 0 2.5px var(--accent), 0 0 0 18px color-mix(in srgb, var(--accent) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .block.coach .cb-bob::after { animation: none; box-shadow: 0 0 0 3px var(--accent); } }
 .block.fade { transition: opacity .28s; }
 .block.leaving { opacity: 0; transition: opacity .32s .04s; }
 @keyframes jiggle { 0%, 100% { transform: rotate(-1.5deg) translateY(.4px); } 50% { transform: rotate(1.5deg) translateY(-.4px); } }

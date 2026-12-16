@@ -4,6 +4,16 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.20: Kısa rehber ve düzeltmeler
+
+- **Rehber B (Ç02):** `js/guide.js` üç adım: tanıtım → kullanım şekli (şablon) → gerçek ekranda bir küp. Şablon seçimi ilk küp sayfasını hemen doldurur (`TEMPLATES`, `templateLayout` in `js/main.js`); üç cihaz küpü her şablonda kalır, varsayılan düzenin geri kalanı sonraki sayfalara gelir (Sade tek sayfa). "Ekrana geç" sonrası ilk küp bir araç açılana dek nabız halkasıyla vurgulanır (`coach`).
+- **Bağlamsal ipuçları:** sayfa, arama, düzenleme ipuçları (`HINTS`) bir araç kapanıp ana ekrana dönülünce sırayla, birer kez; kullanıcı hareketi zaten yaptıysa atlanır (`hintSeen`). Dokunmatik ve masaüstü için ayrı metin; geri ipucu masaüstünde "Esc". Eski kullanıcılar (`guided` var, `hintsV` yok) ipucu görmez.
+- **Ayarlar › Pano şablonu:** tüm düzeni şablonla değiştirir, "Geri al" eski düzeni getirir. "Rehberi göster" yeniden açıldığında şablon seçimi isteğe bağlıdır.
+- **Klavye:** ana ekranda ← → sayfa çevirir.
+- **Hesap makinesi:** sonuç satırı sabit yükseklikte (`--res-fs`), sığmayan değer ölçülerek küçültülür; yazarken tuş ızgarası artık yeniden boyutlanmaz.
+- **Pusula / Kıble:** `js/lib/heading.js` yönü alpha/beta/gamma'dan eğim düzeltmeli hesaplar (ekranın üst ekseni ile arka ekseni yatay büyüklüklerine göre harmanlanır); iOS'ta `webkitCompassHeading`.
+- **Arama alanı:** kategori çipi ortalaması artık yalnızca çip şeridini kaydırır (`centerChip`); klavye kapanınca sayfa/katman kaydırması sıfırlanır; odak `preventScroll`.
+
 ## 1.0.19: Keşif ve ilk değer (ürün incelemesi R01, ikinci aşama)
 
 - **Yeni adres:** https://thelogspace.github.io/toolest/ (depo `thelogspace/toolest`). Eski `/uselessless/` adresi kapandı. Uygulama açılınca eski adresin service worker kaydını siler; eski önbellekler yeni sürüm etkinleşince gider. `localStorage` köken başına tutulduğu için kullanıcı verisi (`uselessless.v1` anahtarı) yerinde kalır.

@@ -12,13 +12,22 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.19';
+export const APP_VERSION = '1.0.20';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.20', date: '2026-12-16', title: 'Kısa rehber', notes: [
+    'Rehber üç adım: Toolest nedir, en çok neye lazım (Günlük, Teknik, Yaratıcı ya da Sade; ilk küp sayfan buna göre dolar), sonra gerçek ekranda dokunacağın küp parlar.',
+    'Öteki hareketler (sayfa değiştirme, arama, düzenleme, geri) ilk gerektiğinde tek satırla, bir kez gösterilir; zaten kullandıysan hiç gösterilmez. Bilgisayarda klavye kısayollarını söyler.',
+    'Ayarlar › Pano şablonu: küp sayfalarını tek dokunuşla bir şablonla değiştir, beğenmezsen Geri al.',
+    'Bilgisayarda ← → tuşları küp sayfalarını çevirir.',
+    'Hesap makinesi: yazdıkça ekran ve tuşlar artık büyüyüp küçülmüyor; uzun sayı ekrana sığacak kadar küçülür.',
+    'Pusula ve Kıble: telefon eğikken ya da dik tutulurken yön kaymıyor (eğim düzeltmesi).',
+    'Arama kutusuna dokununca menülerin yukarı kayıp öyle kalması düzeltildi.',
+  ] },
   { v: '1.0.19', date: '2026-12-16', title: 'Bul, dön, geri al', notes: [
     'Yeni adres: thelogspace.github.io/toolest. Eski adres kapandı. Verilerin aynı tarayıcıda yerinde kalır; ana ekrana eklediğin eski kısayolu silip yeni adresten yeniden ekle.',
     'Arama bütün araçlarda arar. Kategori seçiliyse arama kutusu ve sonuç satırı bunu söyler; o kategoride sonuç yoksa tüm araçlardan gösterir. Yanlış yazılışı da bulur (“pusla” → Pusula), İngilizce adı ve ne işe yaradığını da (“compass”, “mutfak”, “yol”). Sonuç yoksa ne yapabileceğin yazar.',

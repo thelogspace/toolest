@@ -26,6 +26,30 @@ const DEFAULT_LAYOUT = [
   ['09.04', '09.05', '01.01', '13.01', '01.02', '03.04', '02.03', '05.06'],
   ['06.01', '06.03', '10.09', '10.01', '10.05', '10.06', '12.01', '05.04'],
 ];
+// Board templates (first run, and Settings › Pano şablonu). Every one keeps the three device cubes; the
+// first page is the template, the rest of the default cubes follow on later pages (Sade has one page only).
+const TEMPLATES = [
+  { k: 'daily', name: 'Günlük', desc: 'Saat, vakitler, hesap, not', ids: DEFAULT_LAYOUT[0] },
+  { k: 'tech', name: 'Teknik', desc: 'Ölçüm, birim, konum', ids: ['02.06', '02.03', '07.01', '07.13', '07.03', '02.01', '04.06', '09.01'] },
+  { k: 'make', name: 'Yaratıcı', desc: 'Renk, ses, ritim, fraktal', ids: ['05.01', '05.10', '07.01', '07.13', '07.03', '03.03', '03.04', '10.08'] },
+  { k: 'bare', name: 'Sade', desc: 'Yalnızca cihaz küpleri', ids: ['07.01', '07.13', '07.03'], only: true },
+];
+function templateLayout(k) {
+  const t = TEMPLATES.find(x => x.k === k) || TEMPLATES[0];
+  if (t.only) return [t.ids.slice()];
+  const rest = [...DEFAULT_LAYOUT.slice(1).flat(), ...DEFAULT_LAYOUT[0]].filter((id, i, a) => !t.ids.includes(id) && a.indexOf(id) === i);
+  const pages = [t.ids.slice()]; for (let i = 0; i < rest.length; i += 8) pages.push(rest.slice(i, i + 8));
+  return pages;
+}
+function applyLayout(L) { store.layout = sanitize(L); board.page = 0; board.first = true; board.render(); ambient(0, true); cubesChanged(); }
+const applyTemplate = k => applyLayout(templateLayout(k).map(p => p.map(id => ({ id }))));
+// replace the board with a template; the old layout comes back with Geri al
+function useTemplate(k) {
+  const before = JSON.parse(JSON.stringify(store.layout)), t = TEMPLATES.find(x => x.k === k);
+  applyTemplate(k); fb.thock();
+  toast(`${t.name} şablonu uygulandı`, 5000, { label: 'Geri al', run: () => { applyLayout(before); fb.drop(); } });
+}
+
 const PALETTE = ['#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#63E6BE', '#5AC8FA', '#0A84FF', '#7D7AFF', '#BF5AF2', '#FF6FD8', '#E3C08D', '#8E8E93', '#F2F2F7', '#1C1C1E'];
 const ACCENTS = ['#0A84FF', '#5AC8FA', '#30D158', '#FFD60A', '#FF9F0A', '#FF453A', '#FF375F', '#BF5AF2', '#7D7AFF', '#F2F2F7'];
 
@@ -75,10 +99,11 @@ async function boot() {
       homeEl.classList.toggle('editing', on);
       $('hhTitle').textContent = on ? 'Düzenle' : 'Toolest';
       updateDate();
+      if (on) { hintSeen('edit'); coach(false); }
       if (on && !(top() && top().kind === 'edit')) pushLayer('edit', () => board.setEdit(false));
       if (!on && top() && top().kind === 'edit') { layers.pop(); history.back(); }
     },
-    onPage: (i, n) => { renderDots(i, n); ambient(i); },
+    onPage: (i, n) => { renderDots(i, n); ambient(i); if (i > 0) hintSeen('pages'); if (coached && coached.page.index !== i) coach(false); },
     onPull: (p, open) => { $('pullHint').style.opacity = p; $('pullHint').style.transform = `translateY(${-14 + p * 14}px) scale(${.9 + p * .1})`; if (open) openAppLibrary(); },
     onBeyond: () => openAppLibrary(),
   });
@@ -110,7 +135,9 @@ async function boot() {
   addEventListener('pointerdown', () => fb.unlock(), { once: true, capture: true });
   const hint = store.tool('_app');
   // first run: the guide (it replaces the old one-line hint); later launches go straight to the cubes
-  if (!hint.get('guided', false) && !initial && !wantLib) setTimeout(() => openGuide({ count: available.size, onDone: () => { hint.set('guided', true); hint.set('hinted', true); hint.set('backHint', true); } }), 500);
+  // people from before the short guide have seen every gesture already: no hints for them
+  if (hint.get('guided', false) && !hint.get('hintsV', 0)) { hint.set('hintsV', 1); hint.set('hints', HINTS.map(x => x.k)); hint.set('escHint', true); }
+  if (!hint.get('guided', false) && !initial && !wantLib) setTimeout(() => runGuide(true), 500);
   if (wantLib) setTimeout(() => openAppLibrary(), 350);
   // home-screen widget taps arrive from the service worker
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const id = e.data && e.data.open; if (id && available.has(id)) goTool(id); });
@@ -193,8 +220,9 @@ function openTool(id, from) {
   else pushLayer('tool', () => closeTool(), `#/t/${id}`);
   syncPin(id);
   tv.open(info, el => mountTool(id, el));
-  const hint = store.tool('_app');
-  if (!hint.get('backHint', false) && matchMedia('(pointer: coarse)').matches) setTimeout(() => { if (!tv.isOpen) return; toast('Geri dönmek için\nherhangi bir yerden sağa kaydır', 3600); hint.set('backHint', true); }, 1100);
+  coach(false);
+  const hint = store.tool('_app'), touch = isTouch(), key = touch ? 'backHint' : 'escHint';
+  if (!hint.get(key, false)) setTimeout(() => { if (!tv.isOpen) return; toast(touch ? 'Geri dönmek için\nherhangi bir yerden sağa kaydır' : 'Geri dönmek için Esc', 3600); hint.set(key, true); }, 1100);
 }
 // open a tool from outside (widget, link): turn to it if a tool is already open
 function goTool(id) {
@@ -215,6 +243,44 @@ function closeTool() {
   // measure where the face will be once the home screen has grown back to full size
   const target = () => { if (!land) return null; const ht = homeEl.style.transform; homeEl.style.transform = 'none'; const rect = b.face.getBoundingClientRect(); homeEl.style.transform = ht; return { rect, radius: land.radius, face: b.face }; };
   tv.close(target, () => { unmountTool(); if (b) board.receive(b); }, v);
+  setTimeout(nextHint, 1300);
+}
+
+// ——— first run: the short guide, then one cube to tap ———
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
+function runGuide(first) {
+  const hint = store.tool('_app'), before = JSON.parse(JSON.stringify(store.layout));
+  let picked = null;
+  openGuide({ count: available.size, templates: TEMPLATES, pick: first ? 'daily' : null, optional: !first,
+    onPick: k => { picked = k; applyTemplate(k); },
+    onDone: skipped => {
+      if (first) { hint.set('guided', true); hint.set('hinted', true); hint.set('hintsV', 1); }
+      if (!first && picked) toast(`${TEMPLATES.find(x => x.k === picked).name} şablonu uygulandı`, 5000, { label: 'Geri al', run: () => { applyLayout(before); fb.drop(); } });
+      if (!skipped) setTimeout(() => coach(true), 380);
+    } });
+}
+// a soft pulse on the first cube of the page until a tool is opened
+let coached = null;
+function coach(on) {
+  if (coached) { coached.el.classList.remove('coach'); coached = null; }
+  if (!on || tv.isOpen) return;
+  const p = board.cur(); if (!p) return;
+  const b = [...p.blocks.values()].sort((x, y) => x.slot - y.slot)[0]; if (!b) return;
+  coached = b; b.el.classList.add('coach');
+}
+
+// ——— one-line hints: each gesture is shown once, back on the home screen after a tool, and never if it
+// was already used ———
+const HINTS = [
+  { k: 'pages', ok: () => board.count > 1, touch: 'Öteki küp sayfaları için sola kaydır\nya da alttaki noktalara dokun', desk: 'Sayfalar arasında ← → tuşlarıyla\nya da alttaki noktalarla geç' },
+  { k: 'search', ok: () => true, touch: 'Tüm araçlar için ekranı aşağı çek\nya da büyütece dokun', desk: 'Tüm araçlarda ara: Ctrl+K ya da /' },
+  { k: 'edit', ok: () => true, touch: 'Küpleri taşımak, eklemek, renklendirmek için\nbir küpe basılı tut', desk: 'Küpleri düzenlemek için bir küpe basılı tut\nya da kalem düğmesine bas' },
+];
+function hintSeen(k) { const hint = store.tool('_app'), s = hint.get('hints', []); if (!s.includes(k)) hint.set('hints', [...s, k]); }
+function nextHint() {
+  const hint = store.tool('_app'); if (!hint.get('guided', false) || tv.isOpen || layers.length || board.edit) return;
+  const seen = hint.get('hints', []), x = HINTS.find(x => !seen.includes(x.k) && x.ok()); if (!x) return;
+  hintSeen(x.k); toast(isTouch() ? x.touch : x.desk, 4200);
 }
 function swapTool(id) {
   const t = toolById[id], prev = active && active.id;
@@ -385,6 +451,25 @@ function sheet(opts) {
   return s;
 }
 
+// Centres a category chip in its strip. scrollIntoView would also scroll every ancestor vertically,
+// and on a phone with the keyboard up that pushed the whole page (and the menus) up.
+function centerChip(strip, b) { strip.scrollTo({ left: b.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2, behavior: reduced() ? 'auto' : 'smooth' }); }
+
+// iOS, and Android browsers whose keyboard does not resize the page, pan the whole page to bring a focused
+// field into view and do not always pan it back: the menus then stay shifted up until you scroll. The app
+// never scrolls as a page, so whenever no keyboard is up, the page and its fixed layers are put back.
+(() => {
+  const vv = window.visualViewport, kbUp = () => !!vv && innerHeight - vv.height > 80;
+  const settle = () => {
+    if (kbUp()) return;
+    if (scrollX || scrollY || document.scrollingElement.scrollTop) window.scrollTo(0, 0);
+    for (const el of document.querySelectorAll('#home, #tool, .alib, .sheet-root')) if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; }
+  };
+  if (vv) vv.addEventListener('resize', () => setTimeout(settle, 80));
+  addEventListener('scroll', () => requestAnimationFrame(settle), { passive: true });
+  document.addEventListener('focusout', () => setTimeout(settle, 150));
+})();
+
 // ——— library search: the whole catalogue unless a category is chosen, and the screen says which ———
 // A category with no match falls back to all tools; a typo still finds the tool ("pusla" → Pusula).
 function resultNodes(q, cat, keep, tile, { clearCat, clearQ, filtered = false }) {
@@ -424,7 +509,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1 }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
   const list = h('div.lib-list.st-' + store.settings.style);
   s.body.append(box, seg ? seg.el : null, info, chips, list);
-  chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); });
+  chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); centerChip(chips, b); });
   const isOn = id => store.pinned().includes(id);
   const keep = t => filter === 'all' || pick || (filter === 'on') === isOn(t.id);
   const tile = t => {
@@ -488,6 +573,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
 // from the cubes. Search and categories sit at the bottom, within the thumb's reach. Swipe right to go back.
 let alib = null, libBack = null;   // libBack: the library as it was when a tool was opened from it
 function openAppLibrary({ focus = false, restore = null } = {}) {
+  hintSeen('search');
   if (alib || (tv.isOpen && !restore) || top() || board.edit) return;
   let cat = restore ? restore.cat : -1, job = 0, editing = false, filter = 'all', frozen = restore ? restore.recents : null;
   const W = () => innerWidth;
@@ -536,7 +622,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
     step();
   }
   const setEditing = on => { if (on === editing) return; editing = on; el.classList.toggle('editing', on); on ? fb.lift() : fb.select(); if (!on) filter = 'all', seg.set('all'); render(); };
-  chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); scroll.scrollTop = 0; b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); });
+  chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); scroll.scrollTop = 0; centerChip(chips, b); });
   input.addEventListener('input', () => { scroll.scrollTop = 0; render(); });
   // Enter opens the tool only when the search points clearly at one; otherwise it just puts the keyboard away
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = clearWinner(search(input.value, available).filter(t => (cat < 0 || t.sysIndex === cat) && keep(t))); input.blur(); if (r) use(r.id, list.querySelector(`.tile[data-id="${r.id}"]`)); } });
@@ -602,7 +688,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
     // coming back from a tool: the page is already there, as it was left, under the closing tool
     input.value = restore.q || ''; sp.set(0); render(true); scroll.scrollTop = restore.scroll || 0;
   } else {
-    requestAnimationFrame(() => sp.to(0, { kind: 'ui' }).then(() => { if (focus) input.focus(); }));
+    requestAnimationFrame(() => sp.to(0, { kind: 'ui' }).then(() => { if (focus) input.focus({ preventScroll: true }); }));
     render();
   }
   // swipe right anywhere (outside the category strip and the search field) to go back
@@ -731,15 +817,30 @@ function openSettings() {
     group('Düzen',
       link('edit', 'Küpleri düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
+      link('cube', 'Pano şablonu', 'Günlük, Teknik, Yaratıcı ya da Sade', () => backThen(() => openTemplates())),
       holdButton('Basılı tut: varsayılan düzene dön', () => { store.layout = sanitize(null); board.page = 0; board.first = true; board.render(); toast('Varsayılan düzen'); })),
     group('Sen ve Toolest',
       link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
-      link('play', 'Rehberi göster', 'Hareketleri yeniden gör', () => backThen(() => openGuide({ count: available.size }))),
+      link('play', 'Rehberi göster', 'Kısa tanıtımı yeniden gör', () => backThen(() => runGuide(false))),
       link('info', 'Hakkında', `${APP_NAME} ve LogSpace`, () => backThen(() => openAbout('about'))),
       link('list', 'Sürüm notları', `Şu an ${VERSION}`, () => backThen(() => openAbout('notes'))),
       link('shield', 'Gizlilik ve yasal metinler', 'Gizlilik, KVKK, kullanım koşulları', () => backThen(() => openAbout('legal')))),
     h('p.note.center.dim', `${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
   );
+}
+
+// the template's first own tool (not a device cube) in its colour; Sade gets a plain cube
+function tplIcon(t) {
+  const tl = t.ids.map(id => toolById[id]).find(x => x && !x.id.startsWith('07.'));
+  return tl ? h('span.set-ic', { style: { background: tl.sys.color, color: '#fff' }, html: toolMarkup(tl) }) : h('span.set-ic', icon('cube'));
+}
+// Board templates: one tap replaces every cube page, Geri al brings the old ones back.
+function openTemplates() {
+  const s = sheet({ title: 'Pano şablonu', detent: 'half', cls: 'templates' });
+  s.body.append(h('p.note', 'Tüm küp sayfaların seçtiğin şablonla değişir; araçların verileri silinmez. Hemen ardından geri alabilirsin.'),
+    h('div.group', TEMPLATES.map(t => h('button.set-link', { type: 'button', onclick: () => { fb.select(); backThen(() => useTemplate(t.k)); } },
+      tplIcon(t),
+      h('span.set-t', h('b', t.name), h('small', t.desc)), icon('back', 'set-chev')))));
 }
 
 // About, release notes and legal texts in one sheet with three tabs.
@@ -875,6 +976,10 @@ $('hhTitle').addEventListener('click', () => { if (!board || board.edit) return;
 
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && layers.length) { e.preventDefault(); back(); }
+  // ← → turn the cube pages on the home screen
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !layers.length && !tv.isOpen && board && !board.edit && !e.target.closest('input, textarea, select, [contenteditable]')) {
+    const n = board.page + (e.key === 'ArrowRight' ? 1 : -1); if (n >= 0 && n < board.count) { e.preventDefault(); board.goPage(n); hintSeen('pages'); }
+  }
   if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && document.activeElement === document.body)) { e.preventDefault(); if (!tv.isOpen) openAppLibrary(); }
 });
 

@@ -2,6 +2,7 @@
 import { h, card, row, grid, btn, readout, stat, segmented, note, label, gate, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast } from '../ui.js';
 import { lineChart } from '../lib/chart.js';
 import { haversine } from '../lib/astro.js';
+import { headingFrom } from '../lib/heading.js';
 
 const iosPerm = () => typeof window.DeviceOrientationEvent?.requestPermission === 'function';
 
@@ -145,8 +146,11 @@ export default {
       const t = Math.round(smooth / 15); if (t !== lastTick) { if (lastTick >= 0) ctx.fb.tick(t % 6 === 0); lastTick = t; }
     };
     const sens = sensors(ctx, {
-      deviceorientation: e => { if (e.webkitCompassHeading != null) { src.textContent = `Kaynak: iOS manyetik pusula · doğruluk ±${Math.round(e.webkitCompassAccuracy ?? 0)}°`; apply(e.webkitCompassHeading); } },
-      deviceorientationabsolute: e => { if (e.alpha != null) { src.textContent = 'Kaynak: mutlak yönelim sensörü (manyetik kuzey).'; apply((360 - e.alpha + (screen.orientation?.angle || 0)) % 360); } },
+      deviceorientation: e => {
+        if (e.webkitCompassHeading != null) { src.textContent = `Kaynak: iOS manyetik pusula · doğruluk ±${Math.round(e.webkitCompassAccuracy ?? 0)}°`; apply(e.webkitCompassHeading); }
+        else if (e.absolute) { const hd = headingFrom(e); if (hd != null) { src.textContent = 'Kaynak: mutlak yönelim sensörü (manyetik kuzey), eğime göre düzeltilmiş.'; apply(hd); } }
+      },
+      deviceorientationabsolute: e => { const hd = headingFrom(e); if (hd != null) { src.textContent = 'Kaynak: mutlak yönelim sensörü (manyetik kuzey), eğime göre düzeltilmiş.'; apply(hd); } },
     });
     ctx.el.append(card(rose, deg.el, dir, src), sens, card(note('Gösterilen yön manyetik kuzeydir; coğrafi kuzeyle farkı (sapma) Türkiye’de yaklaşık 5–6° doğudur. Metal nesneler ve mıknatıslar ölçümü bozar. Kalibrasyon için telefonu havada “8” çiz.')));
   } },

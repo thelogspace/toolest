@@ -6,14 +6,15 @@ css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-t
 .calc-hist{min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:14px var(--mono);color:var(--muted);-webkit-mask:linear-gradient(to bottom,transparent,#000 46px);mask:linear-gradient(to bottom,transparent,#000 46px)}
 .calc-hist button{all:unset;cursor:pointer;text-align:right;padding:3px 8px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px}.calc-hist button:hover,.calc-hist button:focus-visible{color:var(--ink);background:rgba(255,255,255,.06)}
 .calc-hist .empty{text-align:right;padding:3px 8px;opacity:.7;font-family:var(--font);font-size:13px}
-.calc-card .screen{cursor:copy;padding:0 8px 6px}.calc-card .screen .expr{display:flex;justify-content:flex-end;white-space:nowrap;overflow:hidden;overflow-wrap:normal}
-.calc-card .screen .res{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calc-card .screen{cursor:copy;padding:0 8px 6px;--res-fs:clamp(40px,13vw,72px)}.calc-card .screen .expr{display:flex;justify-content:flex-end;white-space:nowrap;overflow:hidden;overflow-wrap:normal;height:24px;min-height:0;line-height:24px}
+/* the display never changes height: a long number is set smaller inside the same box, so nothing below it moves */
+.calc-card .screen .res{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--res-fs);height:calc(var(--res-fs) * 1.15);line-height:calc(var(--res-fs) * 1.15)}
 .calc-card .kbd{min-height:0;grid-auto-rows:minmax(34px,min(72px,7.4svh))}.calc-card .kbd button{min-height:0}
 .calc-card .kbd.k5{grid-auto-rows:minmax(28px,min(56px,5.6svh));gap:7px}
-@media (max-height:700px){.calc-card .kbd{gap:8px}.calc-card .screen .res{font-size:clamp(34px,10vw,52px)}}
+@media (max-height:700px){.calc-card .kbd{gap:8px}.calc-card .screen{--res-fs:clamp(34px,10vw,52px)}}
 @media (orientation:landscape) and (max-height:560px){.calc-card{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) auto;column-gap:18px}
 .calc-card .calc-hist{grid-area:1/1}.calc-card .screen{grid-area:2/1}.calc-card .kbd{grid-area:1/2/3/3;grid-auto-rows:minmax(22px,1fr);gap:7px}
-.calc-card .kbd.k5{gap:5px}.calc-card .kbd button{font-size:22px}.calc-card .kbd.k5 button{font-size:15px}.calc-card .screen .res{font-size:clamp(32px,7vh,56px)}}
+.calc-card .kbd.k5{gap:5px}.calc-card .kbd button{font-size:22px}.calc-card .kbd.k5 button{font-size:15px}.calc-card .screen{--res-fs:clamp(32px,7vh,56px)}}
 .frac{display:inline-grid;text-align:center;font:600 26px var(--mono);vertical-align:middle}.frac i{display:block;border-top:2px solid var(--ink);font-style:normal}`);
 
 function calculator(ctx, layout, cols, sci) {
@@ -28,7 +29,11 @@ function calculator(ctx, layout, cols, sci) {
   };
   // newest line sits right above the display; older ones climb up and fade out (no scrolling, at most 12 kept)
   const renderHist = () => histEl.replaceChildren(...(hist.length ? hist.slice(0, 12).reverse().map(([e, r]) => h('button', { type: 'button', title: 'Tekrar kullan', onclick: () => { expr = e; justEval = false; show(); } }, `${pretty(e)} = ${r}`)) : [h('div.empty', sci ? 'Örtük çarpım: 2π, 3(4+1) · Sonuca dokun: kopyala' : 'Sonuca dokunarak kopyala · klavye de çalışır')]));
-  const fitRes = () => { const n = resEl.textContent.length; resEl.style.fontSize = n > 9 ? `clamp(28px, ${Math.max(6, 13 - (n - 9) * .7)}vw, ${Math.max(34, 72 - (n - 9) * 3.6)}px)` : ''; };
+  // measured, not guessed from the length: the number is made smaller only when it really does not fit the width
+  const fitRes = () => {
+    resEl.style.fontSize = ''; const w = resEl.clientWidth, sw = resEl.scrollWidth; if (!w || sw <= w) return;
+    const base = parseFloat(getComputedStyle(resEl).fontSize); resEl.style.fontSize = Math.max(22, Math.floor(base * w / sw)) + 'px';
+  };
   function equals() {
     try {
       const v = clean(compile(prep(expr), { deg })({})); const r = fmtNum(v);
@@ -60,6 +65,7 @@ function calculator(ctx, layout, cols, sci) {
     const k = /^\d$/.test(e.key) ? e.key : m[e.key]; if (k) { e.preventDefault(); press(k); }
   });
   renderHist(); show();
+  requestAnimationFrame(fitRes); ctx.listen(window, 'resize', fitRes);
   const screen = h('div.screen', exprEl, resEl);
   screen.addEventListener('click', () => copy(resEl.textContent));
   ctx.fit = true;
