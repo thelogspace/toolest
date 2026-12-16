@@ -1,5 +1,5 @@
 // Uselessless service worker — offline-first app shell. Bump VERSION on every release.
-const VERSION = 'uselessless-v2.2.0';
+const VERSION = 'uselessless-v2.2.1';
 const FILES = [
   "./",
   "assets/apple-touch-icon.png",

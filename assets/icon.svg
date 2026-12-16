@@ -1,16 +1,72 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1d21"/><stop offset="1" stop-color="#050506"/></linearGradient>
-    <linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd6ff"/><stop offset="1" stop-color="#0A84FF"/></linearGradient>
-    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a40"/><stop offset="1" stop-color="#232327"/></linearGradient>
-    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202024"/><stop offset="1" stop-color="#111113"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1d23"/><stop offset="1" stop-color="#050507"/></linearGradient>
+    <radialGradient id="glowA" cx=".18" cy=".12" r=".62"><stop offset="0" stop-color="#0A84FF" stop-opacity=".34"/><stop offset="1" stop-color="#0A84FF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glowB" cx=".9" cy=".95" r=".6"><stop offset="0" stop-color="#FF375F" stop-opacity=".22"/><stop offset="1" stop-color="#FF375F" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fBlue" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="#6cb8ff"/><stop offset=".5" stop-color="#0A84FF"/><stop offset="1" stop-color="#0866cc"/></linearGradient>
+    <linearGradient id="wBlue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a8fd6"/><stop offset=".75" stop-color="#074f9c"/><stop offset="1" stop-color="#03376e"/></linearGradient>
+    <linearGradient id="fYel" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="#ffe86b"/><stop offset=".5" stop-color="#FFD60A"/><stop offset="1" stop-color="#d9b200"/></linearGradient>
+    <linearGradient id="wYel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0c23a"/><stop offset=".75" stop-color="#9c7f00"/><stop offset="1" stop-color="#6b5700"/></linearGradient>
+    <linearGradient id="fRed" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="#ff7d97"/><stop offset=".5" stop-color="#FF375F"/><stop offset="1" stop-color="#d81f47"/></linearGradient>
+    <linearGradient id="wRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9526d"/><stop offset=".75" stop-color="#9c1431"/><stop offset="1" stop-color="#6b0b20"/></linearGradient>
+    <linearGradient id="fGrn" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="#7ae894"/><stop offset=".5" stop-color="#30D158"/><stop offset="1" stop-color="#21a843"/></linearGradient>
+    <linearGradient id="wGrn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb468"/><stop offset=".75" stop-color="#17782f"/><stop offset="1" stop-color="#0d5120"/></linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <g stroke-linejoin="round" stroke-width="22">
-    <path d="M256 112 392 190 256 268 120 190Z" fill="url(#top)" stroke="url(#top)"/>
-    <path d="M120 190 256 268V420L120 342Z" fill="url(#left)" stroke="url(#left)"/>
-    <path d="M392 190 256 268V420L392 342Z" fill="url(#right)" stroke="url(#right)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glowA)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glowB)"/>
+
+  <!-- 2×2 keycaps: base (front wall) + inset face, like the home screen. Cell 168×172, front wall 18. -->
+  <g id="cubes">
+    <!-- floor shadows -->
+    <g fill="#000" opacity=".55" filter="url(#soft)">
+      <rect x="86" y="108" width="148" height="148" rx="36"/>
+      <rect x="290" y="126" width="132" height="132" rx="34" opacity=".55"/>
+      <rect x="86" y="302" width="148" height="148" rx="36"/>
+      <rect x="278" y="302" width="148" height="148" rx="36"/>
+    </g>
+
+    <!-- top left · time (blue) -->
+    <g transform="translate(70 70)">
+      <rect width="168" height="172" rx="40" fill="url(#wBlue)"/>
+      <rect x="8" y="6" width="152" height="148" rx="34" fill="url(#fBlue)"/>
+      <rect x="8" y="6" width="152" height="148" rx="34" fill="url(#sheen)"/>
+      <g fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="84" cy="80" r="40"/>
+        <path d="M84 56v26l17 12"/>
+      </g>
+    </g>
+
+    <!-- top right · chance (yellow), mid-hop -->
+    <g transform="translate(274 52) rotate(-6 84 86)">
+      <rect width="168" height="172" rx="40" fill="url(#wYel)"/>
+      <rect x="8" y="6" width="152" height="148" rx="34" fill="url(#fYel)"/>
+      <rect x="8" y="6" width="152" height="148" rx="34" fill="url(#sheen)"/>
+      <g fill="#3a2f00">
+        <circle cx="56" cy="52" r="12"/><circle cx="84" cy="80" r="12"/><circle cx="112" cy="108" r="12"/>
+      </g>
+    </g>
+
+    <!-- bottom left · sound (red) -->
+    <g transform="translate(70 266)">
+      <rect width="168" height="172" rx="40" fill="url(#wRed)"/>
+      <rect x="8" y="6" width="152" height="148" rx="34" fill="url(#fRed)"/>
+      <rect x="8" y="6" width="152" height="148" rx="34" fill="url(#sheen)"/>
+      <g stroke="#fff" stroke-width="12" stroke-linecap="round">
+        <path d="M46 70v20M68 52v56M90 40v80M112 60v40"/>
+      </g>
+    </g>
+
+    <!-- bottom right · earth (green) -->
+    <g transform="translate(274 266)">
+      <rect width="168" height="172" rx="40" fill="url(#wGrn)"/>
+      <rect x="8" y="6" width="152" height="148" rx="34" fill="url(#fGrn)"/>
+      <rect x="8" y="6" width="152" height="148" rx="34" fill="url(#sheen)"/>
+      <circle cx="84" cy="80" r="42" fill="none" stroke="#fff" stroke-width="10" stroke-opacity=".9"/>
+      <path d="M84 44 98 80H70Z" fill="#fff"/>
+      <path d="M84 116 70 80H98Z" fill="#fff" fill-opacity=".45"/>
+    </g>
   </g>
-  <path d="M256 268V420" stroke="#000" stroke-opacity=".35" stroke-width="2"/>
-  <path d="M131 196 256 268 381 196" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2.5" stroke-linejoin="round"/>
 </svg>
