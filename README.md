@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.23: Yükleme, çevrimdışı, sorun bildirme (ürün incelemesi R01, dördüncü aşama)
+
+- **Uygulama grubu (E09):** Ayarlar › Uygulama: "Uygulama olarak yükle" (`beforeinstallprompt` varsa doğrudan, iOS'ta Paylaş › Ana Ekrana Ekle adımları, kuruluysa bunu söyler), "Çevrimdışı kullanım" (`caches.has('toolest-v'+VERSION)` ile önbelleğin hazır olup olmadığı), çevrimdışı/çevrimiçi bildirimleri. Sonucu olmayan araçta paylaş düğmesi araç bağlantısını açar (`#/t/ID`).
+- **Sorun bildir (E11):** sayfadaki son 10 hata (`error`, `unhandledrejection`) bellekte tutulur. Rapor metni sürüm, tarayıcı, ekran, tema ve açık araçtan oluşur; gönderilmeden önce tamamı gösterilir, `mailto:` ya da kopyala. Kullanıcı verisi (not, yer, pano, araç verisi) hiç eklenmez. ⓘ yardımında "Bu araçla ilgili sorun bildir".
+- **iPhone şeritleri:** iOS sabit (`position: fixed`) katmanları durum çubuğunun ya da alt çubuğun altına her zaman uzatmıyor; kalan şerit sayfanın kendi zeminini gösteriyordu (düz siyah). Kök öğe artık ana ekranın ışığını (`--amb`) ve açık aracın üst ışığını (`html.tool-on`) aynı konumda boyuyor; `body` saydam.
+- Analog saat kadranındaki eski ad (USELESSLESS) TOOLEST oldu.
+
 ## 1.0.22: Geri sayım, kronometre, kum saati
 
 - **Geri sayım (01.02):** kadranın üstünde SVG halka (`.cd-ring`, kalan oran `stroke-dasharray`), saniyede bir tur atan kuyruklu nokta (`.cd-sal`, `conic-gradient` + maske; saniye değişirken tepeden geçer), ortada salise. `knob.setDisplay(text, tail)` küçük bir kuyruk (salise) alır; `setDisplay(null)` göstergeyi kadranın kendi değerine bırakır. Son 10 sn turuncu, duraklatınca yanıp söner.

@@ -280,7 +280,7 @@ export default {
       for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, big = i % 5 === 0; g.strokeStyle = big ? '#dfe6f6' : 'rgba(200,210,235,.35)'; g.lineWidth = big ? 3 : 1.2; g.beginPath(); g.moveTo(cx + Math.sin(a) * R * (big ? .84 : .9), cy - Math.cos(a) * R * (big ? .84 : .9)); g.lineTo(cx + Math.sin(a) * R * .95, cy - Math.cos(a) * R * .95); g.stroke(); }
       g.fillStyle = '#c8d2ea'; g.font = `600 ${R * .13}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI * 2; g.fillText(i, cx + Math.sin(a) * R * .7, cy - Math.cos(a) * R * .7); }
-      g.font = `700 ${R * .055}px system-ui`; g.fillStyle = ctx.color; g.fillText('USELESSLESS', cx, cy - R * .32);
+      g.font = `700 ${R * .055}px system-ui`; g.fillStyle = ctx.color; g.fillText('TOOLEST', cx, cy - R * .32);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx + R * .36, cy - R * .07, R * .2, R * .14); g.fillStyle = '#dfe6f6'; g.font = `600 ${R * .09}px ui-monospace,monospace`; g.fillText(day, cx + R * .46, cy);
     };
     ctx.loop(() => {

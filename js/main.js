@@ -13,7 +13,7 @@ import { warmFonts } from './warm.js';
 import { stats } from './stats.js';
 import { openGuide } from './guide.js';
 import { CAPS, CAP_ORDER, support, permission, PERM_TEXT, mainNeed } from './caps.js';
-import { APP_NAME, SLOGAN, APP_VERSION, aboutPane, notesPane, legalPane } from './about.js';
+import { APP_NAME, SLOGAN, APP_VERSION, SITE_URL, LEGAL_CONTACT, aboutPane, notesPane, legalPane } from './about.js';
 import { collect, hasContent, shareCard, renderCard, fileBase, resultText, resultCsv, textFile, shareFile, saveFile, copyText } from './share.js';
 
 const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'system', 'script', 'terra', 'lab', 'cosmos', 'stars', 'sense', 'extra', 'orbit', 'voyager', 'forge'];
@@ -126,6 +126,7 @@ async function boot() {
     pushLayer('tool', () => closeTool(), `#/t/${initial}`);
     board.setVisible(false);
     tv.show({ tool: t, color: t.sys.color }, el => mountTool(initial, el));
+    document.documentElement.classList.add('tool-on');
     syncPin();
   }
   updateDate(); setInterval(updateDate, 30000);
@@ -204,9 +205,13 @@ function ambient(page, force = false) {
   if (key === ambKey) return; ambKey = key;
   const L = $('ambient').children, next = L[1 - ambOn], c = i => cols[i % Math.max(1, cols.length)] || '#0A84FF';
   const a = store.settings.style === 'porcelain' ? 12 : 20;
-  next.style.background = `radial-gradient(55% 40% at 12% 18%, color-mix(in srgb, ${c(0)} ${a}%, transparent), transparent 72%),` +
-    `radial-gradient(50% 38% at 92% 52%, color-mix(in srgb, ${c(1)} ${a * .8}%, transparent), transparent 72%),` +
-    `radial-gradient(60% 40% at 30% 104%, color-mix(in srgb, ${c(2)} ${a * .9}%, transparent), transparent 72%)`;
+  // [width, height, x, y] of each glow inside the layer, which overhangs the screen by 10% on every side
+  const G = [[55, 40, 12, 18, c(0), a], [50, 38, 92, 52, c(1), a * .8], [60, 40, 30, 104, c(2), a * .9]];
+  const grad = (k, o) => G.map(([w, h, x, y, col, al]) => `radial-gradient(${+(w * k).toFixed(1)}% ${+(h * k).toFixed(1)}% at ${+(x * k + o).toFixed(1)}% ${+(y * k + o).toFixed(1)}%, color-mix(in srgb, ${col} ${al}%, transparent), transparent 72%)`).join(',');
+  next.style.background = grad(1, 0);
+  // the same glow on the page itself: iOS can leave a strip at the top or bottom that the fixed home screen
+  // does not reach, and that strip shows the page, so it should look like the home screen and not plain black
+  document.documentElement.style.setProperty('--amb', grad(1.2, -10));
   next.classList.add('on'); L[ambOn].classList.remove('on'); ambOn = 1 - ambOn;
 }
 
@@ -221,6 +226,7 @@ function openTool(id, from) {
   else pushLayer('tool', () => closeTool(), `#/t/${id}`);
   syncPin(id);
   tv.open(info, el => mountTool(id, el));
+  document.documentElement.classList.add('tool-on');
   coach(false);
   const hint = store.tool('_app'), touch = isTouch(), key = touch ? 'backHint' : 'escHint';
   if (!hint.get(key, false)) setTimeout(() => { if (!tv.isOpen) return; toast(touch ? 'Geri dönmek için\nherhangi bir yerden sağa kaydır' : 'Geri dönmek için Esc', 3600); hint.set(key, true); }, 1100);
@@ -236,6 +242,7 @@ function closeTool() {
   if (!tv.isOpen) return;
   const id = active && active.id, v = closeV; closeV = null;
   board.setVisible(true);
+  document.documentElement.classList.remove('tool-on');
   // opened from the library: back goes to the library, with the same search, category and place in the list
   const lb = libBack; libBack = null;
   const L = lb && !layers.length ? openAppLibrary({ restore: lb }) : null;
@@ -297,7 +304,7 @@ async function shareActive() {
   if (!active || sharing) return;
   const t = toolById[active.id], own = active.ctx && typeof active.ctx.share === 'function' ? active.ctx.share() : null;
   const data = own ? { value: '', unit: '', sub: '', rows: [], image: null, ...own } : collect(active.ctx.el);
-  if (!hasContent(data)) { toast('Bu araçta paylaşılacak bir sonuç yok'); fb.error && fb.error(); return; }
+  if (!hasContent(data)) { fb.select(); openLinkShare(t); return; }
   sharing = true; fb.select();
   try {
     const opts = { tool: t, color: t.sys.color, data, light: document.documentElement.dataset.theme === 'light' };
@@ -328,9 +335,22 @@ function openShare(t, data, opts, canvas) {
       h('div.row2', btn('Metin (.txt)', async () => done(await shareFile(textFile(t, text, 'txt', 'text/plain'), title), 'Metin dosyası indirildi')),
         btn('Tablo (.csv)', async () => done(await shareFile(textFile(t, resultCsv(t, data, when), 'csv', 'text/csv'), title), 'Tablo indirildi')))),
     h('div.sub-l', 'Metin olarak'), h('pre.sh-text', text),
+    linkRow(t),
     hist,
     h('p.note', `Paylaştığın ya da kaydettiğin çıktıların metni yalnızca bu cihazda tutulur (en son ${OUT_MAX}).`));
   renderHist();
+}
+// a tool's own address: opens straight into it (also from a home-screen shortcut or a message)
+const toolUrl = t => `${SITE_URL}#/t/${t.id}`;
+function linkRow(t) {
+  return h('div.group.sh-link', h('div.sub-l', 'Araç bağlantısı'), h('pre.sh-url', toolUrl(t)),
+    h('div.row2', btn('Bağlantıyı kopyala', async () => { toast(await copyText(toolUrl(t)) ? 'Bağlantı kopyalandı' : 'Kopyalanamadı'); }),
+      btn('Bağlantıyı paylaş', async () => { if (navigator.share) { try { await navigator.share({ title: `${t.name} · ${APP_NAME}`, url: toolUrl(t) }); } catch {} } else toast(await copyText(toolUrl(t)) ? 'Paylaşım yok; bağlantı kopyalandı' : 'Kopyalanamadı'); })));
+}
+// a tool that has no result to show yet still has an address to share
+function openLinkShare(t) {
+  const s = sheet({ title: 'Paylaş', detent: 'half', cls: 'share' });
+  s.body.append(h('p.note', `${t.name} şu an paylaşılacak bir sonuç göstermiyor. Aracın bağlantısını paylaşabilirsin: açan kişi doğrudan bu araca gelir.`), linkRow(t));
 }
 function syncPin(id = active && active.id) { tv.setPinned(store.pinned().includes(id)); }
 function togglePin() {
@@ -444,6 +464,8 @@ function showHelp() {
   s.body.append(active.help);
   const nd = toolById[active.id].needs || [];
   if (nd.length) s.body.append(h('p.note', `Gerekenler: ${nd.map(n => CAPS[n.cap].name + (n.need ? '' : ' (isteğe bağlı)')).join(', ')}. İzin durumu: Ayarlar › İzinler ve cihaz desteği.`));
+  const id = active.id;
+  s.body.append(btn('Bu araçla ilgili sorun bildir', () => backThen(() => openReport(id)), 'ghost'));
 }
 // One-handed use: a tool's main action row (big or primary buttons) moves to the dock at the bottom of
 // the screen. If the tool later rebuilds that row, the new one takes the old one's place in the dock.
@@ -828,6 +850,8 @@ function openSettings() {
   const S = store.settings, set = (k, v) => store.setSetting(k, v);
   const group = (title, ...kids) => h('div.group', h('div.group-l', title), ...kids);
   const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', text), sub ? h('small', sub) : null), icon('back', 'set-chev'));
+  const offLink = link('net', 'Çevrimdışı kullanım', 'Denetleniyor…', () => backThen(() => openOffline()));
+  offlineState().then(o => { const sm = offLink.querySelector('small'); if (sm) sm.textContent = o.sub; });
   const locLink = link('earth', 'Konum', sharedLoc() ? placeText(sharedLoc()) : `${DEFAULT_PLACE.name} · varsayılan`, () => backThen(() => pickShared()));
   const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast('Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · varsayılan`; forgetB.remove(); });
   s.body.append(
@@ -854,6 +878,10 @@ function openSettings() {
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       link('cube', 'Pano şablonu', 'Günlük, Teknik, Yaratıcı ya da Sade', () => backThen(() => openTemplates())),
       holdButton('Basılı tut: varsayılan düzene dön', () => { store.layout = sanitize(null); board.page = 0; board.first = true; board.render(); toast('Varsayılan düzen'); })),
+    group('Uygulama',
+      link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
+      offLink,
+      link('info', 'Sorun bildir', 'Kişisel veri eklenmeden, göndermeden önce görürsün', () => backThen(() => openReport()))),
     group('Sen ve Toolest',
       link('shield', 'İzinler ve cihaz desteği', 'Kamera, mikrofon, konum, sensörler', () => backThen(() => openCaps())),
       link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
@@ -893,6 +921,90 @@ function openCaps() {
     if (sp.ok !== false) permission(k).then(p => { st.textContent = [sp.ok === null ? sp.why : '', p ? PERM_TEXT[p] : 'Tarayıcı izin durumunu söylemiyor; araçta sorulur'].filter(Boolean).join(' · '); st.classList.toggle('bad', p === 'denied'); });
   }
   s.body.append(h('p.note', 'Soluk adlı araçlarda bu izin isteğe bağlıdır (örneğin GPS düğmesi ya da eğerek çevirme). Verdiğin bir izni geri almak için tarayıcının site ayarlarını kullan: adres çubuğundaki kilit ya da ayar simgesi. Ana ekrana eklenmiş uygulamada telefonun Ayarlar › Uygulamalar bölümünden.'));
+}
+
+// ——— installing, offline use, problem reports ———
+// Chrome/Edge/Android offer an install prompt: kept for the Settings button instead of the browser's own bar
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => { installEvt = null; toast(`${APP_NAME} yüklendi`); });
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+function installState() {
+  if (standalone()) return { done: true, sub: 'Yüklü · uygulama olarak açık' };
+  if (installEvt) return { sub: 'Tek dokunuşla ana ekrana ekle' };
+  if (isIOS()) return { sub: 'Safari: Paylaş › Ana Ekrana Ekle' };
+  return { sub: 'Tarayıcı menüsünden yükle' };
+}
+function openInstall() {
+  const st = installState();
+  const s = sheet({ title: 'Uygulama olarak yükle', detent: 'half', cls: 'install' });
+  const steps = st.done ? ['Toolest zaten yüklü ve uygulama olarak açık.']
+    : isIOS() ? ['Safari’de aç (başka tarayıcıda “Ana Ekrana Ekle” olmayabilir).', 'Alttaki Paylaş düğmesine (kare ve ok) dokun.', '“Ana Ekrana Ekle”yi seç, sonra “Ekle”.']
+    : ['Chrome ya da Edge’de adres çubuğundaki yükle simgesine ya da menüdeki “Uygulamayı yükle” / “Ana ekrana ekle”ye dokun.', 'Firefox masaüstünde uygulama yüklemeyi desteklemez; sayfayı yer imine ekleyebilirsin.'];
+  s.body.append(
+    h('p.note', 'Yüklenen Toolest kendi penceresinde açılır, ana ekranda simgesi olur ve internet olmadan da çalışır. Uygulama mağazası ya da hesap gerekmez; yüklemek veri göndermez.'),
+    h('ol.inst-steps', steps.map(x => h('li', x))),
+    installEvt && !st.done ? btn('Şimdi yükle', async () => { const e = installEvt; installEvt = null; try { await e.prompt(); const r = await e.userChoice; if (r && r.outcome === 'accepted') back(); } catch {} }, 'primary big') : null,
+    h('p.note', 'Ana ekran simgesine basılı tutunca kronometre, kum saati, zamanlayıcılar, fener ve aramaya doğrudan geçebilirsin (destekleyen telefonlarda).'));
+}
+// is this version stored for offline use? the service worker caches it whole on install
+async function offlineState() {
+  const netTools = TOOLS.filter(t => t.net && available.has(t.id)).length, all = available.size;
+  let ready = false;
+  try { ready = !!navigator.serviceWorker?.controller && await caches.has(`toolest-v${VERSION}`); } catch {}
+  return { ready, netTools, all, sub: ready ? `Hazır · ${all - netTools} araç internetsiz çalışır` : 'Bu sürüm henüz cihaza kaydedilmedi' };
+}
+async function openOffline() {
+  const o = await offlineState();
+  const s = sheet({ title: 'Çevrimdışı kullanım', detent: 'half', cls: 'offline' });
+  s.body.append(
+    h('p', h('b', o.ready ? 'Toolest bu cihazda çevrimdışı hazır.' : 'Çevrimdışı kopya henüz hazır değil.')),
+    h('p.note', o.ready ? `${o.all} aracın ${o.all - o.netTools} tanesi internet olmadan çalışır. İnternet isteyenler (${TOOLS.filter(t => t.net).map(t => t.name).join(', ')}) kitaplıkta işaretlidir.`
+      : 'Sayfa bir kez tam yüklendikten ve yeniden açıldıktan sonra her şey cihaza kaydedilir. İnternete bağlıyken uygulamayı kapatıp yeniden aç.'),
+    h('p.note', `Şu an: ${navigator.onLine ? 'çevrimiçi' : 'çevrimdışı'} · sürüm ${VERSION}. Yeni sürüm çıkınca uygulama, sen bir aracın içindeyken değil, ana ekrandayken sessizce güncellenir.`));
+}
+// connection lost / back: said once each way
+let wentOff = false;
+addEventListener('offline', () => { wentOff = true; toast('Çevrimdışısın · internet isteyen birkaç araç dışında hepsi çalışır', 3800); });
+addEventListener('online', () => { if (wentOff) { wentOff = false; toast('Yeniden çevrimiçi'); } });
+// Problem report: built on the device, shown in full before it goes anywhere, sent only by the user's own
+// mail app (or copied). It carries the version, the tool, the browser and screen, and the last error
+// messages of this session — never notes, places, layouts or any tool's data.
+const recentErrors = [];
+const keepErr = (msg, src) => { recentErrors.push(`${String(msg).slice(0, 160)}${src ? ` (${src})` : ''}`); if (recentErrors.length > 3) recentErrors.shift(); };
+addEventListener('error', e => keepErr(e.message, e.filename ? `${e.filename.split('/').pop()}:${e.lineno}` : ''));
+addEventListener('unhandledrejection', e => keepErr(e.reason && (e.reason.message || e.reason)));
+function browserName() {
+  const u = navigator.userAgent, b = /Edg\/(\d+)/.exec(u) ? `Edge ${RegExp.$1}` : /OPR\/(\d+)/.exec(u) ? `Opera ${RegExp.$1}` : /Firefox\/(\d+)/.exec(u) ? `Firefox ${RegExp.$1}` : /CriOS\/(\d+)/.exec(u) ? `Chrome ${RegExp.$1} (iOS)` : /Chrome\/(\d+)/.exec(u) ? `Chrome ${RegExp.$1}` : /Version\/([\d.]+).*Safari/.exec(u) ? `Safari ${RegExp.$1}` : 'Bilinmeyen tarayıcı';
+  const os = isIOS() ? (/iPad/.test(u) || navigator.maxTouchPoints > 1 && /Mac/.test(u) ? 'iPadOS' : 'iOS') : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : '';
+  return [b, os].filter(Boolean).join(' · ');
+}
+function openReport(toolId = null) {
+  const s = sheet({ title: 'Sorun bildir', detent: 'full', cls: 'report' });
+  const last = toolId || (store.recents || [])[0], t = last && toolById[last];
+  let withTool = !!t;
+  const what = h('textarea.rp-what', { rows: 4, placeholder: 'Ne oldu? Ne bekliyordun? (isteğe bağlı)' });
+  const pre = h('pre.rp-text');
+  const body = () => [
+    what.value.trim() ? `Açıklama:\n${what.value.trim()}\n` : '',
+    `Toolest ${VERSION}`,
+    withTool && t ? `Araç: ${t.id} ${t.name}` : '',
+    `Tarayıcı: ${browserName()}${standalone() ? ' · uygulama olarak' : ''}`,
+    `Ekran: ${innerWidth}×${innerHeight} @${devicePixelRatio}x · ${document.documentElement.dataset.theme === 'light' ? 'açık' : 'koyu'} tema`,
+    `Bağlantı: ${navigator.onLine ? 'çevrimiçi' : 'çevrimdışı'}`,
+    recentErrors.length ? `Son hatalar:\n${recentErrors.map(e => '- ' + e).join('\n')}` : 'Son hatalar: yok',
+  ].filter(Boolean).join('\n');
+  const upd = () => { pre.textContent = body(); };
+  what.addEventListener('input', upd);
+  s.body.append(
+    h('p.note', 'Aşağıdaki metin yalnızca senin e-posta uygulamanla ya da kopyalayarak gider. Notların, konumun, düzenin ya da araç verilerin eklenmez; göndermeden önce hepsini görürsün.'),
+    what,
+    t ? toggle(`Aracı ekle: ${t.name}`, true, v => { withTool = v; upd(); }).el : null,
+    h('div.sub-l', 'Gönderilecek metin'), pre,
+    h('div.row2', btn('E-posta ile gönder', () => { location.href = `mailto:${LEGAL_CONTACT}?subject=${encodeURIComponent(`Toolest ${VERSION} sorun bildirimi`)}&body=${encodeURIComponent(body())}`; }, 'primary'),
+      btn('Metni kopyala', async () => toast(await copyText(body()) ? 'Kopyalandı' : 'Kopyalanamadı'))));
+  upd();
 }
 
 // the shared place (Settings › Konum): every location tool and cube follows it

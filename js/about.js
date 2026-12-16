@@ -12,13 +12,21 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.22';
+export const APP_VERSION = '1.0.23';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.23', date: '2026-12-18', title: 'Yükle, paylaş, bildir', notes: [
+    'Ayarlar › Uygulama: ana ekrana yükleme (iPhone’da adım adım), çevrimdışı kullanımın durumu ve sorun bildirme.',
+    'Sorun bildir: gönderilecek metnin tamamı önce gösterilir (sürüm, tarayıcı, ekran, son hatalar). Notların, yerlerin, küplerin ve araç verilerin asla eklenmez; e-postayla gönderir ya da kopyalarsın.',
+    'Sonucu olmayan bir araçta paylaş düğmesi aracın bağlantısını verir: kopyala ya da paylaş.',
+    'İnternet gidince ve gelince kısa bir bildirim çıkar.',
+    'iPhone: ekranın üstünde ve altında kalan şeritler artık ana ekranın ve aracın rengini taşır, düz siyah bant görünmez.',
+    'Analog saatin kadranında eski ad yazıyordu, düzeltildi.',
+  ] },
   { v: '1.0.22', date: '2026-12-17', title: 'Saniyenin içi', notes: [
     'Geri sayım: kadranın çevresinde kalan süre azalan bir halka olarak görünür, içeride parlak bir nokta saniyede bir tur atar; ortada salise de yazar. Son 10 saniyede turuncuya döner, duraklatınca yanıp söner.',
     'Kronometre: 60 saniyelik kadran. Turuncu ibre dakikada, parlak nokta saniyede bir tur atar; içteki yay bu turun süresi, üstündeki yeşil çizgi en hızlı tur. Kenardaki noktalar turların bittiği yer.',
