@@ -547,6 +547,7 @@ input[type="color"] { width: 100%; height: 56px; border: 0; border-radius: 14px;
 .knob.limit { animation: nudge .16s; }
 .knob-value { position: absolute; inset: 31%; z-index: 2; border-radius: 50%; display: grid; place-content: center; gap: 2px; background: none; border: 0; padding: 0; pointer-events: auto; }
 .knob-value span { font: 600 clamp(22px, calc(var(--size) * .13), 40px) var(--mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.knob-value .knob-cs { font-style: normal; font-size: .52em; color: var(--muted); margin-left: .06em; letter-spacing: 0; }
 .knob-value small { font-size: 10.5px; letter-spacing: .06em; color: var(--muted); font-weight: 600; text-transform: uppercase; }
 .knob-input { position: absolute; inset: 36%; z-index: 3; width: 28%; background: rgba(0, 0, 0, .6); color: var(--ink); border: 1px solid var(--accent); border-radius: 10px; font: 600 18px var(--mono); text-align: center; }
 

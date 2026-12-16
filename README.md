@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.22: Geri sayım, kronometre, kum saati
+
+- **Geri sayım (01.02):** kadranın üstünde SVG halka (`.cd-ring`, kalan oran `stroke-dasharray`), saniyede bir tur atan kuyruklu nokta (`.cd-sal`, `conic-gradient` + maske; saniye değişirken tepeden geçer), ortada salise. `knob.setDisplay(text, tail)` küçük bir kuyruk (salise) alır; `setDisplay(null)` göstergeyi kadranın kendi değerine bırakır. Son 10 sn turuncu, duraklatınca yanıp söner.
+- **Kronometre (01.01):** 60 sn kadran (dış ibre dakikada, nokta saniyede bir tur), içte bu turun yayı ve en hızlı turun işareti, kenarda tur bitiş noktaları. Tur satırında önceki tura göre ±fark; en hızlı / en yavaş / ortalama; `ctx.share` turları verir; klavye Boşluk / L / R (odaklı düğmede Boşluk ve Enter düğmeye kalır).
+- **Kum saati (01.13):** `SandGlass.draw` yeniden: koyu kum gövdesi + dört tonda yuvarlak taneler + ışık yönünde parıltı, camda kenara doğru koyulaşan renk, eğri yansıma çizgileri, çift çizgili kenar, ceviz çerçeve (tornalı direkler, dudaklı kapaklar, damar çizgileri). Işık ekranın sol üstünde sabit kalır, cam dönse de.
+
 ## 1.0.21: Katalog ve veri (ürün incelemesi R01, üçüncü aşama)
 
 - **Ortak konum (E07):** `placeButton` (`js/ui.js`) önce ortak konumu (`_global.loc`) okur; bir araçta seçilen yer bütün konum araçlarına ve küplere geçer. Ayarlar › Konum (seçici, "Konumu unut" → `store.forget('loc')`).

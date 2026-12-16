@@ -170,13 +170,17 @@ export class SandGlass {
     }
   }
 
-  // Draw into g (CSS px), centred in w×h, turned by angle (deg, clockwise). colors: sand, sand2, glass, glassFill, frame, frame2
+  // Draw into g (CSS px), centred in w×h, turned by angle (deg, clockwise).
+  // colors: sand, sand2, glass, glassFill, glassEdge, glow, wood, wood2, woodHi
   draw(g, w, h, angle, c, stream) {
     const a = angle * Math.PI / 180, cA = Math.abs(Math.cos(a)), sA = Math.abs(Math.sin(a));
     const W0 = 2 * (RW * 1.32 + .07), H0 = 2.2;
     const L = Math.min(w * .94 / (cA * W0 + sA * H0), h * .94 / (sA * W0 + cA * H0));
+    // a warm pool of light behind the glass (screen space)
+    const R = Math.max(w, h) * .5, glow = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, R);
+    glow.addColorStop(0, c.glow); glow.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = glow; g.fillRect(0, 0, w, h);
     g.save(); g.translate(w / 2, h / 2); g.rotate(a); g.scale(L, L);
-    const lw = 1 / L;
+    const lw = 1 / L, TAU = Math.PI * 2;
     const gp = this.path || (this.path = (() => {
       const p = new Path2D(), st = 4;
       p.moveTo(-HW[ROWS], -1);
@@ -186,42 +190,78 @@ export class SandGlass {
       for (let i = ROWS; i >= 0; i -= st) p.lineTo(HW[i], i / ROWS);
       for (let i = 0; i <= ROWS; i += st) p.lineTo(HW[i], -i / ROWS);
       p.closePath(); return p; })());
-    g.fillStyle = c.glassFill; g.fill(gp);
-    // grains, in four shades (one path per shade)
-    if (!this.cols || this.colKey !== c.sand + c.sand2) { this.colKey = c.sand + c.sand2; this.cols = [0, 1, 2, 3].map(k => mix(c.sand2, c.sand, .25 + k * .25)); }
-    const r = this.r, sz = r * 2.5;
-    for (let k = 0; k < 4; k++) {
-      g.beginPath();
-      for (let i = 0; i < this.n; i++) if (this.shade[i] === k) g.rect(this.x[i] - sz / 2, this.y[i] - sz / 2, sz, sz);
-      g.fillStyle = this.cols[k]; g.fill();
+    // the light stays on the screen's upper left while the glass turns: its direction in the glass frame
+    const lx = -.6 * Math.cos(a) - .8 * Math.sin(a), ly = .6 * Math.sin(a) - .8 * Math.cos(a);
+    // inside the glass: a faint tint that thickens toward the walls
+    g.save(); g.clip(gp);
+    const tint = g.createLinearGradient(-RW, 0, RW, 0);
+    tint.addColorStop(0, c.glassEdge); tint.addColorStop(.3, c.glassFill); tint.addColorStop(.7, c.glassFill); tint.addColorStop(1, c.glassEdge);
+    g.fillStyle = tint; g.fill(gp);
+    // sand: a dark body that closes the gaps, round grains in four shades, and a glint on some of them
+    if (!this.cols || this.colKey !== c.sand + c.sand2) {
+      this.colKey = c.sand + c.sand2;
+      this.cols = [0, 1, 2, 3].map(k => mix(c.sand2, c.sand, .3 + k * .233));
+      this.body = mix(c.sand2, '#000000', .28); this.glint = mix(c.sand, '#ffffff', .55);
     }
+    const r = this.r, n = this.n, X = this.x, Y = this.y, SH = this.shade;
+    const disc = (rad, test) => { g.beginPath(); for (let i = 0; i < n; i++) if (test(i)) { g.moveTo(X[i] + rad, Y[i]); g.arc(X[i], Y[i], rad, 0, TAU); } };
+    disc(r * 1.7, () => true); g.fillStyle = this.body; g.fill();
+    for (let k = 0; k < 4; k++) { disc(r * 1.22, i => SH[i] === k); g.fillStyle = this.cols[k]; g.fill(); }
+    const ox = lx * r * .45, oy = ly * r * .45, gr = r * .32;
+    g.beginPath(); for (let i = 0; i < n; i += 5) if (SH[i] === 3) { g.moveTo(X[i] + ox + gr, Y[i] + oy); g.arc(X[i] + ox, Y[i] + oy, gr, 0, TAU); }
+    g.globalAlpha = .5; g.fillStyle = this.glint; g.fill(); g.globalAlpha = 1;
     // a thread of the finest sand while it runs (the grains themselves fall through it)
     if (stream) {
       const s = this.upper, gy = stream.gy;
-      if (gy * -s > .5) { let end = .98; for (let i = 0; i < this.n; i++) if (this.side[i] === -s && Math.abs(this.x[i]) < r * 2) end = Math.min(end, Math.abs(this.y[i])); g.globalAlpha = .55; g.fillStyle = c.sand; g.fillRect(-r * .35, s > 0 ? -end : 0, r * .7, end); g.globalAlpha = 1; }
+      if (gy * -s > .5) {
+        let end = .98; for (let i = 0; i < n; i++) if (this.side[i] === -s && Math.abs(X[i]) < r * 2) end = Math.min(end, Math.abs(Y[i]));
+        const y0 = s > 0 ? -end : 0, th = g.createLinearGradient(0, 0, 0, s > 0 ? -end : end);
+        th.addColorStop(0, c.sand); th.addColorStop(1, this.cols[1]);
+        g.globalAlpha = .75; g.fillStyle = th; g.fillRect(-r * .4, y0, r * .8, end); g.globalAlpha = 1;
+      }
     }
-    // glass: reflections, outline
-    // the light stays on the screen's upper left while the glass turns: its direction in the glass frame
-    const lx = -.6 * Math.cos(a) - .8 * Math.sin(a), ly = .6 * Math.sin(a) - .8 * Math.cos(a);
-    const hl = g.createLinearGradient(-RW, 0, RW, 0), band = (p, al) => { p = Math.max(.08, Math.min(.92, p));
-      hl.addColorStop(p - .08, 'rgba(255,255,255,0)'); hl.addColorStop(p, `rgba(255,255,255,${al.toFixed(3)})`); hl.addColorStop(p + .08, 'rgba(255,255,255,0)'); };
-    const pL = .5 + .42 * Math.max(-1, Math.min(1, lx / .6)), pR = 1 - pL, kL = .16 * (.4 + .6 * Math.abs(lx) / 1), kR = .07 * (.4 + .6 * Math.abs(lx));
-    hl.addColorStop(0, 'rgba(255,255,255,0)');
-    if (pL < pR) { band(pL, kL); if (pR - pL > .17) band(pR, kR); } else { if (pL - pR > .17) band(pR, kR); band(pL, kL); }
-    hl.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = hl; g.fill(gp);
-    g.lineWidth = 1.6 * lw; g.strokeStyle = c.glass; g.stroke(gp);
-    // frame: two caps joined by posts
-    const cW = RW * 1.32, post = .07, cH = .09;
-    const fr = g.createLinearGradient(-cW, 0, cW, 0); fr.addColorStop(0, c.frame2); fr.addColorStop(.5, c.frame); fr.addColorStop(1, c.frame2);
-    g.fillStyle = fr;
-    for (const sx of [-1, 1]) { g.beginPath(); g.roundRect(sx * (cW - post * 1.6) - post / 2, -1 - cH * .2, post, 2 + cH * .4, post / 2); g.fill(); }
+    // the wall's thickness catches a little light all round, inside
+    g.lineWidth = .05; g.strokeStyle = 'rgba(210,230,255,.07)'; g.stroke(gp);
+    g.restore();
+    // reflections: a long curved streak down each bulb on the lit side, a weaker one opposite
+    const side = lx < 0 ? -1 : 1, k = Math.min(1, Math.abs(lx) / .6 + .25);
+    const streak = (sx, inset, u0, u1, sgn) => { const p = new Path2D(); for (let u = u0; u <= u1 + 1e-6; u += .02) { const x = sx * hwAt(u) * inset, y = sgn * u; u === u0 ? p.moveTo(x, y) : p.lineTo(x, y); } return p; };
+    g.lineCap = 'round';
+    for (const sgn of [-1, 1]) {
+      const near = streak(side, .8, .2, .86, sgn), far = streak(-side, .86, .3, .8, sgn);
+      g.lineWidth = .06; g.strokeStyle = `rgba(255,255,255,${(.07 * k).toFixed(3)})`; g.stroke(near);
+      g.lineWidth = .016; g.strokeStyle = `rgba(255,255,255,${(.32 * k).toFixed(3)})`; g.stroke(near);
+      g.lineWidth = .022; g.strokeStyle = `rgba(255,255,255,${(.08 * k).toFixed(3)})`; g.stroke(far);
+    }
+    // the glass outline: a soft halo, then a crisp edge
+    g.lineWidth = 5 * lw; g.strokeStyle = 'rgba(200,220,255,.06)'; g.stroke(gp);
+    g.lineWidth = 1.5 * lw; g.strokeStyle = c.glass; g.stroke(gp);
+    // frame: turned walnut posts and two caps, lit from the same side as the glass
+    const cW = RW * 1.32, post = .07, cH = .1;
+    for (const sx of [-1, 1]) {
+      const x0 = sx * (cW - post * 1.6), pg = g.createLinearGradient(x0 - post * .8, 0, x0 + post * .8, 0);
+      const lit = lx < 0 ? [c.woodHi, c.wood, c.wood2] : [c.wood2, c.wood, c.woodHi];
+      pg.addColorStop(0, lit[0]); pg.addColorStop(.5, lit[1]); pg.addColorStop(1, lit[2]);
+      g.fillStyle = pg;
+      g.beginPath(); g.roundRect(x0 - post / 2, -1, post, 2, post / 2); g.fill();
+      // beads where a lathe would leave them
+      for (const yb of [-.62, 0, .62]) { g.beginPath(); g.ellipse(x0, yb, post * .78, .032, 0, 0, TAU); g.fill(); }
+      for (const yb of [-.97, .97]) { g.beginPath(); g.ellipse(x0, yb, post * .7, .04, 0, 0, TAU); g.fill(); }
+    }
     for (const sy of [-1, 1]) {
-      g.beginPath(); g.roundRect(-cW - post, sy > 0 ? 1 : -1 - cH, 2 * (cW + post), cH, cH / 2); g.fill();
-      // a lit rim on each cap edge that faces the light
-      for (const e of [-1, 1]) { const k = Math.max(0, e * ly); if (k < .02) continue;
-        g.fillStyle = `rgba(255,255,255,${(.16 * k).toFixed(3)})`; g.fillRect(-cW - post + .03, (sy > 0 ? 1 : -1 - cH) + (e < 0 ? .01 : cH - .01 - lw), 2 * (cW + post) - .06, lw); }
-      g.fillStyle = fr;
+      const y0 = sy > 0 ? 1 : -1 - cH, X0 = -cW - post, Wc = 2 * (cW + post);
+      const cg = g.createLinearGradient(0, y0, 0, y0 + cH), up = ly < 0;
+      cg.addColorStop(0, up ? c.woodHi : c.wood2); cg.addColorStop(.45, c.wood); cg.addColorStop(1, up ? c.wood2 : c.woodHi);
+      g.fillStyle = cg; g.beginPath(); g.roundRect(X0, y0, Wc, cH, cH / 2); g.fill();
+      // the lip that holds the glass, a step narrower, on the side that faces it
+      const lipH = cH * .38, ly0 = sy > 0 ? y0 - lipH * .6 : y0 + cH - lipH * .4;
+      g.beginPath(); g.roundRect(X0 + Wc * .12, ly0, Wc * .76, lipH, lipH / 2); g.fill();
+      // grain lines in the wood
+      g.fillStyle = 'rgba(0,0,0,.16)';
+      for (let j = 0; j < 3; j++) g.fillRect(X0 + .06 + j * .05, y0 + cH * (.3 + j * .2), Wc - .12 - j * .1, lw);
+      // a lit rim on the edge that faces the light
+      const e = up ? y0 + .012 : y0 + cH - .012 - lw;
+      g.fillStyle = `rgba(255,236,210,${(.22 * Math.abs(ly)).toFixed(3)})`; g.fillRect(X0 + .04, e, Wc - .08, lw * 1.2);
     }
     g.restore();
   }

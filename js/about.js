@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.21';
+export const APP_VERSION = '1.0.22';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.22', date: '2026-12-17', title: 'Saniyenin içi', notes: [
+    'Geri sayım: kadranın çevresinde kalan süre azalan bir halka olarak görünür, içeride parlak bir nokta saniyede bir tur atar; ortada salise de yazar. Son 10 saniyede turuncuya döner, duraklatınca yanıp söner.',
+    'Kronometre: 60 saniyelik kadran. Turuncu ibre dakikada, parlak nokta saniyede bir tur atar; içteki yay bu turun süresi, üstündeki yeşil çizgi en hızlı tur. Kenardaki noktalar turların bittiği yer.',
+    'Kronometre turları: önceki tura göre fark (yeşil daha hızlı, kırmızı daha yavaş), en hızlı / en yavaş / ortalama özeti; paylaşınca turlar da gelir. Klavyede Boşluk başlat/durdur, L tur, R sıfırla.',
+    'Kum saati yeniden çizildi: yuvarlak, gölgeli kum taneleri, kalınlığı ve yansımaları olan cam, tornalanmış ceviz çerçeve.',
+  ] },
   { v: '1.0.21', date: '2026-12-17', title: 'Ortak konum, izinler, paylaşım', notes: [
     'Tek konum: namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile küpleri aynı yeri kullanır; birinde değiştirince hepsi izler. Ayarlar › Konum ile değiştir ya da sil.',
     'Namaz, güneş ve gün uzunluğu küplerinin altında hangi şehre göre hesaplandığı yazar (seçmediysen “İstanbul · varsayılan”). Konum değişince küp hemen güncellenir.',

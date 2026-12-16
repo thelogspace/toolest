@@ -267,7 +267,8 @@ export function knob(o) {
   const mark = h('div.knob-mark'), cap = h('div.knob-cap', mark);
   const vEl = h('span'), sub = h('small', opt.label), val = h('button.knob-value', { type: 'button', 'aria-label': 'Sayısal giriş' }, vEl, sub);
   el.append(ticks, cap, val);
-  let value = opt.value, angle = 0, limitHit = false, accum = 0;
+  let value = opt.value, angle = 0, limitHit = false, accum = 0, custom = false;
+  const tail = h('i.knob-cs');
   const frac = () => (value - opt.min) / (opt.max - opt.min);
   function render(v = value) {
     const fr = (v - opt.min) / (opt.max - opt.min);
@@ -277,7 +278,7 @@ export function knob(o) {
     const f = opt.perRev ? ((v - opt.min) % opt.perRev) / opt.perRev : fr;
     const on = Math.round(f * (tickEls.length - (opt.sweep === 360 ? 0 : 1)));
     tickEls.forEach((t, i) => t.classList.toggle('on', opt.perRev ? i === on : i <= on && v > opt.min));
-    vEl.textContent = opt.format(v);
+    if (!custom) vEl.textContent = opt.format(v);
     el.setAttribute('aria-valuenow', value); el.setAttribute('aria-valuetext', opt.format(value));
   }
   el.setAttribute('aria-valuemin', opt.min); el.setAttribute('aria-valuemax', opt.max);
@@ -318,7 +319,15 @@ export function knob(o) {
     inp.addEventListener('blur', done); inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
   });
   render();
-  return { el, get value() { return value; }, set(v) { setValue(v, false); }, setLabel(t) { setText(sub, t); }, setDisplay(t) { setText(vEl, t); }, refresh: () => render(), show: v => render(v), lock(on) { el.classList.toggle('locked', on); } };
+  return { el, get value() { return value; }, set(v) { setValue(v, false); }, setLabel(t) { setText(sub, t); }, setDisplay(t, cs) {
+    // t, with an optional small tail (centiseconds); null gives the display back to the dial's own value
+    if (t == null) { custom = false; render(); return; }
+    custom = cs != null;
+    if (!custom) { setText(vEl, t); return; }
+    const head = vEl.firstChild;
+    if (!head || head.nodeType !== 3 || head.data !== t || !tail.isConnected) vEl.replaceChildren(t, tail);
+    setText(tail, cs);
+  }, refresh: () => render(), show: v => render(v), lock(on) { el.classList.toggle('locked', on); } };
 }
 
 // ——— Analog gauge ———

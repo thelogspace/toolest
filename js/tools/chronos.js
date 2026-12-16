@@ -47,6 +47,38 @@ css('chronos', `
 .fc .fb{transform-origin:50% 0;z-index:2;transform:rotateX(90deg);backface-visibility:hidden}
 .fc.go .ft{animation:flipT .32s ease-in forwards}.fc.go .fb{animation:flipB .32s .3s ease-out forwards}
 @keyframes flipT{to{transform:rotateX(-90deg)}}@keyframes flipB{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
+.sw-dial{position:relative;width:min(84vw,40svh,340px);aspect-ratio:1;margin:4px auto 0}
+.sw-dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sw-face{fill:color-mix(in srgb,var(--fill2) 60%,transparent)}
+.sw-ticks line{stroke:rgba(255,255,255,.16);stroke-width:1.2;stroke-linecap:round}.sw-ticks line.mid{stroke:rgba(255,255,255,.28)}.sw-ticks line.big{stroke:rgba(255,255,255,.6);stroke-width:2}
+.sw-nums text{fill:var(--muted);font:600 8px var(--mono);text-anchor:middle}
+.sw-track{fill:none;stroke:rgba(255,255,255,.07);stroke-width:5}
+.sw-lap{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;opacity:.85}
+.sw-ghost line{stroke:#30D158;stroke-width:2.4;stroke-linecap:round}
+.sw-marks circle{fill:var(--muted)}.sw-marks circle.new{fill:var(--accent)}
+.sw-hand line{stroke:#FF9F0A;stroke-width:2.2;stroke-linecap:round}.sw-hub{fill:#FF9F0A}.sw-tip{fill:#FF9F0A;filter:drop-shadow(0 0 4px #FF9F0A)}
+.sw-dial .sw-tail,.sw-sal .cd-tail{background:conic-gradient(from 0deg,transparent 0deg,transparent 280deg,color-mix(in srgb,var(--accent) 90%,#fff) 360deg)}
+.sw-dial .sw-sal{inset:17.3%;opacity:0;transition:opacity .35s}.sw-dial.run .sw-sal{opacity:1}.sw-dial.paused .sw-sal{opacity:.35}
+.sw-read{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4px;pointer-events:none}
+.sw-time{font-size:clamp(26px,8.4vw,38px);font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.sw-time i{font-style:normal;font-size:.55em;color:var(--muted);letter-spacing:0}
+.sw-lapnow{font:600 11px var(--mono);letter-spacing:.06em;color:var(--muted)}
+.sw-dial.paused .sw-time{animation:blink 1.6s steps(1) infinite}
+.sw-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}.sw-sum .stat{display:grid;gap:2px;min-width:0}.sw-sum .stat-v{font-size:17px;white-space:nowrap}
+.sw-li .sw-n{min-width:62px}.sw-li .sw-d{font-size:13px;margin-left:8px}.sw-li .sw-tot{margin-left:10px;color:var(--muted)}
+html[data-theme="light"] .sw-ticks line{stroke:rgba(0,0,0,.18)} html[data-theme="light"] .sw-ticks line.mid{stroke:rgba(0,0,0,.3)} html[data-theme="light"] .sw-ticks line.big{stroke:rgba(0,0,0,.6)} html[data-theme="light"] .sw-track{stroke:rgba(0,0,0,.07)} html[data-theme="light"] .sw-time{text-shadow:none}
+.cd-ring,.cd-sal{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s}
+.knob.busy .cd-ring,.knob.busy .cd-sal{opacity:1}
+.cd-ring svg{width:100%;height:100%;overflow:visible}
+.cd-ring circle{fill:none;stroke-width:4}
+.cd-track{stroke:rgba(255,255,255,.08)}
+.cd-left{stroke:var(--accent);stroke-linecap:round;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent) 55%,transparent));transition:stroke .4s}
+.cd-sal{inset:9.5%;z-index:1;will-change:transform}
+.cd-tail{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0deg,transparent 215deg,color-mix(in srgb,var(--accent) 90%,#fff) 360deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px))}
+.cd-dot{position:absolute;top:-2.5px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#fff;box-shadow:0 0 10px 2px color-mix(in srgb,var(--accent) 70%,transparent)}
+.knob.paused .cd-sal{opacity:.45}.knob.paused .knob-value{animation:blink 1.6s steps(1) infinite}
+.knob.end{--accent:#FF9F0A}.knob.end .cd-left{stroke:#FF9F0A}
+html[data-theme="light"] .cd-track{stroke:rgba(0,0,0,.08)} html[data-theme="light"] .cd-dot{background:var(--accent)}
 .wc-time{font:600 28px var(--mono);font-variant-numeric:tabular-nums}
 .lap-best{color:#86efac}.lap-worst{color:#fca5a5}
 .knob.locked{pointer-events:none}
@@ -65,32 +97,115 @@ css('chronos', `
 `);
 
 export default {
-  '01.01': { mount(ctx) { // Kronometre
+  '01.01': { mount(ctx) { // Kronometre — a 60-second dial: the hand goes round once a minute, the comet once a second
     const S = ctx.store; let st = S.get('st', { running: false, t0: 0, acc: 0, laps: [] });
     const save = () => S.set('st', st);
     const el = () => st.acc + (st.running ? Date.now() - st.t0 : 0);
-    const disp = readout('00:00.00', '', 'huge'), lapsEl = h('div.list');
-    const a = btn('Başlat', () => { if (st.running) { st.acc += Date.now() - st.t0; st.running = false; } else { st.t0 = Date.now(); st.running = true; } save(); sync(); }, 'primary big');
-    const b = btn('Tur', () => { if (st.running) { st.laps.push(el()); ctx.fb.tick(true); } else st = { running: false, t0: 0, acc: 0, laps: [] }; save(); sync(); }, 'big');
+    const splitsOf = () => st.laps.map((t, i) => t - (st.laps[i - 1] || 0));
+    // the dial
+    let ticks = '', nums = '';
+    for (let i = 0; i < 120; i++) {
+      const A = i * 3 * Math.PI / 180, big = i % 10 === 0, mid = i % 2 === 0, r0 = big ? 89 : mid ? 95 : 98;
+      ticks += `<line x1="${(Math.sin(A) * r0).toFixed(2)}" y1="${(-Math.cos(A) * r0).toFixed(2)}" x2="${(Math.sin(A) * 103).toFixed(2)}" y2="${(-Math.cos(A) * 103).toFixed(2)}" class="${big ? 'big' : mid ? 'mid' : ''}"/>`;
+      if (i % 20 === 0) nums += `<text x="${(Math.sin(A) * 80).toFixed(2)}" y="${(-Math.cos(A) * 80 + 3.2).toFixed(2)}">${i / 2 || 60}</text>`;
+    }
+    const dial = h('div.sw-dial', { 'aria-hidden': 'true', html: `<svg viewBox="-110 -110 220 220">
+      <circle class="sw-face" r="106"/><g class="sw-ticks">${ticks}</g><g class="sw-nums">${nums}</g>
+      <circle class="sw-track" r="64"/><circle class="sw-lap" r="64" pathLength="1000" transform="rotate(-90)"/>
+      <g class="sw-ghost"><line y1="-57" y2="-71"/></g><g class="sw-marks"></g>
+      <g class="sw-hand"><line y1="-86" y2="-106"/><circle class="sw-tip" cy="-106" r="3.2"/></g></svg>` });
+    const comet = h('div.cd-sal.sw-sal', h('div.cd-tail'), h('i.cd-dot'));
+    const main = h('span'), cs = h('i'), lapNow = h('div.sw-lapnow');
+    const read = h('div.sw-read', h('div.sw-time.mono', main, cs), lapNow);
+    dial.append(comet, read);
+    const hand = dial.querySelector('.sw-hand'), lapArc = dial.querySelector('.sw-lap'), ghost = dial.querySelector('.sw-ghost'), marks = dial.querySelector('.sw-marks');
+    const a = btn('Başlat', () => toggle(), 'primary big');
+    const b = btn('Tur', () => lapOrReset(), 'big');
+    const lapsEl = h('div.list'), sum = h('div.sw-sum');
+    const toggle = () => { if (st.running) { st.acc += Date.now() - st.t0; st.running = false; ctx.fb.thock(.6); } else { st.t0 = Date.now(); st.running = true; ctx.fb.select(); } save(); sync(); };
+    const lapOrReset = () => { if (st.running) { st.laps.push(el()); ctx.fb.tick(true); } else if (el()) { st = { running: false, t0: 0, acc: 0, laps: [] }; ctx.fb.drop(); } else return; save(); sync(); };
+    const sec = ms => (ms / 1000).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     function sync() {
       a.textContent = st.running ? 'Durdur' : el() ? 'Devam' : 'Başlat'; b.textContent = st.running ? 'Tur' : 'Sıfırla'; b.disabled = !st.running && !el();
-      const splits = st.laps.map((t, i) => t - (st.laps[i - 1] || 0));
-      const best = splits.length > 1 ? Math.min(...splits) : -1, worst = splits.length > 1 ? Math.max(...splits) : -1;
-      lapsEl.replaceChildren(...splits.map((s, i) => h('div.li', h('span.mono', `Tur ${i + 1}`), h('div.grow'), h('span.mono' + (s === best ? '.lap-best' : s === worst ? '.lap-worst' : ''), hms(s, true)), h('small.mono', { style: { marginLeft: '10px' } }, hms(st.laps[i], true)))).reverse());
+      dial.classList.toggle('run', st.running); dial.classList.toggle('paused', !st.running && el() > 0);
+      const splits = splitsOf(), many = splits.length > 1;
+      const best = many ? Math.min(...splits) : -1, worst = many ? Math.max(...splits) : -1;
+      lapsEl.replaceChildren(...splits.map((s, i) => {
+        const d = i ? s - splits[i - 1] : null;
+        return h('div.li.sw-li', h('span.mono.sw-n', `Tur ${i + 1}`),
+          h('span.mono.sw-d' + (d == null ? '' : d < 0 ? '.lap-best' : '.lap-worst'), d == null ? '' : `${d < 0 ? '−' : '+'}${sec(Math.abs(d))}`),
+          h('div.grow'), h('span.mono' + (s === best ? '.lap-best' : s === worst ? '.lap-worst' : ''), hms(s, true)), h('small.mono.sw-tot', hms(st.laps[i], true)));
+      }).reverse());
+      sum.replaceChildren(...(many ? [stat('En hızlı', hms(best, true)).el, stat('En yavaş', hms(worst, true)).el, stat('Ortalama', hms(splits.reduce((x, y) => x + y, 0) / splits.length, true)).el] : []));
+      sum.hidden = !many;
+      // a dot on the rim where each lap ended; the newest is brighter
+      marks.innerHTML = st.laps.slice(-40).map((t, i, L) => { const A = (t % 60000) / 60000 * 2 * Math.PI; return `<circle cx="${(Math.sin(A) * 107).toFixed(2)}" cy="${(-Math.cos(A) * 107).toFixed(2)}" r="${i === L.length - 1 ? 3 : 2}" class="${i === L.length - 1 ? 'new' : ''}"/>`; }).join('');
+      ghost.style.display = many || splits.length === 1 ? '' : 'none';
+      if (splits.length) ghost.setAttribute('transform', `rotate(${((many ? best : splits[0]) % 60000) / 60000 * 360})`);
     }
-    ctx.loop(() => disp.set(hms(el(), true)));
-    ctx.el.append(card(disp.el, h('div.spacer'), row(b, a)), card(label('TURLAR'), lapsEl, note('Yeşil: en hızlı tur, kırmızı: en yavaş tur. Kronometre arka planda da doğru sayar.')));
+    let lastArc = '', lastMain = '';
+    ctx.loop(() => {
+      const t = el(), lapT = t - (st.laps[st.laps.length - 1] || 0);
+      const m = hms(Math.floor(t / 1000) * 1000); if (m !== lastMain) { main.textContent = m; lastMain = m; }
+      cs.textContent = '.' + pad(Math.floor(t / 10) % 100);
+      hand.setAttribute('transform', `rotate(${((t % 60000) / 60000 * 360).toFixed(2)})`);
+      comet.style.transform = `rotate(${(t % 1000) * .36}deg)`;
+      const arc = ((lapT % 60000) / 60000 * 1000).toFixed(1); if (arc !== lastArc) { lapArc.setAttribute('stroke-dasharray', `${arc} 1000`); lastArc = arc; }
+      setText(lapNow, st.laps.length ? `TUR ${st.laps.length + 1} · ${hms(lapT, true)}` : t ? 'TUR 1' : 'HAZIR');
+    });
+    // keyboard: Space start/stop, L or Enter a lap, R reset (when stopped)
+    ctx.listen(window, 'keydown', e => {
+      const tg = e.target.closest ? e.target : document.body;
+      if (tg.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.key === ' ' || e.key === 'Enter') && tg.closest('button')) return;   // a focused button takes these itself
+      if (e.key === ' ') { e.preventDefault(); toggle(); }
+      else if ((e.key === 'l' || e.key === 'L' || e.key === 'Enter') && st.running) { e.preventDefault(); lapOrReset(); }
+      else if ((e.key === 'r' || e.key === 'R') && !st.running) { e.preventDefault(); lapOrReset(); }
+    });
+    // share: the total, the summary and the last laps
+    ctx.share = () => {
+      const splits = splitsOf(), t = el(); if (!t) return { rows: [] };
+      const rows = [];
+      if (splits.length > 1) rows.push(['En hızlı tur', hms(Math.min(...splits), true)], ['Ortalama tur', hms(splits.reduce((x, y) => x + y, 0) / splits.length, true)]);
+      splits.slice(-4).forEach((s, i, L) => rows.push([`Tur ${splits.length - L.length + i + 1}`, hms(s, true)]));
+      return { value: hms(t, true), sub: splits.length ? `${splits.length} tur` : '', rows };
+    };
+    ctx.el.append(card(dial, h('div.spacer'), row(b, a)), card(label('TURLAR'), sum, lapsEl,
+      note('Turuncu ibre dakikada, parlak nokta saniyede bir tur atar. İçteki yay bu turun süresi, üstündeki çizgi en hızlı tur: çizgiyi geçmeden tur atarsan rekor. Yeşil/kırmızı: önceki tura göre hızlı/yavaş. Klavyede Boşluk başlat/durdur, L tur, R sıfırla. Kronometre arka planda da doğru sayar.')));
     sync();
   } },
 
   '01.02': { mount(ctx) { // Geri sayım
     const k = knob({ min: 0, max: 4 * 3600, step: 5, perRev: 300, value: ctx.store.get('last', 300), label: 'SÜRE', size: 250, format: v => hms(v * 1000), onEnd: v => ctx.store.set('last', v) });
     const T = deadlineTimer(ctx, 'timer', () => { ctx.fb.alarm(); ctx.fb.notify('Toolest', 'Geri sayım tamamlandı'); toast('Süre doldu'); k.lock(false); k.set(T.st.total / 1000); sync(); });
-    const go = btn('Başlat', () => { if (T.st.running) T.pause(); else if (T.st.remaining > 0 && T.st.remaining < T.st.total) T.start(); else T.start(k.value * 1000); sync(); }, 'primary big');
+    const go = btn('Başlat', () => { if (T.st.running) T.pause(); else if (T.st.remaining > 0 && T.st.remaining < T.st.total) T.start(); else T.start(k.value * 1000); ctx.fb.select(); sync(); }, 'primary big');
     const rs = btn('Sıfırla', () => { T.reset(); k.lock(false); k.refresh(); sync(); }, 'big');
     const presets = row(...[1, 3, 5, 10, 15, 30, 60].map(m => btn(`${m} dk`, () => { if (!T.st.running) { k.set(m * 60); ctx.store.set('last', m * 60); } }, 'ghost'))); presets.classList.add('chips-row');
-    function sync() { go.textContent = T.st.running ? 'Duraklat' : (T.st.remaining > 0 && T.st.remaining < T.st.total) ? 'Devam' : 'Başlat'; k.lock(T.st.running || T.st.remaining > 0 && T.st.remaining < T.st.total); }
-    ctx.loop(() => { const busy = T.st.running || (T.st.remaining > 0 && T.st.remaining < T.st.total); if (busy) { const r = T.remaining(); k.show(r / 1000); k.setDisplay(hms(Math.ceil(r / 1000) * 1000)); } });
+    // while it counts: a ring of what is left round the dial, and a comet that goes round once a second
+    // (it crosses the top as the seconds change); the centre shows the centiseconds
+    const ring = h('div.cd-ring', { 'aria-hidden': 'true', html: '<svg viewBox="-110 -110 220 220"><circle class="cd-track" r="107"/><circle class="cd-left" r="107" pathLength="1000" transform="rotate(-90)"/></svg>' });
+    const comet = h('div.cd-sal', { 'aria-hidden': 'true' }, h('div.cd-tail'), h('i.cd-dot'));
+    k.el.append(ring, comet);
+    const leftArc = ring.querySelector('.cd-left');
+    const busyNow = () => T.st.running || (T.st.remaining > 0 && T.st.remaining < T.st.total);
+    function sync() {
+      const busy = busyNow();
+      go.textContent = T.st.running ? 'Duraklat' : busy ? 'Devam' : 'Başlat'; k.lock(busy);
+      k.el.classList.toggle('busy', busy); k.el.classList.toggle('paused', busy && !T.st.running);
+      if (!busy) { k.el.classList.remove('end'); k.setDisplay(null); }
+    }
+    let lastLeft = '';
+    ctx.loop(() => {
+      if (!busyNow()) return;
+      const r = T.remaining(), whole = Math.floor(r / 1000);
+      k.show(r / 1000);
+      // floor + centiseconds: 00:04.37 reads as "4.37 s left"; the last moment shows 00:00.00
+      k.setDisplay(hms(whole * 1000), '.' + pad(Math.floor(r / 10) % 100));
+      const left = (Math.max(0, Math.min(1, r / (T.st.total || 1))) * 1000).toFixed(1);
+      if (left !== lastLeft) { leftArc.setAttribute('stroke-dasharray', `${left} 1000`); lastLeft = left; }
+      comet.style.transform = `rotate(${((1000 - r % 1000) % 1000) * .36}deg)`;
+      k.el.classList.toggle('end', r < 10000);
+    });
     ctx.el.append(card(k.el, row(rs, go)), card(label('HAZIR SÜRELER'), presets, note('Kadranı çevir: her tık 5 sn, tam tur 5 dk. Ortadaki sayıya çift dokunarak saniye girebilirsin. Bildirim izni verirsen uygulama arka plandayken haber verir.')));
     sync();
   } },
@@ -342,7 +457,7 @@ export default {
   '01.13': { mount(ctx) { // Kum saati — every grain is simulated (lib/sandglass.js); the timer decides only how many may pass the neck
     const S = ctx.store, sim = new SandGlass(), cv = canvasBox(ctx, 1.12, 'hg-cv', 3);
     cv.wrap.style.touchAction = 'auto';   // the glass only takes taps: a sideways swipe over it still goes back
-    const COLORS = { sand: '#e9c47e', sand2: '#b98a46', glass: 'rgba(220,235,255,.5)', glassFill: 'rgba(160,200,255,.06)', frame: '#4a4a52', frame2: '#26262b' };
+    const COLORS = { sand: '#ecc985', sand2: '#b58440', glass: 'rgba(225,238,255,.55)', glassFill: 'rgba(170,205,255,.035)', glassEdge: 'rgba(150,185,230,.13)', glow: 'rgba(236,201,133,.09)', wood: '#7a4a24', wood2: '#3a2010', woodHi: '#b98252' };
     const time = h('div.hg-time.mono'), sub = h('div.hg-sub'), roll = roller(time);
     let st = HG.st(), dirty = true;
     // the glass's own angle on screen: a turn (flip) plus lying on its side while paused
