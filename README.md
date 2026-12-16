@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.12: Dünyadan konum seç
+
+- **Dünya konum seçici:** konum kullanan bütün araçlarda enlem/boylam alanlarının yerine yer düğmesi. Düğme ortografik bir küre açar: döndürme, yakınlaştırma, dokunarak seçme. Ayrıca şehir/ülke arama ve GPS var. Veri: Natural Earth 1:110m ve 1:50m kıyılar, sınırlar, ~1.050 dünya şehri (saat dilimiyle), Wikidata'dan 81 il merkezi. Dosya `js/lib/world.js`, yalnızca seçici açılınca yüklenir.
+- **Namaz vakitleri tek ekranda:** yer, geri sayım ve altı vakit; tarih ve yöntem katlanır. Başka saat dilimindeki şehirde vakitler o yerin yerel saatiyle hesaplanır ve gösterilir (`inZone` ile gün sınırları o dilime göre).
+- **Hesap makinesi:** geçmiş üstte, tuş takımı altta; 360×640'ta da kaydırma yok.
+
 ## 1.0.11: Titreşen küpler
 
 - **Düzenleme modu:** küpler iOS ana ekranındaki gibi titrer (ana ekran ve Tüm araçlar).

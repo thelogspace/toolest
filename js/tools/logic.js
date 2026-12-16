@@ -2,14 +2,14 @@
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, css, num, fmt, copy, toast } from '../ui.js';
 import { compile, clean, fmtNum, factorial } from '../lib/expr.js';
 
-css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;row-gap:8px;padding-bottom:14px}
+css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(clamp(66px,15svh,150px),1fr) auto auto;row-gap:8px;padding-bottom:14px}
 .calc-hist{min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:14px var(--mono);color:var(--muted);-webkit-mask:linear-gradient(to bottom,transparent,#000 46px);mask:linear-gradient(to bottom,transparent,#000 46px)}
 .calc-hist button{all:unset;cursor:pointer;text-align:right;padding:3px 8px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px}.calc-hist button:hover,.calc-hist button:focus-visible{color:var(--ink);background:rgba(255,255,255,.06)}
 .calc-hist .empty{text-align:right;padding:3px 8px;opacity:.7;font-family:var(--font);font-size:13px}
 .calc-card .screen{cursor:copy;padding:0 8px 6px}.calc-card .screen .expr{display:flex;justify-content:flex-end;white-space:nowrap;overflow:hidden;overflow-wrap:normal}
 .calc-card .screen .res{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.calc-card .kbd{min-height:0;grid-auto-rows:minmax(30px,72px)}.calc-card .kbd button{min-height:0}
-.calc-card .kbd.k5{grid-auto-rows:minmax(28px,56px);gap:7px}
+.calc-card .kbd{min-height:0;grid-auto-rows:minmax(34px,min(72px,7.4svh))}.calc-card .kbd button{min-height:0}
+.calc-card .kbd.k5{grid-auto-rows:minmax(28px,min(56px,5.6svh));gap:7px}
 @media (max-height:700px){.calc-card .kbd{gap:8px}.calc-card .screen .res{font-size:clamp(34px,10vw,52px)}}
 @media (orientation:landscape) and (max-height:560px){.calc-card{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) auto;column-gap:18px}
 .calc-card .calc-hist{grid-area:1/1}.calc-card .screen{grid-area:2/1}.calc-card .kbd{grid-area:1/2/3/3;grid-auto-rows:minmax(22px,1fr);gap:7px}

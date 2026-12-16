@@ -209,7 +209,20 @@ export function crossings(altFn, start, hours, h0, stepMin = 10) {
   }
   return out;
 }
-export function localMidnight(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+// Day boundaries follow the device clock, or another IANA zone inside inZone(tz, fn) (a place chosen on the globe).
+let ZONE = null; const zf = new Map();
+function zoneParts(tz, t) {
+  let f = zf.get(tz); if (!f) { f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }); zf.set(tz, f); }
+  const p = {}; for (const x of f.formatToParts(new Date(t))) p[x.type] = +x.value; return p;
+}
+const zoneOffset = (tz, t) => { const p = zoneParts(tz, t); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000; };
+export function inZone(tz, fn) { const prev = ZONE; ZONE = tz || null; try { return fn(); } finally { ZONE = prev; } }
+export function localMidnight(d) {
+  if (!ZONE) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+  const p = zoneParts(ZONE, +d), base = Date.UTC(p.year, p.month - 1, p.day);
+  let t = base - zoneOffset(ZONE, base); t = base - zoneOffset(ZONE, t);
+  return new Date(t);
+}
 
 function riseSet(altFn, day, h0) {
   const c = crossings(altFn, localMidnight(day), 24, h0);

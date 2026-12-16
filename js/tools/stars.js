@@ -1,7 +1,7 @@
 // 11 Sky — the star tools: live star map, constellation atlas, Milky Way explorer.
 // Stars, constellation figures and the Milky Way outline come from the bundled catalogue (d3-celestial,
 // BSD), precessed to the date; Sun, Moon and planets from lib/astro.js. Nothing here is decorative data.
-import { h, card, row, btn, segmented, note, css, fmt, canvasBox, getPosition, errorText, requestMotion } from '../ui.js';
+import { h, card, row, btn, segmented, note, css, fmt, canvasBox, getPosition, errorText, requestMotion, placeButton } from '../ui.js';
 import { sun, moon, moonIllumination, fmtTime, compass } from '../lib/astro.js';
 import { loadSky, skyData, frame, drawSky, altAz, cameraBasis, basisAltAz } from '../lib/skymap.js';
 import { magField } from '../lib/wmm.js';
@@ -13,7 +13,7 @@ css('stars', `
 .sky-bar .seg{flex:1 1 180px}
 .sky-info{min-height:20px;font-size:14px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .sky-info b{color:var(--ink);font-weight:650}
-.sky-loc{all:unset;cursor:pointer;font-size:13px;color:var(--muted);padding:4px 10px;border-radius:12px;background:var(--fill2);white-space:nowrap}
+.sky-loc{all:unset;cursor:pointer;font-size:13px;color:var(--muted);padding:4px 10px;border-radius:12px;background:var(--fill2);white-space:nowrap;display:inline-flex;align-items:center;gap:5px;max-width:100%;box-sizing:border-box}.sky-loc .pb-t{overflow:hidden;text-overflow:ellipsis}.sky-loc .pb-c{color:var(--dim)}
 .sky-time{display:flex;align-items:center;gap:6px}.sky-time .btn{min-height:38px;padding:0 12px;font-size:14px}
 .sky-time span{font:600 14px var(--mono);min-width:7.5em;text-align:center}
 .con-pick{display:flex;gap:8px;align-items:center}.con-pick select{flex:1;min-width:0}
@@ -27,22 +27,10 @@ css('stars', `
 @media (orientation:landscape) and (max-height:560px){.sky-card{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:start}.sky-card .cv-wrap{grid-row:1/9;height:100%;min-height:0}}
 `);
 
-const ISTANBUL = { lat: 41.0082, lon: 28.9784 };
 const GC = [266.4168, -29.0078];      // Sgr A*, J2000
 
-// A compact place chip: the saved place, or İstanbul until you share yours.
-export function placeChip(ctx, onChange) {
-  let loc = ctx.store.get('loc', null) || ctx.globalLoc() || null;
-  const b = h('button.sky-loc', { type: 'button' });
-  const label = () => { b.textContent = loc ? `📍 ${fmt(loc.lat, 2)}°, ${fmt(loc.lon, 2)}°` : '📍 İstanbul (varsayılan) · konumu al'; };
-  b.onclick = async () => {
-    b.textContent = 'Konum alınıyor…';
-    try { const p = await getPosition(); loc = { lat: p.coords.latitude, lon: p.coords.longitude }; ctx.store.set('loc', loc); ctx.setGlobalLoc(loc); label(); ctx.fb.success(); onChange(loc); }
-    catch (e) { label(); ctx.fb.error(); b.title = errorText(e); b.textContent = 'Konum alınamadı · tekrar dene'; }
-  };
-  label();
-  return { el: b, get: () => loc || ISTANBUL };
-}
+// A compact place chip: the saved place (İstanbul until you choose one); opens the globe picker.
+export function placeChip(ctx, onChange) { return placeButton(ctx, onChange, 'sky-loc'); }
 
 // Pointer + pinch handling on the canvas.
 function gestures(el, { drag, zoom, tap }) {

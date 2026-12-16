@@ -390,19 +390,29 @@ export function getPosition(opts = {}) {
   });
 }
 
-// Location picker card: GPS or manual (works when permission denied).
-export function locationCard(ctx, onChange) {
-  const st = ctx.store, saved = st.get('loc', null) || ctx.globalLoc();
-  const lat = field('Enlem', { value: saved ? saved.lat.toFixed(4) : '41.0082' }, '°'), lon = field('Boylam', { value: saved ? saved.lon.toFixed(4) : '28.9784' }, '°');
-  const info = h('p.note', saved ? 'Kayıtlı konum kullanılıyor.' : 'Varsayılan: İstanbul. Konumunu al veya elle gir.');
-  const emit = () => { const v = { lat: num(lat.value), lon: num(lon.value) }; if (Number.isFinite(v.lat) && Number.isFinite(v.lon) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180) { st.set('loc', v); ctx.setGlobalLoc(v); onChange(v); } };
-  lat.input.addEventListener('change', emit); lon.input.addEventListener('change', emit);
-  const gps = btn('Konumumu al', async () => {
-    info.textContent = 'Konum alınıyor…';
-    try { const p = await getPosition(); lat.value = p.coords.latitude.toFixed(4); lon.value = p.coords.longitude.toFixed(4); info.textContent = `GPS doğruluğu ±${Math.round(p.coords.accuracy)} m`; emit(); fb.success(); }
-    catch (e) { info.textContent = errorText(e); fb.error(); }
+// Place: a button showing the chosen place; tapping it opens the "Dünya" picker (globe, search, GPS).
+export const DEFAULT_PLACE = { lat: 41.0082, lon: 28.9784, name: 'İstanbul', cc: 'TR', tz: 'Europe/Istanbul' };
+const ns = (v, p, n) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? p : n}`;
+export const placeText = p => p.name || `${ns(p.lat, 'K', 'G')}, ${ns(p.lon, 'D', 'B')}`;
+export function placeButton(ctx, onChange, cls = 'place-btn') {
+  let loc = ctx.store.get('loc', null) || ctx.globalLoc() || null;
+  const b = h('button.' + cls, { type: 'button', 'aria-label': 'Konum seç' });
+  const label = () => {
+    const p = loc || DEFAULT_PLACE;
+    b.replaceChildren(h('span.pb-pin', { 'aria-hidden': 'true' }, '📍'), h('span.pb-t', placeText(p), loc ? null : h('span.pb-s', ' · varsayılan')), h('span.pb-c', { 'aria-hidden': 'true' }, '›'));
+  };
+  b.addEventListener('click', async () => {
+    fb.select();
+    const v = await ctx.pickPlace(loc || DEFAULT_PLACE);
+    if (!v) return;
+    loc = v; ctx.store.set('loc', v); ctx.setGlobalLoc(v); label(); onChange && onChange(v);
   });
-  const el = card(h('div.label', 'KONUM'), grid(2, lat.el, lon.el), row(gps), info);
-  setTimeout(emit, 0);
+  label();
+  return { el: b, get: () => loc || DEFAULT_PLACE };
+}
+export function locationCard(ctx, onChange) {
+  const pb = placeButton(ctx, onChange);
+  const el = card(h('div.label', 'KONUM'), pb.el);
+  setTimeout(() => onChange(pb.get()), 0);
   return el;
 }

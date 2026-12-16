@@ -1,7 +1,7 @@
 // 01 Chronos — time tools. Timers run on deadlines (Date.now based), never on tick counting.
 import { icon } from '../icons.js';
-import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, canvasBox, copy, num, setText, requestMotion, scrubber, roller } from '../ui.js';
-import { prayerTimes, PRAYER_METHODS, fmtTime } from '../lib/astro.js';
+import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, placeButton, canvasBox, copy, num, setText, requestMotion, scrubber, roller } from '../ui.js';
+import { prayerTimes, PRAYER_METHODS, fmtTime, inZone } from '../lib/astro.js';
 import { Hourglass } from '../lib/hourglass.js';
 import { hourglass as HG } from '../timers.js';
 import { Spring } from '../motion.js';
@@ -53,6 +53,16 @@ css('chronos', `
 .knob.locked{pointer-events:none}
 .phase-dots{display:flex;gap:8px;justify-content:center;margin:4px 0 14px}.phase-dots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.12)}.phase-dots i.on{background:var(--accent);box-shadow:0 0 10px var(--accent)}
 .next-row{border-color:var(--accent)!important;box-shadow:0 0 24px -12px var(--accent)}
+.pt-card{display:flex;flex-direction:column;gap:10px}@media (orientation:landscape) and (max-height:560px){.tv-scroll.fit .tool-body>.pt-card:has(~ details[open]){flex:none;min-height:250px}}
+.pt-tz{font-size:13px;color:var(--muted);text-align:center;margin-top:-4px}
+.pt-next{text-align:center;flex:0 0 auto}.pt-card>.place-btn{flex:0 0 auto}
+@media (max-height:700px){.pt-card:has(~ details[open]) .pt-next{display:none}}
+@media (orientation:landscape) and (max-height:560px){.pt-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto 1fr;column-gap:16px}.pt-card>.place-btn,.pt-tz,.pt-next{grid-column:1}.pt-next{align-self:center;display:block!important}.pt-rows{grid-column:2;grid-row:1/4}}
+.pt-next .readout{margin:0}
+.pt-rows{flex:1 1 auto;min-height:0;display:grid;grid-template-rows:repeat(6,minmax(28px,62px));align-content:center;gap:6px}
+.pt-row{display:flex;align-items:center;padding:0 16px;border-radius:12px;background:var(--fill2);border:1px solid transparent;font-size:17px;font-weight:600;transition:opacity .3s}
+.pt-row .pt-n{flex:1}.pt-row .mono{font-size:20px;font-weight:600}
+.pt-row.past{opacity:.5}
 `);
 
 export default {
@@ -195,24 +205,61 @@ export default {
     ctx.el.append(card(wrap, h('p.center.note', new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))), card(row(c24.el, sec.el)));
   } },
 
-  '01.07': { mount(ctx) { // Namaz vakitleri
-    const S = ctx.store; let loc = null, method = S.get('method', 'diyanet');
+  '01.07': { mount(ctx) { // Namaz vakitleri — one screen: place, countdown, the six times; date and method fold away
+    ctx.fit = true;
+    const S = ctx.store; let method = S.get('method', 'diyanet');
+    const DEV_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })();
+    const place = placeButton(ctx, () => calc());
+    const tzLine = h('div.pt-tz');
     const dateF = field('Tarih', { type: 'date', value: dateInput(new Date()) });
     const sel = select('Hesap yöntemi', Object.entries(PRAYER_METHODS).map(([k, v]) => [k, v.name]), method, v => { method = v; S.set('method', v); calc(); });
-    const out = h('div.list'), nextEl = readout('—', '', 'mid'), nextName = h('div.label.center');
-    const names = [['fajr', 'İmsak / Sabah'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
-    let times = null;
+    const nextEl = readout('—', '', 'mid'), nextName = h('div.label.center');
+    const names = [['fajr', 'İmsak'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
+    const rows = names.map(([, n]) => { const t = h('span.mono'); return { el: h('div.pt-row', h('span.pt-n', n), t), t }; });
+    const sumSmall = h('small');
+    let times = null, tomorrow = null, tz = '', today = dateInput(new Date());
+    // the chosen place's own clock (a city picked on the globe may be in another time zone)
+    const zoned = () => tz && tz !== DEV_TZ;
+    const fmtZ = d => !d ? '—' : zoned() ? d.toLocaleTimeString('tr-TR', { timeZone: tz, hour: '2-digit', minute: '2-digit' }) : fmtTime(d);
+    const compute = ymd => {
+      const loc = place.get(), [y, m, d] = ymd.split('-').map(Number);
+      if (!zoned()) return prayerTimes(new Date(y, m - 1, d), loc.lat, loc.lon, method);
+      return inZone(tz, () => prayerTimes(new Date(Date.UTC(y, m - 1, d, 12)), loc.lat, loc.lon, method));
+    };
+    const nextDay = ymd => { const [y, m, d] = ymd.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, d + 1)); return t.toISOString().slice(0, 10); };
     function calc() {
-      if (!loc) return; times = prayerTimes(parseDate(dateF.value), loc.lat, loc.lon, method); tickNext();
+      const loc = place.get(); tz = loc.tz || '';
+      if (!dateF.value) return;
+      times = compute(dateF.value); tomorrow = compute(nextDay(dateF.value));
+      let off = '';
+      if (zoned()) { try { off = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find(x => x.type === 'timeZoneName').value; } catch {} }
+      tzLine.textContent = zoned() ? `Saatler ${loc.name || 'seçilen yerin'} yerel saatiyle${off ? ' (' + off + ')' : ''}` : '';
+      tzLine.hidden = !zoned();
+      sumSmall.textContent = `${dateF.value === today ? 'Bugün' : new Date(dateF.value + 'T12:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} · ${PRAYER_METHODS[method].name.split(' (')[0]}`;
+      tickNext();
     }
     function tickNext() {
-      if (!times) return; const now = Date.now(), nx = names.find(([k]) => times[k] && times[k] > now);
-      out.replaceChildren(...names.map(([k, n]) => h('div.li' + (nx && nx[0] === k ? '.next-row' : ''), h('div.grow', n), h('span.mono', { style: { fontSize: '20px' } }, fmtTime(times[k])))));
-      if (nx) { nextName.textContent = `${nx[1].toUpperCase()} VAKTİNE`; nextEl.set(hms(times[nx[0]] - now)); } else { nextName.textContent = 'BUGÜNÜN VAKİTLERİ TAMAMLANDI'; nextEl.set('—'); }
+      const t = dateInput(new Date());
+      if (t !== today) { if (dateF.value === today) dateF.value = t; today = t; calc(); return; }
+      if (!times) return;
+      const now = Date.now(); let nx = names.find(([k]) => times[k] && times[k] > now), at = nx && times[nx[0]], tmr = false;
+      if (!nx && tomorrow && tomorrow.fajr && tomorrow.fajr > now) { nx = names[0]; at = tomorrow.fajr; tmr = true; }
+      rows.forEach((r, i) => {
+        const k = names[i][0], v = fmtZ(times[k]);
+        setText(r.t, v);
+        r.el.classList.toggle('next-row', !!nx && !tmr && nx[0] === k);
+        r.el.classList.toggle('past', !!times[k] && times[k] <= now);
+      });
+      if (nx && at - now < 2 * DAY) { setText(nextName, `${nx[1].toUpperCase()} VAKTİNE${tmr ? ' (YARIN)' : ''}`); nextEl.set(hms(at - now)); }
+      else { setText(nextName, dateF.value < today ? 'GEÇMİŞ GÜNÜN VAKİTLERİ' : 'SEÇİLEN GÜNÜN VAKİTLERİ'); nextEl.set('—'); }
     }
     dateF.input.addEventListener('change', calc);
     ctx.every(tickNext, 1000);
-    ctx.el.append(card(nextName, nextEl.el), card(out), locationCard(ctx, v => { loc = v; calc(); }), card(grid(2, dateF.el, sel.el), note('Vakitler güneşin ufka göre açısından astronomik olarak hesaplanır (Meeus/NOAA). Diyanet yönteminde Diyanet’in temkin süreleri de uygulanır (güneş −7, öğle +5, ikindi +4, akşam +7 dk); Erzurum, İstanbul ve Ankara için resmî takvimle 1 dakika içinde örtüşür. Konumun ilçe merkezinden uzaksa bir dakikalık fark olabilir; ibadet için resmî takvimi esas al.')));
+    ctx.el.append(
+      h('section.card.grow.pt-card', place.el, tzLine, h('div.pt-next', nextName, nextEl.el), h('div.pt-rows', rows.map(r => r.el))),
+      h('details.card.fold', h('summary', h('span', 'Tarih ve yöntem'), sumSmall), grid(2, dateF.el, sel.el)),
+      card(note('Vakitler güneşin ufka göre açısından astronomik olarak hesaplanır (Meeus/NOAA). Diyanet yönteminde Diyanet’in temkin süreleri de uygulanır (güneş −7, öğle +5, ikindi +4, akşam +7 dk); Erzurum, İstanbul ve Ankara için resmî takvimle 1 dakika içinde örtüşür. Konumu değiştirmek için üstteki yer düğmesine dokun: küreden ya da aramadan şehir seçebilir, GPS ile konumunu kullanabilirsin. Seçilen yer başka bir saat dilimindeyse vakitler oranın yerel saatiyle gösterilir. İbadet için resmî takvimi esas al.')));
+    calc();
   } },
 
   '01.08': { mount(ctx) { // Tarih farkı

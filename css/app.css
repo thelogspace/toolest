@@ -249,6 +249,8 @@ svg { display: block; }
 .tv-scroll { display: flex; flex-direction: column; }
 .tv-head { width: 100%; flex: 0 0 auto; }
 .tv-scroll:has(> .tool-dock:not(:empty)) { padding-bottom: 0; }
+/* one-screen tools without a dock sit on the bottom edge (thumb reach), not 48px above it */
+.tv-scroll.fit:not(:has(> .tool-dock:not(:empty))) { padding-bottom: calc(var(--safe-b) + 12px); }
 .tool-dock { position: sticky; bottom: 0; z-index: 2; flex: 0 0 auto; margin: 0 calc(-1 * (var(--safe-r) + 16px)) 0 calc(-1 * (var(--safe-l) + 16px));
   padding: 22px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px);
   background: linear-gradient(to top, var(--bg) calc(100% - 20px), color-mix(in srgb, var(--bg) 0%, transparent)); animation: rise var(--ease-ms) var(--ease) both; animation-delay: 160ms; }
@@ -717,3 +719,10 @@ html[data-theme="light"] .sheet { --sc: #fff; }
 .cf-dv-l { font-size: 7.6cqmin; font-weight: 600; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cf-dv-v { font-size: 10.5cqmin; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; }
 .cf-dv[data-n="1"] .cf-dv-r { flex-direction: column; align-items: flex-start; } .cf-dv[data-n="1"] .cf-dv-v { font-size: 19cqmin; }
+
+/* place button (opens the globe picker) */
+.place-btn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--fill2); font-weight: 600; font-size: 17px; color: var(--ink); transition: transform var(--pop-ms) var(--pop), background .2s; }
+.place-btn:active { transform: scale(.98); background: var(--fill); }
+.place-btn .pb-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-btn .pb-s { color: var(--dim); font-weight: 500; font-size: 14px; }
+.place-btn .pb-c { color: var(--dim); font-size: 22px; line-height: 1; }

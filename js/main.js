@@ -257,6 +257,7 @@ function mountTool(id, body) {
     listen(target, ev, fn, opt) { target.addEventListener(ev, fn, opt); cleanups.push(() => target.removeEventListener(ev, fn, opt)); },
     globalLoc: () => store.tool('_global').get('loc', null),
     setGlobalLoc: v => store.tool('_global').set('loc', v),
+    pickPlace: cur => import('./worldpick.js').then(m => m.pickPlace(sheet, cur)),
     favorites: () => store.pinned(),
   };
   const dock = body.nextElementSibling && body.nextElementSibling.classList.contains('tool-dock') ? body.nextElementSibling : null;

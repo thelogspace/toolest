@@ -12,13 +12,18 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.11';
+export const APP_VERSION = '1.0.12';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.12', date: '2026-12-16', title: 'Dünyadan konum seç', notes: [
+    'Konum artık enlem-boylam yazarak değil, dünyadan seçiliyor. Yer düğmesine dokununca bir küre açılır: sürükleyerek döndür, iki parmakla ya da +/− ile yakınlaştır, bir şehre veya herhangi bir noktaya dokun. Arama kutusu Türkiye’nin 81 il merkezini ve dünyadaki başkentlerle büyük şehirleri bulur; “Konumumu kullan” GPS ile alır. Konum kullanan bütün araçlarda geçerli.',
+    'Namaz vakitleri kaydırmadan tek ekrana sığıyor: yer, bir sonraki vakte kalan süre ve altı vakit. Tarih ve hesap yöntemi katlanan bölümde. Başka saat dilimindeki bir şehir seçilirse vakitler o şehrin yerel saatiyle gösterilir; gün bitince yarının imsakına geri sayılır.',
+    'Hesap makinesinde geçmiş yeniden görünüyor: tuş takımı aşağıda kalıyor, geçmiş üstte; küçük ekranlarda da kaydırma yok.',
+  ] },
   { v: '1.0.11', date: '2026-12-16', title: 'Titreşen küpler', notes: [
     'Düzenleme modunda küpler iOS ana ekranındaki gibi titrer; hem ana ekranda hem Tüm araçlar sayfasında.',
     'Ayarlar daha yukarıdan açılır; açık sayfaların arkası bulanıklaşır.',
@@ -163,7 +168,7 @@ export function aboutPane(extra = {}) {
     sec('Gizlilik', ABOUT.privacy),
     sec('Sorumluluk reddi', ABOUT.disclaimer),
     h('div.ab-ls', h('img.ab-logo', { src: logoSrc(), alt: 'LogSpace', width: 160, height: 80 }), h('p', ABOUT.logspace)),
-    h('p.ab-cred', 'Yıldız kataloğu: d3-celestial © 2015 Olaf Frohn (BSD 3-Clause). Manyetik model: NOAA NCEI / BGS WMM2025. Hava modeli: Open-Meteo (CC BY 4.0).'),
+    h('p.ab-cred', 'Yıldız kataloğu: d3-celestial © 2015 Olaf Frohn (BSD 3-Clause). Manyetik model: NOAA NCEI / BGS WMM2025. Hava modeli: Open-Meteo (CC BY 4.0). Dünya haritası ve şehirler: Natural Earth (kamu malı); il merkezleri: Wikidata (CC0).'),
     h('p.ab-cred', `© ${new Date().getFullYear()} LogSpace · ${APP_NAME} · İletişim: `, h('a', { href: `mailto:${LEGAL_CONTACT}` }, LEGAL_CONTACT)),
   );
 }

@@ -1,5 +1,5 @@
 // Toolest service worker — offline-first app shell. Bump VERSION on every release.
-const VERSION = 'toolest-v1.0.11';
+const VERSION = 'toolest-v1.0.12';
 const FILES = [
   "./",
   "assets/apple-touch-icon.png",
@@ -27,6 +27,7 @@ const FILES = [
   "js/guide.js",
   "js/icons.js",
   "js/lib/astro.js",
+  "js/lib/world.js",
   "js/lib/chart.js",
   "js/lib/device.js",
   "js/lib/expr.js",
@@ -42,6 +43,7 @@ const FILES = [
   "js/registry.js",
   "js/share.js",
   "js/sheet.js",
+  "js/worldpick.js",
   "js/stats.js",
   "js/store.js",
   "js/timers.js",
