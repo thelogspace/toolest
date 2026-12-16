@@ -4,6 +4,15 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.18: Ürün incelemesi R01, birinci aşama (P0)
+
+- **Ölçülmeyen değer gösterilmez.** `gauge` varsayılanı `NaN`: ölçüm yokken "—" ve soluk, dinlenen iğne (eğim ölçer, akort, desibel). Pusula (02.06) sensör bir yön bildirene kadar gül üzerinde iğne/kuzey çizmez; küpü canlı yön gösterir (`deviceorientationabsolute` / `webkitCompassHeading`), veri yoksa "Sensör gerekli".
+- **Küp yazıları:** `fitFace` (`js/cubes.js`) taşan değerleri küçültür; değerler satır kırmaz. Cihaz ölçümlerinde küp için kısa `tag`/`short` alanları; işlemci yükü "tahmini" ve `~` ile (sayfanın zamanlayıcı gecikmesinden). 6 genişlikte (320–1440 px) 28 canlı küp kontrol edildi.
+- **İnternet gerektiren araçlar** (`NEEDS_NET` in `js/registry.js`: 07.04, 07.05, 07.06) kütüphane karosunda rozet, araç başlığında etiket; çevrimdışı durumda belirtilir.
+- **Yedek geri yükleme:** dosya önce `store.checkBackup` ile denetlenir (tür, sürüm, en çok 24 sayfa × 8 yuva, araç kimliği ve renk biçimi, bilinen ayar adları ve türleri, araç verisi yalnızca araç kimlikleri altında, 5 MB sınırı); özet gösterilir, değişiklik yalnızca onayla yapılır.
+- **QR:** kodlayıcı 28 örnekte OpenCV ile çözüldü; hata düzeltme seviyesi yükseltildiğinde bilgi satırı söyler.
+- Kontrol listesi (13.04) boş başlar. Görünüm ölçeğinde `user-scalable=no` kaldırıldı (yakınlaştırma serbest); çift dokunma gecikmesi `touch-action: manipulation` ile.
+
 ## 1.0.17: Diyanet uyumlu namaz vakti hesabı
 
 - **Namaz vakitleri (01.07)**, Diyanet yönteminde artık Diyanet takviminin hesap şeklini izliyor (`diyanetTimes` in `js/lib/astro.js`): güneşin deklinasyonu ve zaman denklemi günde bir kez, tarihin 0h UT anında, USNO "approximate solar coordinates" formülüyle; saat açısından vakitler; imsak 18°, yatsı 17°, güneş/akşam −0,833°, ikindi gölge boyu 1; temkin (güneş −7, öğle +5, ikindi +4, akşam +7 dk); en yakın dakikaya yuvarlama.

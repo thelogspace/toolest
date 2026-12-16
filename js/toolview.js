@@ -48,6 +48,7 @@ export class ToolView {
     const h1 = document.createElement('h1'); h1.className = 'tv-title'; h1.textContent = t.name;
     const en = document.createElement('p'); en.className = 'tv-en'; en.textContent = t.en;
     head.append(h1, en);
+    if (t.net) { const n = document.createElement('p'); n.className = 'tv-net' + (navigator.onLine ? '' : ' off'); n.append(icon('net'), navigator.onLine ? t.net : `${t.net} · şu an çevrimdışısın`); head.append(n); }
     // the thumb dock: a tool's main buttons live at the bottom of the screen, within reach of one hand
     const dock = div('tool-dock');
     scroll.append(head, body, dock);

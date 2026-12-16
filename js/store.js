@@ -57,11 +57,28 @@ export const store = {
     const tools = withTools ? Object.fromEntries(Object.entries(state.tools).filter(([k]) => k !== '_stats')) : undefined;
     return { app: 'Toolest', kind: 'layout-backup', v: 1, date: new Date().toISOString(), settings: state.settings, layout: state.layout, ...(tools ? { tools } : {}) };
   },
+  // A backup file is checked before anything is replaced: its kind and version, the shape of every cube slot,
+  // settings only of known names and types, tool data only under tool ids. Returns the cleaned copy + a summary.
+  checkBackup(o) {
+    const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
+    if (!isObj(o) || o.kind !== 'layout-backup' || !Array.isArray(o.layout)) throw new Error('Bu bir Toolest düzen yedeği değil.');
+    if (o.v != null && !(typeof o.v === 'number' && o.v <= 1)) throw new Error('Bu yedek daha yeni bir Toolest sürümüyle alınmış. Önce uygulamayı güncelle.');
+    const layout = o.layout.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
+      ? { id: s.id, ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}) } : null) : []);
+    const cubes = layout.flat().filter(Boolean).length;
+    if (!cubes) throw new Error('Yedekte hiç küp yok.');
+    const settings = {};
+    if (isObj(o.settings)) for (const [k, v] of Object.entries(o.settings)) if (k in SETTINGS && typeof v === typeof SETTINGS[k] && (typeof v !== 'string' || v.length < 40)) settings[k] = v;
+    let tools = null;
+    if (isObj(o.tools)) { tools = {}; for (const [k, v] of Object.entries(o.tools)) if (/^(\d\d\.\d\d|_global|_app)$/.test(k) && isObj(v)) tools[k] = v; }
+    const date = typeof o.date === 'string' && !isNaN(Date.parse(o.date)) ? new Date(o.date) : null;
+    return { layout, settings, tools, summary: { pages: layout.filter(p => p.some(Boolean)).length, cubes, tools: tools ? Object.keys(tools).filter(k => !k.startsWith('_')).length : 0, date } };
+  },
   importState(o) {
-    if (!o || o.kind !== 'layout-backup' || !Array.isArray(o.layout)) throw new Error('Bu bir Toolest düzen yedeği değil.');
-    state.layout = o.layout;
-    if (o.settings && typeof o.settings === 'object') state.settings = { ...SETTINGS, ...state.settings, ...o.settings };
-    if (o.tools && typeof o.tools === 'object') for (const [k, v] of Object.entries(o.tools)) if (k !== '_stats' && v && typeof v === 'object') state.tools[k] = v;
+    const c = store.checkBackup(o);
+    state.layout = c.layout;
+    state.settings = { ...SETTINGS, ...state.settings, ...c.settings };
+    if (c.tools) for (const [k, v] of Object.entries(c.tools)) state.tools[k] = v;
     save(); listeners.forEach(fn => fn('*'));
   },
 

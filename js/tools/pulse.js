@@ -163,7 +163,7 @@ export default {
     const GUITAR = [['E2', 82.41], ['A2', 110], ['D3', 146.83], ['G3', 196], ['B3', 246.94], ['E4', 329.63]];
     const UKE = [['G4', 392], ['C4', 261.63], ['E4', 329.63], ['A4', 440]];
     const nm = h('div.center', { style: { font: '700 clamp(64px,20vw,110px)/1 var(--mono)', textShadow: '0 0 30px var(--accent)' } }, '—');
-    const gg = gauge({ min: -50, max: 50, value: 0, unit: 'CENT', ticks: 10, format: v => (v > 0 ? '+' : '') + Math.round(v) });
+    const gg = gauge({ min: -50, max: 50, unit: 'CENT', ticks: 10, format: v => (v > 0 ? '+' : '') + Math.round(v) });
     const fq = h('p.center.note', ''), strings = h('div.row.center');
     const seg = segmented([['chrom', 'Kromatik'], ['guitar', 'Gitar'], ['uke', 'Ukulele']], inst, v => { inst = v; S.set('inst', v); drawStr(); });
     const drawStr = () => strings.replaceChildren(...(inst === 'guitar' ? GUITAR : inst === 'uke' ? UKE : []).map(([n]) => h('span.pill', { 'data-n': n }, n)));

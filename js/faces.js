@@ -165,11 +165,24 @@ export const FACES = {
   } },
 
   // ——— Ölçüm ———
-  '02.06': { full: true, mount(el) { // compass rose (static art; live heading needs a sensor permission inside the tool)
+  '02.06': { full: true, mount(el, api) { // compass: the live heading when the sensor already reports one, never a made-up north
     let ticks = '';
     for (let i = 0; i < 72; i++) { const a = i * 5 * Math.PI / 180, big = i % 18 === 0, r0 = big ? 36 : i % 2 ? 41 : 39; ticks += `<line x1="${50 + Math.sin(a) * r0}" y1="${50 - Math.cos(a) * r0}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" class="${big ? 'big' : ''}"/>`; }
-    el.append(svgEl(`<svg viewBox="0 0 100 100" class="cf-compass"><circle cx="50" cy="50" r="47" class="dial"/>${ticks}<text x="50" y="27">K</text><path class="n" d="M50 31 56 50H44z"/><path class="s" d="M50 69 44 50h12z"/><circle cx="50" cy="50" r="2.4" class="pin"/></svg>`));
-    return {};
+    const svg = svgEl(`<svg viewBox="0 0 100 100" class="cf-compass wait"><circle cx="50" cy="50" r="47" class="dial"/><g class="rose">${ticks}<text x="50" y="27">K</text></g><path class="n" d="M50 31 56 50H44z"/><path class="s" d="M50 69 44 50h12z"/><circle cx="50" cy="50" r="2.4" class="pin"/></svg>`);
+    const rose = svg.querySelector('.rose'), msg = dh('cf-compass-msg', 'Sensör gerekli'), deg = dh('cf-compass-deg mono');
+    el.append(svg, msg, deg);
+    // Android reports an absolute heading without asking; iOS only after the permission is given in the tool
+    let hd = null, shown = null;
+    const onAbs = e => { if (e.alpha != null) hd = (360 - e.alpha + (screen.orientation?.angle || 0)) % 360; };
+    const onIos = e => { if (e.webkitCompassHeading != null) hd = e.webkitCompassHeading; };
+    addEventListener('deviceorientationabsolute', onAbs); addEventListener('deviceorientation', onIos);
+    const stop = animLoop(api, 20, () => {
+      if (hd == null) return;
+      if (shown == null) { shown = hd; svg.classList.remove('wait'); msg.remove(); }
+      let d = hd - shown; if (d > 180) d -= 360; if (d < -180) d += 360; shown = (shown + d * .2 + 360) % 360;
+      rose.setAttribute('transform', `rotate(${-shown} 50 50)`); deg.textContent = `${Math.round(shown) % 360}°`;
+    });
+    return { cleanup() { stop(); removeEventListener('deviceorientationabsolute', onAbs); removeEventListener('deviceorientation', onIos); } };
   } },
 
   // ——— Şans ———
@@ -201,7 +214,7 @@ export const FACES = {
       const ks = keys(), m = devRead();
       const wantCpu = ks.includes('cpu') && api.active();
       if (wantCpu !== watching) { cpuWatch(wantCpu); watching = wantCpu; }
-      box.replaceChildren(...ks.filter(k => m[k]).map(k => { const r = dh('cf-dv-r'); r.append(dh('cf-dv-l', m[k].label), dh('cf-dv-v mono', m[k].value)); return r; }));
+      box.replaceChildren(...ks.filter(k => m[k]).map(k => { const r = dh('cf-dv-r'), x = m[k], l = dh('cf-dv-l'), v = dh('cf-dv-v mono'); l.textContent = x.tag || x.label; v.textContent = x.short || x.value; r.append(l, v); return r; }));
       box.dataset.n = ks.length;
     };
     devBattery().then(set); set();
@@ -312,7 +325,7 @@ export const FACES = {
   } },
   '13.04': { mount(el, api) { // checklist progress
     const ring = svgEl('<svg viewBox="0 0 40 40" class="cf-ring"><circle cx="20" cy="20" r="16" class="tr"/><circle cx="20" cy="20" r="16" class="fg" pathLength="100"/></svg>'), v = dh('cf-mid mono'); el.append(ring, v);
-    const set = () => { const L = api.store('13.04').get('list', [{ d: true }, { d: false }]), d = L.filter(x => x.d).length; v.textContent = `${d}/${L.length}`; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`; };
+    const set = () => { const L = api.store('13.04').get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : 'Boş'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`; };
     set(); return { update: set };
   } },
 };

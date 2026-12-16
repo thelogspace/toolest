@@ -84,7 +84,7 @@ export default {
   } },
 
   '13.04': { mount(ctx) { // Kontrol listesi
-    const S = ctx.store; let L = S.get('list', [{ t: 'Toolest’i keşfet', d: true }, { t: 'Bir aracı küp olarak ekle', d: false }]); const box = h('div'), nf = field('Yeni madde', { inputmode: 'text', placeholder: 'Ekle ve Enter’a bas' }), st = h('p.note');
+    const S = ctx.store; let L = S.get('list', []); /* starts empty: no sample items posing as the user's own */ const box = h('div'), nf = field('Yeni madde', { inputmode: 'text', placeholder: 'Ekle ve Enter’a bas' }), st = h('p.note');
     const render = () => { S.set('list', L); const done = L.filter(x => x.d).length; st.textContent = L.length ? `${done}/${L.length} tamamlandı` : 'Liste boş';
       box.replaceChildren(...L.map((it, i) => h('div.chk' + (it.d ? '.done' : ''), h('input', { type: 'checkbox', checked: it.d, onchange: e => { it.d = e.target.checked; if (it.d) ctx.fb.success(); else ctx.fb.tick(); if (L.length && L.every(x => x.d)) toast('Hepsi tamam! 🎉'); render(); } }), h('span', it.t),
         h('button.btn.ghost', { type: 'button', 'aria-label': 'Yukarı', onclick: () => { if (i) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; render(); } } }, '↑'), h('button.btn.ghost', { type: 'button', 'aria-label': 'Sil', onclick: () => { L.splice(i, 1); render(); } }, '✕')))); };

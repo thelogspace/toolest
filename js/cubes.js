@@ -25,6 +25,16 @@ export function luminance(hex) {
   return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
 }
 
+// A live value never breaks over two lines or runs out of its face: one that does not fit is set smaller.
+const FIT = '.cf-mid, .cf-big, .cf-huge, .cf-count';
+function fitFace(b) {
+  if (!b.face) return;
+  for (const el of b.face.querySelectorAll(FIT)) {
+    el.style.fontSize = '';
+    const over = el.scrollWidth - el.clientWidth;
+    if (over > .5 && el.clientWidth > 0) el.style.fontSize = parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth * .97 + 'px';
+  }
+}
 export class Board {
   constructor(stage, cb = {}) {
     this.stage = stage; this.cb = cb;
@@ -251,6 +261,7 @@ export class Board {
       try { inst = F.mount(body, api) || {}; } catch (e) { console.error('face', data.id, e); }
     }
     b.inst = inst;
+    if (inst) requestAnimationFrame(() => fitFace(b));
     return inst;
   }
   unmountFace(b) { try { b.inst && b.inst.cleanup && b.inst.cleanup(); } catch {} b.inst = null; }
@@ -267,7 +278,7 @@ export class Board {
     if (!this.visible || !store.settings.live || document.hidden) return;
     const p = this.cur(); if (!p) return;
     const now = new Date();
-    for (const b of p.blocks.values()) if (b.inst && b.inst.update) { try { b.inst.update(now); } catch (e) { console.error(e); } }
+    for (const b of p.blocks.values()) if (b.inst && b.inst.update) { try { b.inst.update(now); fitFace(b); } catch (e) { console.error(e); } }
   }
   refreshFaces() { for (const p of this.pages.values()) for (const b of p.blocks.values()) { this.unmountFace(b); b.ink = b.acc = null; this.styleBlock(b, b.data); this.mountFace(b, b.data); } }
   colors(page = this.page) { return (this.layout[page] || []).filter(Boolean).map(d => this.colorOf(d)); }

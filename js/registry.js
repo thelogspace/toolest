@@ -114,9 +114,13 @@ const RAW = [
   ['13.11','En-boy oranı hesaplayıcı','Aspect ratio','oran ekran'], ['13.12','Basit grafik çizici','Function plotter','grafik plot'],
 ];
 
+// Tools that need the internet (everything else works offline once the app is installed). The value is what
+// the label says; these tools talk only to Toolest's own server, or to an address the user types.
+export const NEEDS_NET = { '07.05': 'İnternet gerekli', '07.06': 'İnternet gerekli', '07.04': 'Gecikme ölçümü için internet' };
+
 export const TOOLS = RAW.map(([id, tr, en, kw]) => {
   const sys = SYSTEMS[parseInt(id.slice(0, 2), 10) - 1];
-  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, keywords: `${tr} ${en} ${kw} ${sys.name} ${sys.en}` };
+  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, net: NEEDS_NET[id] || null, keywords: `${tr} ${en} ${kw} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
 });
 
 export const toolById = Object.fromEntries(TOOLS.map(t => [t.id, t]));

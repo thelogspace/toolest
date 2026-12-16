@@ -369,7 +369,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color;
     return h('div.tile' + (luminance(c) > .3 ? '.ink-dark' : '') + (on && !pick ? '.on' : ''), { style: { '--c': c }, 'data-id': t.id },
-      h('button.tile-cube', { type: 'button', 'aria-label': t.name }, h('span.tile-sym', symbolOf(t.name))),
+      h('button.tile-cube', { type: 'button', 'aria-label': t.net ? `${t.name} (${t.net.toLowerCase()})` : t.name }, h('span.tile-sym', symbolOf(t.name)), t.net ? h('span.tile-net', { title: t.net }, icon('net')) : null),
       h('span.tile-name', t.name),
       pick ? null : h('button.tile-add', { type: 'button', 'aria-label': on ? 'Ana ekrandan kaldır' : 'Ana ekrana ekle' }, icon('plus'), icon('check')));
   };
@@ -446,7 +446,7 @@ function openAppLibrary({ focus = false } = {}) {
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color;
     return h('div.tile' + (luminance(c) > .3 ? '.ink-dark' : '') + (on ? '.on' : ''), { style: { '--c': c }, 'data-id': t.id },
-      h('button.tile-cube', { type: 'button', 'aria-label': t.name }, h('span.tile-sym', symbolOf(t.name))),
+      h('button.tile-cube', { type: 'button', 'aria-label': t.net ? `${t.name} (${t.net.toLowerCase()})` : t.name }, h('span.tile-sym', symbolOf(t.name)), t.net ? h('span.tile-net', { title: t.net }, icon('net')) : null),
       h('span.tile-name', t.name),
       h('button.tile-add', { type: 'button', tabindex: -1, 'aria-label': on ? 'Ana ekrandan kaldır' : 'Ana ekrana ekle' }, icon('plus'), icon('check')));
   };
@@ -659,20 +659,34 @@ function openBackup() {
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Toolest düzen yedeği' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const a = h('a', { href: URL.createObjectURL(f), download: name }); document.body.append(a); a.click(); a.remove(); toast('Yedek indirildi');
   };
+  // reading a file only shows what it holds; the current layout is replaced after the user confirms
+  const preview = h('div.bk-preview'); preview.hidden = true;
   file.addEventListener('change', async () => {
-    const f = file.files && file.files[0]; if (!f) return;
+    const f = file.files && file.files[0]; file.value = ''; if (!f) return;
+    preview.hidden = true;
     try {
-      store.importState(JSON.parse(await f.text()));
-      store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); setupParallax();
-      fb.thock(); toast('Düzen geri yüklendi'); back();
-    } catch (e) { fb.error && fb.error(); toast(e.message && e.message.startsWith('Bu bir') ? e.message : 'Dosya okunamadı'); }
-    file.value = '';
+      if (f.size > 5 * 1048576) throw new Error('Dosya çok büyük (en fazla 5 MB).');
+      let o; try { o = JSON.parse(await f.text()); } catch { throw new Error('Dosya okunamadı: geçerli bir JSON değil.'); }
+      const { summary: m } = store.checkBackup(o);
+      const when = m.date ? m.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'tarihi bilinmiyor';
+      preview.replaceChildren(
+        h('p', h('b', f.name), h('br'), `${when} · ${m.pages} sayfa · ${m.cubes} küp${m.tools ? ` · ${m.tools} aracın verisi` : ''}`),
+        h('p.note', `Geri yüklersen mevcut küp düzenin ve ayarların bu yedekle değişir${m.tools ? '; yedekte verisi olan araçların verileri de değişir' : ''}. Bu geri alınamaz; istersen önce şimdiki düzeni dışa aktar.`),
+        h('div.group.row2', btn('Vazgeç', () => { preview.hidden = true; }), btn('Geri yükle', () => {
+          try {
+            store.importState(o);
+            store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); setupParallax();
+            fb.thock(); toast('Düzen geri yüklendi'); back();
+          } catch (e) { fb.error && fb.error(); toast(e.message || 'Geri yüklenemedi'); }
+        }, 'primary')));
+      preview.hidden = false;
+    } catch (e) { fb.error && fb.error(); toast(e.message || 'Dosya okunamadı'); }
   });
   s.body.append(
     h('p.note', 'Küp düzenini ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da tarayıcı verilerini temizlediğinde bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
     toggle('Araç verilerini de ekle (notlar, listeler, zamanlayıcılar)', false, v => { withTools = v; }).el,
     h('div.group.row2', btn('Dışa aktar', doExport, 'primary'), btn('İçe aktar', () => file.click())),
-    file);
+    preview, file);
 }
 
 // Usage statistics: counted on this device only.

@@ -116,7 +116,7 @@ export default {
 
   '02.04': { mount(ctx) { // Eğimölçer
     let mode = 'edge';
-    const gg = gauge({ min: -90, max: 90, value: 0, unit: 'DERECE', ticks: 6, format: v => fmtFixed(v, 1) });
+    const gg = gauge({ min: -90, max: 90, unit: 'DERECE', ticks: 6, format: v => fmtFixed(v, 1) });
     const pct = stat('Eğim (%)'), ratio = stat('Oran');
     const seg = segmented([['edge', 'Kenar üstünde'], ['flat', 'Yüzeyde']], mode, v => { mode = v; });
     const sens = sensors(ctx, { devicemotion: e => {
@@ -135,11 +135,12 @@ export default {
     for (let d = 0; d < 360; d += 5) { const big = d % 30 === 0, a = d * Math.PI / 180; ticks.push(`<line x1="${100 + Math.sin(a) * 92}" y1="${100 - Math.cos(a) * 92}" x2="${100 + Math.sin(a) * (big ? 80 : 86)}" y2="${100 - Math.cos(a) * (big ? 80 : 86)}" stroke="${d === 0 ? '#ff6b6b' : 'rgba(220,230,250,' + (big ? .8 : .35) + ')'}" stroke-width="${big ? 2 : 1}"/>`); if (big && d % 90) ticks.push(`<text x="${100 + Math.sin(a) * 70}" y="${100 - Math.cos(a) * 70 + 3}" fill="#8e9ab6" font-size="8" text-anchor="middle" font-family="monospace">${d}</text>`); }
     const card4 = [['K', 0, '#ff6b6b'], ['D', 90, '#dfe6f6'], ['G', 180, '#dfe6f6'], ['B', 270, '#dfe6f6']].map(([t, d, c]) => { const a = d * Math.PI / 180; return `<text x="${100 + Math.sin(a) * 66}" y="${100 - Math.cos(a) * 66 + 5}" fill="${c}" font-size="15" font-weight="700" text-anchor="middle" font-family="system-ui">${t}</text>`; }).join('');
     const rose = h('div.rose', { html: `<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="97" fill="rgba(10,14,26,.8)" stroke="rgba(255,255,255,.12)"/>${ticks.join('')}${card4}<path d="M100 40 L106 100 L100 106 L94 100Z" fill="#ff6b6b" opacity=".85"/><path d="M100 160 L106 100 L100 94 L94 100Z" fill="#c8d2ea" opacity=".5"/><circle cx="100" cy="100" r="4" fill="#fff"/></svg><div class="lubber"></div>` });
-    const deg = readout('—', '°', 'mid'), dir = h('div.label.center'), src = note('');
+    rose.classList.add('wait');   // no needle until the sensor has spoken
+    const deg = readout('—', '°', 'mid'), dir = h('div.label.center', 'SENSÖR BEKLENİYOR'), src = note('');
     const names = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
     let smooth = null, lastTick = -1;
     const apply = hd => {
-      if (smooth == null) smooth = hd; let d = hd - smooth; if (d > 180) d -= 360; if (d < -180) d += 360; smooth = (smooth + d * .25 + 360) % 360;
+      if (smooth == null) { smooth = hd; rose.classList.remove('wait'); } let d = hd - smooth; if (d > 180) d -= 360; if (d < -180) d += 360; smooth = (smooth + d * .25 + 360) % 360;
       rose.firstChild.style.transform = `rotate(${-smooth}deg)`; deg.set(Math.round(smooth)); dir.textContent = names[Math.round(smooth / 45) % 8].toUpperCase();
       const t = Math.round(smooth / 15); if (t !== lastTick) { if (lastTick >= 0) ctx.fb.tick(t % 6 === 0); lastTick = t; }
     };

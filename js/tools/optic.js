@@ -93,7 +93,7 @@ export default {
     const S = ctx.store; const ta = textarea({ value: S.get('t', 'https://'), rows: 3 }); let ecl = S.get('e', 'M');
     const seg = segmented([['L', 'L 7%'], ['M', 'M 15%'], ['Q', 'Q 25%'], ['H', 'H 30%']], ecl, v => { ecl = v; S.set('e', v); run(); });
     const cv = document.createElement('canvas'), info = note(''); let qr = null;
-    function run() { const t = ta.value; S.set('t', t); if (!t) { info.textContent = 'Metin gir.'; return; } try { qr = encodeQR(t, ecl); qrToCanvas(qr, cv, 10, 4); info.textContent = `Sürüm ${qr.version} · ${qr.size}×${qr.size} modül · hata düzeltme ${qr.ecl} · maske ${qr.mask} · ${new TextEncoder().encode(t).length} bayt`; } catch (e) { info.textContent = e.message; } }
+    function run() { const t = ta.value; S.set('t', t); if (!t) { info.textContent = 'Metin gir.'; return; } try { qr = encodeQR(t, ecl); qrToCanvas(qr, cv, 10, 4); const up = qr.ecl !== ecl ? ` (${ecl} seçildi; aynı boyuta sığdığı için ${qr.ecl}’ye yükseltildi)` : ''; info.textContent = `Sürüm ${qr.version} · ${qr.size}×${qr.size} modül · hata düzeltme ${qr.ecl}${up} · maske ${qr.mask} · ${new TextEncoder().encode(t).length} bayt`; } catch (e) { info.textContent = e.message; } }
     ta.addEventListener('input', run);
     const wifi = btn('Wi-Fi şablonu', () => { ta.value = 'WIFI:T:WPA;S:AğAdı;P:şifre;;'; run(); }, 'ghost');
     run();

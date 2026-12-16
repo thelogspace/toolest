@@ -315,7 +315,8 @@ export function knob(o) {
 
 // ——— Analog gauge ———
 export function gauge(o) {
-  const opt = { min: 0, max: 100, value: 0, label: '', unit: '', ticks: 10, sweep: 240, format: v => fmt(v, 1), ...o };
+  // value NaN (the default): nothing measured yet — the dial shows “—” and the needle rests, dimmed, at the start
+  const opt = { min: 0, max: 100, value: NaN, label: '', unit: '', ticks: 10, sweep: 240, format: v => fmt(v, 1), ...o };
   const sw = opt.sweep * Math.PI / 180, a0 = Math.PI / 2 + (2 * Math.PI - sw) / 2;
   const s = svg('svg', { viewBox: '-120 -120 240 200', class: 'gauge' });
   const arcPath = (r, f0, f1) => { const A = a0 + sw * f0, B = a0 + sw * f1; return `M ${Math.cos(A) * r} ${Math.sin(A) * r} A ${r} ${r} 0 ${(B - A) > Math.PI ? 1 : 0} 1 ${Math.cos(B) * r} ${Math.sin(B) * r}`; };
@@ -331,7 +332,8 @@ export function gauge(o) {
   const vt = svg('text', { x: 0, y: 46, class: 'g-val' }), ut = svg('text', { x: 0, y: 64, class: 'g-unit' }); ut.textContent = opt.unit; s.append(vt, ut);
   const el = h('div.gauge-wrap', s, opt.label ? h('div.label.center', opt.label) : null);
   function set(v) {
-    const f = Math.min(1, Math.max(0, (v - opt.min) / (opt.max - opt.min)));
+    const ok = Number.isFinite(v), f = ok ? Math.min(1, Math.max(0, (v - opt.min) / (opt.max - opt.min))) : 0;
+    s.classList.toggle('idle', !ok);
     const ang = (a0 + sw * f) * 180 / Math.PI + 90;
     needle.style.transform = `rotate(${ang}deg)`; fill.setAttribute('d', arcPath(100, 0, Math.max(.001, f)));
     setText(vt, Number.isFinite(v) ? opt.format(v) : '—');

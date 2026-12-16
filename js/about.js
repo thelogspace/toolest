@@ -12,13 +12,22 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.17';
+export const APP_VERSION = '1.0.18';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.18', date: '2026-12-16', title: 'Ölçülmeyen gösterilmez', notes: [
+    'Göstergeler bir ölçüm gelene kadar “—” gösteriyor; sıfır değeri ölçülmüş gibi durmuyor. Pusula, sensör bir yön bildirene kadar iğne ve kuzey çizmiyor.',
+    'Pusula küpü artık canlı: sensör yön bildiriyorsa küpte de dönüyor, bildirmiyorsa “Sensör gerekli” yazıyor.',
+    'Küplerdeki yazılar kesilmiyor, iki satıra bölünmüyor; sığmayan değer küçülüyor. Cihaz durumu küpü kısa etiketler kullanıyor; işlemci yükü tahmin olduğu için “~” ile gösteriliyor.',
+    'İnternet isteyen araçlar (hız testi, ping, bağlantı gecikmesi) kütüphanede ve araç başlığında işaretli; çevrimdışıyken bu da yazıyor.',
+    'Düzen yedeği geri yüklenmeden önce içeriği gösteriliyor (tarih, sayfa, küp, araç verisi) ve onay isteniyor. Bozuk, başka türden ya da daha yeni sürümün yedeği reddediliyor; tanınmayan içerik alınmıyor.',
+    'QR kodu: seçilen hata düzeltme seviyesi aynı boyuta sığdığı için yükseltildiyse bu yazıyor.',
+    'Kontrol listesi örnek maddelerle değil, boş başlıyor. Sayfa yakınlaştırması artık engellenmiyor.',
+  ] },
   { v: '1.0.17', date: '2026-12-16', title: 'Diyanet’le aynı dakika', notes: [
     'Namaz vakitleri artık Diyanet’in takvimini hazırladığı yolla hesaplanıyor: günde bir kez güneşin konumu, Diyanet’in açıları ve temkin süreleri, en yakın dakikaya yuvarlama.',
     'Diyanet’in 2026 takvimiyle karşılaştırıldı (İstanbul, Ankara, İzmir, Silivri; 8.760 vakit): yaklaşık %99’u aynı dakika, kalanlar 1 dakika. Önceki hesapta bu oran %62’ydi ve 2 dakikaya varan farklar vardı.',
