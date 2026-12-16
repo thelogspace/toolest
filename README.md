@@ -4,6 +4,17 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.19: Keşif ve ilk değer (ürün incelemesi R01, ikinci aşama)
+
+- **Yeni adres:** https://thelogspace.github.io/toolest/ (depo `thelogspace/toolest`). Eski `/uselessless/` adresi kapandı. Uygulama açılınca eski adresin service worker kaydını siler; eski önbellekler yeni sürüm etkinleşince gider. `localStorage` köken başına tutulduğu için kullanıcı verisi (`uselessless.v1` anahtarı) yerinde kalır.
+- **Arama (D06):** varsayılan kapsam tüm katalog; seçili kategori arama kutusunda ("Ölçüm içinde ara") ve sonuç satırında yazılır, kategoride sonuç yoksa tüm araçlara düşer ve bunu söyler. Türkçe karakter katlama, İngilizce ad, kullanım amacı sözcükleri (`USE` in `js/registry.js`), yazım hatası toleransı (komşu harf yer değiştirmeli düzenleme uzaklığı: 4–6 harfte 1, 7+ harfte 2). Sonuçsuz durumda öneri ve "Filtreyi temizle / Aramayı temizle". Enter yalnızca açık bir kazanan varsa aracı açar (`clearWinner`).
+- **Geri (D07):** kitaplıktan açılan araç kapanınca kitaplık aynı sorgu, kategori, kaydırma ve "son açılanlar" sırasıyla, animasyonsuz geri gelir; araç kendi karosuna iner. `popstate` artık yalnızca Geri'ye basıldığında açık olan katmanları kapatır.
+- **Küp düzenleme (D09, E05):** düzenleme sayfasında önceki/sonraki yer, sayfa seçimi ve "Yeni sayfa" (`Board.moveTo`); ekleme/kaldırmada "Geri al" düğmeli bildirim (`toast(msg, ms, action)`); kaldırmanın veriyi silmediği yazılı. Kitaplıkta arama sonuçlarında ＋/✓ doğrudan.
+- **Son açılanlar (E01):** kitaplığın başında, en çok 8, yalnızca bu cihazda; "Temizle" ve geri al.
+- **İkonlar (D10):** `js/toolicons.js` içinde 160 aracın her biri için Toolest'e ait 24×24 çizgi glif; kitaplık karoları, canlı olmayan küp yüzleri, açılma animasyonu ve paylaşım kartı bunu kullanır.
+- **Dil (Ç03):** araç başlığındaki İngilizce alt ad kaldırıldı, İngilizce ad yalnızca arama sözcüğü. Desibel ölçümünde Min/Max → En düşük/En yüksek.
+- Rehber ve Ç01 (ilk sayfadaki cihaz küpleri) bu sürümde değişmedi: cihaz küpleri kullanıcı kararıyla yerinde.
+
 ## 1.0.18: Ürün incelemesi R01, birinci aşama (P0)
 
 - **Ölçülmeyen değer gösterilmez.** `gauge` varsayılanı `NaN`: ölçüm yokken "—" ve soluk, dinlenen iğne (eğim ölçer, akort, desibel). Pusula (02.06) sensör bir yön bildirene kadar gül üzerinde iğne/kuzey çizmez; küpü canlı yön gösterir (`deviceorientationabsolute` / `webkitCompassHeading`), veri yoksa "Sensör gerekli".

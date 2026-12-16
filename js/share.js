@@ -57,7 +57,7 @@ export async function renderCard({ tool, color, data, light = false }) {
   const kx = pad, ky = pad, ks = 112;
   g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.roundRect(kx, ky + 10, ks, ks, 30); g.fill();
   g.fillStyle = color; g.beginPath(); g.roundRect(kx, ky, ks, ks, 30); g.fill();
-  try { const gi = await img('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(glyphSvg(tool.sys.key, '#0b0b0f', 96))); g.drawImage(gi, kx + 8, ky + 8, 96, 96); } catch {}
+  try { const gi = await img('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(glyphSvg(tool.id, '#0b0b0f', 96))); g.drawImage(gi, kx + 8, ky + 8, 96, 96); } catch {}
   g.fillStyle = ink; g.font = `800 ${fitFont(g, tool.name, 800, 64, 36, W - pad * 2 - ks - 36, font)}px ${font}`; g.textBaseline = 'alphabetic';
   g.fillText(tool.name, kx + ks + 36, ky + 64);
   g.fillStyle = muted; g.font = `600 30px ${font}`; g.fillText(tool.sys.name.toLocaleUpperCase('tr'), kx + ks + 36, ky + 108);

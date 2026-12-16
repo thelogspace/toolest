@@ -33,9 +33,17 @@ export function hms(ms, cs = false) {
 
 // ——— Toast ———
 let toastT = 0;
-export function toast(msg, ms = 1800) {
+// action: { label, run } adds a button (e.g. "Geri al"); the toast then stays a little longer and can be tapped
+export function toast(msg, ms = 1800, action = null) {
   const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
+  t.classList.toggle('act', !!action);
+  if (action) {
+    ms = Math.max(ms, 4500);
+    const b = h('button.toast-act', { type: 'button' }, action.label);
+    b.onclick = () => { clearTimeout(toastT); t.classList.remove('show', 'act'); action.run(); };
+    t.append(b);
+  }
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show', 'act'), ms);
 }
 export async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Kopyalandı'); fb.select(); }

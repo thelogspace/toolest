@@ -8,7 +8,7 @@ const STEPS = [
   { k: 'hello', t: 'Toolest’e hoş geldin', p: 'The Best Toolset. {n} gerçek araç, kendi kurduğun tek bir ekranda. Hesap gerekmez, internetsiz de çalışır.' },
   { k: 'tap', t: 'Küpe dokun', p: 'Her küp bir araçtır. Dokununca araç küpün içinden büyüyerek açılır. Bazı küpler canlıdır: saati, sayacı ya da pili gösterir.' },
   { k: 'swipe', t: 'Kaydır: sonraki sayfa', p: 'Sola ya da sağa kaydırınca bütün ekran büyük bir küp gibi döner. Son sayfadan sonra kitaplık açılır.' },
-  { k: 'pull', t: 'Aşağı çek: ara', p: 'Ekranı aşağı çekince bütün araçların kitaplığı açılır. Yazmaya başla, ilk sonuca Enter ile git.' },
+  { k: 'pull', t: 'Aşağı çek: ara', p: 'Ekranı aşağı çekince bütün araçların kitaplığı açılır. Yazmaya başla: adı, ne işe yaradığı, hatta yanlış yazılışı bile bulur.' },
   { k: 'hold', t: 'Basılı tut: düzenle', p: 'Bir küpe basılı tutunca düzenleme açılır: küpleri sürükle, renklendir, boş yere yeni araç koy.' },
   { k: 'back', t: 'Sağa kaydır: geri', p: 'Bir araçtan çıkmak için ekranın herhangi bir yerinden sağa kaydır. Ana düğmeler hep altta, başparmağının yanında.' },
 ];

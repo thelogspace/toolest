@@ -7,7 +7,7 @@
 // counter-scaled so it stays uniform. Nothing is re-painted while it moves.
 import { Spring, Velocity, smooth, clamp01, reduced } from './motion.js';
 import { fb } from './feedback.js';
-import { icon, glyphMarkup } from './icons.js';
+import { icon, glyphMarkup, toolMarkup } from './icons.js';
 
 const lum = hex => { const n = parseInt(String(hex).replace('#', ''), 16); if (!Number.isFinite(n)) return 0; const c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
 const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -46,8 +46,7 @@ export class ToolView {
     const scroll = div('tv-scroll'), head = div('tv-head'), body = div('tool-body arrive');
     head.append(div('tv-kicker', `${glyphMarkup(t.sys.key)}<span>${t.sys.name}</span>`));
     const h1 = document.createElement('h1'); h1.className = 'tv-title'; h1.textContent = t.name;
-    const en = document.createElement('p'); en.className = 'tv-en'; en.textContent = t.en;
-    head.append(h1, en);
+    head.append(h1);   // the English name is kept only as a search word
     if (t.net) { const n = document.createElement('p'); n.className = 'tv-net' + (navigator.onLine ? '' : ' off'); n.append(icon('net'), navigator.onLine ? t.net : `${t.net} · şu an çevrimdışısın`); head.append(n); }
     // the thumb dock: a tool's main buttons live at the bottom of the screen, within reach of one hand
     const dock = div('tool-dock');
@@ -60,7 +59,7 @@ export class ToolView {
     const st = this.el.style;
     st.setProperty('--accent', info.color); st.setProperty('--accent-ink', lum(info.color) > .3 ? '#000' : '#fff');
     st.setProperty('--face', info.base || info.color); st.setProperty('--face-glyph', info.glyph || '#fff');
-    this.glyph.innerHTML = glyphMarkup(info.tool.sys.key);
+    this.glyph.innerHTML = toolMarkup(info.tool);
   }
   setInfo(on) { this.infoBtn.hidden = !on; this.bar.classList.toggle('has-info', !!on); }
   setPinned(on) {

@@ -12,13 +12,24 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.18';
+export const APP_VERSION = '1.0.19';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
-export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
+export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.19', date: '2026-12-16', title: 'Bul, dön, geri al', notes: [
+    'Yeni adres: thelogspace.github.io/toolest. Eski adres kapandı. Verilerin aynı tarayıcıda yerinde kalır; ana ekrana eklediğin eski kısayolu silip yeni adresten yeniden ekle.',
+    'Arama bütün araçlarda arar. Kategori seçiliyse arama kutusu ve sonuç satırı bunu söyler; o kategoride sonuç yoksa tüm araçlardan gösterir. Yanlış yazılışı da bulur (“pusla” → Pusula), İngilizce adı ve ne işe yaradığını da (“compass”, “mutfak”, “yol”). Sonuç yoksa ne yapabileceğin yazar.',
+    'Enter bir aracı yalnızca arama açıkça ona işaret ediyorsa açar; birkaç sonuç varsa klavyeyi kapatır.',
+    'Kitaplıktan açtığın araçtan geri dönünce kitaplık aynı arama, kategori ve kaydırma yeriyle geri gelir.',
+    'Kitaplığın başında son açtığın araçlar (yalnızca bu cihazda tutulur, Temizle ile silinir). Arama sonuçlarındaki ＋ ile aracı doğrudan ana ekrana eklersin.',
+    'Küp eklerken ve kaldırırken “Geri al” çıkar. Kaldırmak aracın verilerini silmez; bu da yazıyor.',
+    'Düzenlemede küpü sürüklemeden taşıyabilirsin: önceki ya da sonraki yere, başka bir sayfaya veya yeni bir sayfaya.',
+    'Her araç kendi çizgi ikonuyla görünür; iki harfli kısaltmalar kalktı.',
+    'Araç başlıklarındaki İngilizce alt ad kaldırıldı (aramada hâlâ işe yarar). Desibel ölçümünde Min/Max yerine En düşük/En yüksek.',
+  ] },
   { v: '1.0.18', date: '2026-12-16', title: 'Ölçülmeyen gösterilmez', notes: [
     'Göstergeler bir ölçüm gelene kadar “—” gösteriyor; sıfır değeri ölçülmüş gibi durmuyor. Pusula, sensör bir yön bildirene kadar iğne ve kuzey çizmiyor.',
     'Pusula küpü artık canlı: sensör yön bildiriyorsa küpte de dönüyor, bildirmiyorsa “Sensör gerekli” yazıyor.',

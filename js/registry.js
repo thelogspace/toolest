@@ -118,27 +118,82 @@ const RAW = [
 // the label says; these tools talk only to Toolest's own server, or to an address the user types.
 export const NEEDS_NET = { '07.05': 'İnternet gerekli', '07.06': 'İnternet gerekli', '07.04': 'Gecikme ölçümü için internet' };
 
+// What a tool is for, in the words people search with ("yol", "mutfak", "mikrofon"…): search words only.
+const USE = {
+  '01.01': 'koşu yarış antrenman', '01.02': 'mutfak alarm hatırlatıcı', '01.03': 'pomodoro verimlilik', '01.11': 'spor koşu',
+  '01.13': 'mutfak çay', '01.14': 'mutfak yemek alarm', '01.07': 'namaz ezan vakit', '01.08': 'kaç gün takvim',
+  '02.01': 'uzunluk boy ölçü', '02.03': 'raf tablo düzlük', '02.04': 'rampa yokuş açı', '02.05': 'kamera uzunluk metre',
+  '02.06': 'yön harita', '02.09': 'yol araba bisiklet koşu km', '02.07': 'dağ yükseklik',
+  '03.01': 'mikrofon gürültü', '03.02': 'mikrofon', '03.05': 'mikrofon müzik keman ukulele', '03.06': 'mikrofon ses kaydı',
+  '03.07': 'mikrofon', '03.12': 'mikrofon', '03.04': 'müzik ritim', '03.11': 'müzik ritim', '03.03': 'müzik test',
+  '03.08': 'uyku bebek odak', '03.09': 'uyku bebek odak',
+  '04.06': 'uzunluk ağırlık kilo sıcaklık metrekare hız', '04.11': 'metrekare arsa oda', '04.04': 'para fiyat alışveriş', '04.05': 'para fiyat fatura', '04.03': 'para',
+  '05.03': 'kamera tara okut', '05.05': 'kamera küçük yazı', '05.12': 'kamera makyaj', '05.06': 'ışık karanlık', '05.07': 'ışık karanlık',
+  '05.08': 'fotoğraf küçült', '05.09': 'fotoğraf boyutlandır',
+  '06.11': 'oyun', '06.01': 'oyun', '06.02': 'oyun karar', '06.03': 'karar seçim', '06.07': 'çekiliş', '06.09': 'güvenlik',
+  '08.01': 'not al yaz', '08.11': 'oku sesli', '09.11': 'yol yürüyüş koşu bisiklet', '09.03': 'yol uzaklık km', '09.06': 'namaz yön',
+  '09.01': 'konum nerede', '09.12': 'konum gönder', '11.02': 'gökyüzü harita gece', '12.11': 'gece gözlem',
+  '13.01': 'say tespih', '13.04': 'alışveriş listesi yapılacaklar',
+};
+
 export const TOOLS = RAW.map(([id, tr, en, kw]) => {
   const sys = SYSTEMS[parseInt(id.slice(0, 2), 10) - 1];
-  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, net: NEEDS_NET[id] || null, keywords: `${tr} ${en} ${kw} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
+  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, net: NEEDS_NET[id] || null, keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
 });
 
 export const toolById = Object.fromEntries(TOOLS.map(t => [t.id, t]));
 
 const fold = s => s.toLocaleLowerCase('tr-TR')
-  .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/â/g, 'a');
+  .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[âà]/g, 'a').replace(/[îì]/g, 'i').replace(/[ûù]/g, 'u');
+const IDX = TOOLS.map(t => { const name = fold(t.name), hay = fold(t.keywords + ' ' + t.id); return { t, name, hay, words: [...new Set(hay.split(/[^a-z0-9.]+/).filter(Boolean))] }; });
 
+// edit distance with swapped neighbours (optimal string alignment), stopping early past `max`
+function dist(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let p2 = null, p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i]; let lo = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1);
+      c.push(v); if (v < lo) lo = v;
+    }
+    if (lo > max) return max + 1;
+    p2 = p; p = c;
+  }
+  return p[b.length];
+}
+// a word typed with a slip still finds the tool ("pusla" → Pusula, "kronomtre" → Kronometre)
+const near = (w, words) => {
+  const k = w.length >= 7 ? 2 : w.length >= 4 ? 1 : 0; if (!k) return false;
+  return words.some(x => dist(w, x, k) <= k || (x.length > w.length && dist(w, x.slice(0, w.length), k) <= k));
+};
+
+// Returns the matching tools, best first. Exact (accent-free) matches win; only when there are none are
+// near matches given, and the list is then marked .fuzzy so the screen can say so.
 export function search(q, available) {
   q = fold(q.trim());
   if (!q) return [];
-  const words = q.split(/\s+/);
-  return TOOLS.filter(t => available.has(t.id)).map(t => {
-    const name = fold(t.name), hay = fold(t.keywords + ' ' + t.id);
-    let score = 0;
+  const words = q.split(/\s+/), pool = IDX.filter(x => available.has(x.t.id));
+  // the start of the name counts most, then the start of a word in it, a whole keyword, a keyword's start
+  const exact = pool.map(x => {
+    let score = x.name === q ? 5 : 0;
+    const nw = x.name.split(/\s+/);
     for (const w of words) {
-      if (!hay.includes(w)) return null;
-      score += name.startsWith(w) ? 5 : name.includes(w) ? 3 : 1;
+      if (!x.hay.includes(w)) return null;
+      score += x.name.startsWith(w) ? 5 : nw.some(n => n.startsWith(w)) ? 4 : x.words.includes(w) ? 3 : x.words.some(n => n.startsWith(w)) ? 2 : x.name.includes(w) ? 1.5 : 1;
     }
-    return { t, score };
-  }).filter(Boolean).sort((a, b) => b.score - a.score).map(r => r.t);
+    return { t: x.t, score };
+  }).filter(Boolean).sort((a, b) => b.score - a.score);
+  if (exact.length) { const r = exact.map(x => x.t); r.scores = exact.map(x => x.score); return r; }
+  const fuzzy = pool.filter(x => words.every(w => x.hay.includes(w) || near(w, x.words)))
+    .map(x => ({ t: x.t, score: words.reduce((s, w) => s + (near(w, fold(x.t.name).split(/\s+/)) ? 2 : 1), 0) }))
+    .sort((a, b) => b.score - a.score);
+  const r = fuzzy.map(x => x.t); r.fuzzy = true; r.scores = fuzzy.map(x => x.score); return r;
+}
+// Enter opens the first result only when it is a clear winner, never a guess among many.
+export function clearWinner(r) {
+  if (!r.length || r.fuzzy && r.length > 1) return null;
+  if (r.length === 1) return r[0];
+  return r.scores[0] >= 5 && r.scores[0] >= r.scores[1] + 3 ? r[0] : null;
 }

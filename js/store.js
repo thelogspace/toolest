@@ -51,6 +51,7 @@ export const store = {
 
   visit(id) { state.recents = [id, ...state.recents.filter(x => x !== id)].slice(0, 12); save(); },
   get recents() { return state.recents; },
+  setRecents(list) { state.recents = list.slice(0, 12); save(); },
 
   // backup: layout + settings, optionally every tool's data (usage statistics stay on the device)
   exportState(withTools = false) {

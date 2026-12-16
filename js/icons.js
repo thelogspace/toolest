@@ -1,4 +1,5 @@
 // Line glyphs, 24×24, drawn for a 1.7 stroke. Category glyphs + interface icons.
+import { TOOL_ICONS } from './toolicons.js';
 const NS = 'http://www.w3.org/2000/svg';
 const P = {
   // categories (by SYSTEMS key)
@@ -47,5 +48,7 @@ export function icon(name, cls = '') {
   return s;
 }
 // standalone SVG of a glyph (for drawing into a canvas)
-export const glyphSvg = (name, color = '#000', size = 96) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[name] || P.cube}</svg>`;
+export const glyphSvg = (name, color = '#000', size = 96) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${(P[name] || TOOL_ICONS[name] || P.cube).replace(/currentColor/g, color)}</svg>`;
 export const glyphMarkup = name => `<svg viewBox="0 0 24 24" class="ico" aria-hidden="true">${P[name] || P.cube}</svg>`;
+// a tool's own glyph (its category's if it has none)
+export const toolMarkup = t => `<svg viewBox="0 0 24 24" class="ico" aria-hidden="true">${TOOL_ICONS[t.id] || P[t.sys.key] || P.cube}</svg>`;

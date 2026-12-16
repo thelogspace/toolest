@@ -84,7 +84,7 @@ export default {
   '03.01': { mount(ctx) { // Desibel tahmini
     const S = ctx.store; let cal = S.get('cal', 100), mic = null, mn = Infinity, mx = -Infinity, sum = 0, n = 0;
     const gg = gauge({ min: 20, max: 120, unit: 'dB (TAHMİNİ)', ticks: 10, format: v => fmt(v, 0) });
-    const dbfs = stat('dBFS (ham)'), sMin = stat('Min'), sMax = stat('Max'), sLeq = stat('Ortalama (Leq)'), desc = h('div.label.center');
+    const dbfs = stat('dBFS (ham)'), sMin = stat('En düşük'), sMax = stat('En yüksek'), sLeq = stat('Ortalama (Leq)'), desc = h('div.label.center');
     const lv = [[30, 'Fısıltı'], [45, 'Sessiz oda'], [60, 'Konuşma'], [75, 'Kalabalık'], [85, 'Trafik — uzun süre riskli'], [100, 'Motosiklet / matkap'], [200, 'Konser — işitme riski']];
     const cs = h('input', { type: 'range', min: 60, max: 140, step: 1, value: cal, oninput: () => { cal = +cs.value; S.set('cal', cal); calN.textContent = `Ofset: +${cal} dB`; } }), calN = note(`Ofset: +${cal} dB`);
     const g = micGate(ctx, m => { mic = m; }, 2048);
@@ -198,7 +198,7 @@ export default {
     function stop() { const r = rec; rec = null; r.stop(); go.textContent = 'Kaydet'; go.classList.remove('danger'); ctx.fb.success(); }
     function render() {
       const ext = (mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm');
-      listEl.replaceChildren(...items.map(it => h('div.li', h('div.grow', h('div', `Kayıt ${it.n}`), h('small', `${fmtFixed(it.dur, 1)} sn · ${fmt(it.blob.size / 1024, 0)} KB`)), h('audio', { controls: true, src: it.url, style: { maxWidth: '50%' } }), h('button.ghost-btn', { onclick: () => download(it.blob, `uselessless-kayit-${it.n}.${ext}`) }, '⇩'))));
+      listEl.replaceChildren(...items.map(it => h('div.li', h('div.grow', h('div', `Kayıt ${it.n}`), h('small', `${fmtFixed(it.dur, 1)} sn · ${fmt(it.blob.size / 1024, 0)} KB`)), h('audio', { controls: true, src: it.url, style: { maxWidth: '50%' } }), h('button.ghost-btn', { onclick: () => download(it.blob, `toolest-kayit-${it.n}.${ext}`) }, '⇩'))));
     }
     ctx.cleanup(() => { if (rec) try { rec.stop(); } catch {} items.forEach(i => URL.revokeObjectURL(i.url)); });
     const buf = new Float32Array(2048);

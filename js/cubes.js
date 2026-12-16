@@ -11,7 +11,7 @@ import { fb } from './feedback.js';
 import { store } from './store.js';
 import { toolById } from './registry.js';
 import { FACES } from './faces.js';
-import { glyphMarkup } from './icons.js';
+import { glyphMarkup, toolMarkup } from './icons.js';
 
 const LONG_PRESS = 430, SLOTS = 8, RADIUS = .21;
 const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -245,9 +245,9 @@ export class Board {
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : ''));
     const head = div('cf-head', glyphMarkup(t.sys.key)), body = div('cf-live'), foot = div('cf-foot');
     foot.append(div('cf-name', esc(t.name)), div('cf-cat', esc(t.sys.name)));
-    if (!live) cf.append(div('cf-mark', glyphMarkup(t.sys.key)));
+    if (!live) cf.append(div('cf-mark', toolMarkup(t)));
     cf.append(head, body, foot);
-    cf.append(div('rm', '<svg viewBox="0 0 24 24" class="ico"><path d="M7 12h10"/></svg>'));
+    cf.append(div('rm', '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M7 12h10"/></svg>'));   // pointer shortcut; keyboard and screen readers remove from the cube's own sheet
     faceEl.append(cf);
     let inst = null;
     if (live) {
@@ -423,7 +423,7 @@ export class Board {
     const dt = performance.now() - g.t0;
     if (g.mode === 'pending') {
       if (cancel) { if (g.act) g.act.classList.remove('down'); this.releaseBlock(g.b, false); return; }
-      if (g.b && g.rm && this.edit) return this.removeSlot(this.page, g.b.slot);
+      if (g.b && g.rm && this.edit) { const pg = this.page, sl = g.b.slot, d = g.b.data; this.removeSlot(pg, sl); this.cb.onRemoved && this.cb.onRemoved(pg, sl, d); return; }
       if (g.act) { g.act.classList.remove('down'); this.releaseBlock(g.b, false); try { g.b.inst.action(); } catch (err) { console.error(err); } return; }
       if (g.b) { this.releaseBlock(g.b); if (dt < 900) this.tap(g.b); return; }
       if (g.well && this.edit) { fb.select(); return this.cb.onEditSlot && this.cb.onEditSlot({ page: this.page, slot: +g.well.dataset.slot, data: null }); }
@@ -610,6 +610,26 @@ export class Board {
     if (Math.abs(L.length - 1 - this.page) <= 1 && !this.pages.has(L.length - 1)) this.buildPage(L.length - 1);
     this.cb.onPage && this.cb.onPage(this.page, this.count);
     return { page: L.length - 1, slot: 0 };
+  }
+  // Without dragging: swap the cube at (page, slot) with whatever is at (toPage, toSlot), empty or not.
+  moveTo(page, slot, toPage, toSlot) {
+    const L = this.layout; if (!L[page] || !L[toPage] || (page === toPage && slot === toSlot)) return false;
+    [L[page][slot], L[toPage][toSlot]] = [L[toPage][toSlot], L[page][slot]]; this.save();
+    if (page === toPage) {
+      const p = this.pages.get(page);
+      if (p) {
+        const a = p.blocks.get(slot), b = p.blocks.get(toSlot); p.blocks.delete(slot); p.blocks.delete(toSlot);
+        for (const [blk, s] of [[a, toSlot], [b, slot]]) if (blk) { blk.slot = s; p.blocks.set(s, blk); const [x, y] = this.pos(s); blk.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); }
+        this.updateWells(p);
+      }
+    } else for (const [pg, s] of [[page, slot], [toPage, toSlot]]) {
+      const p = this.pages.get(pg); if (!p) continue;
+      const old = p.blocks.get(s); if (old) { this.unmountFace(old); old.el.remove(); p.blocks.delete(s); }
+      if (L[pg][s]) this.makeBlock(p, s, L[pg][s]);
+      this.updateWells(p);
+    }
+    fb.tick(true);
+    return true;
   }
   unpin(id) { this.layout.forEach((pg, pi) => pg.forEach((s, si) => { if (s && s.id === id) this.setSlot(pi, si, null); })); }
 
