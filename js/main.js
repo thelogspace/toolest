@@ -258,6 +258,7 @@ function mountTool(id, body) {
     globalLoc: () => store.tool('_global').get('loc', null),
     setGlobalLoc: v => store.tool('_global').set('loc', v),
     pickPlace: cur => import('./worldpick.js').then(m => m.pickPlace(sheet, cur)),
+    showPlace: (p, opts = {}) => import('./worldpick.js').then(m => m.pickPlace(sheet, p, { view: true, title: 'Kürede', ...opts })),
     favorites: () => store.pinned(),
   };
   const dock = body.nextElementSibling && body.nextElementSibling.classList.contains('tool-dock') ? body.nextElementSibling : null;

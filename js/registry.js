@@ -30,7 +30,7 @@ const RAW = [
   ['02.01','Cetvel','Ruler','mm cm inç'], ['02.02','Açıölçer','Protractor','açı angle'],
   ['02.03','Su terazisi','Bubble level','level düz'], ['02.04','Eğimölçer','Inclinometer','eğim slope tilt'],
   ['02.05','AR mesafe ölçümü','AR measure','ar'], ['02.06','Pusula','Compass','kuzey north'],
-  ['02.07','Rakımölçer','Altimeter','yükseklik altitude'], ['02.08','Barometre','Barometer','basınç pressure'],
+  ['02.07','Rakımölçer','Altimeter','yükseklik altitude'], ['02.08','Basınç-yükseklik','Pressure altitude','barometre barometer basınç pressure hpa rakım irtifa kaynama noktası'],
   ['02.09','GPS hızölçer','GPS speedometer','hız speed'], ['02.10','İvmeölçer','Accelerometer','ivme g'],
   ['02.11','Jiroskop','Gyroscope','dönüş rotation'], ['02.12','Manyetik alan ölçümü','Magnetometer','manyetik tesla'],
 
@@ -63,9 +63,9 @@ const RAW = [
   ['06.11','Taş-kâğıt-makas','Rock paper scissors','oyun'], ['06.12','Seçenek karıştırıcı','Shuffler','karıştır shuffle'],
 
   ['07.01','Batarya durumu','Battery status','pil şarj'], ['07.02','Depolama bilgileri','Storage info','depolama'],
-  ['07.03','Cihaz bilgileri','Device info','cihaz ekran'], ['07.04','Ağ adresi','Network info','ip ağ'],
+  ['07.03','Cihaz bilgileri','Device info','cihaz ekran'], ['07.04','Bağlantı durumu','Connection status','ağ adresi network info internet çevrimiçi gecikme wifi'],
   ['07.05','İnternet hız testi','Speed test','hız'], ['07.06','Ping testi','Latency test','ping gecikme'],
-  ['07.07','DNS sorgulama','DNS lookup','dns alan adı'], ['07.08','BLE cihaz tarayıcı','BLE scanner','bluetooth'],
+  ['07.07','URL çözümleyici','URL inspector','url bağlantı link adres alan adı punycode utm izleme temizle'], ['07.08','BLE cihaz tarayıcı','BLE scanner','bluetooth'],
   ['07.09','Dokunmatik test','Touch test','çoklu dokunma'], ['07.10','Ekran renk testi','Screen color test','renk ekran'],
   ['07.11','Piksel testi','Dead pixel test','ölü piksel'], ['07.12','Sensör paneli','Sensor panel','sensör'],
   ['07.13','Cihaz durumu','Device status','ram işlemci cpu pil batarya şarj hızı bellek'],

@@ -26,6 +26,20 @@ const kv = pairs => h('dl.kv', pairs.flatMap(([k, v]) => [h('dt', k), h('dd', v 
 const bytes = n => !Number.isFinite(n) ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${fmt(n / 1024, 1)} KB` : n < 1073741824 ? `${fmt(n / 1048576, 1)} MB` : `${fmt(n / 1073741824, 2)} GB`;
 const mq = q => matchMedia(q).matches;
 async function timed(url, opt = {}) { const t0 = performance.now(); const r = await fetch(url, { cache: 'no-store', ...opt }); if (opt.mode !== 'no-cors') await r.arrayBuffer(); return { ms: performance.now() - t0, r }; }
+// Toolest's own server (wherever the app is served from): a 1-byte file for latency, 4 MB of random bytes for speed
+const OWN = { ping: new URL('../../net/ping.txt', import.meta.url).href, blob: new URL('../../net/blob.bin', import.meta.url).href };
+// RFC 3492 punycode decoding, for showing international domain names as people write them
+function punyDecode(input) {
+  const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700; let n = 128, i = 0, bias = 72; const out = [];
+  let b = input.lastIndexOf('-'); if (b < 0) b = 0; for (let j = 0; j < b; j++) out.push(input.charCodeAt(j));
+  const digit = c => c - 48 < 10 ? c - 22 : c - 65 < 26 ? c - 65 : c - 97 < 26 ? c - 97 : base;
+  const adapt = (delta, num, first) => { let k = 0; delta = first ? Math.floor(delta / damp) : delta >> 1; delta += Math.floor(delta / num); for (; delta > ((base - tMin) * tMax) >> 1; k += base) delta = Math.floor(delta / (base - tMin)); return Math.floor(k + (base - tMin + 1) * delta / (delta + skew)); };
+  for (let idx = b > 0 ? b + 1 : 0; idx < input.length;) {
+    const oldi = i; for (let w = 1, k = base; ; k += base) { if (idx >= input.length) throw new Error('bad'); const d = digit(input.charCodeAt(idx++)); if (d >= base) throw new Error('bad'); i += d * w; const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias; if (d < t) break; w *= base - t; }
+    bias = adapt(i - oldi, out.length + 1, oldi === 0); n += Math.floor(i / (out.length + 1)); i %= out.length + 1; out.splice(i++, 0, n);
+  }
+  return String.fromCodePoint(...out);
+}
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 export default {
@@ -76,87 +90,105 @@ export default {
     ctx.el.append(card(label('CİHAZ'), kv(base)), dCard, card(label('GRAFİK'), kv([['GPU', gpu]])), card(row(btn('Tümünü kopyala', () => copy(all()))), note('Tarayıcılar parmak izi önlemek için bazı bilgileri (model, tam bellek, GPU) gizleyebilir veya yuvarlayabilir.')));
   } },
 
-  '07.04': { mount(ctx) { // Ağ adresi
-    const c = navigator.connection, on = stat('Bağlantı'), ty = stat('Tür'), dl = stat('Tahmini hız'), rtt = stat('Tahmini gecikme'), sv = stat('Veri tasarrufu');
-    const up = () => { on.set(navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'); if (c) { ty.set((c.type ? c.type + ' · ' : '') + (c.effectiveType || '—').toUpperCase()); dl.set(c.downlink ? `${fmt(c.downlink)} Mbps` : '—'); rtt.set(c.rtt != null ? `${c.rtt} ms` : '—'); sv.set(c.saveData ? 'Açık' : 'Kapalı'); } };
+  '07.04': { mount(ctx) { // Bağlantı durumu — what the browser knows about the connection; nothing is asked of any outside service
+    const c = navigator.connection, on = stat('Bağlantı'), ty = stat('Tür'), dl = stat('Tahmini hız'), rtt = stat('Tahmini gecikme'), sv = stat('Veri tasarrufu'), off = stat('Çevrimdışı kullanım');
+    const up = () => { on.set(navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'); if (c) { ty.set((c.type ? c.type + ' · ' : '') + (c.effectiveType || '—').toUpperCase()); dl.set(c.downlink ? `${fmt(c.downlink)} Mbps` : '—'); rtt.set(c.rtt != null ? `${c.rtt} ms` : '—'); sv.set(c.saveData ? 'Açık' : 'Kapalı'); } else [ty, dl, rtt, sv].forEach(s => s.set('—')); };
     up(); ctx.listen(window, 'online', up); ctx.listen(window, 'offline', up); if (c) ctx.listen(c, 'change', up);
-    const pub = h('div'), q = btn('Genel IP adresimi göster', async () => {
-      pub.replaceChildren(note('Sorgulanıyor…'));
-      try { const t = await (await fetch('https://1.1.1.1/cdn-cgi/trace', { cache: 'no-store' })).text(); const m = Object.fromEntries(t.trim().split('\n').map(l => l.split('='))); pub.replaceChildren(kv([['Genel IP', m.ip], ['IP sürümü', m.ip?.includes(':') ? 'IPv6' : 'IPv4'], ['Ülke', m.loc], ['Cloudflare veri merkezi', m.colo], ['TLS', m.tls], ['HTTP', m.http]]), row(btn('IP’yi kopyala', () => copy(m.ip)))); ctx.fb.success(); }
-      catch (e) { pub.replaceChildren(note('Sorgu başarısız: ' + (navigator.onLine ? 'servis erişilemez.' : 'çevrimdışısın.'))); ctx.fb.error(); }
+    (async () => { try { const keys = await caches.keys(), mine = keys.filter(k => k.startsWith('toolest-')); let n = 0; for (const k of mine) n += (await (await caches.open(k)).keys()).length;
+      off.set(navigator.serviceWorker && navigator.serviceWorker.controller && n ? `Hazır · ${n} dosya` : 'Hazırlanıyor'); } catch { off.set('—'); } })();
+    const lat = readout('—', 'ms', 'mid'), lnote = note('');
+    const meas = btn('Sunucuya gecikmeyi ölç', async () => {
+      lnote.textContent = 'Ölçülüyor…'; const a = [];
+      try { for (let i = 0; i < 6; i++) a.push((await timed(OWN.ping + '?r=' + Math.random())).ms); const m = median(a.slice(1)); lat.set(fmt(m, 0)); lnote.textContent = `Toolest sunucusuna (uygulamanın yüklendiği adres) 5 isteğin ortancası. En düşük ${fmt(Math.min(...a.slice(1)), 0)} ms.`; ctx.fb.success(); }
+      catch { lat.set('—'); lnote.textContent = navigator.onLine ? 'Sunucuya ulaşılamadı.' : 'Çevrimdışısın.'; ctx.fb.error(); }
     }, 'primary');
-    ctx.el.append(card(grid(2, on.el, ty.el, dl.el, rtt.el, sv.el), note(c ? 'Hız ve gecikme, tarayıcının yakın zamandaki trafikten yaptığı kaba tahmindir (25 kbps / 25 ms adımlarla yuvarlanır).' : 'Bu tarayıcı bağlantı bilgisini (Network Information API) sunmuyor.')),
-      card(label('GENEL IP'), q, h('div.spacer'), pub, note('Bu sorgu yalnızca düğmeye bastığında Cloudflare’in 1.1.1.1/cdn-cgi/trace adresine gider. Yerel (LAN) IP adresi tarayıcılar tarafından güvenlik nedeniyle web uygulamalarına gösterilmez.')));
+    ctx.el.append(card(grid(2, on.el, ty.el, dl.el, rtt.el, sv.el, off.el)), card(label('GECİKME'), lat.el, row(meas), lnote),
+      card(note((c ? 'Hız ve gecikme tahminleri tarayıcının yakın zamandaki trafiğinden yaptığı kaba tahminlerdir (25 kbps / 25 ms adımlarla yuvarlanır). ' : 'Bu tarayıcı bağlantı bilgisini (Network Information API) sunmuyor. ') + 'Genel IP adresi gösterilmez: bunu öğrenmenin tek yolu dışarıdaki bir servise sormaktır, Toolest hiçbir üçüncü taraf servise bağlanmaz. Yerel (LAN) IP adresini de tarayıcılar güvenlik nedeniyle gizler.')));
   } },
 
-  '07.05': { mount(ctx) { // Hız testi
-    const g = gauge({ min: 0, max: 500, label: 'Mbps', unit: 'Mbps', ticks: 5, format: v => fmt(v, 1) }), d = stat('İndirme'), u = stat('Yükleme'), p = stat('Gecikme'), j = stat('Dalgalanma'), info = note(''); let running = false, abort = null;
+  '07.05': { mount(ctx) { // Hız testi — downloads from Toolest's own server only
+    const g = gauge({ min: 0, max: 500, label: 'Mbps', unit: 'Mbps', ticks: 5, format: v => fmt(v, 1) }), d = stat('İndirme'), p = stat('Gecikme'), j = stat('Dalgalanma'), vol = stat('Aktarılan veri'), info = note(''); let running = false, abort = null;
     const scale = v => { const m = v < 50 ? 100 : v < 200 ? 500 : 1000; g.el.querySelectorAll('.g-num').forEach((t, i, a) => { t.textContent = fmt(m * i / (a.length - 1), 0); }); return m; };
     let max = 500; const show = v => { if (v > max * .95 || (max > 100 && v < max * .15)) max = scale(v); g.set(v / max * 500); g.el.querySelector('.g-val').textContent = fmt(v, 1); };
-    const BASE = 'https://speed.cloudflare.com';
+    // four parallel streams of a 4 MB incompressible file, for at most 8 s or 40 MB; the first second (TCP ramp-up) is not counted
     async function down(sig) {
-      const sizes = [1e5, 1e6, 1e7, 2.5e7, 1e8], res = []; const t0 = performance.now();
-      for (const sz of sizes) { if (performance.now() - t0 > 9000) break;
-        const r = await fetch(`${BASE}/__down?bytes=${sz}&r=${Math.random()}`, { cache: 'no-store', signal: sig }); const rd = r.body.getReader(); let got = 0; const s = performance.now();
-        for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; const dt = (performance.now() - s) / 1000; if (dt > .15) show(got * 8 / dt / 1e6); }
-        const mbps = got * 8 / ((performance.now() - s) / 1000) / 1e6; res.push(mbps); if (performance.now() - s > 2500) break; }
-      return Math.max(...res.slice(-2));
-    }
-    async function upl(sig) {
-      const res = []; const t0 = performance.now(); for (const sz of [1e5, 1e6, 5e6, 1.5e7]) { if (performance.now() - t0 > 9000) break;
-        const body = new Uint8Array(sz); const s = performance.now(); await fetch(`${BASE}/__up?r=${Math.random()}`, { method: 'POST', body, signal: sig }); const mbps = sz * 8 / ((performance.now() - s) / 1000) / 1e6; res.push(mbps); show(mbps); if (performance.now() - s > 2500) break; }
-      return Math.max(...res.slice(-2));
+      const LIMIT = 36 * 1048576, T = 8000, t0 = performance.now(); let total = 0, base = null; const marks = [];
+      const stream = async () => {
+        while (!sig.aborted && performance.now() - t0 < T && total < LIMIT) {
+          const r = await fetch(`${OWN.blob}?r=${Math.random()}`, { cache: 'no-store', signal: sig }); if (!r.ok) throw new Error('HTTP ' + r.status);
+          const rd = r.body.getReader();
+          for (;;) { const { done, value } = await rd.read(); if (done) break; total += value.length; const now = performance.now();
+            if (!base && now - t0 > 1000) base = { t: now, b: total };
+            marks.push([now, total]); while (marks.length && now - marks[0][0] > 700) marks.shift();
+            if (marks.length > 1) { const [a, b] = [marks[0], marks[marks.length - 1]]; if (b[0] - a[0] > 150) show((b[1] - a[1]) * 8 / ((b[0] - a[0]) / 1000) / 1e6); }
+            if (performance.now() - t0 > T + 1500 || total >= LIMIT) { rd.cancel().catch(() => {}); break; } }
+        } };
+      await Promise.all([stream(), stream(), stream(), stream()]);
+      const end = performance.now(), from = base || { t: t0, b: 0 };
+      vol.set(bytes(total));
+      return (total - from.b) * 8 / ((end - from.t) / 1000) / 1e6;
     }
     const start = async () => {
-      if (running) { abort?.abort(); return; } running = true; abort = new AbortController(); go.textContent = 'Durdur'; [d, u, p, j].forEach(s => s.set('…'));
+      if (running) { abort?.abort(); return; } running = true; abort = new AbortController(); go.textContent = 'Durdur'; [d, p, j, vol].forEach(s => s.set('…'));
       try {
-        info.textContent = 'Gecikme ölçülüyor…'; const pings = []; for (let i = 0; i < 10; i++) pings.push((await timed(`${BASE}/__down?bytes=0&r=${Math.random()}`, { signal: abort.signal })).ms);
+        info.textContent = 'Gecikme ölçülüyor…'; const pings = []; for (let i = 0; i < 10; i++) pings.push((await timed(`${OWN.ping}?r=${Math.random()}`, { signal: abort.signal })).ms);
         const pm = median(pings.slice(1)); p.set(`${fmt(pm, 0)} ms`); j.set(`${fmt(pings.slice(1).reduce((a, x, i, A) => i ? a + Math.abs(x - A[i - 1]) : a, 0) / (pings.length - 2), 1)} ms`);
         info.textContent = 'İndirme ölçülüyor…'; ctx.fb.tick(true); const dv = await down(abort.signal); d.set(`${fmt(dv, 1)} Mbps`);
-        info.textContent = 'Yükleme ölçülüyor…'; ctx.fb.tick(true); const uv = await upl(abort.signal); u.set(`${fmt(uv, 1)} Mbps`);
-        info.textContent = 'Tamamlandı. Sunucu: Cloudflare (speed.cloudflare.com), en yakın veri merkezi.'; show(dv); ctx.fb.success();
+        info.textContent = 'Tamamlandı.'; show(dv); ctx.fb.success();
       } catch (e) { info.textContent = e.name === 'AbortError' ? 'Durduruldu.' : 'Test başarısız: ' + (navigator.onLine ? 'sunucuya ulaşılamadı.' : 'çevrimdışısın.'); if (e.name !== 'AbortError') ctx.fb.error(); }
       running = false; go.textContent = 'Testi başlat';
     };
     const go = btn('Testi başlat', start, 'primary big'); ctx.cleanup(() => abort?.abort());
-    ctx.el.append(card(g.el, row(go), info), card(grid(2, d.el, u.el, p.el, j.el)), card(note('Test, Cloudflare’in herkese açık hız sunucusuna gerçek veri gönderip alır (en fazla ~150 MB). Mobil veride kota tüketir. Sonuç tarayıcı ve sunucu yoluna bağlıdır; operatörün ölçümüyle birebir aynı olmayabilir.')));
+    ctx.el.append(card(g.el, row(go), info), card(grid(2, d.el, p.el, j.el, vol.el)), card(note('Test yalnızca Toolest’in kendi sunucusundan (uygulamanın yüklendiği adres) sıkıştırılamayan bir test dosyasını dört paralel akışla indirir; üçüncü taraf bir hız servisine bağlanmaz. En fazla 8 saniye ya da 40 MB sürer, mobil veride kota tüketir. İlk saniye bağlantının hızlanma evresi olduğu için hesaba katılmaz. Yükleme hızı ölçülmez: kendi sunucumuz durağan bir sunucudur ve veri kabul etmez. Sonuç, sunucunun içerik dağıtım ağına olan yoluna bağlıdır; operatörün ölçümüyle birebir aynı olmayabilir.')));
   } },
 
-  '07.06': { mount(ctx) { // Ping
-    const T = [['Cloudflare', 'https://1.1.1.1/cdn-cgi/trace'], ['Google', 'https://www.google.com/generate_204'], ['Cloudflare DNS', 'https://cloudflare-dns.com/dns-query?name=a&type=A'], ['Özel adres', null]];
-    let tgt = 0; const seg = segmented(T.map((t, i) => [i, t[0]]), 0, v => { tgt = +v; cu.el.hidden = tgt !== 3; }), cu = field('URL', { value: 'https://', inputmode: 'url' }); cu.el.hidden = true;
+  '07.06': { mount(ctx) { // Ping — HTTP latency to Toolest's own server, or to an address you type
+    const T = [['Toolest sunucusu', OWN.ping], ['Özel adres', null]];
+    let tgt = 0; const seg = segmented(T.map((t, i) => [i, t[0]]), 0, v => { tgt = +v; cu.el.hidden = tgt !== 1; }), cu = field('URL', { value: 'https://', inputmode: 'url' }); cu.el.hidden = true;
     const ch = canvasBox(ctx, .42), cur = readout('—', 'ms', 'big'), mn = stat('En düşük'), av = stat('Ortalama'), mx = stat('En yüksek'), ls = stat('Kayıp'); let run = false, data = [], lost = 0, sent = 0;
     const draw = () => { const g = ch.g, W = ch.w, H = ch.h; g.clearRect(0, 0, W, H); if (!data.length) return; const M = Math.max(50, ...data) * 1.15; g.strokeStyle = 'rgba(255,255,255,.08)'; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, H * i / 4); g.lineTo(W, H * i / 4); g.stroke(); }
       const bw = W / 60; data.slice(-60).forEach((v, i) => { const hh = v / M * H; g.fillStyle = v < 60 ? '#4ade80' : v < 150 ? '#fbbf24' : '#f87171'; g.fillRect(i * bw + 1, H - hh, bw - 2, hh); }); };
     ch.onResize = draw;
     const loop = async () => {
       while (run) {
-        const url = (tgt === 3 ? cu.value : T[tgt][1]); sent++;
-        try { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 3000); const { ms } = await timed(url + (url.includes('?') ? '&' : '?') + '_=' + Math.random(), { mode: 'no-cors', signal: ctl.signal }); clearTimeout(to); data.push(ms); cur.set(fmt(ms, 0)); ctx.fb.tick(); }
+        const own = tgt === 0, url = own ? T[0][1] : cu.value.trim(); sent++;
+        try { if (!own && !/^https?:\/\/[^/]+/i.test(url)) throw new Error('url');
+          const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 3000); const { ms } = await timed(url + (url.includes('?') ? '&' : '?') + '_=' + Math.random(), { mode: own ? 'same-origin' : 'no-cors', signal: ctl.signal }); clearTimeout(to); data.push(ms); cur.set(fmt(ms, 0)); ctx.fb.tick(); }
         catch { lost++; cur.set('kayıp'); ctx.fb.limit(); }
         if (data.length) { mn.set(`${fmt(Math.min(...data), 0)} ms`); mx.set(`${fmt(Math.max(...data), 0)} ms`); av.set(`${fmt(data.reduce((a, b) => a + b, 0) / data.length, 0)} ms`); } ls.set(`%${fmt(lost / sent * 100, 0)}`); draw();
         await new Promise(r => setTimeout(r, 1000));
       }
     };
     const go = btn('Başlat', () => { run = !run; go.textContent = run ? 'Durdur' : 'Başlat'; if (run) { data = []; lost = 0; sent = 0; loop(); } }, 'primary big'); ctx.cleanup(() => { run = false; });
-    ctx.el.append(card(seg.el, cu.el), card(cur.el, ch.wrap, grid(4, mn.el, av.el, mx.el, ls.el), row(go)), card(note('Tarayıcılar ICMP ping gönderemez. Bu araç HTTPS istek-yanıt süresini (HTTP gecikmesi) ölçer; ilk istek bağlantı kurulumunu içerdiği için daha yüksek çıkabilir. Değerler klasik ping’den birkaç ms fazladır.')));
+    ctx.el.append(card(seg.el, cu.el), card(cur.el, ch.wrap, grid(4, mn.el, av.el, mx.el, ls.el), row(go)), card(note('Tarayıcılar ICMP ping gönderemez. Bu araç HTTPS istek-yanıt süresini (HTTP gecikmesi) ölçer; ilk istek bağlantı kurulumunu içerdiği için daha yüksek çıkabilir. Varsayılan hedef Toolest’in kendi sunucusudur; “Özel adres” seçersen istekler yalnızca senin yazdığın adrese gider.')));
   } },
 
-  '07.07': { mount(ctx) { // DNS
-    const dom = field('Alan adı', { value: 'wikipedia.org', inputmode: 'url', autocapitalize: 'off' }); let type = 'A';
-    const seg = segmented(['A', 'AAAA', 'MX', 'TXT', 'NS', 'CNAME'].map(t => [t, t]), type, v => { type = v; look(); }); let prov = 'cf';
-    const ps = segmented([['cf', 'Cloudflare'], ['g', 'Google']], prov, v => { prov = v; look(); }), out = h('div'), meta = note('');
-    const TYPES = { 1: 'A', 28: 'AAAA', 15: 'MX', 16: 'TXT', 2: 'NS', 5: 'CNAME', 6: 'SOA' }, RC = { 0: 'Başarılı', 2: 'Sunucu hatası', 3: 'Böyle bir alan adı yok (NXDOMAIN)', 5: 'Reddedildi' };
-    async function look() {
-      const name = dom.value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); if (!name) return; out.replaceChildren(note('Sorgulanıyor…'));
-      const url = prov === 'cf' ? `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}` : `https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`;
-      try { const t0 = performance.now(); const j = await (await fetch(url, { headers: { accept: 'application/dns-json' } })).json(); const ms = performance.now() - t0;
-        const ans = (j.Answer || []); out.replaceChildren(ans.length ? list(ans.map(a => li(a.data, `${TYPES[a.type] || a.type} · TTL ${a.TTL} sn`, h('button.btn.ghost', { onclick: () => copy(a.data) }, 'Kopyala')))) : note(RC[j.Status] && j.Status ? RC[j.Status] : 'Bu türde kayıt yok.'));
-        meta.textContent = `${RC[j.Status] || 'Durum ' + j.Status} · ${fmt(ms, 0)} ms · DNSSEC: ${j.AD ? 'doğrulandı' : 'yok'} · ${prov === 'cf' ? 'Cloudflare 1.1.1.1' : 'Google 8.8.8.8'} (DNS-over-HTTPS)`; ctx.fb.success();
-      } catch { out.replaceChildren(note('Sorgu başarısız. İnternet bağlantını kontrol et.')); ctx.fb.error(); }
+  '07.07': { mount(ctx) { // URL çözümleyici — everything runs on the device (WHATWG URL parser)
+    const S = ctx.store, ta = h('textarea.input', { rows: 3, spellcheck: false, autocapitalize: 'off', placeholder: 'https://örnek.com/yol?utm_source=x&id=7#bölüm' });
+    ta.value = S.get('u', '');
+    const parts = h('div'), params = h('div'), clean = h('div'), warn = h('div');
+    const TRACK = /^(utm_[a-z_]+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|mc_cid|mc_eid|igshid|yclid|_hsenc|_hsmi|mkt_tok|si|ref_src|spm|scid|twclid|ttclid|li_fat_id)$/i;
+    const dec = s => { try { return decodeURIComponent(s.replace(/\+/g, ' ')); } catch { return s; } };
+    function run() {
+      const raw = ta.value.trim(); S.set('u', raw); warn.replaceChildren(); parts.replaceChildren(); params.replaceChildren(); clean.replaceChildren();
+      if (!raw) { parts.append(note('Bir bağlantı yapıştır: parçalarına ayrılır, izleme parametreleri temizlenir.')); return; }
+      let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw); } catch { parts.append(note('Geçerli bir URL değil.')); return; }
+      const uni = (() => { try { return u.hostname.split('.').map(l => l.startsWith('xn--') ? punyDecode(l.slice(4)) : l).join('.'); } catch { return u.hostname; } })();
+      parts.append(kv([['Protokol', u.protocol.replace(':', '')], ['Alan adı', uni], ...(uni !== u.hostname ? [['Punycode', u.hostname]] : []), ['Port', u.port || '(varsayılan)'], ['Yol', dec(u.pathname)], ['Parça (#)', u.hash ? dec(u.hash.slice(1)) : '—'], ...(u.username ? [['Kullanıcı', u.username]] : [])]));
+      if (u.username || u.password) warn.append(note('Bu bağlantı kullanıcı adı/parola içeriyor; paylaşmadan önce dikkat et.'));
+      if (u.protocol === 'http:') warn.append(note('Şifrelenmemiş bağlantı (http).'));
+      if (uni !== u.hostname && /[^\x00-\x7f]/.test(uni)) warn.append(note('Alan adı ASCII dışı karakter içeriyor; görünüşü benzeyen sahte adreslere karşı punycode biçimini kontrol et.'));
+      const ps = [...u.searchParams];
+      if (ps.length) params.append(label(`SORGU PARAMETRELERİ (${ps.length})`), list(ps.map(([k, v]) => li(h('span.mono', k), v || '(boş)', TRACK.test(k) ? h('small', 'izleme') : null))));
+      const c = new URL(u.href); let removed = 0; for (const k of [...c.searchParams.keys()]) if (TRACK.test(k)) { c.searchParams.delete(k); removed++; }
+      const cs = c.href.replace(/\?$/, '');
+      clean.append(label(removed ? `TEMİZ BAĞLANTI · ${removed} izleme parametresi çıkarıldı` : 'BAĞLANTI'), h('div.mono', { style: { wordBreak: 'break-all', fontSize: '14px', margin: '6px 0 10px' } }, cs),
+        row(btn('Kopyala', () => copy(cs), 'primary'), btn('Kodu çöz', () => copy(dec(cs))), btn('Kodla', () => copy(encodeURI(dec(cs))))));
     }
-    dom.input.addEventListener('keydown', e => { if (e.key === 'Enter') look(); });
-    ctx.el.append(card(dom.el, h('div.spacer'), seg.el, h('div.spacer'), ps.el, row(btn('Sorgula', look, 'primary'))), card(out, meta));
+    ta.addEventListener('input', run);
+    ctx.el.append(card(h('label.field', h('span.field-l', 'Bağlantı'), ta), row(btn('Yapıştır', async () => { try { ta.value = await navigator.clipboard.readText(); run(); } catch { toast('Pano okunamadı'); } }, 'ghost'), btn('Temizle', () => { ta.value = ''; run(); }, 'ghost'))), card(warn, parts), card(params), card(clean),
+      card(note('Bağlantı cihazında, tarayıcının kendi URL ayrıştırıcısıyla parçalarına ayrılır; hiçbir yere gönderilmez ve açılmaz. utm_*, fbclid, gclid gibi bilinen izleme parametreleri temiz bağlantıdan çıkarılır. Uluslararası alan adları punycode biçimiyle birlikte gösterilir.')));
+    run();
   } },
 
   '07.08': { mount(ctx) { // BLE

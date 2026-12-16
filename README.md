@@ -4,6 +4,18 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.14: Üçüncü taraf bağlantısı yok
+
+Uygulama artık hiçbir üçüncü taraf hizmete bağlanmıyor; dışarıya veri gönderen her şey kaldırıldı ve yerine kendi yazdıklarımız geldi.
+
+- **Barometre → Basınç-yükseklik (02.08):** Open-Meteo kaldırıldı. Ölçülen basınçtan yükseklik ya da yükseklikten beklenen basınç; ISA modeli, QNH ve sıcaklık düzeltmesi, deniz seviyesine indirgeme, Antoine denklemiyle kaynama noktası, hava yoğunluğu, oksijen oranı. GPS yüksekliği tek dokunuşla alınabilir.
+- **Ağ adresi → Bağlantı durumu (07.04):** Cloudflare üzerinden genel IP sorgusu kaldırıldı. Bağlantı türü ve tahminleri, çevrimdışı kullanım hazırlığı, kendi sunucumuza gecikme.
+- **İnternet hız testi (07.05):** speed.cloudflare.com yerine Toolest'in kendi sunucusundan, 4 MB sıkıştırılamaz dosyanın dört paralel akışla indirilmesi (en fazla 8 sn / ~40 MB, ilk saniye sayılmaz). Yükleme ölçümü kaldırıldı (durağan sunucu veri kabul etmez).
+- **Ping testi (07.06):** Cloudflare/Google hedefleri kaldırıldı; hedef kendi sunucumuz ya da kullanıcının yazdığı adres.
+- **DNS sorgulama → URL çözümleyici (07.07):** DNS-over-HTTPS (Cloudflare/Google) kaldırıldı. Yerine tamamen cihazda çalışan URL çözümleyici: parçalar, punycode (RFC 3492, kendi çözücümüz), sorgu parametreleri, izleme parametrelerini (utm_*, fbclid, gclid…) temizleme, kodlama/çözme.
+- **Rastgele koordinat (06.10):** OpenStreetMap bağlantısı yerine nokta uygulamanın kendi küresinde gösterilir; "çevresinde" modu yer seçiciyi kullanır.
+- Service worker `net/` altındaki test dosyalarını önbelleğe almaz. Gizlilik politikası ve KVKK metni buna göre güncellendi.
+
 ## 1.0.13: Basınçlı su
 
 - **Dijital kum (10.07):** su için basınç adımı. Bağlı her su kütlesinin en yüksek serbest yüzeyindeki hücre, aynı kütleye komşu en alçak desteklenmiş boş hücreye taşınır (en az 2 hücre fark varsa). U boruda seviyeler eşitlenir.
@@ -177,11 +189,11 @@ python tests/smoke_tools.py out/     # pip install playwright; sunucu 8765'te a�
 
 ## Dürüst sınırlar
 
-- **Barometre:** tarayıcılar telefonun basınç sensörüne erişemez. Araç, konumun için Open-Meteo hava modelinin basıncını gösterir ve bunu ekranda açıkça yazar.
+- **Basınç-yükseklik:** tarayıcılar telefonun basınç sensörüne erişemez. Araç basıncı ölçmez; senin okuduğun basınçtan yüksekliği (ya da tersini) standart atmosfer modeliyle hesaplar.
 - **Manyetik alan:** model değerleri (WMM2025) her yerde çalışır. Canlı manyetometre yalnızca bu sensörü sitelere açan tarayıcılarda çalışır (Chrome’da bir ayar gerekir).
 - **AR mesafe:** WebXR gerektirir: Android’de güncel Chrome ve ARCore. iPhone Safari web AR’yi desteklemez; araç bunu söyler.
 - **Cihaz durumu:** RAM tarayıcının yuvarladığı değerdir, işlemci yükü bir tahmindir, şarj hızı pil yüzdesi değiştikçe ölçülür.
-- Tarayıcılar ICMP ping gönderemez. "Ping testi" HTTP gecikmesini ölçer ve bunu ekranda açıkça yazar. Hız testi Cloudflare'in herkese açık sunucusunu kullanır.
+- Tarayıcılar ICMP ping gönderemez. "Ping testi" HTTP gecikmesini ölçer ve bunu ekranda açıkça yazar. Hız testi yalnızca indirme hızını, Toolest'in kendi sunucusundaki (`net/blob.bin`) test dosyasıyla ölçer; yükleme hızı ölçülmez.
 - Web Bluetooth ve pil bilgisi iOS'ta yoktur. Bu araçlar orada desteklenmediklerini belirtir.
 - Namaz vakitleri astronomik hesap ve Diyanet temkin süreleriyle bulunur; yerel farklarda 1–2 dakika sapma olabilir.
 - Meteor yağmuru tarihleri IMO takvimindeki tipik tepe geceleridir (±1 gün).

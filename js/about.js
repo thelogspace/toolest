@@ -4,21 +4,29 @@
 //   usage statistics live in localStorage on the device; the app's files are cached for offline use;
 // - camera, microphone, motion sensors, location and Bluetooth are used only when the user starts the
 //   tool that needs them, and are processed on the device;
-// - network tools reach third parties only when the user runs them: Cloudflare (IP / speed test / DNS),
-//   Google (latency check, DNS), Open-Meteo (barometer: the rounded location is sent to get the pressure);
-// - sharing goes through the device's own share sheet; links to maps open in the browser;
+// - the app contacts no third-party service at all: the speed and latency tests use Toolest's own server
+//   (the files under net/ on the same host); the latency test can also reach an address the user types;
+// - sharing goes through the device's own share sheet; map links are only text the user chooses to share;
 // - the site is hosted on GitHub Pages.
 import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.13';
+export const APP_VERSION = '1.0.14';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.14', date: '2026-12-16', title: 'Hiçbir yere bağlanmıyor', notes: [
+    'Toolest artık hiçbir üçüncü taraf hizmete bağlanmıyor. Dışarıya veri gönderen her şey kaldırıldı, yerine kendi yazdığımız alternatifler geldi.',
+    'Barometre yerine Basınç-yükseklik: okuduğun basınçtan yüksekliği ya da bir yüksekliğin beklenen basıncını hesaplar; deniz seviyesine indirgenmiş basınç, suyun kaynama noktası, hava yoğunluğu ve oksijen oranıyla. Konum hiçbir yere gönderilmez.',
+    'Ağ adresi yerine Bağlantı durumu: bağlantı türü, tarayıcının hız ve gecikme tahmini, çevrimdışı kullanıma hazır olup olmadığı ve kendi sunucumuza gecikme. Genel IP gösterilmez, çünkü onu öğrenmenin tek yolu dışarıdaki bir servise sormak.',
+    'İnternet hız testi ve Ping testi artık yalnızca Toolest’in kendi sunucusunu kullanıyor. Hız testi indirme hızını ölçer; yükleme ölçümü kaldırıldı.',
+    'DNS sorgulama yerine URL çözümleyici: bir bağlantıyı parçalarına ayırır, uluslararası alan adlarını çözer, utm_*, fbclid gibi izleme parametrelerini temizler. Tamamen cihazda çalışır.',
+    'Rastgele koordinat noktayı OpenStreetMap yerine uygulamanın kendi küresinde gösteriyor.',
+  ] },
   { v: '1.0.13', date: '2026-12-16', title: 'Basınçlı su', notes: [
     'Dijital kumda su artık hidrolik kurallarına uyuyor: birbirine bağlı su kütlelerinde (U boru, birleşik kaplar) seviyeler eşitleniyor, yüzey düz kalıyor, eğimden aşağı akıyor.',
     'Tüm araçlar aramasında yazılanı tek dokunuşla silen ✕ düğmesi var. Klavye açıldığında arama çubuğu klavyenin hemen üstüne oturuyor, sayfanın üstü yerinde kalıyor; sonuçları görmek için kaydırmak gerekmiyor.',
@@ -119,16 +127,16 @@ export const ABOUT = {
 
 const TR_LEGAL = [
   { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
-    { h: 'Kısaca', p: ['Toolest hiçbir kişisel veri toplamaz ve bize hiçbir veri göndermez. Hesap, üyelik, reklam, analiz, çerez, çökme raporu veya üçüncü taraf yazılım yoktur. Yalnızca sizin çalıştırdığınız birkaç araç, işini yapmak için ilgili hizmete doğrudan bağlanır (aşağıda “İnternete bağlanan araçlar”). Toolest tarayıcınızda çalışır; bir kez açıldıktan sonra internet bağlantısı olmadan da kullanılabilir.'] },
+    { h: 'Kısaca', p: ['Toolest hiçbir kişisel veri toplamaz ve bize hiçbir veri göndermez. Hesap, üyelik, reklam, analiz, çerez, çökme raporu veya üçüncü taraf yazılım yoktur. Uygulama hiçbir üçüncü taraf hizmete bağlanmaz (aşağıda “İnternet kullanan araçlar”). Toolest tarayıcınızda çalışır; bir kez açıldıktan sonra internet bağlantısı olmadan da kullanılabilir.'] },
     { h: 'Cihazınızda kalan bilgiler', p: [
       'Ayarlarınız, küp düzeniniz, araçlara girdiğiniz veriler (notlar, listeler, zamanlayıcılar gibi) ve kullanım istatistikleriniz (hangi aracı kaç kez ve ne kadar süre açtığınız) tarayıcınızın yerel depolamasında (localStorage) tutulur.',
       'Uygulamanın kendi dosyaları çevrimdışı çalışabilmesi için tarayıcı önbelleğine alınır.',
       'Bu bilgilerin hiçbiri cihazınızdan çıkmaz. İstatistikleri Ayarlar › Kullanım istatistikleri ekranından sıfırlayabilir, düzeninizi dosya olarak dışa aktarabilir ya da tarayıcınızın site verilerini temizleyerek hepsini kaldırabilirsiniz.'] },
     { h: 'Kamera, mikrofon, konum ve sensörler', p: [
       'Kamera, mikrofon, konum, hareket sensörleri ve Bluetooth yalnızca ilgili aracı siz açtığınızda ve tarayıcınız izin istedikten sonra kullanılır. Görüntü, ses ve sensör verileri cihazınızın belleğinde işlenir; siz kaydetmedikçe saklanmaz ve hiçbir yere gönderilmez.'] },
-    { h: 'İnternete bağlanan araçlar', p: [
-      'Bazı araçlar yalnızca siz çalıştırdığınızda üçüncü taraf hizmetlere bağlanır: İnternet hız testi, Ağ adresi ve DNS sorgulama Cloudflare’e; Ping testi ve DNS sorgulama Google’a; Barometre ise bulunduğunuz yerin hava basıncını almak için yuvarlanmış konumunuzu Open-Meteo’ya gönderir. Bu hizmetler isteği kendi gizlilik politikalarına göre işler. Bu araçları çalıştırmadığınız sürece hiçbir bağlantı kurulmaz.',
-      'Harita bağlantıları (OpenStreetMap, Google Haritalar) yalnızca dokunduğunuzda tarayıcınızda açılır.'] },
+    { h: 'İnternet kullanan araçlar', p: [
+      'Toolest hiçbir üçüncü taraf hizmete bağlanmaz. İnternet hız testi, Ping testi ve Bağlantı durumundaki gecikme ölçümü yalnızca siz başlattığınızda Toolest’in kendi sunucusundan (uygulamanın yüklendiği GitHub Pages adresi) test dosyaları indirir; bu isteklerde hiçbir kişisel veri gönderilmez. Ping testinde “Özel adres” seçerseniz istekler yalnızca sizin yazdığınız adrese gider.',
+      'Konum seçimi, dünya haritası, namaz vakitleri, gök haritaları ve diğer bütün hesaplamalar cihazınızdaki verilerle çevrimdışı yapılır. Konum paylaşımı aracının ürettiği harita bağlantıları yalnızca sizin paylaştığınız metinlerdir; uygulama bu adreslere bağlanmaz.'] },
     { h: 'Paylaşma', p: ['Bir sonucu paylaştığınızda görsel kart cihazınızda oluşturulur ve telefonunuzun kendi paylaşım menüsüne verilir; nereye gideceğini siz seçersiniz. Kartı indirdiğinizde yalnızca sizin seçtiğiniz yere kaydedilir.'] },
     { h: 'Barındırma (GitHub Pages)', p: ['Toolest’in sitesi GitHub Pages üzerinde barınır. Sayfayı açtığınızda tarayıcınızın IP adresi ve teknik bilgileri, sayfayı size iletmek ve güvenliği sağlamak amacıyla GitHub tarafından kendi gizlilik bildirimine göre ve kendi sorumluluğunda işlenir. Bu kayıtlara erişimimiz yoktur.'] },
     { h: 'Çocuklar', p: ['Toolest, çocuklar dahil hiçbir kullanıcıdan kişisel veri toplamaz.'] },
@@ -138,7 +146,7 @@ const TR_LEGAL = [
   { id: 'kvkk', title: 'KVKK Aydınlatma Metni', sub: '6698 sayılı Kanun m. 10 uyarınca', sections: [
     { h: 'Veri sorumlusu', p: [`Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (“KVKK”) m. 10 uyarınca veri sorumlusu sıfatıyla LogSpace tarafından hazırlanmıştır. İletişim: ${LEGAL_CONTACT}`] },
     { h: 'İşlenen kişisel veriler', p: [
-      'Toolest kişisel veri toplamaz. Ayarlarınız, araç verileriniz, kullanım istatistikleriniz ile kamera, mikrofon, konum ve sensörlerden gelen veriler yalnızca kendi cihazınızda işlenir ve tarafımıza ulaşmaz. İnternete bağlanan araçları çalıştırdığınızda yapılan istekler doğrudan ilgili hizmete (Cloudflare, Google, Open-Meteo) gider, bize ulaşmaz.',
+      'Toolest kişisel veri toplamaz. Ayarlarınız, araç verileriniz, kullanım istatistikleriniz ile kamera, mikrofon, konum ve sensörlerden gelen veriler yalnızca kendi cihazınızda işlenir ve tarafımıza ulaşmaz. Uygulama hiçbir üçüncü taraf hizmete bağlanmaz; hız ve gecikme testleri yalnızca sitenin kendi sunucusundan, kişisel veri içermeyen test dosyaları indirir.',
       'Bize e-posta ile başvurursanız yalnızca e-posta adresiniz ve mesajınızın içeriği işlenir.'] },
     { h: 'İşleme amacı ve hukuki sebep', p: ['E-posta yazışmaları, başvurunuzun yanıtlanması amacıyla KVKK m. 5/2-c (bir sözleşmenin kurulması veya ifası) ve m. 5/2-f (meşru menfaat) hukuki sebeplerine dayanılarak işlenir.', 'Açık rızaya dayanan bir işleme faaliyeti yoktur; bu nedenle açık rıza metni sunulmamaktadır.'] },
     { h: 'Toplama yöntemi', p: ['E-posta verileri, bize yazdığınızda tarafınızdan elektronik ortamda iletilerek toplanır.'] },
@@ -174,7 +182,7 @@ export function aboutPane(extra = {}) {
     sec('Gizlilik', ABOUT.privacy),
     sec('Sorumluluk reddi', ABOUT.disclaimer),
     h('div.ab-ls', h('img.ab-logo', { src: logoSrc(), alt: 'LogSpace', width: 160, height: 80 }), h('p', ABOUT.logspace)),
-    h('p.ab-cred', 'Yıldız kataloğu: d3-celestial © 2015 Olaf Frohn (BSD 3-Clause). Manyetik model: NOAA NCEI / BGS WMM2025. Hava modeli: Open-Meteo (CC BY 4.0). Dünya haritası ve şehirler: Natural Earth (kamu malı); il merkezleri: Wikidata (CC0).'),
+    h('p.ab-cred', 'Yıldız kataloğu: d3-celestial © 2015 Olaf Frohn (BSD 3-Clause). Manyetik model: NOAA NCEI / BGS WMM2025. Dünya haritası ve şehirler: Natural Earth (kamu malı); il merkezleri: Wikidata (CC0).'),
     h('p.ab-cred', `© ${new Date().getFullYear()} LogSpace · ${APP_NAME} · İletişim: `, h('a', { href: `mailto:${LEGAL_CONTACT}` }, LEGAL_CONTACT)),
   );
 }

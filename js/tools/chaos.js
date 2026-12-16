@@ -1,6 +1,6 @@
 // 06 Chaos — randomness. Results come from crypto.getRandomValues (rejection sampling, no modulo bias)
 // and are decided BEFORE any animation starts; animation never changes the outcome.
-import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, copy, toast, textarea, toggle, knob, canvasBox, num } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, copy, toast, textarea, toggle, knob, canvasBox, num, placeButton } from '../ui.js';
 import { hslRgb, rgbHex, rgbHsl } from './optic.js';
 import { reduced } from '../motion.js';
 
@@ -305,18 +305,18 @@ export default {
   } },
 
   '06.10': { mount(ctx) { // Rastgele koordinat
-    let mode = 'earth'; const seg = segmented([['earth', 'Tüm Dünya'], ['near', 'Yakınımda']], mode, v => { mode = v; nb.hidden = v !== 'near'; });
-    const lat0 = field('Merkez enlem', { value: '41.0082' }), lon0 = field('Merkez boylam', { value: '28.9784' }), rad = field('Yarıçap', { value: 5 }, 'km'); const nb = h('div', grid(3, lat0.el, lon0.el, rad.el)); nb.hidden = true;
-    const out = readout('—', '', 'mid'), links = h('div.row');
+    let mode = 'earth'; const seg = segmented([['earth', 'Tüm Dünya'], ['near', 'Bir yerin çevresinde']], mode, v => { mode = v; nb.hidden = v !== 'near'; });
+    const center = placeButton(ctx, () => {}), rad = field('Yarıçap', { value: 5 }, 'km'); const nb = h('div', center.el, h('div.spacer'), rad.el); nb.hidden = true;
+    const out = readout('—', '', 'mid'), links = h('div.row'); let last = null;
     const go = () => {
       let lat, lon;
       if (mode === 'earth') { lat = Math.asin(2 * rfloat() - 1) * 180 / Math.PI; lon = rfloat() * 360 - 180; }
-      else { const R = 6371, d = Math.sqrt(rfloat()) * num(rad.value) / R, th = rfloat() * 2 * Math.PI, la = num(lat0.value) * Math.PI / 180, lo = num(lon0.value) * Math.PI / 180;
+      else { const c = center.get(), R = 6371, d = Math.sqrt(rfloat()) * num(rad.value) / R, th = rfloat() * 2 * Math.PI, la = c.lat * Math.PI / 180, lo = c.lon * Math.PI / 180;
         const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(th)), lo2 = lo + Math.atan2(Math.sin(th) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2)); lat = la2 * 180 / Math.PI; lon = ((lo2 * 180 / Math.PI + 540) % 360) - 180; }
-      const s = `${lat.toFixed(5)}, ${lon.toFixed(5)}`; out.set(s); ctx.fb.tick(true);
-      links.replaceChildren(btn('Kopyala', () => copy(s)), h('a.btn', { href: `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=6/${lat.toFixed(3)}/${lon.toFixed(3)}`, target: '_blank', rel: 'noopener', style: { display: 'inline-grid', placeItems: 'center', textDecoration: 'none' } }, 'Haritada aç'));
+      const s = `${lat.toFixed(5)}, ${lon.toFixed(5)}`; out.set(s); ctx.fb.tick(true); last = { lat, lon };
+      links.replaceChildren(btn('Kopyala', () => copy(s)), btn('Kürede göster', () => ctx.showPlace({ lat, lon, name: s }, { zoom: mode === 'near' ? 6 : 2.4 })));
     };
-    ctx.el.append(card(seg.el, nb), card(out.el, h('div.spacer'), row(btn('Üret', go, 'primary big')), links, note('Tüm Dünya modu küre yüzeyinde alan-eşit dağılım kullanır (kutuplara yığılma olmaz). Yaklaşık %71’i okyanusa düşer. Harita bağlantısı internet gerektirir.')));
+    ctx.el.append(card(seg.el, h('div.spacer'), nb), card(out.el, h('div.spacer'), row(btn('Üret', go, 'primary big')), links, note('Tüm Dünya modu küre yüzeyinde alan-eşit dağılım kullanır (kutuplara yığılma olmaz). Yaklaşık %71’i okyanusa düşer. Nokta, uygulamanın kendi küresinde gösterilir; hiçbir harita servisine bağlanılmaz.')));
   } },
 
   '06.11': { mount(ctx) { // Taş-kâğıt-makas

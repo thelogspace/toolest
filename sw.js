@@ -1,5 +1,5 @@
 // Toolest service worker — offline-first app shell. Bump VERSION on every release.
-const VERSION = 'toolest-v1.0.13';
+const VERSION = 'toolest-v1.0.14';
 const FILES = [
   "./",
   "assets/apple-touch-icon.png",
@@ -75,7 +75,8 @@ self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c 
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return; // network tools (DNS, speed test…) always go live
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname.includes('/net/')) return; // speed and latency tests always measure the network, never the cache
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(e.request, cp)); } return r; }).catch(() => caches.match('./'))));
 });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow('./'))); });

@@ -1,14 +1,18 @@
-// 02 Measure, the harder three: AR distance (WebXR), barometer (weather model, honestly labelled),
+// 02 Measure, the harder three: AR distance (WebXR), pressure ↔ altitude (standard atmosphere, offline),
 // magnetic field (WMM2025 model + the live sensor where the browser exposes one).
-import { h, card, row, btn, readout, stat, segmented, note, css, fmt, canvasBox, gate, errorText, requestMotion, toast } from '../ui.js';
+import { h, card, row, btn, readout, stat, segmented, note, css, fmt, canvasBox, gate, errorText, requestMotion, toast, num, getPosition, field, grid } from '../ui.js';
 import { placeChip } from './stars.js';
 import { magField, decimalYear } from '../lib/wmm.js';
 
 css('sense', `
 .baro-card{display:flex;flex-direction:column;gap:10px}
 .baro-card .cv-wrap{flex:1 1 auto;min-height:110px;aspect-ratio:auto!important}
-@media (orientation:landscape) and (max-height:560px){.baro-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;column-gap:16px;row-gap:8px}.baro-card .cv-wrap{grid-column:2;grid-row:1/-1;height:100%;min-height:0}.baro-card .readout.huge .ro-v{font-size:46px}.baro-card .baro-top{gap:6px}.baro-card .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-self:start}.baro-card .stat{padding:6px 8px}.baro-card .stat-l{font-size:10.5px}.baro-card .stat-v{font-size:15px}}
-.baro-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.baro-in{display:flex;gap:10px;align-items:flex-end}.baro-in .field{flex:1}.baro-in .btn{flex:0 0 auto;min-height:50px;font-size:15px;padding:0 14px}
+.baro-out{text-align:center}.baro-out .readout{margin:0}
+.baro-card .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.baro-card .stat{padding:6px 10px}.baro-card .stat-v{font-size:15px}
+@media (max-height:700px){.baro-card .cv-wrap{display:none}.baro-card:has(~ details[open]) .stat-grid{display:none}.baro-card .readout.big .ro-v{font-size:44px}}
+@media (max-height:900px){.baro-card:has(~ details[open]) .cv-wrap{display:none}}
+@media (orientation:landscape) and (max-height:560px){.baro-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:16px;row-gap:8px}.baro-card>*{grid-column:1;align-self:start}.baro-card .stat-grid .stat:nth-child(n+3){display:none}.baro-out{align-self:center!important}.baro-card .stat-grid{grid-column:2;grid-row:1}.baro-card .cv-wrap{grid-column:2;grid-row:2/-1;height:100%;min-height:0;display:block!important}.baro-card:has(~ details[open]) .cv-wrap{display:none!important}.tv-scroll.fit .tool-body>.baro-card:has(~ details[open]){flex:none}.baro-card .stat-l{font-size:10.5px}.baro-card .stat-v{font-size:14px}}
 .baro-trend{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted)}
 .baro-trend b{font-size:22px;color:var(--ink)}
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
@@ -23,67 +27,65 @@ css('sense', `
 .ar-hint{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:15px;text-shadow:0 2px 8px rgba(0,0,0,.7);transform:translateY(48px)}
 `);
 
-// ——— barometer ———
+// ——— pressure ↔ altitude (International Standard Atmosphere), all on the device ———
 const UNITS = { hPa: [1, 1, 'hPa'], mmHg: [0.750061683, 1, 'mmHg'], inHg: [0.0295299831, 2, 'inHg'], kPa: [0.1, 2, 'kPa'] };
-const trendText = d => { const a = Math.abs(d); const s = a < 1 ? 'sabit' : a < 3.5 ? 'yavaş' : a < 6 ? 'hızlı' : 'çok hızlı'; return a < 1 ? 'Sabit' : `${s} ${d > 0 ? 'yükseliyor' : 'düşüyor'}`; };
-const hint = (p, d) => d <= -6 ? 'Hızlı düşüş: fırtına ya da sert hava değişimi olası.' : d <= -3.5 ? 'Düşüş sürüyor: hava bozabilir, yağış olasılığı artıyor.' : d >= 3.5 ? 'Yükselen basınç: hava genelde düzeliyor.' : p < 1000 ? 'Alçak basınç: bulutlu ve yağışlı havaya yatkın.' : p > 1022 ? 'Yüksek basınç: genelde açık ve durgun hava.' : 'Belirgin bir değişim yok.';
-
-async function fetchPressure(loc) {
-  const u = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat.toFixed(3)}&longitude=${loc.lon.toFixed(3)}&hourly=pressure_msl,surface_pressure&past_days=1&forecast_days=2&timezone=GMT`;
-  const r = await fetch(u); if (!r.ok) throw new Error('Hava servisi yanıt vermedi (' + r.status + ')');
-  const j = await r.json(); if (!j.hourly) throw new Error('Beklenmeyen yanıt');
-  return { t: j.hourly.time.map(s => new Date(s + 'Z').getTime()), msl: j.hourly.pressure_msl, sfc: j.hourly.surface_pressure, elev: j.elevation, at: Date.now(), loc };
-}
+const EXP = 5.25588, L = 0.0065;                       // ISA troposphere lapse rate (K/m) and g·M/(R·L)
+// altitude from pressure, with the sea-level pressure (QNH) and the air temperature at that height (hypsometric form)
+const altFrom = (p, qnh, tC) => ((Math.pow(qnh / p, 1 / EXP) - 1) * (tC + 273.15)) / L;
+const pressFrom = (hm, qnh) => qnh * Math.pow(1 - L * hm / 288.15, EXP);              // standard atmosphere (chart)
+const pressAt = (hm, qnh, tC) => qnh * Math.pow(1 - L * hm / (tC + L * hm + 273.15), EXP); // inverse of seaLevel / altFrom
+const seaLevel = (p, hm, tC) => p * Math.pow(1 - L * hm / (tC + L * hm + 273.15), -EXP);
+const boiling = p => { const mm = p * 0.750061683; return 1730.63 / (8.07131 - Math.log10(mm)) - 233.426; };   // Antoine, water 1–100 °C
+const density = (p, tC) => p * 100 / (287.058 * (tC + 273.15));
+const PEAKS = [['Ankara', 938], ['Erzurum', 1758], ['Uludağ', 2543], ['Erciyes', 3917], ['Ağrı Dağı', 5137], ['Everest', 8849]];
 
 export default {
-  '02.08': { mount(ctx) { // Barometre
+  '02.08': { mount(ctx) { // Basınç-yükseklik
     ctx.fit = true;
-    const S = ctx.store; let unit = S.get('unit', 'hPa'), data = S.get('data', null);
-    const big = readout('—', unit, 'huge'), trend = h('div.baro-trend'), cv = canvasBox(ctx, .5, '', 2), sub = h('p.note'), src = h('p.note');
-    const stats = h('div.stat-grid'), sfc = stat('Bulunduğun yerde'), elev = stat('Yükseklik'), d24 = stat('24 saatte');
-    stats.append(sfc.el, elev.el, d24.el);
-    const place = placeChip(ctx, () => load(true));
-    const seg = segmented(Object.keys(UNITS).map(k => [k, k]), unit, v => { unit = v; S.set('unit', v); render(); });
-    const cv2 = (v) => { const [k, dp] = UNITS[unit]; return fmt(v * k, dp); };
-    function idxNow(d) { const now = Date.now(); let i = d.t.findIndex(t => t > now); return i < 0 ? d.t.length - 1 : Math.max(0, i - 1); }
-    function render() {
-      if (!data) return;
-      const i = idxNow(data), p = data.msl[i], p3 = data.msl[Math.max(0, i - 3)], d3 = p - p3, p24 = data.msl[Math.max(0, i - 24)];
-      big.set(cv2(p), UNITS[unit][2]);
-      trend.replaceChildren(h('b', d3 > 0.5 ? '↗' : d3 < -0.5 ? '↘' : '→'), h('span', `${trendText(d3)} · 3 saatte ${d3 > 0 ? '+' : ''}${cv2(d3)} ${UNITS[unit][2]}`));
-      sfc.set(`${cv2(data.sfc[i])} ${UNITS[unit][2]}`); elev.set(`${fmt(data.elev, 0)} m`); d24.set(`${p - p24 > 0 ? '+' : ''}${cv2(p - p24)} ${UNITS[unit][2]}`);
-      sub.textContent = 'Deniz seviyesine indirgenmiş basınç (hava haritalarındaki değer). ' + hint(p, d3);
-      src.textContent = `Kaynak: Open-Meteo hava modeli, ${fmt(data.loc.lat, 2)}°, ${fmt(data.loc.lon, 2)}° için · güncelleme ${new Date(data.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}. Tarayıcılar telefonun basınç sensörüne erişemediği için değer ölçüm değil, bölgenin model verisidir.`;
-      chart(i);
+    const S = ctx.store; let unit = S.get('unit', 'hPa'), mode = S.get('mode', 'p2h');
+    const toU = v => v * UNITS[unit][0], fromU = v => v / UNITS[unit][0], fu = v => fmt(toU(v), UNITS[unit][1]);
+    const inp = (lab, key, def, suf) => { const f = field(lab, { value: S.get(key, def) }, suf); f.input.addEventListener('input', () => { S.set(key, f.input.value); calc(); }); f.input.addEventListener('change', () => { S.set(key, f.input.value); calc(); });
+      return { el: f.el, i: f.input, sfx: f.el.querySelector('.field-u') }; };
+    const pIn = inp('Ölçülen basınç', 'p', '1013.25', unit), hIn = inp('Yükseklik', 'h', '0', 'm'), qIn = inp('Deniz seviyesi basıncı', 'q', '1013.25', unit), tIn = inp('Sıcaklık', 't', '15', '°C');
+    const big = readout('—', '', 'big'), cap = h('div.label.center');
+    const s1 = stat('Deniz seviyesine indirgenmiş'), s2 = stat('Suyun kaynama noktası'), s3 = stat('Hava yoğunluğu'), s4 = stat('Oksijen (deniz seviyesine göre)');
+    const cv = canvasBox(ctx, .5, '', 2);
+    const gps = btn('GPS', async () => { try { const p = await getPosition({ maximumAge: 0 }); if (p.coords.altitude == null) throw new Error('Bu cihaz GPS yüksekliği vermiyor.'); hIn.i.value = Math.round(p.coords.altitude); S.set('h', hIn.i.value); calc(); ctx.fb.success(); toast(`GPS yüksekliği ±${Math.round(p.coords.altitudeAccuracy || 0) || '?'} m`); } catch (e) { toast(errorText(e)); ctx.fb.error(); } }, 'ghost');
+    const seg = segmented([['p2h', 'Basınçtan yükseklik'], ['h2p', 'Yükseklikten basınç']], mode, v => { mode = v; S.set('mode', v); layout(); calc(); });
+    const useg = segmented(Object.keys(UNITS).map(k => [k, k]), unit, v => {
+      const p = num(pIn.i.value), q = num(qIn.i.value); const P = Number.isFinite(p) ? fromU(p) : null, Q = Number.isFinite(q) ? fromU(q) : null;
+      unit = v; S.set('unit', v); if (P != null) pIn.i.value = +toU(P).toFixed(UNITS[unit][1] + 1); if (Q != null) qIn.i.value = +toU(Q).toFixed(UNITS[unit][1] + 1);
+      S.set('p', pIn.i.value); S.set('q', qIn.i.value); pIn.sfx.textContent = qIn.sfx.textContent = unit; calc(); });
+    const primary = h('div.baro-in'); const layout = () => { primary.replaceChildren(...(mode === 'p2h' ? [pIn.el] : [hIn.el, gps])); };
+    let cur = null;
+    function calc() {
+      const q = fromU(num(qIn.i.value)), t = num(tIn.i.value);
+      if (!(q > 300 && q < 1100) || !Number.isFinite(t)) { big.set('—'); cap.textContent = 'Değerleri kontrol et'; cur = null; draw(); return; }
+      let p, hm;
+      if (mode === 'p2h') { p = fromU(num(pIn.i.value)); if (!(p > 100 && p < 1100)) { big.set('—'); cur = null; draw(); return; } hm = altFrom(p, q, t); big.set(fmt(hm, 0), 'm'); cap.textContent = 'YÜKSEKLİK'; }
+      else { hm = num(hIn.i.value); if (!(hm > -500 && hm < 11000)) { big.set('—'); cur = null; draw(); return; } p = pressAt(hm, q, t); big.set(fu(p), unit); cap.textContent = 'BEKLENEN BASINÇ'; }
+      cur = { p, hm };
+      s1.set(`${fu(seaLevel(p, hm, t))} ${unit}`); s2.set(`${fmt(boiling(p), 1)} °C`); s3.set(`${fmt(density(p, t), 3)} kg/m³`); s4.set(`%${fmt(p / 1013.25 * 100, 0)}`);
+      draw();
     }
-    function chart(iNow) {
-      const g = cv.g, W = cv.w, H = cv.h; if (!W || !data) return; g.clearRect(0, 0, W, H);
-      const v = data.msl, n = v.length, lo = Math.min(...v) - 1.5, hi = Math.max(...v) + 1.5, x = i => 50 + i / (n - 1) * (W - 60), y = p => 10 + (hi - p) / (hi - lo) * (H - 30);
-      g.strokeStyle = 'rgba(255,255,255,.08)'; g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '10px system-ui'; g.textAlign = 'right'; g.textBaseline = 'middle';
-      for (let k = 0; k <= 3; k++) { const p = lo + (hi - lo) * k / 3; g.beginPath(); g.moveTo(50, y(p)); g.lineTo(W - 10, y(p)); g.stroke(); g.fillText(cv2(p), 45, y(p)); }
-      const acc = getComputedStyle(cv.wrap).getPropertyValue('--accent').trim() || '#FFD60A';
-      // past solid, forecast dashed
-      g.lineWidth = 2; g.strokeStyle = acc; g.beginPath(); for (let i = 0; i <= iNow; i++) i ? g.lineTo(x(i), y(v[i])) : g.moveTo(x(i), y(v[i])); g.stroke();
-      g.setLineDash([5, 4]); g.globalAlpha = .7; g.beginPath(); for (let i = iNow; i < n; i++) i > iNow ? g.lineTo(x(i), y(v[i])) : g.moveTo(x(i), y(v[i])); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
-      g.fillStyle = acc; g.beginPath(); g.arc(x(iNow), y(v[iNow]), 4.5, 0, 7); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.6)'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-      for (let i = 0; i < n; i += 12) { const d = new Date(data.t[i]); g.fillText(d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + (d.getHours() === 0 ? ' ' + d.getDate() : ''), x(i), H - 4); }
-      g.fillText('şimdi', x(iNow), y(v[iNow]) - 12);
+    function draw() {
+      const g = cv.g, W = cv.w, H = cv.h; if (!W) return; g.clearRect(0, 0, W, H);
+      const q = fromU(num(qIn.i.value)) || 1013.25, top = 9500, x = p => 46 + (p - 250) / (q + 20 - 250) * (W - 60), y = m => 10 + (1 - m / top) * (H - 30);
+      const css_ = getComputedStyle(cv.wrap), acc = css_.getPropertyValue('--accent').trim() || '#0A84FF', ink = css_.getPropertyValue('--muted').trim() || 'rgba(255,255,255,.6)', line = css_.getPropertyValue('--line').trim() || 'rgba(255,255,255,.1)';
+      g.font = '10px system-ui'; g.fillStyle = ink; g.strokeStyle = line; g.lineWidth = 1; g.textAlign = 'right'; g.textBaseline = 'middle';
+      for (let m = 0; m <= 9000; m += 3000) { g.beginPath(); g.moveTo(46, y(m)); g.lineTo(W - 8, y(m)); g.stroke(); g.fillText(`${m / 1000} km`, 40, y(m)); }
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic'; for (const p of [300, 500, 700, 900]) if (p < q) g.fillText(fu(p), x(p), H - 4);
+      g.strokeStyle = acc; g.lineWidth = 2; g.beginPath(); for (let m = 0; m <= top; m += 100) { const p = pressFrom(m, q); m ? g.lineTo(x(p), y(m)) : g.moveTo(x(p), y(m)); } g.stroke();
+      g.textAlign = 'left'; g.textBaseline = 'middle';
+      for (const [n, m] of PEAKS) { const px = x(pressFrom(m, q)), py = y(m); g.fillStyle = ink; g.beginPath(); g.arc(px, py, 2.2, 0, 7); g.fill(); g.fillText(n, px + 6, py); }
+      if (cur) { const px = x(cur.p), py = y(Math.max(0, Math.min(top, cur.hm))); g.fillStyle = acc; g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill(); }
     }
-    async function load(force) {
-      const loc = place.get();
-      if (!force && data && Date.now() - data.at < 30 * 60000 && Math.abs(data.loc.lat - loc.lat) < .05 && Math.abs(data.loc.lon - loc.lon) < .05) return render();
-      src.textContent = 'Basınç verisi alınıyor…';
-      try { data = await fetchPressure(loc); S.set('data', data); render(); }
-      catch (e) { if (data) { render(); src.textContent += ' (Çevrimdışı: son kayıtlı veri gösteriliyor.)'; } else src.textContent = (navigator.onLine === false ? 'İnternet yok. ' : '') + 'Basınç verisi alınamadı: ' + e.message; }
-    }
-    cv.onResize = () => data && chart(idxNow(data));
-    ctx.every(() => load(false), 10 * 60000);
-    const main = card(h('div.baro-top', big.el, seg.el), trend, cv.wrap, stats, h('div.baro-trend', place.el, h('button.sky-loc', { type: 'button', onclick: () => { ctx.fb.tick(); load(true); } }, '↻ Yenile'))); main.classList.add('baro-card', 'grow');
-    const foot = card(sub, src); foot.classList.add('fit-hide');
-    ctx.el.append(main, foot);
-    if (data) render(); load(false);
-    ctx.share = () => data && ({ value: big.el.firstChild.textContent, unit: UNITS[unit][2], sub: trend.textContent, rows: [['Yer seviyesi', sfc.el.lastChild.textContent], ['24 saat', d24.el.lastChild.textContent]], image: cv.c });
+    cv.onResize = draw;
+    const main = card(seg.el, primary, h('div.baro-out', cap, big.el), cv.wrap, h('div.stat-grid', s1.el, s2.el, s3.el, s4.el)); main.classList.add('baro-card', 'grow');
+    ctx.el.append(main, h('details.card.fold', h('summary', h('span', 'Hava koşulları'), h('small', 'deniz seviyesi basıncı, sıcaklık, birim')), grid(2, qIn.el, tIn.el), h('div.spacer'), useg.el),
+      card(note('Tarayıcılar telefonun basınç sensörünü web uygulamalarına açmaz; bu yüzden basıncı bir saatten, telefonun kendi uygulamasından ya da bir barometreden okuyup buraya yaz. Hesap Uluslararası Standart Atmosfer modeline (troposfer, 11 km’ye kadar) dayanır: yükseklik, deniz seviyesi basıncı (hava raporlarındaki QNH) ve havanın sıcaklığıyla düzeltilir. Deniz seviyesi basıncını bilmiyorsan 1013,25 hPa bırak; günlük hava değişimi yüksekliği ±100 m kadar etkileyebilir. Kaynama noktası Antoine denklemiyle, hava yoğunluğu kuru hava için hesaplanır. Hiçbir veri cihazdan çıkmaz.')));
+    layout(); calc();
+    ctx.share = () => cur && ({ value: big.el.firstChild.textContent, unit: mode === 'p2h' ? 'm' : unit, sub: cap.textContent, rows: [[s1.el.firstChild.textContent, s1.el.lastChild.textContent], [s2.el.firstChild.textContent, s2.el.lastChild.textContent]], image: cv.c });
   } },
 
   '02.12': { mount(ctx) { // Manyetik alan ölçümü

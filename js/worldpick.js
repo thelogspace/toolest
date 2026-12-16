@@ -76,11 +76,11 @@ export async function placeAt(lat, lon, tz) {
   return { lat, lon, name: near ? n.city.name : coordText(lat, lon), cc: n && n.km < 400 ? n.city.cc : '', tz: tz || (n ? n.city.tz : DEVICE_TZ) };
 }
 
-export async function pickPlace(openSheet, current) {
+export async function pickPlace(openSheet, current, opts = {}) {
   const D = await loadData();
   return new Promise(resolve => {
     let done = false;
-    const s = openSheet({ title: 'Konum seç', detent: 'full', cls: 'wpick', onClose: () => { finish(null); } });
+    const s = openSheet({ title: opts.title || 'Konum seç', detent: 'full', cls: 'wpick', onClose: () => { finish(null); } });
     function finish(v) { if (done) return; done = true; stop(); resolve(v); }
 
     let sel = current && Number.isFinite(current.lat) ? { ...current } : { lat: 41.0082, lon: 28.9784, name: 'İstanbul', cc: 'TR', tz: 'Europe/Istanbul' };
@@ -99,7 +99,7 @@ export async function pickPlace(openSheet, current) {
     const selRow = h('div.wp-sel', h('span', { style: { fontSize: '22px' }, 'aria-hidden': 'true' }, '📍'), h('div', selName, selSub));
     const gpsBtn = btn('Konumumu kullan', useGps);
     const okBtn = btn('Bu konumu kullan', () => { fb.success && fb.success(); finish(sel); s.close(); }, 'primary');
-    s.body.append(search, stage, listEl, selRow, h('div.wp-acts', gpsBtn, okBtn));
+    s.body.append(search, stage, listEl, selRow, opts.view ? h('div.wp-acts', btn('Koordinatları kopyala', () => { navigator.clipboard && navigator.clipboard.writeText(`${sel.lat.toFixed(5)}, ${sel.lon.toFixed(5)}`).then(() => fb.success && fb.success()).catch(() => {}); })) : h('div.wp-acts', gpsBtn, okBtn));
 
     function showSel() {
       selName.textContent = placeLabel(sel);
@@ -280,7 +280,7 @@ export async function pickPlace(openSheet, current) {
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
-    if (!reduced()) setTimeout(() => { if (alive && !anim && !drag && !vel) flyTo(sel.lat, sel.lon, 2.4); }, 380);
+    if (!reduced()) setTimeout(() => { if (alive && !anim && !drag && !vel) flyTo(sel.lat, sel.lon, opts.zoom || 2.4); }, 380);
     function stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('themechange', onTheme); }
     const onTheme = () => { dirty = true; }; addEventListener('themechange', onTheme);
 
