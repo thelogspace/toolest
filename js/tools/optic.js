@@ -21,7 +21,7 @@ async function openCam(ctx, facing = 'environment', extra = {}) {
 const colorRows = rgb => { const hsl = rgbHsl(rgb), c = cmyk(rgb), hex = rgbHex(rgb); return [['HEX', hex], ['RGB', `rgb(${rgb.map(Math.round).join(', ')})`], ['HSL', `hsl(${Math.round(hsl[0])}, ${Math.round(hsl[1])}%, ${Math.round(hsl[2])}%)`], ['CMYK', c.join('%, ') + '%']].map(([k, v]) => h('div.li', { style: { cursor: 'pointer' }, onclick: () => copy(v) }, h('div', { style: { width: '64px', color: 'var(--muted)', fontSize: '12px', fontWeight: 700 } }, k), h('div.grow.mono', v))); };
 
 css('optic', `.big-swatch{height:150px;border-radius:20px;border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 20px 40px -24px #000;transition:background .15s}
-.pal{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.pal .swatch{height:110px;align-items:flex-end}
+.pal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.pal .swatch{min-width:0;overflow:hidden}@media (max-width:380px){.pal{gap:5px}.pal .swatch{font-size:10px}}.pal .swatch{height:110px;align-items:flex-end}
 .cam-wrap{position:relative;border-radius:18px;overflow:hidden;background:#000}.cam-wrap .reticle{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none}
 .mag video{transform-origin:center;transition:transform .2s}
 .lightpanel{position:fixed;inset:0;z-index:80;display:grid;place-items:end center;padding-bottom:calc(var(--safe-b) + 30px);transition:background .2s}

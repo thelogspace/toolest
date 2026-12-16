@@ -4,6 +4,14 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.25: Dar ekran düzeni
+
+- 320 px genişlikte her araç tarandı (`scrollWidth` ve ekran dışına taşan yaprak öğeler): 13 araçta içerik sağdan kesiliyordu.
+- `.seg` (≤380 px): `flex: 1 1 auto`, 12,5 px, kelime sınırında iki satır; düğme en az en uzun kelimesi kadar geniş, kaydırma göstergesi (`seg-thumb`) gerçek genişliği izler.
+- `.tool-dock` (≤380 px): 16 px yazı; üç ve daha çok düğmede satır sarılır (iki sütun). Her genişlikte `min-width: 0` + üç nokta güvencesi.
+- 05.10 palet ızgarası `minmax(0, 1fr)`.
+- Cetvelin kalibrasyon kutusu bilerek gerçek kart boyutunda (85,6 mm), dar ekranda kenardan taşabilir.
+
 ## 1.0.24: Erişilebilir renkler (ürün incelemesi R01, D12)
 
 - **Kontrast taraması:** iki temada ana ekran, kitaplık, ayarlar ve 160 aracın her biri; metnin arkasındaki gerçek piksellere göre WCAG oranı (normal metin 4,5:1, büyük metin 3:1). İlk taramada açık temada ~480 metin eşiğin altındaydı; şimdi yalnızca bilerek soluk bırakılanlar (hesap makinesinde canlı önizleme, odak dışı satırlar, yanıp sönen ayraç) kaldı.

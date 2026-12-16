@@ -321,6 +321,13 @@ html[data-theme="light"] .empty { opacity: .88; }
 .tool-body, .tool-dock { touch-action: pan-y; }
 .tool-dock > .row { max-width: 760px; margin: 0 auto; flex-wrap: nowrap; }
 .tool-dock .btn { min-height: 58px; border-radius: 18px; font-size: 18px; }
+/* narrow phones (320–380 px): dock buttons share the line evenly and get smaller type; three or more wrap to two lines */
+.tool-dock .btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) {
+  .tool-dock .btn { font-size: 16px; padding: 0 10px; }
+  .tool-dock > .row:has(> .btn:nth-child(3)) { flex-wrap: wrap; }
+  .tool-dock > .row:has(> .btn:nth-child(3)) > .btn { flex: 1 1 calc(50% - 5px); min-height: 50px; }
+}
 @media (min-width: 900px) { .tool-dock { margin: 0 -32px; padding-left: 32px; padding-right: 32px; } }
 .tool-body.arrive > * { animation: rise var(--ease-ms) var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms + 120ms); }
 .tv-bar { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: calc(var(--safe-t) + 56px); padding: var(--safe-t) calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px); display: flex; align-items: center; justify-content: space-between; touch-action: none; transition: background .3s, box-shadow .3s; }
@@ -534,6 +541,8 @@ input[type="color"] { width: 100%; height: 56px; border: 0; border-radius: 14px;
 .seg.pressing .seg-thumb { scale: .96; }
 .seg button { position: relative; flex: 1; min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font-size: 14px; font-weight: 500; transition: color .2s, font-weight .2s; padding: 0 8px; white-space: nowrap; }
 .seg button[aria-checked="true"] { font-weight: 650; }
+/* many options on a narrow phone: smaller type, a long label may take two lines instead of running off the edge */
+@media (max-width: 380px) { .seg button { flex: 1 1 auto; font-size: 12.5px; padding: 0 4px; white-space: normal; line-height: 1.15; } }   /* each at least its longest word wide */
 .switch { display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 50px; font-size: 17px; }
 .switch-l { flex: 1; min-width: 0; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }
