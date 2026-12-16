@@ -1,6 +1,6 @@
 // "Dünya" place picker: a globe you spin, zoom and tap, a city search and the GPS button.
 // Opens in a sheet; resolves with { lat, lon, name, cc, tz } or null when closed without a choice.
-import { h, css, btn, getPosition, errorText, fmt } from './ui.js';
+import { h, css, btn, getPosition, errorText, fmt, clearButton } from './ui.js';
 import { fb } from './feedback.js';
 import { reduced } from './motion.js';
 import { icon } from './icons.js';
@@ -90,7 +90,7 @@ export async function pickPlace(openSheet, current) {
 
     // ——— DOM ———
     const input = h('input', { type: 'search', placeholder: 'Şehir veya ülke ara', autocomplete: 'off', spellcheck: false, enterkeyhint: 'search' });
-    const search = h('label.wp-search', icon('search'), input);
+    const search = h('label.wp-search', icon('search'), input, clearButton(input));
     const cv = h('canvas', { role: 'img', 'aria-label': 'Dünya küresi: döndürmek için sürükle, seçmek için dokun' });
     const zin = h('button', { type: 'button', 'aria-label': 'Yakınlaştır' }, '+'), zout = h('button', { type: 'button', 'aria-label': 'Uzaklaştır' }, '−');
     const stage = h('div.wp-stage', cv, h('div.wp-zoom', zin, zout));

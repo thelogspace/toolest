@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.12';
+export const APP_VERSION = '1.0.13';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.13', date: '2026-12-16', title: 'Basınçlı su', notes: [
+    'Dijital kumda su artık hidrolik kurallarına uyuyor: birbirine bağlı su kütlelerinde (U boru, birleşik kaplar) seviyeler eşitleniyor, yüzey düz kalıyor, eğimden aşağı akıyor.',
+    'Tüm araçlar aramasında yazılanı tek dokunuşla silen ✕ düğmesi var. Klavye açıldığında arama çubuğu klavyenin hemen üstüne oturuyor, sayfanın üstü yerinde kalıyor; sonuçları görmek için kaydırmak gerekmiyor.',
+    'Paylaşım kartlarında Toolest ve sloganı tek satırda; tarih ve saat altta ayrı satırda, daha silik.',
+    'İlk açılıştaki ana ekranın ilk sayfasında batarya, cihaz durumu (işlemci yükü) ve cihaz bilgileri küpleri var. Var olan düzenler değişmez; Ayarlar’daki “varsayılan düzene dön” ile yeni düzene geçebilirsin.',
+  ] },
   { v: '1.0.12', date: '2026-12-16', title: 'Dünyadan konum seç', notes: [
     'Konum artık enlem-boylam yazarak değil, dünyadan seçiliyor. Yer düğmesine dokununca bir küre açılır: sürükleyerek döndür, iki parmakla ya da +/− ile yakınlaştır, bir şehre veya herhangi bir noktaya dokun. Arama kutusu Türkiye’nin 81 il merkezini ve dünyadaki başkentlerle büyük şehirleri bulur; “Konumumu kullan” GPS ile alır. Konum kullanan bütün araçlarda geçerli.',
     'Namaz vakitleri kaydırmadan tek ekrana sığıyor: yer, bir sonraki vakte kalan süre ve altı vakit. Tarih ve hesap yöntemi katlanan bölümde. Başka saat dilimindeki bir şehir seçilirse vakitler o şehrin yerel saatiyle gösterilir; gün bitince yarının imsakına geri sayılır.',

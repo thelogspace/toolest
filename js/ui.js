@@ -372,6 +372,15 @@ export function errorText(e) {
 }
 export const secure = () => window.isSecureContext;
 const injected = new Set();
+// An ✕ that empties a search field (Android shows no built-in one); hidden while the field is empty.
+export function clearButton(input, onClear) {
+  const b = h('button.clear-x', { type: 'button', 'aria-label': 'Aramayı temizle', tabindex: -1 }, h('span', { 'aria-hidden': 'true' }, '✕'));
+  const sync = () => { b.hidden = !input.value; };
+  b.addEventListener('pointerdown', e => e.preventDefault()); // keep the keyboard up
+  b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); input.value = ''; sync(); input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); fb.tick && fb.tick(); onClear && onClear(); });
+  input.addEventListener('input', sync); sync();
+  return b;
+}
 export function css(id, text) { if (injected.has(id)) return; injected.add(id); document.head.append(h('style', { 'data-tool': id }, text)); }
 export function list(items) { return h('div.list', items); }
 export function li(main, sub, right) { return h('div.li', h('div.grow', h('div', main), sub ? h('small', sub) : null), right ?? null); }

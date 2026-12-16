@@ -307,7 +307,11 @@ svg { display: block; }
 .lib-search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-radius: 12px; background: var(--fill); color: var(--muted); }
 .lib-search .ico { width: 19px; height: 19px; flex: 0 0 auto; }
 .lib-input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: 17px var(--font); outline: none; }
-.lib-input::-webkit-search-cancel-button { filter: invert(1) opacity(.5); }
+.lib-input::-webkit-search-cancel-button, .wp-search input::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
+.clear-x { all: unset; flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; margin-right: -6px; border-radius: 50%; cursor: pointer; color: var(--muted); }
+.clear-x span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fill); font-size: 11px; font-weight: 700; line-height: 1; }
+.clear-x[hidden] { display: none; }
+.alib.kb .alib-bar { padding-bottom: 8px; }
 .lib-cats { display: flex; gap: 8px; overflow-x: auto; padding: 14px 2px 6px; margin: 0 -18px; padding-left: 18px; padding-right: 18px; scrollbar-width: none; }
 .lib-cats::-webkit-scrollbar { display: none; }
 .cat { flex: 0 0 auto; height: 34px; padding: 0 14px 0 11px; border-radius: 17px; border: 0; background: var(--surface2); display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; transition: background .25s, color .25s, transform var(--pop-ms) var(--pop); }

@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.13: Basınçlı su
+
+- **Dijital kum (10.07):** su için basınç adımı. Bağlı her su kütlesinin en yüksek serbest yüzeyindeki hücre, aynı kütleye komşu en alçak desteklenmiş boş hücreye taşınır (en az 2 hücre fark varsa). U boruda seviyeler eşitlenir.
+- **Tüm araçlar araması:** ✕ temizleme düğmesi (Android'de yerleşik yok). `interactive-widget=resizes-content` ve iOS için visualViewport takibi ile klavye açıkken çubuk klavyenin üstünde, başlık sabit.
+- **Paylaşım kartı:** ad ve slogan tek satır; tarih/saat altta, silik.
+- **Varsayılan ana ekran:** ilk sayfada Batarya durumu, Cihaz durumu ve Cihaz bilgileri.
+
 ## 1.0.12: Dünyadan konum seç
 
 - **Dünya konum seçici:** konum kullanan bütün araçlarda enlem/boylam alanlarının yerine yer düğmesi. Düğme ortografik bir küre açar: döndürme, yakınlaştırma, dokunarak seçme. Ayrıca şehir/ülke arama ve GPS var. Veri: Natural Earth 1:110m ve 1:50m kıyılar, sınırlar, ~1.050 dünya şehri (saat dilimiyle), Wikidata'dan 81 il merkezi. Dosya `js/lib/world.js`, yalnızca seçici açılınca yüklenir.

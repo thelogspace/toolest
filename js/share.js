@@ -93,12 +93,17 @@ export async function renderCard({ tool, color, data, light = false }) {
   // footer: when, the app, and the LogSpace signature
   g.strokeStyle = line; g.lineWidth = 2; g.beginPath(); g.moveTo(pad, footY + 20); g.lineTo(W - pad, footY + 20); g.stroke();
   const when = new Date().toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  g.font = `700 36px ${font}`; g.fillStyle = ink; g.fillText(APP_NAME, pad, footY + 92);
-  g.font = `500 28px ${font}`; g.fillStyle = muted; g.fillText(`${SLOGAN} · ${when}`, pad, footY + 136);
-  try {
-    const logo = await img(light ? 'assets/brand/logspace-on-light.svg' : 'assets/brand/logspace-on-dark.svg');
-    const lh = 92, lw = lh * logo.width / logo.height; g.drawImage(logo, W - pad - lw, footY + 58, lw, lh);
-  } catch { g.font = `700 32px ${font}`; g.textAlign = 'right'; g.fillStyle = ink; g.fillText('LogSpace', W - pad, footY + 110); g.textAlign = 'left'; }
+  // name and slogan on one line; the date and time below, faint and unweighted
+  let logo = null; try { logo = await img(light ? 'assets/brand/logspace-on-light.svg' : 'assets/brand/logspace-on-dark.svg'); } catch {}
+  const lh = 92, lw = logo ? lh * logo.width / logo.height : 170, room = W - pad * 2 - lw - 32;
+  let ns = 36; const line1 = () => { g.font = `700 ${ns}px ${font}`; const a = g.measureText(APP_NAME + '  ').width; g.font = `500 ${Math.round(ns * .8)}px ${font}`; return a + g.measureText(SLOGAN).width; };
+  while (ns > 24 && line1() > room) ns -= 2;
+  g.font = `700 ${ns}px ${font}`; g.fillStyle = ink; g.fillText(APP_NAME, pad, footY + 96);
+  const nw = g.measureText(APP_NAME + '  ').width;
+  g.font = `500 ${Math.round(ns * .8)}px ${font}`; g.fillStyle = muted; g.fillText(SLOGAN, pad + nw, footY + 96);
+  g.font = `400 26px ${font}`; g.fillStyle = light ? 'rgba(17,17,20,.4)' : 'rgba(235,235,245,.38)'; g.fillText(when, pad, footY + 138);
+  if (logo) g.drawImage(logo, W - pad - lw, footY + 58, lw, lh);
+  else { g.font = `700 32px ${font}`; g.textAlign = 'right'; g.fillStyle = ink; g.fillText('LogSpace', W - pad, footY + 110); g.textAlign = 'left'; }
   return c;
 }
 

@@ -7,7 +7,7 @@ import { fb } from './feedback.js';
 import { store } from './store.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup } from './icons.js';
-import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion } from './ui.js';
+import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion, clearButton } from './ui.js';
 import { checkTimers } from './timers.js';
 import { warmFonts } from './warm.js';
 import { stats } from './stats.js';
@@ -22,9 +22,9 @@ let available = new Set();
 const VERSION = APP_VERSION;
 
 const DEFAULT_LAYOUT = [
-  ['01.05', '01.07', '09.04', '09.05', '01.01', '04.01', '08.01', '02.06'],
-  ['07.01', '13.01', '01.02', '03.04', '02.03', '05.06', '06.01', '06.03'],
-  ['10.09', '10.01', '10.05', '10.06', '12.01', '10.08', '03.08', '05.04'],
+  ['01.05', '01.07', '07.01', '07.13', '07.03', '04.01', '08.01', '02.06'],   // first page: clock, prayer, battery, device status (CPU), phone
+  ['09.04', '09.05', '01.01', '13.01', '01.02', '03.04', '02.03', '05.06'],
+  ['06.01', '06.03', '10.09', '10.01', '10.05', '10.06', '12.01', '05.04'],
 ];
 const PALETTE = ['#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#63E6BE', '#5AC8FA', '#0A84FF', '#7D7AFF', '#BF5AF2', '#FF6FD8', '#E3C08D', '#8E8E93', '#F2F2F7', '#1C1C1E'];
 const ACCENTS = ['#0A84FF', '#5AC8FA', '#30D158', '#FFD60A', '#FF9F0A', '#FF453A', '#FF375F', '#BF5AF2', '#7D7AFF', '#F2F2F7'];
@@ -356,7 +356,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   const s = sheet({ title, detent: 'full', cls: 'lib' });
   let cat = -1, job = 0, slid = false;
   const input = h('input.lib-input', { type: 'search', placeholder: `${available.size} araç içinde ara`, autocomplete: 'off', spellcheck: false, enterkeyhint: 'search' });
-  const box = h('label.lib-search', icon('search'), input);
+  const box = h('label.lib-search', icon('search'), input, clearButton(input));
   const info = h('p.lib-info');
   const seg = pick ? null : segmented([['all', 'Tümü'], ['off', 'Eklenmemiş'], ['on', 'Ana ekranda']], filter, v => { filter = v; fb.tick(); render(); });
   const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1 }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
@@ -429,7 +429,7 @@ function openAppLibrary({ focus = false } = {}) {
   let cat = -1, job = 0, editing = false, filter = 'all';
   const W = () => innerWidth;
   const input = h('input.lib-input', { type: 'search', placeholder: `${available.size} araç içinde ara`, autocomplete: 'off', spellcheck: false, enterkeyhint: 'search', 'aria-label': 'Araç ara' });
-  const box = h('label.lib-search', icon('search'), input);
+  const box = h('label.lib-search', icon('search'), input, clearButton(input));
   const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1, type: 'button' }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, type: 'button', style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
   const done = h('button.pill-btn.accent.alib-done', { type: 'button' }, 'Bitti');
   const seg = segmented([['all', 'Hepsi'], ['off', 'Eklenmemiş'], ['on', 'Ana ekranda']], filter, v => { filter = v; fb.tick(); render(); });
@@ -503,10 +503,25 @@ function openAppLibrary({ focus = false } = {}) {
     homeEl.style.transform = `translate3d(${(-(1 - v) * W() * .22).toFixed(1)}px,0,0) scale(${(1 - (1 - v) * .05).toFixed(4)})`; dim.style.opacity = ((1 - v) * .55).toFixed(3);
   } });
   sp.set(1);
-  const finish = () => { el.remove(); homeEl.style.transform = ''; dim.style.opacity = 0; alib = null; };
+  const finish = () => { unVV(); el.remove(); homeEl.style.transform = ''; dim.style.opacity = 0; alib = null; };
   const close = (v = 0) => { input.blur(); fb.close && fb.close(); sp.to(1, { kind: 'ui', v: v / W() }).then(ok => { if (ok !== false) finish(); }); };
   // a tool opened from here grows over the page; the page goes once the tool covers it
   const under = () => { input.blur(); setTimeout(() => { sp.stop && sp.stop(); finish(); }, 520); };
+  // keyboard: the page keeps its top where it is and the bar rides on the keyboard. Android resizes the
+  // layout (interactive-widget=resizes-content); iOS only shrinks the visual viewport, so follow that.
+  const vv = window.visualViewport;
+  let H0 = innerHeight;
+  const fitVV = () => {
+    if (!vv || !el.isConnected) return;
+    const focused = document.activeElement === input; if (!focused) H0 = innerHeight;
+    const kb = innerHeight - vv.height > 80; // iOS: keyboard over a layout that did not shrink
+    el.classList.toggle('kb', kb || (focused && innerHeight < H0 - 80));
+    if (kb) { el.style.top = vv.offsetTop + 'px'; el.style.height = vv.height + 'px'; el.style.bottom = 'auto'; }
+    else { el.style.top = el.style.height = el.style.bottom = ''; }
+  };
+  if (vv) { vv.addEventListener('resize', fitVV); vv.addEventListener('scroll', fitVV); }
+  input.addEventListener('focus', () => setTimeout(fitVV, 60)); input.addEventListener('blur', () => setTimeout(fitVV, 60));
+  const unVV = () => { if (vv) { vv.removeEventListener('resize', fitVV); vv.removeEventListener('scroll', fitVV); } };
   alib = { el, close };
   layers.push({ kind: 'lib', close: () => close(), under }); history.pushState({ depth: layers.length }, '', '#/lib');
   requestAnimationFrame(() => sp.to(0, { kind: 'ui' }).then(() => { if (focus) input.focus(); }));

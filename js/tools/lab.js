@@ -209,6 +209,40 @@ export default {
           if (!went) side[cur] = -sd; stamp[cur] = clock; }
       }
     };
+    // pressure: a connected body of water levels itself (communicating vessels). The cell on the body's
+    // highest free surface moves to the lowest empty, supported cell touching the same body, as long as
+    // that is at least two cells lower. Water still in free fall takes no part.
+    let comp = null, queue = null;
+    const level = () => {
+      const n = W * H, [gx, gy] = RING[gi];
+      if (!comp || comp.length !== n) { comp = new Int32Array(n); queue = new Int32Array(n); }
+      comp.fill(0); let id = 0;
+      const ht = k => { const x = k % W, y = (k - x) / W; return -(x * gx + y * gy); };
+      const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : x + y * W;
+      const solidBelow = k => { const x = k % W, y = (k - x) / W, j = at(x + gx, y + gy); return j < 0 || cell[j] !== EMPTY; };
+      const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (let s0 = 0; s0 < n; s0++) {
+        if (cell[s0] !== WATER || comp[s0]) continue;
+        id++; let qh = 0, qt = 0; queue[qt++] = s0; comp[s0] = id;
+        const tops = [], dests = []; let size = 0;
+        while (qh < qt) {
+          const k = queue[qh++], x = k % W, y = (k - x) / W; size++;
+          const up = at(x - gx, y - gy);
+          if (up >= 0 && cell[up] === EMPTY && vel[k] === 0) tops.push(k);
+          for (const [dx, dy] of N4) { const j = at(x + dx, y + dy); if (j < 0) continue;
+            if (cell[j] === WATER) { if (!comp[j]) { comp[j] = id; queue[qt++] = j; } }
+            else if (cell[j] === EMPTY && comp[j] !== -id && solidBelow(j)) { comp[j] = -id; dests.push(j); } }
+        }
+        for (const j of dests) comp[j] = 0;
+        if (!tops.length || !dests.length) continue;
+        tops.sort((a, b) => ht(b) - ht(a)); dests.sort((a, b) => ht(a) - ht(b));
+        const moves = Math.min(tops.length, dests.length, Math.max(1, Math.min(10, size / 30 | 0)));
+        for (let i = 0; i < moves; i++) {
+          const a = tops[i], b = dests[i]; if (ht(a) - ht(b) < 2) break;
+          cell[b] = WATER; clr[b] = clr[a]; vel[b] = 0; side[b] = side[a]; stamp[b] = clock; cell[a] = EMPTY;
+        }
+      }
+    };
     // tilt: gravity follows the phone (quantised to 8 directions, with hysteresis)
     const onOri = e => { if (!S.get('tilt', false) || e.beta == null) return;
       const B = e.beta * Math.PI / 180, G = (e.gamma || 0) * Math.PI / 180; let x = Math.sin(G) * Math.cos(B), y = Math.sin(B);
@@ -223,7 +257,7 @@ export default {
         for (let x = W * .55 | 0; x < W * .92; x++) { const y = H * .68 - (x - W * .55) * .25 | 0; dab(x, y, 1.1, WALL, 1); } }
       if (frame < 360) { if (frame < 220) dab(W * .24, 3, 2.2, SAND, .5); if (frame > 90) dab(W * .74, 3, 2, WATER, .55); hue += .01; }
     };
-    ctx.loop(() => { if (!cell) return; frame++; if (!touched) demo(); paint(); step();
+    ctx.loop(() => { if (!cell) return; frame++; if (!touched) demo(); paint(); step(); level();
       const D = new Uint32Array(img.data.buffer), [gx, gy] = RING[gi], bg = 0xff0f0906;
       for (let k = 0, n = W * H; k < n; k++) { const t = cell[k]; if (!t) { D[k] = bg; continue; }
         if (t === WATER) { const x = k % W, y = (k - x) / W, ux = x - gx, uy = y - gy, top = ux < 0 || uy < 0 || ux >= W || uy >= H || cell[ux + uy * W] !== WATER;
@@ -234,7 +268,7 @@ export default {
     const size = segmented([[2, 'İnce'], [3, 'Orta'], [5, 'Kalın']], brush, v => { brush = +v; S.set('brush', brush); });
     const tilt = toggle('Eğime göre aksın', S.get('tilt', false), async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); tilt.checked = false; v = false; } } S.set('tilt', v); if (!v) gi = 2; });
     ctx.dock(h('div.sand-dock', seg.el, row(size.el, btn('Temizle', () => { cell.fill(0); touched = true; ctx.fb.thock(.6); }, 'ghost'))));
-    ctx.el.append(card(cv.wrap), card(tilt.el, note('Parmağınla çiz; basılı tutarsan dökmeye devam eder. Kum ivmelenerek düşer, şev oluşturur ve suyun içinde batar; su yayılır ve seviyesini bulur. Duvar sabittir, Silgi her şeyi siler. Eğim açıkken kumlar telefonun yere bakan tarafına akar.')));
+    ctx.el.append(card(cv.wrap), card(tilt.el, note('Parmağınla çiz; basılı tutarsan dökmeye devam eder. Kum ivmelenerek düşer, şev oluşturur ve suyun içinde batar; su yayılır ve seviyesini bulur: birbirine bağlı su kütlelerinde (U boru, birleşik kaplar) seviyeler eşitlenir. Duvar sabittir, Silgi her şeyi siler. Eğim açıkken kumlar telefonun yere bakan tarafına akar.')));
   } },
 
   '10.08': { mount(ctx) { // Fraktal (Mandelbrot)
