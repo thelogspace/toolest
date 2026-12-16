@@ -79,7 +79,7 @@ export default {
     const T = deadlineTimer(ctx, 'timer', () => { ctx.fb.alarm(); ctx.fb.notify('Toolest', 'Geri sayım tamamlandı'); toast('Süre doldu'); k.lock(false); k.set(T.st.total / 1000); sync(); });
     const go = btn('Başlat', () => { if (T.st.running) T.pause(); else if (T.st.remaining > 0 && T.st.remaining < T.st.total) T.start(); else T.start(k.value * 1000); sync(); }, 'primary big');
     const rs = btn('Sıfırla', () => { T.reset(); k.lock(false); k.refresh(); sync(); }, 'big');
-    const presets = row(...[1, 3, 5, 10, 15, 30, 60].map(m => btn(`${m} dk`, () => { if (!T.st.running) { k.set(m * 60); ctx.store.set('last', m * 60); } }, 'ghost')));
+    const presets = row(...[1, 3, 5, 10, 15, 30, 60].map(m => btn(`${m} dk`, () => { if (!T.st.running) { k.set(m * 60); ctx.store.set('last', m * 60); } }, 'ghost'))); presets.classList.add('chips-row');
     function sync() { go.textContent = T.st.running ? 'Duraklat' : (T.st.remaining > 0 && T.st.remaining < T.st.total) ? 'Devam' : 'Başlat'; k.lock(T.st.running || T.st.remaining > 0 && T.st.remaining < T.st.total); }
     ctx.loop(() => { const busy = T.st.running || (T.st.remaining > 0 && T.st.remaining < T.st.total); if (busy) { const r = T.remaining(); k.show(r / 1000); k.setDisplay(hms(Math.ceil(r / 1000) * 1000)); } });
     ctx.el.append(card(k.el, row(rs, go)), card(label('HAZIR SÜRELER'), presets, note('Kadranı çevir: her tık 5 sn, tam tur 5 dk. Ortadaki sayıya çift dokunarak saniye girebilirsin. Bildirim izni verirsen uygulama arka plandayken haber verir.')));
@@ -112,7 +112,7 @@ export default {
       dots.replaceChildren(...Array.from({ length: cfg.every }, (_, i) => h('i' + (i < ph.done % cfg.every || (ph.phase === 'long' && ph.done && i < cfg.every) ? '.on' : ''))));
     }
     ctx.loop(() => { if (T.st.running || T.st.remaining > 0) { const r = T.remaining(); k.show(Math.min(90, r / 60000)); k.setDisplay(hms(Math.ceil(r / 1000) * 1000)); } });
-    ctx.el.append(card(k.el, dots, row(skip, go), h('div.spacer'), row(reset)), card(label('AYARLAR'), grid(3, fs.el, fl.el, fe.el), auto.el, note(`Tamamlanan odak: ${ph.done}. Kadran yalnızca odak süresini ayarlar.`)));
+    ctx.el.append(card(k.el, dots, row(skip, go), h('div.spacer'), row(reset)), h('details.card.fold', h('summary', h('span', 'Ayarlar'), h('small', `Tamamlanan odak: ${ph.done}`)), grid(3, fs.el, fl.el, fe.el), auto.el, note('Kadran yalnızca odak süresini ayarlar.')));
     sync();
   } },
 
@@ -271,7 +271,7 @@ export default {
     const S = ctx.store, cfg = S.get('cfg', { prep: 10, work: 40, rest: 20, rounds: 8 });
     const f = { prep: field('Hazırlık', { value: cfg.prep, inputmode: 'numeric' }, 'sn'), work: field('Çalışma', { value: cfg.work, inputmode: 'numeric' }, 'sn'), rest: field('Dinlenme', { value: cfg.rest, inputmode: 'numeric' }, 'sn'), rounds: field('Tur', { value: cfg.rounds, inputmode: 'numeric' }) };
     Object.entries(f).forEach(([k, x]) => x.input.addEventListener('change', () => { cfg[k] = Math.max(k === 'prep' ? 0 : 1, Math.round(num(x.value)) || 0); x.value = cfg[k]; S.set('cfg', cfg); build(); }));
-    const phaseEl = h('div.label.center', { style: { fontSize: '14px' } }), disp = readout('00:00', '', 'huge'), roundEl = h('p.center.note'), bar = h('div.bar', h('i', { style: { width: '0%' } }));
+    const phaseEl = h('div.label.center', { style: { fontSize: '14px' } }), disp = readout('00:00', '', 'huge'), dispR = roller(disp.el.firstChild), roundEl = h('p.center.note'), bar = h('div.bar', h('i', { style: { width: '0%' } }));
     let plan = [], st = { running: false, t0: 0, paused: 0 }, lastSec = -1, lastIdx = -1;
     function build() { plan = []; if (cfg.prep) plan.push({ k: 'HAZIRLAN', d: cfg.prep, c: '#fde68a' }); for (let r = 1; r <= cfg.rounds; r++) { plan.push({ k: 'ÇALIŞ', d: cfg.work, r, c: '#ff7a90' }); if (r < cfg.rounds) plan.push({ k: 'DİNLEN', d: cfg.rest, r, c: '#86efac' }); } st = { running: false, t0: 0, paused: 0 }; lastIdx = -1; sync(); }
     const elapsed = () => st.running ? (Date.now() - st.t0) / 1000 : st.paused;
@@ -280,13 +280,13 @@ export default {
     const rs = btn('Sıfırla', () => build(), 'big');
     function sync() { go.textContent = st.running ? 'Duraklat' : st.paused ? 'Devam' : 'Başlat'; }
     ctx.loop(() => {
-      let e = elapsed(), i = 0; if (e >= total()) { if (st.running) { st.running = false; st.paused = total(); ctx.fb.alarm(1); ctx.fb.success(); sync(); } phaseEl.textContent = 'BİTTİ'; disp.set('00:00'); bar.firstChild.style.width = '100%'; return; }
+      let e = elapsed(), i = 0; if (e >= total()) { if (st.running) { st.running = false; st.paused = total(); ctx.fb.alarm(1); ctx.fb.success(); sync(); } phaseEl.textContent = 'BİTTİ'; dispR.set('00:00'); bar.firstChild.style.width = '100%'; return; }
       while (i < plan.length && e >= plan[i].d) { e -= plan[i].d; i++; }
       const p = plan[i], rem = p.d - e, sec = Math.ceil(rem);
       if (st.running && i !== lastIdx) { lastIdx = i; ctx.fb.beep(p.k === 'ÇALIŞ' ? 1046 : 660, .35, .5); }
       if (st.running && sec !== lastSec && sec <= 3 && sec > 0) ctx.fb.beep(880, .08, .35);
       lastSec = sec;
-      setText(phaseEl, p.k); phaseEl.style.color = p.c; disp.set(hms(sec * 1000)); setText(roundEl, p.r ? `Tur ${p.r} / ${cfg.rounds}` : 'Başlamaya hazırlan');
+      setText(phaseEl, p.k); phaseEl.style.color = p.c; dispR.set(hms(sec * 1000), -1); setText(roundEl, p.r ? `Tur ${p.r} / ${cfg.rounds}` : 'Başlamaya hazırlan');
       bar.firstChild.style.width = `${(elapsed() / total()) * 100}%`; bar.firstChild.style.background = p.c;
     });
     build();

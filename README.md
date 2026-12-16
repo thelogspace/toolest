@@ -1,8 +1,16 @@
 # Toolest
 
-**The Best Toolset.** Gerçekten çalışan 159 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
+**The Best Toolset.** Gerçekten çalışan 160 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
+
+## 1.0.10: Zar ve Üç cisim
+
+- **Zar (06.01) baştan:** 3D yerine masaya yukarıdan bakış. Zarlar fırlatılır, duvarlara ve birbirine çarpıp seker, kenarları üzerinden yuvarlanır; hızlı hareket gerçek hareket bulanıklığıyla (kare başına 12'ye kadar ara poz ortalaması) çizilir. Parmakla fiskeleyerek atılır. Sonuç yine atıştan önce kriptografik olarak seçilir.
+- **Yeni araç, Üç cisim (10.13):** düzlemde üç cisim problemi, değişken adımlı Velocity Verlet ile. Sekiz (Chenciner–Montgomery), Lagrange üçgeni, hiyerarşik üçlü, kelebek ve rastgele kaotik başlangıçlar; cisimleri sürükleyip fırlatma.
+- **Daha az kaydırma:** kullanım açıklamaları üst çubuktaki ⓘ sayfasında (metni sonradan değişen canlı durum satırları sayfada kalır). Canvas'lı simülasyon ve görselleştiriciler ekranın kalan yüksekliğini doldurur. 390×844'te kaydırmasız araç sayısı 66'dan 95'e çıktı.
+- **Kayan rakamlar:** Aralıklı zamanlayıcı, Tally sayaç, Sonsuz sayaç.
+- **Daha az pil:** canlı küp yüzleri ekran dışındayken kare istemez; düşük hızlı olanlar zamanlayıcıyla uyanır.
 
 ## 1.0.9: Tüm araçlar sayfası
 
@@ -60,7 +68,7 @@ Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hız�
 |---|---|
 | Küpe dokun | Küp tepsiye gömülür, sonra araç küpün içinden büyüyerek açılır |
 | Sola / sağa kaydır | Bütün ekran büyük bir küp gibi bir sonraki yüzüne döner |
-| Aşağı çek | Kitaplık açılır: arama, kategoriler, 159 aracın tamamı |
+| Aşağı çek | Kitaplık açılır: arama, kategoriler, 160 aracın tamamı |
 | Küpe basılı tut | Düzenleme modu açılır |
 | Düzenlemede sürükle | Küpün yerini değiştirir. Ekranın kenarına götürürsen sayfa da değişir |
 | Düzenlemede dokun | Renk seçilir, modül değiştirilir ya da küp kaldırılır |
@@ -110,7 +118,7 @@ Safari → Paylaş → **Ana Ekrana Ekle**. iOS'ta hareket sensörleri için uyg
 | 03 | Ses | Desibel ölçer, spektrum, spektrogram, akort, metronom, ton üreteci… |
 | 04 | Hesap | Hesap makinesi, bilimsel hesap, birim çevirici, denklem çözücü, taban dönüşümü… |
 | 05 | Görüntü | QR üretici ve okuyucu, renk araçları, ekran ışığı, görüntü sıkıştırıcı, ayna… |
-| 06 | Şans | 3D zar, yazı-tura, karar çarkı, kura, kriptografik parola üreticisi… |
+| 06 | Şans | zar, yazı-tura, karar çarkı, kura, kriptografik parola üreticisi… |
 | 07 | Cihaz | Pil, depolama, cihaz bilgisi, genel IP, hız testi, HTTP gecikmesi, DNS (DoH), dokunmatik ve ekran testleri |
 | 08 | Metin | Notlar, kelime ve karakter sayacı, Türkçe büyük-küçük harf, metin farkı, Mors, Base64, seslendirme |
 | 09 | Dünya | GPS, koordinat/UTM dönüştürücü, Vincenty mesafe, güneş doğuş-batış, ay evreleri, kıble, gölge, rota kaydı (GPX) |
@@ -138,7 +146,7 @@ Safari → Paylaş → **Ana Ekrana Ekle**. iOS'ta hareket sensörleri için uyg
 | Manyetik alan (WMM2025) | NOAA resmî 100 test noktası | sapma/eğim ≤ 0,005°, şiddet birebir |
 | Yıldız konumları | Meeus ekvator→ufuk (astro.js) | farklar yalnızca presesyon kadar (~0,3°) |
 
-Astronomi testleri İstanbul, Tromsø ve Sydney için yapıldı. Ek olarak `tests/smoke_tools.py` her aracı gerçek Chrome'da açar. Son çalıştırmada 159 aracın tamamı konsol hatası olmadan açıldı.
+Astronomi testleri İstanbul, Tromsø ve Sydney için yapıldı. Ek olarak `tests/smoke_tools.py` her aracı gerçek Chrome'da açar. Son çalıştırmada 160 aracın tamamı konsol hatası olmadan açıldı.
 
 ```bash
 node tests/check_hash.mjs

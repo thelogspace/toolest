@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.9';
+export const APP_VERSION = '1.0.10';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.10', date: '2026-12-16', title: 'Zar ve Üç cisim', notes: [
+    'Zar baştan yapıldı, artık 3D değil: masaya yukarıdan bakılıyor. Zarlar fırlatılır, duvarlara ve birbirine çarpıp seker, kenarları üzerinden yuvarlanır; havadayken büyür, gölgesi uzaklaşır. Hızlı hareket gerçek hareket bulanıklığıyla çizilir. Parmakla fiskeleyerek de atılır.',
+    'Yeni araç: Üç cisim (10.13). Üç cismin birbirini çekişi canlı hesaplanır; Sekiz, Üçgen, İkili, Kelebek gibi bilinen yörüngeler ve rastgele kaotik başlangıçlar. Bir cismi sürükleyip fırlatabilir, hızı ve iz uzunluğunu değiştirebilirsin.',
+    'Daha az kaydırma: araçların kullanım açıklamaları üst çubuktaki ⓘ düğmesine taşındı. Simülasyonlar, ses görselleştiricileri, dijital kum ve dokunmatik test ekrana göre boyutlanır; kaydırmadan sığar. Geri sayımın hazır süreleri tek satırda, Pomodoro ayarları katlanır kartta.',
+    'Aralıklı zamanlayıcı, Tally sayaç ve Sonsuz sayaçta rakamlar artık kayarak değişir.',
+    'Pil: ana ekrandaki canlı küpler görünmezken çalışmaz; yavaş olanlar yalnızca kendi hızında uyanır.',
+  ] },
   { v: '1.0.9', date: '2026-12-16', title: 'Tüm araçlar sayfası', notes: [
     'Son küp sayfasından da sola kaydırınca “Tüm araçlar” sayfası gelir; sağa kaydırınca ana ekrana dönersin.',
     'Arama ve kategoriler ekranın altında, başparmağın ulaştığı yerde.',

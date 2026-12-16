@@ -1,5 +1,5 @@
 // 10 Lab — interactive simulations. Physics uses stable integrators (RK4 / symplectic) and fixed time-steps.
-import { h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, css, fmt, toast, canvasBox, knob, requestMotion } from '../ui.js';
+import { h, card, row, grid, btn, readout, roller, stat, segmented, toggle, note, label, css, fmt, toast, canvasBox, knob, requestMotion } from '../ui.js';
 
 css('lab', `
 .cv-wrap.full{border-radius:20px;overflow:hidden;background:#04060d}
@@ -286,7 +286,8 @@ export default {
     const ONES = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'], TENS = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'], SC = ['', 'bin', 'milyon', 'milyar', 'trilyon', 'katrilyon', 'kentilyon', 'seksilyon', 'septilyon', 'oktilyon', 'nonilyon', 'desilyon'];
     const tri = x => { const h_ = Math.floor(x / 100), t = Math.floor(x / 10) % 10, o = x % 10; return [(h_ > 1 ? ONES[h_] : '') + (h_ ? 'yüz' : ''), TENS[t], ONES[o]].filter(Boolean).join(' '); };
     const say = v => { if (v === 0n) return 'sıfır'; const neg = v < 0n; if (neg) v = -v; const parts = []; let i = 0; while (v > 0n) { const g = Number(v % 1000n); if (g) { if (i >= SC.length) return 'adını koyamadığımız kadar büyük'; parts.unshift((i === 1 && g === 1 ? '' : tri(g) + ' ') + SC[i]); } v /= 1000n; i++; } return (neg ? 'eksi ' : '') + parts.join(' ').replace(/\s+/g, ' ').trim(); };
-    const show = () => { const s = n.toLocaleString('tr-TR'); big.textContent = s; big.style.fontSize = s.length > 14 ? 'clamp(22px,7vw,44px)' : ''; words.textContent = say(n); S.set('n', n.toString()); big.classList.add('bump'); setTimeout(() => big.classList.remove('bump'), 90); };
+    let shown = n; const bigR = roller(big);
+    const show = () => { const s = n.toLocaleString('tr-TR'); bigR.set(s, n < shown ? -1 : 1); shown = n; big.style.fontSize = s.length > 14 ? 'clamp(22px,7vw,44px)' : ''; words.textContent = say(n); S.set('n', n.toString()); big.classList.add('bump'); setTimeout(() => big.classList.remove('bump'), 90); };
     const k = knob({ min: -1e9, max: 1e9, step: 1, value: 0, perRev: 24, size: 220, label: 'ÇEVİR', format: () => '⟳', onChange: (v, prev) => { n += BigInt(Math.round(v - prev)) * step.v; show(); } });
     const sseg = segmented([['1', '×1'], ['10', '×10'], ['1000', '×1 000'], ['1000000', '×1 milyon']], '1', v => { step.v = BigInt(v); });
     show();

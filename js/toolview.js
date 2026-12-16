@@ -22,7 +22,8 @@ export class ToolView {
     this.barTitle = div('tv-bar-title');
     this.pinBtn = document.createElement('button'); this.pinBtn.className = 'pill-btn glass'; this.pinBtn.type = 'button';
     this.shareBtn = document.createElement('button'); this.shareBtn.className = 'round-btn glass tv-share'; this.shareBtn.setAttribute('aria-label', 'Sonucu paylaş'); this.shareBtn.append(icon('share'));
-    const right = div('tv-bar-r'); right.append(this.shareBtn, this.pinBtn);
+    this.infoBtn = document.createElement('button'); this.infoBtn.className = 'round-btn glass tv-info'; this.infoBtn.setAttribute('aria-label', 'Nasıl kullanılır'); this.infoBtn.append(icon('info')); this.infoBtn.hidden = true;
+    const right = div('tv-bar-r'); right.append(this.infoBtn, this.shareBtn, this.pinBtn);
     this.bar.append(this.backBtn, this.barTitle, right);
     this.card.append(this.cube, this.bar);
     this.clip.append(this.morph, this.card);
@@ -33,6 +34,7 @@ export class ToolView {
     this.backBtn.addEventListener('click', () => { fb.select(); cb.onBack && cb.onBack(); });
     this.pinBtn.addEventListener('click', () => cb.onPin && cb.onPin());
     this.shareBtn.addEventListener('click', () => { fb.select(); cb.onShare && cb.onShare(); });
+    this.infoBtn.addEventListener('click', () => { fb.select(); cb.onInfo && cb.onInfo(); });
     this.rect = new Spring([0, 0, 1, 1, 0], { precision: .25, kind: 'ui', onUpdate: v => this.apply(v) });
     this.gestures();
   }
@@ -59,6 +61,7 @@ export class ToolView {
     st.setProperty('--face', info.base || info.color); st.setProperty('--face-glyph', info.glyph || '#fff');
     this.glyph.innerHTML = glyphMarkup(info.tool.sys.key);
   }
+  setInfo(on) { this.infoBtn.hidden = !on; this.bar.classList.toggle('has-info', !!on); }
   setPinned(on) {
     this.pinBtn.replaceChildren(icon(on ? 'cubeFill' : 'cube'), document.createTextNode(on ? 'Küplerde' : 'Küp ekle'));
     this.pinBtn.classList.toggle('on', on); this.pinBtn.setAttribute('aria-pressed', on);

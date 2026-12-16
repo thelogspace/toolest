@@ -15,7 +15,7 @@ import { openGuide } from './guide.js';
 import { APP_NAME, SLOGAN, APP_VERSION, aboutPane, notesPane, legalPane } from './about.js';
 import { collect, hasContent, shareCard } from './share.js';
 
-const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'system', 'script', 'terra', 'lab', 'cosmos', 'stars', 'sense', 'extra', 'voyager', 'forge'];
+const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'system', 'script', 'terra', 'lab', 'cosmos', 'stars', 'sense', 'extra', 'orbit', 'voyager', 'forge'];
 const $ = id => document.getElementById(id);
 const IMPL = {};
 let available = new Set();
@@ -83,6 +83,7 @@ async function boot() {
     onBack: opt => { closeV = opt || null; if (top() && top().kind === 'tool') back(); else closeTool(); },
     onPin: togglePin,
     onShare: shareActive,
+    onInfo: () => showHelp(),
     onProgress: p => { homeEl.style.transform = `scale(${1 - p * .06})`; dim.style.opacity = p * .7; },
     onSettled: () => board.setVisible(false),
   });
@@ -258,9 +259,50 @@ function mountTool(id, body) {
   try { impl.mount(ctx); }
   catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu araç başlatılamadı'), h('p.note', String(e.message || e)))); }
   [...body.children].forEach((c, i) => c.style.setProperty('--i', i));
+  if (CV_FIT.has(id) && !ctx.fit) canvasFit(body, ctx);
   // fit: the tool is laid out to fill exactly one screen (no scrolling); its .grow card takes the free height
   body.parentElement && body.parentElement.classList.toggle('fit', !!ctx.fit);
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
+  active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
+  tv.setInfo(!!active.help);
+}
+// Canvas tools that need no scrolling: the first canvas takes whatever height the screen has left.
+const CV_FIT = new Set(['03.02', '03.07', '03.12', '07.09', '10.01', '10.02', '10.03', '10.07', '10.08', '10.09', '10.11', '13.12']);
+function canvasFit(body, ctx) {
+  const wrap = body.querySelector('.cv-wrap'), card = wrap && wrap.closest('.card'); if (!card || card.parentNode !== body) return;
+  ctx.fit = true; card.classList.add('grow', 'fcg'); wrap.classList.add('cv-flex');
+  for (let e = wrap.parentElement; e && e !== card; e = e.parentElement) e.classList.add('fcg');
+}
+// How-to text moves off the page into the ⓘ sheet, so the tool itself fits on one screen. Only long,
+// plain notes that are there when the tool opens move; warnings, permission cards and the dock stay.
+// A note whose text changes afterwards was a live status line after all: it goes straight back.
+function takeHelp(body, cleanups) {
+  const inBody = (n, sel) => { const a = n.closest(sel); return !!a && body.contains(a); };
+  const notes = [...body.querySelectorAll('p.note')].filter(n => !inBody(n, '.gate, .tool-dock, [aria-live], .keep')
+    && !n.classList.contains('warn') && !n.querySelector('a, button, input') && n.textContent.trim().length >= 60);
+  if (!notes.length) return null;
+  const box = h('div.help-box'), moved = [];
+  for (const n of notes) {
+    const rec = { n, parent: n.parentNode, next: n.nextSibling, card: null };
+    box.append(n); moved.push(rec);
+    const card = rec.parent.closest && rec.parent.closest('.card');
+    // a card that held nothing but this text goes too (and comes back with it)
+    if (card && card.parentNode && ![...card.children].some(c => !c.matches('h3, .label, .group-l, .spacer'))) { rec.card = { el: card, parent: card.parentNode, next: card.nextSibling }; card.remove(); }
+  }
+  const restore = rec => {
+    if (rec.card && !rec.card.el.isConnected) rec.card.parent.insertBefore(rec.card.el, rec.card.next && rec.card.next.parentNode === rec.card.parent ? rec.card.next : null);
+    rec.parent.insertBefore(rec.n, rec.next && rec.next.parentNode === rec.parent ? rec.next : null);
+    moved.splice(moved.indexOf(rec), 1); if (!moved.length && active) { active.help = null; tv.setInfo(false); }
+  };
+  const mo = new MutationObserver(recs => { for (const r of recs) { const n = (r.target.nodeType === 1 ? r.target : r.target.parentNode).closest('p.note'); const rec = moved.find(x => x.n === n); if (rec) restore(rec); } });
+  mo.observe(box, { childList: true, characterData: true, subtree: true });
+  cleanups.push(() => mo.disconnect());
+  return box;
+}
+function showHelp() {
+  if (!active || !active.help) return;
+  const s = sheet({ title: 'Nasıl kullanılır', detent: 'half' });
+  s.body.append(active.help);
 }
 // One-handed use: a tool's main action row (big or primary buttons) moves to the dock at the bottom of
 // the screen. If the tool later rebuilds that row, the new one takes the old one's place in the dock.

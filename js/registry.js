@@ -1,4 +1,4 @@
-// Toolest — Tool registry. 13 categories × 12 tools = 156 fixed IDs from the spec, plus additions (01.13 Kum saati, 01.14 Çoklu zamanlayıcı, 07.13 Cihaz durumu).
+// Toolest — Tool registry. 13 categories × 12 tools = 156 fixed IDs from the spec, plus additions (01.13 Kum saati, 01.14 Çoklu zamanlayıcı, 07.13 Cihaz durumu, 10.13 Üç cisim).
 // Only tools with a real implementation are shown (spec: "Henüz bitmeyen araç yayın ekranında gösterilmez").
 
 export const SYSTEMS = [
@@ -55,7 +55,7 @@ const RAW = [
   ['05.09','Çözünürlük dönüştürücü','Image resizer','boyut resize'], ['05.10','Renk paleti üretici','Palette generator','palet uyum'],
   ['05.11','Kontrast testi','Contrast checker','wcag erişilebilirlik'], ['05.12','Ayna','Mirror','selfie kamera'],
 
-  ['06.01','3D zar','3D dice','zar dice'], ['06.02','Yazı tura','Coin flip','para coin'],
+  ['06.01','Zar atma','Dice roller','zar dice 3d tavla'], ['06.02','Yazı tura','Coin flip','para coin'],
   ['06.03','Karar çarkı','Decision wheel','çark spin'], ['06.04','Rastgele sayı','Random number','random'],
   ['06.05','Rastgele renk','Random color','renk'], ['06.06','Rastgele isim','Random name','isim'],
   ['06.07','Kura çekimi','Draw lots','çekiliş'], ['06.08','Takım oluşturucu','Team builder','takım'],
@@ -90,6 +90,7 @@ const RAW = [
   ['10.07','Dijital kum','Falling sand','kum'], ['10.08','Fraktal üretici','Fractal explorer','mandelbrot'],
   ['10.09','Game of Life','Game of Life','conway hücre'], ['10.10','Sonsuz sayaç','Infinite counter','sayaç'],
   ['10.11','Dalga simülatörü','Wave simulator','girişim interference'], ['10.12','Evren ölçeği','Scale of the universe','ölçek'],
+  ['10.13','Üç cisim','Three-body problem','yörünge orbit kaos çekim sekiz figure eight lagrange'],
 
   ['11.01','Ay takvimi','Lunar calendar','ay takvim'], ['11.02','Canlı yıldız haritası','Live star map','yıldız'],
   ['11.03','Takımyıldız atlası','Constellation atlas','takımyıldız'], ['11.04','Gezegen görünürlüğü','Planet visibility','gezegen'],

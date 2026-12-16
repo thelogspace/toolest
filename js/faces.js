@@ -34,7 +34,14 @@ function canvasIn(el, draw) {
 }
 function animLoop(api, fps, fn) {
   let on = true, last = 0;
-  const f = now => { if (!on) return; if (api.active() && now - last > 1000 / fps) { fn(Math.min(.1, (now - last) / 1000 || .016)); last = now; } requestAnimationFrame(f); };
+  // Wakes only when it has work: every frame at high rates, on a timer at low ones, and twice a second
+  // while the cube is off screen or covered (no frame callbacks at all then).
+  const later = ms => setTimeout(() => on && requestAnimationFrame(f), ms);
+  const f = now => { if (!on) return;
+    if (!api.active()) { last = 0; later(400); return; }
+    if (last && now - last < 1000 / fps - 2) { requestAnimationFrame(f); return; } // 60 fps cap on 90/120 Hz screens
+    fn(last ? Math.min(.1, (now - last) / 1000) : .016); last = now;
+    if (fps >= 30) requestAnimationFrame(f); else later(1000 / fps - 8); };
   requestAnimationFrame(f);
   return () => { on = false; };
 }

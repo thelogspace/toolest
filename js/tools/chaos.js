@@ -2,6 +2,7 @@
 // and are decided BEFORE any animation starts; animation never changes the outcome.
 import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, copy, toast, textarea, toggle, knob, canvasBox, num } from '../ui.js';
 import { hslRgb, rgbHex, rgbHsl } from './optic.js';
+import { reduced } from '../motion.js';
 
 export function rint(n) { // uniform integer in [0, n)
   if (n <= 1) return 0; const lim = Math.floor(0x100000000 / n) * n, a = new Uint32Array(1);
@@ -19,21 +20,8 @@ const NAMES = {
 const WORDS = 'ada ağaç akşam alev ana anahtar ateş ayna bahar balık bulut çağ çam çiçek dağ dalga deniz dere dost duman dünya ekmek elma fener fırtına gece gemi gök göl gölge gül güneş hava ışık ırmak kale kalem kanat kar kartal kedi kelebek kitap köprü kum kurt kuş liman martı mavi meşe mum nehir orman pamuk pencere rüzgar saat sabah sahil sis su şehir şimşek tarla taş tepe toprak tuz uzay vadi yaprak yağmur yıldız yol yunus zaman zeytin akrep anka atlas bal bilye çakıl çınar defne demir ekin fidan geyik gümüş hasat iz kayık kristal lale maden nar pusula sarmaşık sedef sırma tohum turna yosun zümrüt'.split(' ');
 
 css('chaos', `
-.dice-stage{container-type:size;display:flex;justify-content:center;align-items:center;gap:var(--g,22px);padding:24px 0 20px;min-height:110px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.die-w{--s:clamp(36px,min(calc((100cqw - (var(--n) - 1) * var(--g,22px)) / var(--n) / 1.2),calc(100cqh * .74)),96px);position:relative;width:var(--s);height:var(--s);perspective:calc(var(--s) * 5);flex:none}
-.die-w::after{content:"";position:absolute;left:8%;right:8%;bottom:calc(var(--s) * -.2);height:calc(var(--s) * .14);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);z-index:-1}
-.die-w.toss .die-y{animation:dieToss var(--t,1.5s) cubic-bezier(.3,.6,.4,1) both}
-.die-w.toss::after{animation:dieShadow var(--t,1.5s) cubic-bezier(.3,.6,.4,1) both;animation-delay:var(--dl,0ms)}
-.dice-card{display:flex;flex-direction:column}.dice-card .dice-stage{flex:1 1 auto}
-@keyframes dieToss{0%{transform:none}32%{transform:translate3d(0,-46%,0)}62%{transform:none}76%{transform:translate3d(0,-9%,0)}88%,100%{transform:none}}
-@keyframes dieShadow{0%{transform:none;opacity:1}32%{transform:scale(.6);opacity:.45}62%{transform:none;opacity:1}76%{transform:scale(.9)}88%,100%{transform:none;opacity:1}}
-.die-y{width:100%;height:100%;transform-style:preserve-3d;will-change:transform}
-.die{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform var(--t,1.5s) cubic-bezier(.16,.8,.24,1);will-change:transform}
-.die>div,.die>b{position:absolute;inset:0;backface-visibility:hidden}
-.die>b{background:#aab3c6}
-.die>div{border-radius:19%;background:radial-gradient(circle at 30% 25%,#fdfdff,#dde2ec 70%,#c1c9da);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),inset 0 calc(var(--s) * -.06) calc(var(--s) * .12) rgba(0,0,0,.1);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:15%}
-.die i{width:calc(var(--s) * .17);height:calc(var(--s) * .17);border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a5370,#0c1020);place-self:center}
-.die i.red{background:radial-gradient(circle at 35% 30%,#ff8a8a,#c01d2b)}
+.dice-card{display:flex;flex-direction:column}
+.dice-card .cv-wrap{flex:1 1 auto;min-height:150px;aspect-ratio:auto!important;border-radius:18px;overflow:hidden;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;background:#10141c}
 .coin-stage{perspective:900px;display:grid;place-items:center;height:240px}
 .coin{position:relative;width:170px;height:170px;transform-style:preserve-3d;transition:transform 2s cubic-bezier(.2,.75,.25,1)}
 .coin>div{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font:800 22px var(--font);letter-spacing:.1em;backface-visibility:hidden;background:radial-gradient(circle at 35% 30%,#fff4c8,#e6b84a 55%,#9a6b12);color:#5b3c00;box-shadow:inset 0 0 0 8px rgba(255,255,255,.25),inset 0 0 0 10px rgba(120,80,0,.4),0 18px 40px -12px #000}
@@ -44,41 +32,166 @@ css('chaos', `
 .strength{height:10px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}.strength i{display:block;height:100%;transition:width .3s,background .3s}`);
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const FACE_ROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
-const FACE_ROT_TF = { 1: '', 2: 'rotateY(90deg) ', 3: 'rotateX(90deg) ', 4: 'rotateX(-90deg) ', 5: 'rotateY(-90deg) ', 6: 'rotateY(180deg) ' };
-const FACE_TF = Object.fromEntries(Object.entries(FACE_ROT_TF).map(([f, r]) => [f, r + 'translateZ(calc(var(--s) / 2))']));
-// a solid core a hair inside the faces: fills the gaps the rounded corners leave, so the die never looks hollow
-const CORE_TF = Object.values(FACE_ROT_TF).map(r => r + 'translateZ(calc(var(--s) / 2 - 1.5px))');
+// ——— 06.01 dice: seen from above on a table, drawn on a canvas ———
+// No 3D: a die rolls over an edge by narrowing along its path and opening again on the next face; in the
+// air it grows and its shadow drifts away. Motion blur is real: each frame averages up to 12 sub-frame
+// poses between the previous and the current one (additive blend on a transparent layer, then one copy).
+const rr = (g, x, y, w, h_, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h_, r); g.arcTo(x + w, y + h_, x, y + h_, r); g.arcTo(x, y + h_, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+function dieSprite(f, s, dpr) {
+  const c = document.createElement('canvas'); c.width = c.height = Math.ceil(s * dpr); const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const r = s * .23, e = s * .065;
+  rr(g, 0, 0, s, s, r); const lg = g.createLinearGradient(0, 0, s, s); lg.addColorStop(0, '#ffffff'); lg.addColorStop(.5, '#e4e8f0'); lg.addColorStop(1, '#a9b1c3'); g.fillStyle = lg; g.fill();
+  rr(g, e, e, s - 2 * e, s - 2 * e, r * .72); const rg = g.createRadialGradient(s * .42, s * .38, s * .04, s * .5, s * .5, s * .72); rg.addColorStop(0, '#ffffff'); rg.addColorStop(1, '#dde1ea'); g.fillStyle = rg; g.fill();
+  const pr = s * .083;
+  for (const k of PIPS[f]) {
+    const x = s * (.26 + (k % 3) * .24), y = s * (.26 + Math.floor(k / 3) * .24), red = f === 1, R = red ? pr * 1.55 : pr;
+    const pg = g.createRadialGradient(x - R * .25, y - R * .35, R * .1, x, y, R); pg.addColorStop(0, red ? '#ff6b6b' : '#3d465f'); pg.addColorStop(1, red ? '#a50f1c' : '#0b0f1c');
+    g.fillStyle = pg; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = s * .014; g.beginPath(); g.arc(x, y, R + s * .007, .15 * Math.PI, .85 * Math.PI); g.stroke();
+  }
+  return c;
+}
+function maskSprite(s, dpr) {
+  const c = document.createElement('canvas'); c.width = c.height = Math.ceil(s * dpr); const g = c.getContext('2d'); g.scale(dpr, dpr);
+  rr(g, 0, 0, s, s, s * .23); g.fillStyle = '#0b0e16'; g.fill(); return c;
+}
+function shadowSprite(s, dpr) {
+  const P = s * 2, c = document.createElement('canvas'); c.width = c.height = Math.ceil(P * dpr); const g = c.getContext('2d'); g.scale(dpr, dpr);
+  g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = s * .22 * dpr; g.shadowOffsetX = P * 4 * dpr; rr(g, s * .5 - P * 4, s * .5, s, s, s * .23); g.fillStyle = '#000'; g.fill();
+  return c;
+}
+function tableSprite(W, H, dpr) {
+  const c = document.createElement('canvas'); c.width = Math.ceil(W * dpr); c.height = Math.ceil(H * dpr); const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const rg = g.createRadialGradient(W * .5, H * .42, 0, W * .5, H * .5, Math.hypot(W, H) * .62); rg.addColorStop(0, '#222a38'); rg.addColorStop(.6, '#151a24'); rg.addColorStop(1, '#0a0d13');
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  const n = document.createElement('canvas'); n.width = n.height = 96; const ng = n.getContext('2d'), id = ng.createImageData(96, 96);
+  for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 10; } ng.putImageData(id, 0, 0);
+  g.fillStyle = g.createPattern(n, 'repeat'); g.fillRect(0, 0, W, H);
+  return c;
+}
+const ADJ = f => [1, 2, 3, 4, 5, 6].filter(x => x !== f && x !== 7 - f);
 
 export default {
-  '06.01': { mount(ctx) { // 3D zar
-    const S = ctx.store; let n = S.get('n', 2), rolling = false; const stage = h('div.dice-stage'), sum = readout('—', '', 'mid'), hist = h('p.note');
-    // each die has its own perspective, so a die at the side of the row is seen face-on too (no slivers of its sides)
-    const mkDie = () => { const d = h('div.die', CORE_TF.map(tf => h('b', { style: { transform: tf } })), Object.entries(FACE_TF).map(([f, tf]) => h('div', { style: { transform: tf } }, Array.from({ length: 9 }, (_, i) => PIPS[f].includes(i) ? h('i' + (f === '1' ? '.red' : '')) : h('span'))))); d.w = h('div.die-w', h('div.die-y', d)); return d; };
-    let dice = []; const build = () => { dice = Array.from({ length: n }, mkDie); stage.style.setProperty('--n', n); stage.style.setProperty('--g', n > 3 ? '18px' : '32px'); stage.replaceChildren(...dice.map(d => d.w)); dice.forEach(d => { d.rx = 0; d.ry = 0; d.style.transform = 'rotateX(-11deg) rotateY(13deg) rotateX(-12deg) rotateY(20deg)'; }); };
-    const seg = segmented([1, 2, 3, 4, 5].map(i => [i, String(i)]), n, v => { n = +v; S.set('n', n); build(); });
-    const results = [];
-    const roll = () => {
-      if (rolling) return; rolling = true; const r = dice.map(() => rint(6) + 1); // decided first
-      ctx.fb.play('select', .4); ctx.fb.haptic([10, 40, 10, 40, 10]);
-      const T = 1500;
-      dice.forEach(d => d.w.classList.remove('toss')); void stage.offsetWidth;    // one restyle for all dice, not one each
-      dice.forEach((d, i) => {
-        const [x, y] = FACE_ROT[r[i]], dl = i * 70;
-        d.rx = (Math.ceil(d.rx / 360) + 2 + rint(2)) * 360 + x; d.ry = (Math.ceil(d.ry / 360) + 2 + rint(2)) * 360 + y;
-        d.style.transitionDelay = dl + 'ms'; d.w.style.setProperty('--t', T + 'ms'); d.w.style.setProperty('--dl', dl + 'ms');
-        d.w.firstChild.style.animationDelay = dl + 'ms'; d.w.classList.add('toss');
-        // lands with the result face to the front, turned a touch so it still reads as a solid die
-        d.style.transform = `rotateX(-11deg) rotateY(13deg) rotateX(${d.rx}deg) rotateY(${d.ry}deg)`;
-      });
-      let k = 0; const tk = setInterval(() => { ctx.fb.tick(k++ % 3 === 0); if (k > 9) clearInterval(tk); }, 130);
-      setTimeout(() => { rolling = false; const s = r.reduce((a, b) => a + b, 0); sum.set(n > 1 ? `${r.join(' + ')} = ${s}` : String(s)); sum.el.firstChild.style.fontSize = n > 3 ? 'clamp(24px, 7.5vw, 40px)' : ''; results.unshift(s); hist.textContent = 'Son atışlar: ' + results.slice(0, 12).join(' · '); ctx.fb.tick(true); }, T + (n - 1) * 70 + 60);
-    };
-    stage.addEventListener('click', roll); build();
+  '06.01': { mount(ctx) { // Zar
     ctx.fit = true;
-    const main = card(seg.el, stage, sum.el, h('div.spacer'), row(btn('At', roll, 'primary big')), hist); main.classList.add('dice-card', 'grow');
-    const info = card(note('Sonuç kriptografik rastgele sayı üretecinden animasyon başlamadan önce seçilir; zarın dönüşü yalnızca gösterimdir.')); info.classList.add('fit-hide');
+    const S = ctx.store; let n = S.get('n', 2), last = S.get('last', null);
+    const cv = canvasBox(ctx, 1, 'dice-cv', 2), blur = document.createElement('canvas'), bg = blur.getContext('2d');
+    const sum = readout('—', '', 'mid'), hist = h('p.note'), results = [];
+    let dice = [], s = 64, faces = null, mask = null, shadow = null, table = null, rolling = false, res = null, T = 0, dirty = true, buzz = 0;
+    const R = () => Math.random();
+    const sizeFor = () => Math.round(Math.max(36, Math.min(112, Math.min(cv.w, cv.h) * (n <= 2 ? .27 : n === 3 ? .24 : .21))));
+    const sprites = () => { s = sizeFor(); faces = [0, 1, 2, 3, 4, 5, 6].map(f => f && dieSprite(f, s, cv.dpr)); mask = maskSprite(s, cv.dpr); shadow = shadowSprite(s, cv.dpr); table = tableSprite(cv.w, cv.h, cv.dpr); blur.width = cv.c.width; blur.height = cv.c.height; bg.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); };
+    const mk = (face, x, y) => ({ x, y, z: 0, vx: 0, vy: 0, vz: 0, a: (R() - .5) * .3, va: 0, phi: 0, spin: 0, dir: 0, face, next: ADJ(face)[rint(4)], pf: face, q: 0, locked: true, target: 0, done: true, p: null });
+    // resting layout: centred rows
+    const layout = fs => {
+      const cols = Math.max(1, Math.min(n, Math.floor((cv.w - s * .3) / (s * 1.3)))), rows = Math.ceil(n / cols);
+      dice = fs.map((f, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), c = i - r * cols;
+        return mk(f, cv.w / 2 + (c - (inRow - 1) / 2) * s * 1.3, cv.h / 2 + (r - (rows - 1) / 2) * s * 1.3); });
+      dirty = true;
+    };
+    const restFaces = () => (last && last.length === n ? last : [5, 2, 6, 3, 4].slice(0, n));
+    cv.onResize = () => { sprites(); if (dice.length === n) { const m = s * .62; for (const d of dice) { d.x = Math.min(Math.max(d.x, m), cv.w - m); d.y = Math.min(Math.max(d.y, m), cv.h - m); } } else layout(restFaces()); dirty = true; };
+    const tick = (strong, k = 1) => { const now = performance.now(); if (now - buzz < 55) return; buzz = now; ctx.fb.tick(strong); };
+    // throw: from where the thumb is (bottom centre, or the start of a flick) along the flick, or up the table
+    function roll(from, vel) {
+      if (rolling || !cv.w) return;
+      res = dice.map(() => rint(6) + 1); rolling = true; T = 0;   // the outcome is decided first; the motion only shows it
+      ctx.fb.play('select', .4); ctx.fb.haptic([8, 30, 8]);
+      const W = cv.w, H = cv.h, o = from || [W / 2, H - s * .75];
+      let [ux, uy] = vel || [(R() - .5) * W * 1.1, -H * (2.3 + R() * .6)];
+      const sp = Math.hypot(ux, uy), cap = H * 3.2, mn = H * 1.6; const k = sp > cap ? cap / sp : sp < mn ? mn / (sp || 1) : 1; ux *= k; uy *= k;
+      dice.forEach((d, i) => {
+        d.x = Math.min(Math.max(o[0] + (i - (n - 1) / 2) * s * .9, s * .6), W - s * .6); d.y = Math.min(Math.max(o[1] + (R() - .5) * s * .4, s * .6), H - s * .6);
+        d.vx = ux * (.85 + R() * .3) + (R() - .5) * W * .35; d.vy = uy * (.85 + R() * .3); d.z = s * .35; d.vz = s * (7 + R() * 4);
+        d.va = (R() < .5 ? -1 : 1) * (7 + R() * 9); d.spin = 9 + R() * 6; d.locked = false; d.done = false; d.p = null; d.phi = d.q = 0; d.pf = d.face; d.next = ADJ(d.face)[rint(4)];
+      });
+      sum.set('…', ''); dirty = true;
+    }
+    // from here on the next face to come up is the result; finish the quarter turn in progress if the face is not it yet
+    const lock = (d, r) => { d.locked = true; d.next = r; const q = d.phi / (Math.PI / 2); d.target = (d.face === r ? Math.round(q) : Math.floor(q) + 1) * (Math.PI / 2); };
+    function step(d, i, h_) {
+      const g_ = s * 34, mu = (T > 2 ? 3 : 1) * Math.max(cv.h, s * 4) * 1.15;
+      d.vz -= g_ * h_; d.z += d.vz * h_;
+      if (d.z <= 0) { d.z = 0; if (-d.vz > s * 2) { d.vz = -d.vz * .4; d.va += (R() - .5) * 8; tick(false); } else d.vz = 0; }
+      const ground = d.z === 0, sp = Math.hypot(d.vx, d.vy);
+      if (sp > 1) d.dir = Math.atan2(d.vy, d.vx);
+      if (ground && sp > 0) { const k = Math.max(0, sp - mu * h_) / sp; d.vx *= k; d.vy *= k; d.va *= Math.max(0, 1 - 4 * h_); } else d.va *= 1 - .3 * h_;
+      d.x += d.vx * h_; d.y += d.vy * h_; d.a += d.va * h_;
+      const m = s * .62, e = .62;
+      if (d.x < m) { d.x = m; d.vx = Math.abs(d.vx) * e; tick(true); } else if (d.x > cv.w - m) { d.x = cv.w - m; d.vx = -Math.abs(d.vx) * e; tick(true); }
+      if (d.y < m) { d.y = m; d.vy = Math.abs(d.vy) * e; tick(true); } else if (d.y > cv.h - m) { d.y = cv.h - m; d.vy = -Math.abs(d.vy) * e; tick(true); }
+      // rolling over edges: one quarter turn per die width travelled (or a spin while in the air)
+      if (!d.locked) {
+        d.phi += (ground ? sp / s * (Math.PI / 2) : d.spin) * h_;
+        if (ground && sp * sp / (2 * mu) < s * .8) lock(d, res[i]);
+      } else d.phi += (d.target - d.phi) * Math.min(1, 12 * h_);
+      const q = Math.floor(d.phi / (Math.PI / 2) + 1e-9);
+      if (q > d.q) { d.q = q; d.pf = d.face; d.face = d.next; d.next = d.locked ? res[i] : ADJ(d.face)[rint(4)]; }
+      if (ground && d.locked && sp < s * .05 && Math.abs(d.target - d.phi) < .02) { d.vx = d.vy = 0; d.phi = d.target; d.q = Math.round(d.phi / (Math.PI / 2)); d.face = res[i]; d.done = true; }
+    }
+    function collide() {
+      for (let i = 0; i < dice.length; i++) for (let j = i + 1; j < dice.length; j++) {
+        const A = dice[i], B = dice[j]; if (Math.abs(A.z - B.z) > s * .5) continue;
+        const dx = B.x - A.x, dy = B.y - A.y, dd = Math.hypot(dx, dy) || .01, min = s * 1.08; if (dd >= min) continue;
+        const nx = dx / dd, ny = dy / dd, push = (min - dd) / 2; A.x -= nx * push; A.y -= ny * push; B.x += nx * push; B.y += ny * push;
+        const rv = (B.vx - A.vx) * nx + (B.vy - A.vy) * ny; if (rv < 0) { const j_ = -(1.6) * rv / 2; A.vx -= j_ * nx; A.vy -= j_ * ny; B.vx += j_ * nx; B.vy += j_ * ny; A.va += (R() - .5) * 6; B.va += (R() - .5) * 6; if (-rv > s) tick(true); }
+      }
+    }
+    const pose = d => [d.x, d.y, d.z, d.a, d.phi, d.dir];
+    const put = (g, d, [x, y, z, a, phi, dir]) => {
+      const sc = 1 + z / (s * 3.2), qi = Math.floor(phi / (Math.PI / 2) + 1e-9), th = phi - qi * (Math.PI / 2);
+      const top = qi < d.q ? d.pf : d.face, nxt = qi < d.q ? d.face : d.next, c = Math.cos(th), sn = Math.sin(th), D = cv.dpr;
+      const ra = a + Math.round((dir - a) / (Math.PI / 2)) * (Math.PI / 2); // a die rolls over one of its own edges: the side of it closest to the path
+            const lay = (w, cx, f, lit) => { if (w < .02) return;
+        g.setTransform(D, 0, 0, D, 0, 0); g.translate(x, y); g.rotate(ra); g.scale(sc, sc); g.translate(cx * s, 0); g.scale(w, 1); g.rotate(a - ra);
+        g.drawImage(faces[f], -s / 2, -s / 2, s, s); if (lit < .98) { const ga = g.globalAlpha; g.globalAlpha = ga * (1 - lit) * .55; g.drawImage(mask, -s / 2, -s / 2, s, s); g.globalAlpha = ga; } };
+      lay(sn, -c / 2, nxt, sn); lay(c, sn / 2, top, c);
+    };
+    function draw() {
+      const g = cv.g, W = cv.w, H = cv.h; g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0);
+      g.drawImage(table, 0, 0, W, H);
+      for (const d of dice) { const k = Math.min(.75, d.z / (s * 2.6)), sc = 1 + d.z / (s * 4.5); g.globalAlpha = .55 * (1 - k);
+        g.save(); g.translate(d.x + d.z * .32, d.y + s * .1 + d.z * .5); g.rotate(d.a); { const th = d.phi % (Math.PI / 2); g.scale(sc * (Math.cos(th) + Math.sin(th)), sc); } g.drawImage(shadow, -s, -s * .5 - s * .5, s * 2, s * 2); g.restore(); }
+      g.globalAlpha = 1;
+      for (const d of [...dice].sort((a, b) => a.z - b.z)) {
+        const cur = pose(d), prev = d.p || cur; d.p = cur;
+        const move = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) + Math.abs(cur[3] - prev[3]) * s * .5 + Math.abs(cur[4] - prev[4]) * s * .35 + Math.abs(cur[2] - prev[2]) * .3;
+        const K = Math.max(1, Math.min(12, Math.ceil(move / 2.2)));
+        if (K === 1) { put(g, d, cur); continue; }
+        const pad = s * .9 * (1 + d.z / (s * 3.2)), x0 = Math.min(cur[0], prev[0]) - pad, y0 = Math.min(cur[1], prev[1]) - pad, x1 = Math.max(cur[0], prev[0]) + pad, y1 = Math.max(cur[1], prev[1]) + pad;
+        bg.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); bg.clearRect(x0, y0, x1 - x0, y1 - y0); bg.globalCompositeOperation = 'lighter'; bg.globalAlpha = 1 / K;
+        for (let k = 0; k < K; k++) { const t = (k + .5) / K; put(bg, d, prev.map((v, j) => j === 5 ? cur[5] : v + (cur[j] - v) * t)); }
+        bg.globalAlpha = 1; bg.globalCompositeOperation = 'source-over';
+        const D = cv.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(blur, x0 * D, y0 * D, (x1 - x0) * D, (y1 - y0) * D, x0 * D, y0 * D, (x1 - x0) * D, (y1 - y0) * D);
+      }
+      g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0);
+    }
+    const finish = () => {
+      rolling = false; last = res; S.set('last', res); const t = res.reduce((a, b) => a + b, 0);
+      sum.set(String(t), n > 1 ? `(${res.join(' + ')})` : '');
+      results.unshift(t); hist.textContent = 'Son atışlar: ' + results.slice(0, 12).join(' · '); ctx.fb.tick(true);
+    };
+    ctx.loop(dt => {
+      if (!faces) return;
+      if (rolling) {
+        if (reduced()) { dice.forEach((d, i) => { d.face = res[i]; d.done = true; }); }
+        else { const N = Math.ceil(dt / (1 / 240)), h_ = dt / N; for (let k = 0; k < N; k++) { T += h_; dice.forEach((d, i) => d.done || step(d, i, h_)); collide(); }
+          if (T > 3.5) dice.forEach((d, i) => { d.face = res[i]; d.phi = Math.round(d.phi / Math.PI) * Math.PI; d.z = 0; d.done = true; }); }
+        draw(); if (dice.every(d => d.done)) { dice.forEach(d => { d.p = null; }); draw(); finish(); }
+      } else if (dirty) { dirty = false; draw(); }
+    });
+    // tap: throw up the table. Flick: throw along the flick from where it started.
+    let fl = null;
+    cv.c.addEventListener('pointerdown', e => { const r = cv.c.getBoundingClientRect(); fl = { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp, cx: e.clientX, cy: e.clientY, lx: e.clientX, ly: e.clientY, lt: e.timeStamp }; try { cv.c.setPointerCapture(e.pointerId); } catch {} });
+    cv.c.addEventListener('pointermove', e => { if (fl) { fl.vx = (e.clientX - fl.lx) / Math.max(8, e.timeStamp - fl.lt) * 1000; fl.vy = (e.clientY - fl.ly) / Math.max(8, e.timeStamp - fl.lt) * 1000; fl.lx = e.clientX; fl.ly = e.clientY; fl.lt = e.timeStamp; } });
+    cv.c.addEventListener('pointerup', e => { if (!fl) return; const f = fl; fl = null; const dist = Math.hypot(e.clientX - f.cx, e.clientY - f.cy);
+      if (dist > 24 && f.vx !== undefined) roll([f.x, f.y], [f.vx * 1.4, f.vy * 1.4]); else roll(); });
+    cv.c.addEventListener('pointercancel', () => { fl = null; });
+    const seg = segmented([1, 2, 3, 4, 5].map(i => [i, String(i)]), n, v => { if (rolling) { seg.set(n); return; } n = +v; S.set('n', n); sprites(); layout(restFaces()); sum.set('—', ''); });
+    const main = card(seg.el, cv.wrap, sum.el, row(btn('At', () => roll(), 'primary big')), hist); main.classList.add('dice-card', 'grow');
+    const info = card(note('Sonuç kriptografik rastgele sayı üretecinden, zarlar atılmadan önce seçilir; yuvarlanma yalnızca gösterimdir. Zarları parmağınla fiskeleyerek de atabilirsin.')); info.classList.add('fit-hide');
     ctx.el.append(main, info);
+    ctx.share = () => res && !rolling && ({ value: sum.el.firstChild.textContent, sub: n > 1 ? `${n} zar · ${res.join(' + ')}` : '1 zar', rows: results.slice(1, 5).map((v, i) => [`${i + 2}. önceki`, String(v)]), image: cv.c });
   } },
 
   '06.02': { mount(ctx) { // Yazı tura
