@@ -116,25 +116,51 @@ export default {
   } },
 
   '05.06': { mount(ctx) { // El feneri
-    let track = null, on = false, mode = 'steady', timer = 0;
-    const big = h('button.tapbig', { type: 'button', style: { width: 'min(60vw,220px)' } }, 'KAPALI');
-    const setTorch = v => { on = v; big.textContent = v ? 'AÇIK' : 'KAPALI'; big.classList.toggle('hit', v); track && track.applyConstraints({ advanced: [{ torch: v }] }).catch(() => {}); };
-    const seg = segmented([['steady', 'Sabit'], ['strobe', 'Flaş'], ['sos', 'SOS']], mode, v => { mode = v; run(); });
-    function run() {
-      clearInterval(timer); if (!track) return; if (mode === 'steady') return;
-      if (mode === 'strobe') { let s = false; timer = setInterval(() => { s = !s; setTorch(s); }, 120); return; }
-      const P = '...---...'.split('').flatMap(c => [[true, c === '.' ? 200 : 600], [false, 200]]).concat([[false, 1400]]); let i = 0;
-      const step = () => { const [v, d] = P[i++ % P.length]; setTorch(v); timer = setTimeout(step, d); }; step();
+    // The web has no torch API of its own: the flash belongs to a camera track. So the torch opens the back
+    // camera that actually has a flash, at the lowest resolution, with no preview, and lets go of the camera
+    // a few seconds after the light goes off (the camera indicator goes out with it).
+    let track = null, stream = null, on = false, mode = 'steady', timer = 0, idle = 0, busy = false;
+    const S = ctx.store, big = h('button.tapbig', { type: 'button', style: { width: 'min(60vw,220px)' } }, 'KAPALI'), msg = note('');
+    const fallback = h('a.btn.ghost', { href: '#/t/05.07', hidden: true }, 'Ekran ışığını aç');
+    const release = () => { clearTimeout(idle); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; track = null; };
+    async function acquire() {
+      if (track && track.readyState === 'live') return track;
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Kamera erişimi için uygulama HTTPS üzerinden açılmalı.');
+      const lo = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 5 } };
+      const tryDev = async id => { const st = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, ...lo } : { facingMode: { ideal: 'environment' }, ...lo }, audio: false }); const t = st.getVideoTracks()[0]; if ((t.getCapabilities?.() || {}).torch) return { st, t }; st.getTracks().forEach(x => x.stop()); return null; };
+      let got = S.get('dev', null) ? await tryDev(S.get('dev')).catch(() => null) : null;
+      if (!got) got = await tryDev(null);
+      if (!got) {      // several back cameras: find the one with the flash
+        const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+        for (const d of devs) { got = await tryDev(d.deviceId).catch(() => null); if (got) break; }
+      }
+      if (!got) throw Object.assign(new Error('Bu cihaz ya da tarayıcı flaşı sitelere açmıyor (iPhone’da Safari ve bazı Android cihazlarda desteklenmez).'), { name: 'NoTorch' });
+      stream = got.st; track = got.t; const id = track.getSettings?.().deviceId; if (id) S.set('dev', id);
+      return track;
     }
-    ctx.cleanup(() => { clearInterval(timer); clearTimeout(timer); if (track) setTorch(false); });
-    const g = gate({ title: 'El feneri', text: 'Kamera flaşını kontrol eder.', button: 'Feneri hazırla', run: async () => {
-      const cam = await openCam(ctx); track = cam.track; const caps = track.getCapabilities?.() || {};
-      if (!caps.torch) { msg.textContent = 'Bu tarayıcı flaş kontrolüne izin vermiyor (iOS Safari ve bazı cihazlarda desteklenmez). “Ekran ışığı” aracını kullanabilirsin.'; return; }
-      big.disabled = false; setTorch(true); ctx.fb.success();
-    } });
-    const msg = note(''); big.disabled = true;
-    big.addEventListener('click', () => { clearInterval(timer); clearTimeout(timer); mode = 'steady'; seg.set('steady'); setTorch(!on); ctx.fb.tick(true); });
-    ctx.el.append(card(big, seg.el, msg), g);
+    async function setTorch(v) {
+      on = v; big.textContent = v ? 'AÇIK' : 'KAPALI'; big.classList.toggle('hit', v);
+      clearTimeout(idle);
+      if (v) { try { await acquire(); await track.applyConstraints({ advanced: [{ torch: true }] }); } catch (e) { on = false; big.textContent = 'KAPALI'; big.classList.remove('hit'); throw e; } }
+      else if (track) { await track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); if (mode === 'steady') idle = setTimeout(release, 6000); }
+    }
+    const fail = e => { msg.textContent = e.name === 'NoTorch' ? e.message : errorText(e); fallback.hidden = false; ctx.fb.error(); stop(); };
+    const seg = segmented([['steady', 'Sabit'], ['strobe', 'Flaş'], ['sos', 'SOS']], mode, v => { mode = v; run(); });
+    const stop = () => { clearInterval(timer); clearTimeout(timer); };
+    async function run() {
+      stop(); if (mode === 'steady') return;
+      try { await acquire(); } catch (e) { return fail(e); }
+      if (mode === 'strobe') { let s = false; timer = setInterval(() => { s = !s; setTorch(s).catch(() => {}); }, 120); return; }
+      const P = '...---...'.split('').flatMap(c => [[true, c === '.' ? 200 : 600], [false, 200]]).concat([[false, 1400]]); let i = 0;
+      const step = () => { const [v, d] = P[i++ % P.length]; setTorch(v).catch(() => {}); timer = setTimeout(step, d); }; step();
+    }
+    big.addEventListener('click', async () => {
+      if (busy) return; busy = true; stop(); mode = 'steady'; seg.set('steady');
+      try { await setTorch(!on); msg.textContent = ''; ctx.fb.tick(true); } catch (e) { fail(e); } finally { busy = false; }
+    });
+    ctx.listen(document, 'visibilitychange', () => { if (document.hidden && !on) release(); });
+    ctx.cleanup(() => { stop(); if (track) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); release(); });
+    ctx.el.append(card(big, seg.el, msg, row(fallback)), card(note('Tarayıcılar flaşa yalnızca kamera üzerinden erişebilir. Bu yüzden ilk açılışta kamera izni istenir ve fener yanarken telefon kamera göstergesini yakar. Görüntü alınmaz, kaydedilmez; fener söndükten birkaç saniye sonra kamera tamamen kapatılır.')));
   } },
 
   '05.07': { mount(ctx) { // Ekran ışığı

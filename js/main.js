@@ -5,7 +5,7 @@ import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
 import { store } from './store.js';
-import { applyEasingVars, Spring, reduced } from './motion.js';
+import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup } from './icons.js';
 import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion } from './ui.js';
 import { checkTimers } from './timers.js';
@@ -76,8 +76,8 @@ async function boot() {
       if (!on && top() && top().kind === 'edit') { layers.pop(); history.back(); }
     },
     onPage: (i, n) => { renderDots(i, n); ambient(i); },
-    onPull: (p, open) => { $('pullHint').style.opacity = p; $('pullHint').style.transform = `translateY(${-14 + p * 14}px) scale(${.9 + p * .1})`; if (open) openLibrary(); },
-    onBeyond: () => openLibrary({ filter: 'off' }),
+    onPull: (p, open) => { $('pullHint').style.opacity = p; $('pullHint').style.transform = `translateY(${-14 + p * 14}px) scale(${.9 + p * .1})`; if (open) openAppLibrary(); },
+    onBeyond: () => openAppLibrary(),
   });
   tv = new ToolView($('tool'), {
     onBack: opt => { closeV = opt || null; if (top() && top().kind === 'tool') back(); else closeTool(); },
@@ -107,10 +107,10 @@ async function boot() {
   const hint = store.tool('_app');
   // first run: the guide (it replaces the old one-line hint); later launches go straight to the cubes
   if (!hint.get('guided', false) && !initial && !wantLib) setTimeout(() => openGuide({ count: available.size, onDone: () => { hint.set('guided', true); hint.set('hinted', true); hint.set('backHint', true); } }), 500);
-  if (wantLib) setTimeout(() => openLibrary(), 350);
+  if (wantLib) setTimeout(() => openAppLibrary(), 350);
   // home-screen widget taps arrive from the service worker
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const id = e.data && e.data.open; if (id && available.has(id)) goTool(id); });
-  addEventListener('hashchange', () => { if (location.hash === '#/lib' && !tv.isOpen) { history.replaceState(history.state, '', '#/'); openLibrary(); } });
+  addEventListener('hashchange', () => { if (location.hash === '#/lib' && !tv.isOpen) { history.replaceState(history.state, '', '#/'); openAppLibrary(); } });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -127,7 +127,7 @@ function updateDate() {
   $('hhDate').textContent = board && board.edit ? 'Sürükle · dokun · ekle' : d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 $('libBtn').append(icon('search')); $('setBtn').append(icon('gear')); $('editBtn').append(icon('edit'));
-$('libBtn').onclick = () => { fb.select(); openLibrary(); };
+$('libBtn').onclick = () => { fb.select(); openAppLibrary(); };
 $('setBtn').onclick = () => { fb.select(); openSettings(); };
 $('editBtn').onclick = () => { fb.lift(); board.setEdit(true); };
 $('doneBtn').onclick = () => { fb.select(); board.setEdit(false); };
@@ -157,7 +157,7 @@ function renderDots(i, n) {
   };
   el.addEventListener('pointerdown', e => { on = true; lib = false; el.setPointerCapture(e.pointerId); el.classList.add('scrub'); pick(e.clientX); });
   el.addEventListener('pointermove', e => { if (on) pick(e.clientX); });
-  const end = e => { if (!on) return; on = false; el.classList.remove('scrub'); const b = el.querySelector('b'); b && b.classList.remove('hot'); if (lib && e.type === 'pointerup') { lib = false; openLibrary({ filter: 'off' }); } };
+  const end = e => { if (!on) return; on = false; el.classList.remove('scrub'); const b = el.querySelector('b'); b && b.classList.remove('hot'); if (lib && e.type === 'pointerup') { lib = false; openAppLibrary(); } };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 })();
 
@@ -181,7 +181,7 @@ function openTool(id, from) {
   const info = from || launchFromBoard(id) || { tool: t, color: t.sys.color, rect: centerRect(), radius: 28 };
   info.tool = t;
   if (info.block) board.launched(info.block, true);
-  if (top() && top().kind === 'sheet') { const s = layers.pop(); s.close(); layers.push({ kind: 'tool', close: () => closeTool() }); history.replaceState({ depth: layers.length }, '', `#/t/${id}`); }
+  if (top() && (top().kind === 'sheet' || top().kind === 'lib')) { const s = layers.pop(); s.kind === 'lib' ? s.under() : s.close(); layers.push({ kind: 'tool', close: () => closeTool() }); history.replaceState({ depth: layers.length }, '', `#/t/${id}`); }
   else pushLayer('tool', () => closeTool(), `#/t/${id}`);
   syncPin(id);
   tv.open(info, el => mountTool(id, el));
@@ -367,6 +367,118 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   }
   render();
   return s;
+}
+
+// ——— App library: a full page that comes in after the last cube page ———
+// Tap a tool to use it. Hold any tool to edit (like the home screen): then tap to add it to / remove it
+// from the cubes. Search and categories sit at the bottom, within the thumb's reach. Swipe right to go back.
+let alib = null;
+function openAppLibrary({ focus = false } = {}) {
+  if (alib || tv.isOpen || top() || board.edit) return;
+  let cat = -1, job = 0, editing = false, filter = 'all';
+  const W = () => innerWidth;
+  const input = h('input.lib-input', { type: 'search', placeholder: `${available.size} araç içinde ara`, autocomplete: 'off', spellcheck: false, enterkeyhint: 'search', 'aria-label': 'Araç ara' });
+  const box = h('label.lib-search', icon('search'), input);
+  const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1, type: 'button' }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, type: 'button', style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
+  const done = h('button.pill-btn.accent.alib-done', { type: 'button' }, 'Bitti');
+  const seg = segmented([['all', 'Hepsi'], ['off', 'Eklenmemiş'], ['on', 'Ana ekranda']], filter, v => { filter = v; fb.tick(); render(); });
+  const count = h('small');
+  const head = h('header.alib-head', h('div', h('h1', 'Tüm araçlar'), count));
+  const list = h('div.lib-list.st-' + store.settings.style);
+  const scroll = h('div.alib-scroll', head, list);
+  const bar = h('div.alib-bar', h('div.alib-edit', seg.el, done), chips, box);
+  const el = h('div.alib', { role: 'dialog', 'aria-label': 'Tüm araçlar' }, scroll, bar);
+  document.body.append(el);
+  const isOn = id => store.pinned().includes(id);
+  const keep = t => !editing || filter === 'all' || (filter === 'on') === isOn(t.id);
+  const tile = t => {
+    const on = isOn(t.id), c = t.sys.color;
+    return h('div.tile' + (luminance(c) > .3 ? '.ink-dark' : '') + (on ? '.on' : ''), { style: { '--c': c }, 'data-id': t.id },
+      h('button.tile-cube', { type: 'button', 'aria-label': t.name }, h('span.tile-sym', symbolOf(t.name))),
+      h('span.tile-name', t.name),
+      h('button.tile-add', { type: 'button', tabindex: -1, 'aria-label': on ? 'Ana ekrandan kaldır' : 'Ana ekrana ekle' }, icon('plus'), icon('check')));
+  };
+  const summary = () => { const p = store.pinned().length; count.textContent = editing ? `${p} küp ana ekranda · dokun: ekle / kaldır` : `${available.size} araç · basılı tut: düzenle`; };
+  function render() {
+    const my = ++job, q = input.value.trim();
+    [...chips.children].forEach(b => b.classList.toggle('on', +b.dataset.k === cat));
+    list.replaceChildren(); summary();
+    if (q) { const r = search(q, available).filter(t => (cat < 0 || t.sysIndex === cat) && keep(t)); list.append(r.length ? h('div.tiles', r.map(tile)) : h('p.note.center', 'Sonuç yok.')); return; }
+    const secs = SYSTEMS.map((c, i) => [c, i]).filter(([, i]) => cat < 0 || cat === i);
+    let n = 0;
+    const step = () => {
+      if (my !== job) return;
+      for (const lim = n + (n ? 3 : 2); n < secs.length && n < lim; n++) {
+        const [c, i] = secs[n], ts = TOOLS.filter(t => t.sysIndex === i && available.has(t.id) && keep(t)); if (!ts.length) continue;
+        list.append(h('section.lib-block', { style: { '--rows': Math.ceil(ts.length / 4) } }, h('div.lib-sec', { style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), h('b', c.name), h('small', `${ts.length}`)), h('div.tiles', ts.map(tile))));
+      }
+      if (n < secs.length) requestAnimationFrame(() => setTimeout(step, 0));
+      else if (!list.children.length) list.append(h('p.note.center', filter === 'on' ? 'Ana ekranda küp yok.' : 'Hepsi ana ekranda.'));
+    };
+    step();
+  }
+  const setEditing = on => { if (on === editing) return; editing = on; el.classList.toggle('editing', on); on ? fb.lift() : fb.select(); if (!on) filter = 'all', seg.set('all'); render(); };
+  chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); scroll.scrollTop = 0; b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); });
+  input.addEventListener('input', () => { scroll.scrollTop = 0; render(); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = search(input.value, available)[0]; if (r) { input.blur(); use(r.id, null); } } });
+  done.onclick = () => setEditing(false);
+  // hold to edit
+  let holdT = 0, held = false;
+  list.addEventListener('pointerdown', e => { const t = e.target.closest('.tile'); if (!t || editing) return; held = false; clearTimeout(holdT); holdT = setTimeout(() => { held = true; setEditing(true); }, 480); });
+  const cancelHold = () => clearTimeout(holdT);
+  list.addEventListener('pointerup', cancelHold); list.addEventListener('pointercancel', cancelHold); scroll.addEventListener('scroll', cancelHold, { passive: true });
+  list.addEventListener('contextmenu', e => e.preventDefault());
+  list.addEventListener('click', e => {
+    const t = e.target.closest('.tile'); if (!t) return;
+    if (held) { held = false; return; }
+    const id = t.dataset.id;
+    if (editing) {
+      if (isOn(id)) { board.unpin(id); fb.drop(); } else { const r = board.pin(id); fb.thock(); toast(`Eklendi · Sayfa ${r.page + 1}`); }
+      const on = isOn(id); t.classList.toggle('on', on); t.querySelector('.tile-add').setAttribute('aria-label', on ? 'Ana ekrandan kaldır' : 'Ana ekrana ekle');
+      t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); summary();
+      if (filter !== 'all') setTimeout(render, 300);
+      return;
+    }
+    if (e.target.closest('.tile-cube, .tile-name')) use(id, t);
+  });
+  function use(id, tEl) {
+    fb.select();
+    const t = toolById[id], tc = tEl && tEl.querySelector('.tile-cube'), r = tc ? tc.getBoundingClientRect() : centerRect(), cs = tc && getComputedStyle(tc);
+    openTool(id, { tool: t, color: t.sys.color, rect: r, radius: r.width * .26, base: t.sys.color, glyph: cs ? cs.color : '#fff', bg: cs ? cs.backgroundImage : null });
+  }
+  // slide in from the right; the home screen steps back a little
+  const sp = new Spring(1, { kind: 'ui', precision: .001, onUpdate: v => {
+    el.style.transform = `translate3d(${(v * W()).toFixed(1)}px,0,0)`;
+    homeEl.style.transform = `translate3d(${(-(1 - v) * W() * .22).toFixed(1)}px,0,0) scale(${(1 - (1 - v) * .05).toFixed(4)})`; dim.style.opacity = ((1 - v) * .55).toFixed(3);
+  } });
+  sp.set(1);
+  const finish = () => { el.remove(); homeEl.style.transform = ''; dim.style.opacity = 0; alib = null; };
+  const close = (v = 0) => { input.blur(); fb.close && fb.close(); sp.to(1, { kind: 'ui', v: v / W() }).then(ok => { if (ok !== false) finish(); }); };
+  // a tool opened from here grows over the page; the page goes once the tool covers it
+  const under = () => { input.blur(); setTimeout(() => { sp.stop && sp.stop(); finish(); }, 520); };
+  alib = { el, close };
+  layers.push({ kind: 'lib', close: () => close(), under }); history.pushState({ depth: layers.length }, '', '#/lib');
+  requestAnimationFrame(() => sp.to(0, { kind: 'ui' }).then(() => { if (focus) input.focus(); }));
+  render();
+  // swipe right anywhere (outside the category strip and the search field) to go back
+  let g = null; const vel = new Velocity();
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.lib-cats, input, .seg') || !e.isPrimary) return; g = { x0: e.clientX, y0: e.clientY, on: false, id: e.pointerId }; vel.reset(); vel.add(e.clientX, e.clientY); });
+  el.addEventListener('pointermove', e => {
+    if (!g || e.pointerId !== g.id) return; vel.add(e.clientX, e.clientY);
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (!g.on) { if (Math.hypot(dx, dy) < 10) return; if (dx > Math.abs(dy) * 1.3) { g.on = true; cancelHold(); try { el.setPointerCapture(e.pointerId); } catch {} } else { g = null; return; } }
+    sp.set(Math.max(0, dx) / W());
+  });
+  const end = e => {
+    if (!g || e.pointerId !== g.id) return; const was = g; g = null; if (!was.on) return;
+    const [vx] = vel.get(), dx = e.clientX - was.x0;
+    if (vx > 400 || (dx > W() * .3 && vx > -200)) back(); else sp.to(0, { kind: 'pop', v: vx / W() });
+    blockClick = performance.now();
+  };
+  let blockClick = 0;
+  el.addEventListener('click', ev => { if (performance.now() - blockClick < 400) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  return alib;
 }
 
 // Tapping a cube in edit mode, or an empty well.
@@ -579,7 +691,7 @@ $('hhTitle').addEventListener('click', () => { if (!board || board.edit) return;
 
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && layers.length) { e.preventDefault(); back(); }
-  if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && document.activeElement === document.body)) { e.preventDefault(); if (!tv.isOpen) openLibrary(); }
+  if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && document.activeElement === document.body)) { e.preventDefault(); if (!tv.isOpen) openAppLibrary(); }
 });
 
 boot();

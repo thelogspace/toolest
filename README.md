@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.9: Tüm araçlar sayfası
+
+- **Tüm araçlar:** son küp sayfasından da sola kaydırınca gelir, sağa kaydırınca kapanır. Arama ve kategoriler altta.
+- **Sade düzenleme:** dokununca araç açılır. Basılı tutunca düzenleme modu açılır, küpler titrer ve yalnızca o zaman “+” / ✓ işaretleri görünür.
+- **El feneri:** kamera görüntüsü açılmadan, flaşı olan kamera aranıp hatırlanır; ışık sönünce kamera bırakılır. Flaş yoksa Ekran ışığı’na yönlendirir.
+
 ## 1.0.8: Toolest
 
 - **Yeni ad ve ikon:** Toolest, “The Best Toolset”. İki tuştan kurulmuş sade bir T.

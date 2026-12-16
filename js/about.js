@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.8';
+export const APP_VERSION = '1.0.9';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.9', date: '2026-12-16', title: 'Tüm araçlar sayfası', notes: [
+    'Son küp sayfasından da sola kaydırınca “Tüm araçlar” sayfası gelir; sağa kaydırınca ana ekrana dönersin.',
+    'Arama ve kategoriler ekranın altında, başparmağın ulaştığı yerde.',
+    'Sayfada bir araca dokununca açılır. “+” işaretleri artık her yerde durmaz: bir araca basılı tutunca düzenleme modu açılır, küpler titrer; dokunarak ana ekrana ekler ya da kaldırırsın. “Bitti” ile çıkılır.',
+    'El feneri: kamera görüntüsü açılmaz. Önce flaşı olan arka kamera düşük çözünürlükte istenir, flaşı olan kamera hatırlanır ve ışık söndükten birkaç saniye sonra kamera bırakılır. Flaş bulunamazsa nedenini söyler ve Ekran ışığı’na yönlendirir.',
+  ] },
   { v: '1.0.8', date: '2026-12-16', title: 'Toolest', notes: [
     'Uygulamanın yeni adı Toolest, sloganı “The Best Toolset”. Yeni, sade bir ikon: iki tuştan kurulmuş bir T.',
     'Ana ekran simgesine basılı tutunca kısayollar: Kronometre, Kum saati, Çoklu zamanlayıcı, El feneri ve Araç ara.',
