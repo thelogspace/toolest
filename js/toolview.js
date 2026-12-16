@@ -8,8 +8,10 @@
 import { Spring, Velocity, smooth, clamp01, reduced } from './motion.js';
 import { fb } from './feedback.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
+import { inkPair, accentText } from './cubes.js';
+// fill, ink and text forms of a tool's colour (see cubes.js), on the element that carries --accent
+const paint = (el, color) => { const k = inkPair(color), st = el.style; st.setProperty('--accent', color); st.setProperty('--accent-ink', k.ink); st.setProperty('--accent-fill', k.fill); st.setProperty('--accent-text', accentText(color, document.documentElement.dataset.theme === 'light')); el.dataset.accent = color; };
 
-const lum = hex => { const n = parseInt(String(hex).replace('#', ''), 16); if (!Number.isFinite(n)) return 0; const c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
 const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
 export class ToolView {
@@ -55,9 +57,11 @@ export class ToolView {
     scroll.addEventListener('scroll', () => { const on = scroll.scrollTop > head.offsetHeight - 30; this.bar.classList.toggle('scrolled', scroll.scrollTop > 4); this.barTitle.classList.toggle('show', on); }, { passive: true });
     return { scroll, head, body };
   }
+  // the theme changed: the text form of the colour depends on it
+  retheme() { if (this.el.dataset.accent) paint(this.el, this.el.dataset.accent); }
   theme(info) {
     const st = this.el.style;
-    st.setProperty('--accent', info.color); st.setProperty('--accent-ink', lum(info.color) > .3 ? '#000' : '#fff');
+    paint(this.el, info.color);
     st.setProperty('--face', info.base || info.color); st.setProperty('--face-glyph', info.glyph || '#fff');
     this.glyph.innerHTML = toolMarkup(info.tool);
   }
@@ -184,7 +188,7 @@ export class ToolView {
   async swap(t, color, mount, unmountOld, dir = 1) {
     const old = this.cur, pg = this.page(t, color);
     this.cur = pg; this.barTitle.textContent = t.name; this.barTitle.classList.remove('show');
-    this.el.style.setProperty('--accent', color); this.el.style.setProperty('--accent-ink', lum(color) > .3 ? '#000' : '#fff');
+    paint(this.el, color);
     unmountOld && unmountOld();
     mount(pg.body);
     if (reduced()) { this.cube.replaceChildren(pg.scroll); return; }

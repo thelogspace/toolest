@@ -5,7 +5,7 @@ import { compile, clean, fmtNum, factorial } from '../lib/expr.js';
 css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(clamp(66px,15svh,150px),1fr) auto auto;row-gap:8px;padding-bottom:14px}
 .calc-hist{min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:14px var(--mono);color:var(--muted);-webkit-mask:linear-gradient(to bottom,transparent,#000 46px);mask:linear-gradient(to bottom,transparent,#000 46px)}
 .calc-hist button{all:unset;cursor:pointer;text-align:right;padding:3px 8px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px}.calc-hist button:hover,.calc-hist button:focus-visible{color:var(--ink);background:rgba(255,255,255,.06)}
-.calc-hist .empty{text-align:right;padding:3px 8px;opacity:.7;font-family:var(--font);font-size:13px}
+.calc-hist .empty{text-align:right;padding:3px 8px;opacity:.78;font-family:var(--font);font-size:13px}
 .calc-card .screen{cursor:copy;padding:0 8px 6px;--res-fs:clamp(40px,13vw,72px)}.calc-card .screen .expr{display:flex;justify-content:flex-end;white-space:nowrap;overflow:hidden;overflow-wrap:normal;height:24px;min-height:0;line-height:24px}
 /* the display never changes height: a long number is set smaller inside the same box, so nothing below it moves */
 .calc-card .screen .res{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--res-fs);height:calc(var(--res-fs) * 1.15);line-height:calc(var(--res-fs) * 1.15)}
@@ -17,6 +17,17 @@ css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-t
 .calc-card .kbd.k5{gap:5px}.calc-card .kbd button{font-size:22px}.calc-card .kbd.k5 button{font-size:15px}.calc-card .screen{--res-fs:clamp(32px,7vh,56px)}}
 .frac{display:inline-grid;text-align:center;font:600 26px var(--mono);vertical-align:middle}.frac i{display:block;border-top:2px solid var(--ink);font-style:normal}`);
 
+// Turkish possessive after a written number, by how its last word is read: %42'si (iki), %40'ı (kırk), %100'ü (yüz)
+function possessive(text) {
+  const d = String(text).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const ones = ['ı', 'i', 'si', 'ü', 'ü', 'i', 'sı', 'si', 'i', 'u'], tens = ['', 'u', 'si', 'u', 'ı', 'si', 'ı', 'i', 'i', 'ı'];
+  if (!d || +d === 0) return 'ı';
+  const z = d.length - d.replace(/0+$/, '').length, last = +d[d.length - 1 - z];
+  if (z === 0) return ones[last];
+  if (z === 1) return tens[last];
+  if (z === 2) return 'ü';                           // yüz
+  return z < 6 ? 'i' : z < 9 ? 'u' : 'ı';           // bin · milyon · milyar
+}
 function calculator(ctx, layout, cols, sci) {
   const S = ctx.store; let expr = '', ans = S.get('ans', 0), deg = S.get('deg', true), hist = S.get('hist', []), justEval = false;
   const exprEl = h('div.expr'), resEl = h('div.res', '0'), histEl = h('div.calc-hist');
@@ -51,6 +62,14 @@ function calculator(ctx, layout, cols, sci) {
     const map = { '×': '*', '÷': '/', '−': '-', ',': '.', 'x²': '^2', 'xʸ': '^', '√': '√(', 'π': 'π', 'ln': 'ln(', 'log': 'log(', 'sin': 'sin(', 'cos': 'cos(', 'tan': 'tan(', 'sin⁻¹': 'asin(', 'cos⁻¹': 'acos(', 'tan⁻¹': 'atan(', 'n!': '!', 'eˣ': 'exp(', '1/x': '^(-1)', 'Ans': 'ans', 'EE': 'e' };
     let t = map[k] ?? k;
     if (justEval && /^[\d.(πe√a-z]/.test(t) && !/^\^|!/.test(t)) expr = '';
+    // like a pocket calculator: an operator first means 0 ÷ …, and a second operator replaces the first
+    // (a minus after × or ÷ stays: 6 × −2)
+    if (/^[*/+]$/.test(t)) {
+      if (!expr || expr === '-') expr = '0';
+      expr = expr.replace(/[*/+\-]+$/, '');
+    } else if (t === '-' && /[+\-]$/.test(expr)) expr = expr.slice(0, -1);
+    if (t === '.' && /(^|[^\d.])$/.test(expr)) t = '0.';
+    if (t === '.' && /\.\d*$/.test(expr)) t = '';   // one decimal comma per number
     justEval = false; expr += t; show();
   }
   let degBtn = null;
@@ -107,7 +126,7 @@ export default {
     const relabel = () => { a.el.querySelector('.field-l').textContent = labels[mode][0]; b.el.querySelector('.field-l').textContent = labels[mode][1]; };
     const run = liveForm(ctx, [a, b], () => {
       const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B)) { out.set('—'); return; }
-      if (mode === 'of') { out.set(fmtNum(A / 100 * B)); ex.textContent = `${fmt(B)} sayısının %${fmt(A)}'i`; }
+      if (mode === 'of') { out.set(fmtNum(A / 100 * B)); ex.textContent = `${fmt(B)} sayısının %${fmt(A)}'${possessive(fmt(A))}`; }
       if (mode === 'what') { out.set('%' + fmtNum(A / B * 100)); ex.textContent = `${fmt(A)}, ${fmt(B)} sayısının yüzde kaçı`; }
       if (mode === 'chg') { const c = (B - A) / Math.abs(A) * 100; out.set((c > 0 ? '+' : '') + fmtNum(c) + ' %'); ex.textContent = c >= 0 ? 'artış' : 'azalış'; }
       if (mode === 'add') { out.set(`${fmtNum(A * (1 + B / 100))}  /  ${fmtNum(A * (1 - B / 100))}`); ex.textContent = `${fmt(A)} + %${fmt(B)}  /  ${fmt(A)} − %${fmt(B)}`; }

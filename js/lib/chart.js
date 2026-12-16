@@ -4,7 +4,7 @@ import { h, canvasBox } from '../ui.js';
 export function lineChart(ctx, { series, min = -1, max = 1, len = 240, aspect = .45, auto = false, grid = 4, unit = '' }) {
   const cv = canvasBox(ctx, aspect), data = series.map(() => new Float32Array(len)); let n = 0, lo = min, hi = max;
   const legend = h('div.row', { style: { gap: '14px', marginTop: '8px', fontSize: '12px' } },
-    series.map((s, i) => h('span', { style: { color: s.color } }, '● ', h('span', s.name), ' ', s.val = h('b.mono', '—'))));
+    series.map((s, i) => h('span', h('i', { style: { color: s.color, fontStyle: 'normal' }, 'aria-hidden': 'true' }, '● '), h('span', s.name), ' ', s.val = h('b.mono', '—'))));
   let dirty = true;
   function push(vals) {
     const i = n % len; vals.forEach((v, k) => { data[k][i] = v; if (series[k].val) series[k].val.textContent = Number.isFinite(v) ? v.toFixed(2) + unit : '—'; }); n++; dirty = true;

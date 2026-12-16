@@ -77,7 +77,7 @@ function noiseTool(ctx, kinds) {
 }
 
 css('pulse', `.beatdots{display:flex;justify-content:center;gap:12px;margin:8px 0 16px}.beatdots i{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.1);transition:background .05s,box-shadow .05s,transform .08s}.beatdots i.on{background:var(--accent);box-shadow:0 0 18px var(--accent);transform:scale(1.25)}.beatdots i.acc.on{background:#fff}
-.tapbig{width:min(70vw,260px);aspect-ratio:1;border-radius:50%;margin:10px auto;display:grid;place-items:center;font:700 18px var(--font);letter-spacing:.2em;border:1px solid var(--line2);background:radial-gradient(circle at 40% 35%,#2a3348,#0e1320);box-shadow:0 20px 40px -18px #000,inset 0 2px 1px rgba(255,255,255,.12);transition:transform .08s}.tapbig:active,.tapbig.hit{transform:scale(.95);box-shadow:0 0 40px -8px var(--accent)}
+.tapbig{width:min(70vw,260px);aspect-ratio:1;border-radius:50%;margin:10px auto;display:grid;place-items:center;font:700 18px var(--font);letter-spacing:.2em;color:#f5f5f7;border:1px solid var(--line2);background:radial-gradient(circle at 40% 35%,#2a3348,#0e1320);box-shadow:0 20px 40px -18px #000,inset 0 2px 1px rgba(255,255,255,.12);transition:transform .08s}.tapbig:active,.tapbig.hit{transform:scale(.95);box-shadow:0 0 40px -8px var(--accent)}
 .spk{display:grid;grid-template-columns:1fr 1fr;gap:12px}.spk button{min-height:110px;border-radius:22px;font-size:18px}`);
 
 export default {
@@ -177,7 +177,7 @@ export default {
       let n = noteOf(sm, a4), cents = n.cents, label2 = `${n.name}${n.oct}`;
       if (inst !== 'chrom') { const set = inst === 'guitar' ? GUITAR : UKE, [tn, tf] = set.reduce((a, b) => Math.abs(Math.log(b[1] * a4 / 440 / sm)) < Math.abs(Math.log(a[1] * a4 / 440 / sm)) ? b : a); cents = 1200 * Math.log2(sm / (tf * a4 / 440)); label2 = tn; [...strings.children].forEach(s => s.style.borderColor = s.dataset.n === tn ? 'var(--accent)' : ''); }
       nm.style.opacity = 1; nm.textContent = label2; gg.set(Math.max(-50, Math.min(50, cents))); fq.textContent = `${fmt(sm, 1)} Hz`;
-      const ok = Math.abs(cents) < 4; nm.style.color = ok ? '#86efac' : ''; if (ok && !inTune) ctx.fb.tick(true); inTune = ok;
+      const ok = Math.abs(cents) < 4; nm.style.color = ok ? 'var(--good-text)' : ''; if (ok && !inTune) ctx.fb.tick(true); inTune = ok;
     });
     drawStr();
     ctx.el.append(card(nm, fq, gg.el, strings), g, card(seg.el, af.el, note('Perde tespiti otokorelasyonla yapılır. ±4 cent içinde nota yeşile döner. Sessiz bir ortamda, teli tek tek çal.')));

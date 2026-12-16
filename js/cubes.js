@@ -26,6 +26,29 @@ function placeOf() {
 }
 const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 80));
 
+// Text on a colour fill: black on light colours; white on darker ones, with the fill darkened just enough
+// for 4.5:1 (WCAG AA for normal text). iOS blue #0A84FF becomes #0975E3 under white, the look stays.
+export function inkPair(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(String(hex))) return { ink: '#fff', fill: hex };
+  if (luminance(hex) > .3) return { ink: '#000', fill: hex };
+  const n = parseInt(hex.slice(1), 16), rgb = [n >> 16 & 255, n >> 8 & 255, n & 255];
+  let fill = hex;
+  for (let f = 1; f > .3 && 1.05 / (luminance(fill) + .05) < 4.5; f -= .01)
+    fill = '#' + rgb.map(v => Math.round(v * f).toString(16).padStart(2, '0')).join('');
+  return { ink: '#fff', fill };
+}
+// The accent as text on the page: in the light theme darkened, in the dark theme lightened, until it reads
+// at 4.5:1 on the grey of a button or chip (the worst background it sits on). Category colours like #64D2FF
+// are made for dark surfaces and nearly vanish on light ones otherwise.
+export function accentText(hex, light) {
+  if (!/^#[0-9a-f]{6}$/i.test(String(hex))) return hex;
+  const n = parseInt(hex.slice(1), 16), rgb = [n >> 16 & 255, n >> 8 & 255, n & 255];
+  const bg = light ? luminance('#e5e5ea') : luminance('#2c2c2e'), ok = c => { const l = luminance(c); return (Math.max(l, bg) + .05) / (Math.min(l, bg) + .05) >= 4.5; };
+  const at = f => '#' + rgb.map(v => Math.round(light ? v * f : v + (255 - v) * (1 - f)).toString(16).padStart(2, '0')).join('');
+  let out = hex;
+  for (let f = 1; f > 0 && !ok(out); f -= .02) out = at(f);
+  return out;
+}
 export function luminance(hex) {
   const n = parseInt(String(hex).slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
   return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];

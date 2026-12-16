@@ -4,6 +4,17 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.24: Erişilebilir renkler (ürün incelemesi R01, D12)
+
+- **Kontrast taraması:** iki temada ana ekran, kitaplık, ayarlar ve 160 aracın her biri; metnin arkasındaki gerçek piksellere göre WCAG oranı (normal metin 4,5:1, büyük metin 3:1). İlk taramada açık temada ~480 metin eşiğin altındaydı; şimdi yalnızca bilerek soluk bırakılanlar (hesap makinesinde canlı önizleme, odak dışı satırlar, yanıp sönen ayraç) kaldı.
+- **Renk belirteçleri:** `inkPair(hex)` (`js/cubes.js`) dolgu üstündeki yazı için siyah ya da beyaz seçer; beyazda dolguyu 4,5:1'e kadar koyulaştırır (`--accent-fill`). `accentText(hex, light)` vurgu rengini yazı olarak kullanırken temaya göre koyulaştırır ya da açar (`--accent-text`). Araç görünümü kendi renginde de aynısını yapar, tema değişince yeniden hesaplar (`ToolView.retheme`). Durum yazıları için `--good-text`, `--bad-text`, `--warn-text`.
+- **Kadran:** `.knob-value` yazısı her temada açık renk (kapak iki temada da koyu).
+- **Hesap makinesi:** başta işlem tuşu → `0 ÷ …`, art arda işlem tuşu → sonuncusu geçerli (× ya da ÷ ardından eksi kalır), bir sayıda tek ondalık ayırıcı.
+- `lineChart` açıklaması: seri rengi yalnızca noktada, ad ve değer metin renginde.
+- **Kullanım testi:** 160 aracın her birinde alanlar dolduruldu, kaydırıcı ve seçimler değiştirildi, düğmelere basıldı, tuvallere dokunuldu: hiçbir araçta hata yok. Hesaplama sonuçları elle doğrulandı (yüzde, indirim, KDV, birim, kesir, geometri, denklem, yaş, renk, ışık yılı, hash, Base64, Mors). Ayrıca sıra gerektiren 15 kullanım senaryosu (BPM, Ay takvimi, sayaç, liste, not kalıcılığı, URL temizleme, zar, yazı tura…).
+- Yüzde aracında Türkçe ek sayının okunuşuna göre (`possessive`), bilimsel gösterimde virgül, URL çözümleyicide boşluklu alan adı reddi.
+- LogSpace yazımı tarandı: metinlerde her yerde "LogSpace", küçük harf yalnızca adreslerde.
+
 ## 1.0.23: Yükleme, çevrimdışı, sorun bildirme (ürün incelemesi R01, dördüncü aşama)
 
 - **Uygulama grubu (E09):** Ayarlar › Uygulama: "Uygulama olarak yükle" (`beforeinstallprompt` varsa doğrudan, iOS'ta Paylaş › Ana Ekrana Ekle adımları, kuruluysa bunu söyler), "Çevrimdışı kullanım" (`caches.has('toolest-v'+VERSION)` ile önbelleğin hazır olup olmadığı), çevrimdışı/çevrimiçi bildirimleri. Sonucu olmayan araçta paylaş düğmesi araç bağlantısını açar (`#/t/ID`).

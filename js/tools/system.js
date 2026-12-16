@@ -173,6 +173,8 @@ export default {
       const raw = ta.value.trim(); S.set('u', raw); warn.replaceChildren(); parts.replaceChildren(); params.replaceChildren(); clean.replaceChildren();
       if (!raw) { parts.append(note('Bir bağlantı yapıştır: parçalarına ayrılır, izleme parametreleri temizlenir.')); return; }
       let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw); } catch { parts.append(note('Geçerli bir URL değil.')); return; }
+      // Chrome's parser percent-encodes spaces in a host instead of refusing it; a real host never has them
+      if (/[%\s]/.test(u.hostname) || (u.protocol === 'https:' || u.protocol === 'http:') && !u.hostname) { parts.append(note('Geçerli bir URL değil: alan adında boşluk ya da geçersiz karakter var.')); return; }
       const uni = (() => { try { return u.hostname.split('.').map(l => l.startsWith('xn--') ? punyDecode(l.slice(4)) : l).join('.'); } catch { return u.hostname; } })();
       parts.append(kv([['Protokol', u.protocol.replace(':', '')], ['Alan adı', uni], ...(uni !== u.hostname ? [['Punycode', u.hostname]] : []), ['Port', u.port || '(varsayılan)'], ['Yol', dec(u.pathname)], ['Parça (#)', u.hash ? dec(u.hash.slice(1)) : '—'], ...(u.username ? [['Kullanıcı', u.username]] : [])]));
       if (u.username || u.password) warn.append(note('Bu bağlantı kullanıcı adı/parola içeriyor; paylaşmadan önce dikkat et.'));

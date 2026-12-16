@@ -225,7 +225,7 @@ export default {
     const ratio = readout('—', ': 1', 'mid'), res = h('div.grid', { style: { '--cols': 2 } });
     function run() {
       const a = hexRgb(fg.value), b = hexRgb(bg.value), r = contrast(a, b); prev.style.color = fg.value; prev.style.background = bg.value; ratio.set(r.toFixed(2).replace('.', ','));
-      const t = (n, ok) => h('div.stat', h('div.stat-l', n), h('div.stat-v', { style: { color: ok ? '#86efac' : '#fca5a5' } }, ok ? 'GEÇER' : 'KALIR'));
+      const t = (n, ok) => h('div.stat', h('div.stat-l', n), h('div.stat-v', { style: { color: ok ? 'var(--good-text)' : 'var(--bad-text)' } }, ok ? 'GEÇER' : 'KALIR'));
       res.replaceChildren(t('AA normal (4,5)', r >= 4.5), t('AA büyük (3)', r >= 3), t('AAA normal (7)', r >= 7), t('AAA büyük (4,5)', r >= 4.5));
     }
     fg.addEventListener('input', run); bg.addEventListener('input', run); run();

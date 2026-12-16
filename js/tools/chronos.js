@@ -3,6 +3,7 @@ import { icon } from '../icons.js';
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, placeButton, canvasBox, copy, num, setText, requestMotion, scrubber, roller } from '../ui.js';
 import { prayerTimes, PRAYER_METHODS, fmtTime, inZone } from '../lib/astro.js';
 import { SandGlass, Turner } from '../lib/sandglass.js';
+import { accentText } from '../cubes.js';
 import { hourglass as HG } from '../timers.js';
 
 const DAY = 86400000;
@@ -36,7 +37,7 @@ function deadlineTimer(ctx, key, onDone) {
 
 css('chronos', `
 .flipclock{display:flex;justify-content:center;gap:6px;align-items:center;perspective:600px;margin:10px 0 6px}
-.flipclock .sep{font:600 clamp(28px,9vw,56px) var(--mono);color:var(--accent);opacity:.7;animation:blink 2s steps(1) infinite}
+.flipclock .sep{font:600 clamp(28px,9vw,56px) var(--mono);color:var(--accent-text,var(--accent));opacity:.7;animation:blink 2s steps(1) infinite}
 .fc{position:relative;width:clamp(40px,12.5vw,86px);height:clamp(60px,18vw,124px);font:700 clamp(40px,13vw,92px)/clamp(60px,18vw,124px) var(--mono);text-align:center;color:#eef3ff}
 .fc>span{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:linear-gradient(180deg,#1b2233,#131927);border:1px solid rgba(255,255,255,.06)}
 .fc>span>b{display:block;height:200%;font-weight:700}
@@ -80,7 +81,7 @@ html[data-theme="light"] .sw-ticks line{stroke:rgba(0,0,0,.18)} html[data-theme=
 .knob.end{--accent:#FF9F0A}.knob.end .cd-left{stroke:#FF9F0A}
 html[data-theme="light"] .cd-track{stroke:rgba(0,0,0,.08)} html[data-theme="light"] .cd-dot{background:var(--accent)}
 .wc-time{font:600 28px var(--mono);font-variant-numeric:tabular-nums}
-.lap-best{color:#86efac}.lap-worst{color:#fca5a5}
+.lap-best{color:var(--good-text)}.lap-worst{color:var(--bad-text)}
 .knob.locked{pointer-events:none}
 .phase-dots{display:flex;gap:8px;justify-content:center;margin:4px 0 14px}.phase-dots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.12)}.phase-dots i.on{background:var(--accent);box-shadow:0 0 10px var(--accent)}
 .next-row{border-color:var(--accent)!important;box-shadow:0 0 24px -12px var(--accent)}
@@ -447,7 +448,7 @@ export default {
       if (st.running && i !== lastIdx) { lastIdx = i; ctx.fb.beep(p.k === 'ÇALIŞ' ? 1046 : 660, .35, .5); }
       if (st.running && sec !== lastSec && sec <= 3 && sec > 0) ctx.fb.beep(880, .08, .35);
       lastSec = sec;
-      setText(phaseEl, p.k); phaseEl.style.color = p.c; dispR.set(hms(sec * 1000), -1); setText(roundEl, p.r ? `Tur ${p.r} / ${cfg.rounds}` : 'Başlamaya hazırlan');
+      setText(phaseEl, p.k); phaseEl.style.color = document.documentElement.dataset.theme === 'light' ? accentText(p.c, true) : p.c; dispR.set(hms(sec * 1000), -1); setText(roundEl, p.r ? `Tur ${p.r} / ${cfg.rounds}` : 'Başlamaya hazırlan');
       bar.firstChild.style.width = `${(elapsed() / total()) * 100}%`; bar.firstChild.style.background = p.c;
     });
     build();
@@ -550,14 +551,14 @@ export default {
 .hg-card .cv-wrap { aspect-ratio: auto !important; min-height: 150px; height: 100%; }
 .hg-cv { cursor: pointer; }
 .hg-phys { position: absolute; top: 26px; right: 26px; z-index: 2; width: 40px; height: 40px; opacity: .55; transition: opacity .2s, background .2s; }
-.hg-phys[aria-pressed="true"] { opacity: 1; color: var(--accent); }
+.hg-phys[aria-pressed="true"] { opacity: 1; color: var(--accent-text, var(--accent)); }
 .hg-read { text-align: center; }
 .hg-time { font-size: clamp(40px, 12vw, 60px); font-weight: 600; letter-spacing: -.02em; line-height: 1.05; }
 .hg-sub { color: var(--muted); font-size: 14px; min-height: 18px; }
 .hg-chips { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .hg-chips button { min-height: 48px; border: 0; border-radius: 14px; background: var(--fill); color: var(--ink); display: grid; place-content: center; gap: 0; line-height: 1; transition: background .2s, color .2s, transform .15s var(--pop); }
 .hg-chips button b { font: 650 18px/1 var(--mono); } .hg-chips button small { font-size: 11px; color: var(--muted); margin-top: 2px; }
-.hg-chips button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); } .hg-chips button[aria-checked="true"] small { color: inherit; opacity: .8; }
+.hg-chips button[aria-checked="true"] { background: var(--accent-fill, var(--accent)); color: var(--accent-ink); } .hg-chips button[aria-checked="true"] small { color: inherit; opacity: .8; }
 .hg-chips button:active { transform: scale(.94); }
 .hg-card .scrub { height: 46px; }
 @media (orientation: landscape) and (max-height: 560px) {

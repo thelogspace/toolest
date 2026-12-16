@@ -12,13 +12,24 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.23';
+export const APP_VERSION = '1.0.24';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.24', date: '2026-12-18', title: 'Okunur renkler', notes: [
+    'Açık tema: kadranlardaki süre yazısı (geri sayım, odak, ton üreteci…) koyu kadranın üstünde görünmüyordu, düzeltildi.',
+    'Açık tema: araç renkleri yazı olarak kullanıldığında (kategori adı, hazır süreler, bağlantılar) koyulaştırılır; açık mavi ve açık yeşil yazılar artık okunur.',
+    'Geçer/kalır, en hızlı/en yavaş tur, görünür/görünmez gibi durum yazıları her iki temada da okunur renkte.',
+    'Vurgu rengindeki düğmelerde beyaz yazı için zemin bir tık koyulaştı (okunurluk 4,5:1).',
+    'Hesap makinesi: ÷ ya da × ile başlamak artık hata vermez (0 ÷ …), art arda iki işlem tuşu öncekinin yerini alır, bir sayıda tek virgül olur.',
+    'Grafik açıklamalarında renk yalnızca noktada, yazı okunur renkte.',
+    'Yüzde: ek sayının okunuşuna göre ("%42\'si", "%40\'ı", "%100\'ü"); önceden hep "\'i" yazıyordu.',
+    'Işık yılı dönüştürücü: çok büyük ve çok küçük sayılarda ondalık ayırıcı virgül (3,97 × 10^14).',
+    'URL çözümleyici: boşluklu bir metni artık alan adı saymaz.',
+  ] },
   { v: '1.0.23', date: '2026-12-18', title: 'Yükle, paylaş, bildir', notes: [
     'Ayarlar › Uygulama: ana ekrana yükleme (iPhone’da adım adım), çevrimdışı kullanımın durumu ve sorun bildirme.',
     'Sorun bildir: gönderilecek metnin tamamı önce gösterilir (sürüm, tarayıcı, ekran, son hatalar). Notların, yerlerin, küplerin ve araç verilerin asla eklenmez; e-postayla gönderir ya da kopyalarsın.',

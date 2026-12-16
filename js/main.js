@@ -1,6 +1,6 @@
 // Toolest — app shell: cube screen, tool view, sheets, history (Android back), settings.
 import { SYSTEMS, TOOLS, toolById, search, clearWinner, NEEDS } from './registry.js';
-import { Board, emptyPage, luminance, SLOTS_PER_PAGE } from './cubes.js';
+import { Board, emptyPage, luminance, inkPair, accentText, SLOTS_PER_PAGE } from './cubes.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
@@ -1132,7 +1132,8 @@ function applyTheme() {
     document.querySelector('meta[name="color-scheme"]').setAttribute('content', theme);
   }
   root.style.setProperty('--accent', S.accent);
-  root.style.setProperty('--accent-ink', luminance(S.accent) > .3 ? '#000' : '#fff');
+  { const k = inkPair(S.accent); root.style.setProperty('--accent-ink', k.ink); root.style.setProperty('--accent-fill', k.fill); root.style.setProperty('--accent-text', accentText(S.accent, theme === 'light')); }
+  tv && tv.retheme && tv.retheme();
   stage.classList.remove('style-aura', 'style-graphite', 'style-color', 'style-porcelain');
   stage.classList.add('style-' + S.style);
   applyEasingVars();

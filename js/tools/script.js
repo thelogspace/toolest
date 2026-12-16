@@ -4,7 +4,7 @@ import { h, card, row, grid, btn, stat, field, segmented, note, label, css, fmt,
 css('script', `
 .area.tall{min-height:42vh;font-size:16px;line-height:1.55}
 .diff{font:13px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto;border-radius:12px;background:rgba(0,0,0,.25);padding:10px}
-.diff .add{background:rgba(74,222,128,.16);color:#bbf7d0}.diff .del{background:rgba(248,113,113,.16);color:#fecaca;text-decoration:line-through;text-decoration-color:rgba(248,113,113,.6)}
+.diff .add{background:rgba(74,222,128,.16);color:#bbf7d0}html[data-theme="light"] .diff .add{color:#0b5223}html[data-theme="light"] .diff .del{color:#7f1219}.diff .del{background:rgba(248,113,113,.16);color:#fecaca;text-decoration:line-through;text-decoration-color:rgba(248,113,113,.6)}
 .diff div{padding:0 6px;border-radius:4px}.diff div.add::before{content:'+ ';opacity:.6}.diff div.del::before{content:'− ';opacity:.6}.diff div.same::before{content:'  '}
 .morse-lamp{width:110px;height:110px;margin:8px auto;border-radius:50%;background:#1b2030;transition:background .03s,box-shadow .03s}.morse-lamp.on{background:#fff7d6;box-shadow:0 0 60px 10px rgba(255,240,180,.7)}
 .chips .chip.on{border-color:var(--accent);box-shadow:0 0 22px -8px var(--accent);color:var(--accent-ink)}

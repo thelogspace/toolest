@@ -49,7 +49,7 @@ export default {
         // sample the night every 10 min: max altitude & when
         let best = { alt: -90, t: null }; for (let t = dusk.getTime(); dawn && t <= dawn.getTime(); t += 600000) { const a = planetHorizontal(p.key, new Date(t), loc.lat, loc.lon).alt; if (a > best.alt) best = { alt: a, t: new Date(t) }; }
         const q = planetHorizontal(p.key, best.t || now, loc.lat, loc.lon), tt = planetTimes(p.key, now, loc.lat, loc.lon), vis = best.alt > 10 && q.elongation > 12, hard = best.alt > 0 && !vis;
-        const badge = h('span', { style: { font: '700 11px var(--font)', padding: '4px 8px', borderRadius: '8px', background: vis ? 'rgba(74,222,128,.16)' : hard ? 'rgba(251,191,36,.14)' : 'rgba(255,255,255,.06)', color: vis ? '#86efac' : hard ? '#fcd34d' : 'var(--dim)' } }, vis ? 'Görünür' : hard ? 'Zor' : 'Görünmez');
+        const badge = h('span', { style: { font: '700 11px var(--font)', padding: '4px 8px', borderRadius: '8px', background: vis ? 'rgba(74,222,128,.16)' : hard ? 'rgba(251,191,36,.14)' : 'rgba(255,255,255,.06)', color: vis ? 'var(--good-text)' : hard ? 'var(--warn-text)' : 'var(--dim)' } }, vis ? 'Görünür' : hard ? 'Zor' : 'Görünmez');
         return h('div.li', h('span', { style: { width: '14px', height: '14px', borderRadius: '50%', background: p.color, boxShadow: `0 0 10px ${p.color}`, flex: 'none' } }),
           h('div.grow', h('div', p.name), h('small', best.alt > 0 ? `En yüksek ${fmt(best.alt, 0)}° · ${fmtTime(best.t)} · ${compass(q.az)} · Güneş’ten ${fmt(q.elongation, 0)}°` : `Gece boyunca ufkun altında · Güneş’ten ${fmt(q.elongation, 0)}°`), h('small', `Doğuş ${fmtTime(tt.rise)} · Batış ${fmtTime(tt.set)}`)), badge); })); };
     ctx.every(calc, 5 * 60000);
@@ -107,7 +107,7 @@ export default {
     let loc = null; const out = h('div.list'), ti = h('input.input', { type: 'datetime-local', value: timeIn() }); let live = true;
     const calc = () => { if (!loc) return; const d = live ? new Date() : new Date(ti.value); if (live) ti.value = timeIn(d);
       out.replaceChildren(...bodies(d, loc.lat, loc.lon).map(b => { const app = b.alt + refraction(b.alt); return h('div.li', h('span', { style: { width: '12px', height: '12px', borderRadius: '50%', background: b.color, flex: 'none', boxShadow: `0 0 8px ${b.color}` } }),
-        h('div.grow', h('div', b.name, h('small', { style: { marginLeft: '8px', color: app > 0 ? '#86efac' : 'var(--dim)' } }, app > 0 ? 'ufkun üstünde' : 'ufkun altında')), h('small.mono', `RA ${raStr(b.ra)} · Dec ${decStr(b.dec)}`), h('small.mono', `Yük ${fmt(app, 1)}° · Az ${fmt(b.az, 1)}° ${compass(b.az)} · ${b.distStr}`))); })); };
+        h('div.grow', h('div', b.name, h('small', { style: { marginLeft: '8px', color: app > 0 ? 'var(--good-text)' : 'var(--dim)' } }, app > 0 ? 'ufkun üstünde' : 'ufkun altında')), h('small.mono', `RA ${raStr(b.ra)} · Dec ${decStr(b.dec)}`), h('small.mono', `Yük ${fmt(app, 1)}° · Az ${fmt(b.az, 1)}° ${compass(b.az)} · ${b.distStr}`))); })); };
     ti.addEventListener('change', () => { live = false; lv.checked = false; calc(); }); const lv = h('input', { type: 'checkbox', checked: true, onchange: e => { live = e.target.checked; calc(); } });
     ctx.every(() => live && calc(), 2000);
     ctx.el.append(card(row(h('label.switch', lv, h('span.switch-track', h('span.switch-knob')), h('span', 'Canlı')), h('div.grow')), h('label.field', h('span.field-l', 'Zaman'), h('span.field-box', ti))), card(out), locationCard(ctx, v => { loc = v; calc(); }),
@@ -141,7 +141,7 @@ export default {
   '11.12': { mount(ctx) { // Işık yılı dönüştürücü
     const U = [['ly', 'Işık yılı', 9.4607304725808e15], ['pc', 'Parsek', 3.0856775814913673e16], ['au', 'Astronomik birim', 1.495978707e11], ['km', 'Kilometre', 1e3], ['lm', 'Işık dakikası', 1.798754748e10], ['ls', 'Işık saniyesi', 2.99792458e8], ['kpc', 'Kiloparsek', 3.0856775814913673e19], ['Mpc', 'Megaparsek', 3.0856775814913673e22]];
     const S = ctx.store; let from = S.get('from', 'ly'); const v = field('Değer', { value: S.get('v', '4.2465') }), seg = segmented(U.slice(0, 4).map(u => [u[0], u[1]]), from, x => { from = x; S.set('from', x); calc(); }), out = h('div.list');
-    const sci = x => Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-3 && x) ? x.toExponential(4).replace('e+', ' × 10^').replace('e-', ' × 10^−') : fmt(x, 6);
+    const sci = x => Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-3 && x) ? x.toExponential(4).replace(/0+e/, 'e').replace('.e', 'e').replace('.', ',').replace('e+', ' × 10^').replace('e-', ' × 10^−') : fmt(x, 6);
     const calc = () => { const n = num(v.value); S.set('v', v.value); if (!Number.isFinite(n)) return; const m = n * U.find(u => u[0] === from)[2];
       out.replaceChildren(...U.filter(u => u[0] !== from).map(u => h('div.li', { style: { cursor: 'pointer' }, onclick: () => { v.value = String(+(m / u[2]).toPrecision(8)); from = u[0]; seg.set(u[0] === 'ly' || u[0] === 'pc' || u[0] === 'au' || u[0] === 'km' ? u[0] : from); calc(); } }, h('div.grow', h('small', u[1]), h('div.mono', sci(m / u[2]))))),
         li('Işığın bu yolu alma süresi', null, h('b.mono', (() => { const s = m / 2.99792458e8; return s < 60 ? `${fmt(s, 2)} sn` : s < 3600 ? `${fmt(s / 60, 2)} dk` : s < 86400 * 365.25 ? `${fmt(s / 3600, 2)} sa` : `${sci(s / 31557600)} yıl`; })())),

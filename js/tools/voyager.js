@@ -143,7 +143,7 @@ export default {
     const fmtM = m => m < 1e3 ? `${fmt(m, 1)} m` : m < 1e11 ? `${fmt(m / 1e3, 0)} km` : m < 1e15 ? `${fmt(m / 1.496e11, 2)} AB` : `${fmt(m / 9.461e15, m < 1e18 ? 2 : 0)} ışık yılı`;
     const up = () => { const L = +sl.value, m = 10 ** L, near = O.reduce((p, c) => Math.abs(Math.log10(c[1]) - L) < Math.abs(Math.log10(p[1]) - L) ? c : p);
       big.replaceChildren(h('div', { style: { fontSize: '64px', lineHeight: 1 } }, near[2]), h('div.readout.mid', h('span.ro-v', `10^${fmt(L, 1)} m`)), h('div', fmtM(m)), h('p.note', `En yakın ölçek: ${near[0]} (${fmtM(near[1])})`));
-      lst.querySelectorAll('.li').forEach((e, i) => { e.style.opacity = Math.abs(Math.log10(O[i][1]) - L) < 1.2 ? 1 : .45; }); if (Math.round(L * 2) !== up.l) { up.l = Math.round(L * 2); ctx.fb.tick(); } };
+      lst.querySelectorAll('.li').forEach((e, i) => { e.style.opacity = Math.abs(Math.log10(O[i][1]) - L) < 1.2 ? 1 : .75; }); if (Math.round(L * 2) !== up.l) { up.l = Math.round(L * 2); ctx.fb.tick(); } };
     lst.append(...O.map(([n, m, e]) => h('div.li', { style: { cursor: 'pointer', transition: 'opacity .3s' }, onclick: () => { sl.value = Math.log10(m); up(); } }, h('span', { style: { fontSize: '22px' } }, e), h('div.grow', n), h('b.mono', fmtM(m)))));
     sl.addEventListener('input', up); up();
     ctx.el.append(card(big, sl, h('div.row.between', h('small', '1 m'), h('small', '10²⁷ m'))), card(lst), card(note('Kaydırıcı logaritmiktir: her adım 10 katlık büyümedir. Galaksi ve evren boyutları yaklaşık değerlerdir.')));
@@ -156,7 +156,7 @@ export default {
     const now = new Date(), out = h('div.list');
     const L = M.map(([n, mo, d, z, rad]) => { let dt = new Date(now.getFullYear(), mo, d, 23); if (dt < new Date(now - 2 * 86400000)) dt = new Date(now.getFullYear() + 1, mo, d, 23); return { n, dt, z, rad }; }).sort((a, b) => a.dt - b.dt);
     out.append(...L.map(m => { const il = moonIllumination(m.dt).fraction, days = Math.ceil((m.dt - now) / 86400000), moonBad = il > .6; const c = document.createElement('canvas'); c.width = c.height = 56; c.style.cssText = 'width:28px;height:28px;flex:none'; const g = c.getContext('2d'); const mi = moonIllumination(m.dt); drawMoon(g, 28, 28, 26, mi.fraction, mi.waxing);
-      return h('div.li', c, h('div.grow', h('div', m.n), h('small', `${fmtDate(m.dt, { day: 'numeric', month: 'long', year: 'numeric' })} gecesi · ${days <= 0 ? 'şimdi aktif' : days + ' gün sonra'} · radyant: ${m.rad}`), h('small', { style: { color: moonBad ? '#fca5a5' : '#86efac' } }, `Ay %${fmt(il * 100, 0)} aydınlık → ${moonBad ? 'Ay ışığı gözlemi zorlaştırır' : 'koşullar iyi'}`)), h('b.mono', { title: 'Saatlik zenit oranı' }, `ZHR ${m.z}`)); }));
+      return h('div.li', c, h('div.grow', h('div', m.n), h('small', `${fmtDate(m.dt, { day: 'numeric', month: 'long', year: 'numeric' })} gecesi · ${days <= 0 ? 'şimdi aktif' : days + ' gün sonra'} · radyant: ${m.rad}`), h('small', { style: { color: moonBad ? 'var(--bad-text)' : 'var(--good-text)' } }, `Ay %${fmt(il * 100, 0)} aydınlık → ${moonBad ? 'Ay ışığı gözlemi zorlaştırır' : 'koşullar iyi'}`)), h('b.mono', { title: 'Saatlik zenit oranı' }, `ZHR ${m.z}`)); }));
     ctx.el.append(card(out), card(note('Tarihler Uluslararası Meteor Organizasyonu (IMO) takvimindeki tipik tepe gecelerine göredir ve yıldan yıla ±1 gün kayabilir; ZHR ideal koşullardaki saatlik sayıdır, gerçekte genellikle daha azını görürsün. Ay aydınlanma oranı gerçek olarak hesaplanır. En iyi gözlem: gece yarısından sonra, şehir ışıklarından uzakta.')));
   } },
 
