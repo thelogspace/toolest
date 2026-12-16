@@ -15,7 +15,7 @@ const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'syste
 const $ = id => document.getElementById(id);
 const IMPL = {};
 let available = new Set();
-const VERSION = '2.2.1';
+const VERSION = '2.3.0';
 
 const DEFAULT_LAYOUT = [
   ['01.05', '01.07', '09.04', '09.05', '01.01', '04.01', '08.01', '02.06'],
@@ -216,10 +216,35 @@ function mountTool(id, body) {
     setGlobalLoc: v => store.tool('_global').set('loc', v),
     favorites: () => store.pinned(),
   };
+  const dock = body.nextElementSibling && body.nextElementSibling.classList.contains('tool-dock') ? body.nextElementSibling : null;
+  let docked = false;
+  ctx.dock = (...els) => { if (!dock) return; docked = true; dock.append(...els); };
   active = { id, cleanups };
   try { impl.mount(ctx); }
   catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu araç başlatılamadı'), h('p.note', String(e.message || e)))); }
   [...body.children].forEach((c, i) => c.style.setProperty('--i', i));
+  if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
+}
+// One-handed use: a tool's main action row (big or primary buttons) moves to the dock at the bottom of
+// the screen. If the tool later rebuilds that row, the new one takes the old one's place in the dock.
+const isActionRow = el => el.classList && el.classList.contains('row') && !el.closest('.gate, .tool-dock')
+  && el.children.length > 0 && el.children.length <= 3 && [...el.children].every(c => c.matches('.btn'))
+  && [...el.children].some(c => c.matches('.btn.big, .btn.primary'));
+const labels = el => [...el.children].map(c => c.getAttribute('aria-label') || c.className).join('|');
+function autoDock(body, dock, cleanups) {
+  const first = [...body.querySelectorAll('.row')].find(isActionRow); if (!first) return;
+  const sig = labels(first);
+  const take = row => { dock.replaceChildren(row); };
+  take(first);
+  const mo = new MutationObserver(recs => {
+    for (const r of recs) for (const n of r.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      const cand = n.matches && n.matches('.row') ? n : n.querySelector && n.querySelector('.row');
+      if (cand && isActionRow(cand) && labels(cand) === sig) { take(cand); return; }
+    }
+  });
+  mo.observe(body, { childList: true, subtree: true });
+  cleanups.push(() => mo.disconnect());
 }
 function unmountTool() {
   if (!active) return;

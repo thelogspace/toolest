@@ -3,7 +3,8 @@
 // api: { ink(), accent(), active(), store(id), loc(), size() }
 import { sunTimes, sunHorizontal, moonIllumination, phaseName, prayerTimes, fmtTime, helio, PLANETS } from './lib/astro.js';
 import { drawMoon } from './lib/sky.js';
-import { stopwatch, countdown, pomodoro } from './timers.js';
+import { stopwatch, countdown, pomodoro, hourglass } from './timers.js';
+import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
 import { store } from './store.js';
 
@@ -16,6 +17,7 @@ const clock = (ms, tenths = false) => { ms = Math.max(0, ms); const t = tenths ?
   return (h ? `${h}:${pad(m)}` : pad(m)) + `:${pad(s % 60)}` + (tenths ? `,${t % 10}` : ''); };
 const PLAY = '<svg viewBox="0 0 24 24" class="ico fill"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" class="ico fill"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>';
+const FLIP = '<svg viewBox="0 0 24 24" class="ico"><path d="M7 4h10M7 20h10M8 4c0 4 8 5 8 8s-8 4-8 8M16 4c0 4-8 5-8 8"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>';
 // The round button in a face's corner. Tapping it acts in place (the board routes the tap here).
 function actButton(el) { const b = dh('cf-act'); b.setAttribute('role', 'button'); el.closest('.cf').append(b); return b; }
@@ -81,6 +83,24 @@ export const FACES = {
       act.innerHTML = st.running ? PAUSE : PLAY; act.classList.toggle('on', st.running); act.setAttribute('aria-label', st.running ? 'Duraklat' : 'Başlat');
     };
     set(); return { update: set, action() { const on = countdown.toggle(); on ? fb.select() : fb.thock(.6); set(); } };
+  } },
+  '01.13': { mount(el, api) { // hourglass: the glass itself, time left, run / pause / flip in place
+    const wrap = dh('cf-hg'), box = dh('cf-hg-glass'), info = dh('cf-hg-info'), t = dh('cf-count mono'), sub = dh('cf-sub');
+    info.append(t, sub); wrap.append(box, info); el.append(wrap);
+    const glass = new Hourglass(), COL = { sand: '#e9c47e', sand2: '#b98a46', glass: 'rgba(230,240,255,.55)', glassFill: 'rgba(160,200,255,.07)', frame: '#5a5a62', frame2: '#2c2c32' };
+    const act = actButton(el);
+    let cv = null;
+    const draw = () => {
+      const st = hourglass.st(), top = hourglass.top(st), rem = top * st.dur;
+      t.textContent = clock(rem);
+      sub.textContent = st.running ? 'Akıyor' : top <= 0 ? 'Bitti' : top >= 1 ? 'Hazır' : 'Duraklatıldı';
+      act.innerHTML = st.running ? PAUSE : top <= 0 ? FLIP : PLAY; act.classList.toggle('on', st.running);
+      act.setAttribute('aria-label', st.running ? 'Duraklat' : top <= 0 ? 'Çevir' : 'Başlat');
+      if (cv && cv.w) { cv.g.clearRect(0, 0, cv.w, cv.h); glass.draw(cv.g, cv.w, cv.h, { top, angle: !st.running && top > 0 ? 90 : 0, running: st.running, colors: COL, detail: 0 }); }
+    };
+    cv = canvasIn(box, () => draw());
+    draw();
+    return { update: draw, action() { const on = hourglass.toggle(); on ? fb.select() : fb.thock(.6); draw(); }, cleanup() { cv.stop(); } };
   } },
   '01.03': { mount(el) { // pomodoro: phase, time left, start / pause in place
     const lab = dh('cf-sub up'), t = dh('cf-count mono l'), bar = dh('cf-bar acc', '<i></i>'); el.append(lab, t, bar);

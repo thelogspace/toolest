@@ -1,5 +1,5 @@
 // 10 Lab — interactive simulations. Physics uses stable integrators (RK4 / symplectic) and fixed time-steps.
-import { h, card, row, grid, btn, readout, stat, segmented, note, label, css, fmt, toast, canvasBox, knob } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, css, fmt, toast, canvasBox, knob, requestMotion } from '../ui.js';
 
 css('lab', `
 .cv-wrap.full{border-radius:20px;overflow:hidden;background:#04060d}
@@ -8,7 +8,8 @@ css('lab', `
 .bub:active{transform:scale(.92)}.bub.pop{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.04),rgba(255,255,255,.1) 70%,rgba(255,255,255,.18));box-shadow:inset 0 2px 6px rgba(0,0,0,.4);transform:scale(.86) rotate(8deg);animation:popIt .25s}
 @keyframes popIt{0%{transform:scale(1.15)}100%{transform:scale(.86) rotate(8deg)}}
 .big-count{font:800 clamp(44px,16vw,96px)/1 var(--mono);text-align:center;letter-spacing:-.02em;word-break:break-all;transition:transform .1s}
-.big-count.bump{transform:scale(1.06)}`);
+.big-count.bump{transform:scale(1.06)}
+.sand-dock{max-width:760px;margin:0 auto}.sand-dock .seg{margin-bottom:10px}.sand-dock .seg button{min-height:46px;font-size:16px}.sand-dock .row>.seg{flex:1;margin:0}.sand-dock .row>.btn{flex:0 0 auto;padding:0 20px}`);
 
 const fullCv = (ctx, aspect = 1) => { const c = canvasBox(ctx, aspect); c.wrap.classList.add('full'); c.c.style.touchAction = 'none'; return c; };
 const ptr = (cv, e) => { const r = cv.c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -129,30 +130,111 @@ export default {
     ctx.el.append(card(cv.wrap, row(btn('Temizle', () => { [u, v, r, gC, b].forEach(a => a.fill(0)); }, 'ghost'))), card(note('Parmağınla sürükleyerek renkli boya ve akım ekle. Sıkıştırılamaz akışkan, Jos Stam’ın “Stable Fluids” yöntemiyle (96×96 ızgara) gerçek zamanlı çözülür: difüzyon, adveksiyon ve basınç izdüşümü.')));
   } },
 
-  '10.07': { mount(ctx) { // Dijital kum
-    const cv = fullCv(ctx, 1.2); let W = 0, H = 0, grid_ = null, col = null, tool = 1, down = null, hue = 30; const CELL = 4;
-    const T = { 0: 'boş', 1: 'kum', 2: 'su', 3: 'duvar', 4: 'silgi' };
-    const seg = segmented([[1, 'Kum'], [2, 'Su'], [3, 'Duvar'], [4, 'Silgi']], 1, v => { tool = +v; });
-    const init = () => { W = Math.floor(cv.w / CELL); H = Math.floor(cv.h / CELL); grid_ = new Uint8Array(W * H); col = new Uint32Array(W * H); }; cv.onResize = () => { if (!grid_ || W !== Math.floor(cv.w / CELL)) init(); };
-    cv.c.addEventListener('pointerdown', e => { cv.c.setPointerCapture(e.pointerId); down = ptr(cv, e); }); cv.c.addEventListener('pointermove', e => { if (down) down = ptr(cv, e); }); const up = () => { down = null; }; cv.c.addEventListener('pointerup', up); cv.c.addEventListener('pointercancel', up);
-    const img = () => cv._img && cv._img.width === W ? cv._img : (cv._img = new ImageData(W, H)); const off = document.createElement('canvas');
-    let frame = 0, touched = false; cv.c.addEventListener('pointerdown', () => { touched = true; }, { once: true });
-    ctx.loop(() => { if (!grid_) return; frame++;
-      if (!touched && frame < 420) { if (frame === 1) { const y = Math.floor(H * .62); for (let x = Math.floor(W * .15); x < W * .45; x++) grid_[x + (y + Math.floor((x - W * .15) * .35)) * W] = 3; } const sx = Math.floor(W * (frame < 210 ? .3 : .62)), t = frame < 210 ? 1 : 2; for (let dx = -2; dx <= 2; dx++) if (Math.random() < .6) { const k = sx + dx + 2 * W; if (!grid_[k]) { grid_[k] = t; col[k] = hue + Math.random() * 10; } } hue = (hue + .2) % 60; }
-      if (down) { const cx = Math.floor(down[0] / CELL), cy = Math.floor(down[1] / CELL), R = tool === 4 ? 4 : 3; hue = (hue + .4) % 60;
-        for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { if (dx * dx + dy * dy > R * R) continue; const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue; const k = x + y * W; if (tool === 4) grid_[k] = 0; else if (!grid_[k] && (tool === 3 || Math.random() < .5)) { grid_[k] = tool; col[k] = tool === 1 ? hue + Math.random() * 10 : 0; } } }
-      const dir = frame & 1; for (let y = H - 2; y >= 0; y--) for (let xi = 0; xi < W; xi++) { const x = dir ? xi : W - 1 - xi, k = x + y * W, t = grid_[k]; if (t !== 1 && t !== 2) continue; const below = k + W;
-        const sw = j => { grid_[k] = grid_[j]; grid_[j] = t; const c = col[k]; col[k] = col[j]; col[j] = c; };
-        if (!grid_[below] || (t === 1 && grid_[below] === 2)) { sw(below); continue; }
-        const l = x > 0 ? below - 1 : -1, r = x < W - 1 ? below + 1 : -1, first = Math.random() < .5;
-        const free = j => j >= 0 && (!grid_[j] || (t === 1 && grid_[j] === 2));
-        if (first && free(l)) sw(l); else if (free(r)) sw(r); else if (free(l)) sw(l);
-        else if (t === 2) { const s1 = x > 0 ? k - 1 : -1, s2 = x < W - 1 ? k + 1 : -1; if (first && s1 >= 0 && !grid_[s1]) sw(s1); else if (s2 >= 0 && !grid_[s2]) sw(s2); else if (s1 >= 0 && !grid_[s1]) sw(s1); } }
-      const im = img(), D = new Uint32Array(im.data.buffer); for (let k = 0; k < W * H; k++) { const t = grid_[k]; if (!t) { D[k] = 0xff0d0906; continue; } if (t === 3) { D[k] = 0xff7a8090; continue; } if (t === 2) { D[k] = 0xffe8a03c - ((k * 7) % 3 << 8); continue; }
-        const hh = col[k], rr = 230, gg = 170 + hh * 1.2 | 0, bb = 90 + (hh & 7) * 6; D[k] = 0xff000000 | (bb << 16) | (Math.min(255, gg) << 8) | rr; }
-      off.width = W; off.height = H; off.getContext('2d').putImageData(im, 0, 0); const g = cv.g; g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, W * CELL, H * CELL); });
-    void T;
-    ctx.el.append(card(cv.wrap, h('div.spacer'), seg.el, row(btn('Temizle', () => { grid_?.fill(0); }, 'ghost'))), card(note('Hücresel otomat: kum aşağı ve çapraz düşer, su yanlara da yayılır, kum suyun içinde batar. Duvar sabittir. Parmağınla çiz.')));
+  '10.07': { mount(ctx) { // Dijital kum — falling-sand cellular automaton
+    const S = ctx.store, cv = fullCv(ctx, 1.3), EMPTY = 0, SAND = 1, WATER = 2, WALL = 3, ERASE = 4;
+    // 8 neighbour directions in ring order; gravity is one of them, its ring neighbours are the slide
+    // directions and the next ones out are "sideways" (where water spreads)
+    const RING = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    let W = 0, H = 0, cell = null, clr = null, vel = null, side = null, stamp = null, clock = 0, img = null, off = null, og = null;
+    let gi = 2, orders = {}, tool = SAND, brush = S.get('brush', 3), pts = [], held = null, touched = false, frame = 0, hue = 0;
+    const init = () => {
+      const nw = Math.max(40, Math.round(cv.w / 3)), nh = Math.max(40, Math.round(cv.h / (cv.w / nw)));
+      if (nw === W && nh === H) return;
+      const old = cell && { cell, clr, W, H };
+      W = nw; H = nh; const n = W * H;
+      cell = new Uint8Array(n); clr = new Uint32Array(n); vel = new Float32Array(n); side = new Int8Array(n); stamp = new Uint16Array(n);
+      orders = {}; img = new ImageData(W, H); off = document.createElement('canvas'); off.width = W; off.height = H; og = off.getContext('2d');
+      if (old) for (let y = 0; y < Math.min(H, old.H); y++) for (let x = 0; x < Math.min(W, old.W); x++) {   // keep the picture on resize (bottom-aligned)
+        const j = x + (old.H - 1 - y) * old.W, k = x + (H - 1 - y) * W; cell[k] = old.cell[j]; clr[k] = old.clr[j]; }
+    };
+    cv.onResize = init;
+    // update order: cells furthest along gravity first, so a column falls together; ties alternate per frame
+    const order = (g, flip) => { const key = g + (flip ? 'b' : 'a'); if (orders[key]) return orders[key];
+      const [gx, gy] = RING[g], o = new Int32Array(W * H), d = new Float64Array(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = x + y * W; o[k] = k; d[k] = -(x * gx + y * gy) * 4096 + (flip ? -1 : 1) * (x * -gy + y * gx); }
+      o.sort((a, b) => d[a] - d[b]); return (orders[key] = o); };
+    // colours, packed as ABGR for a Uint32 view on ImageData
+    const pack = (r, g, b) => 0xff000000 | (b << 16) | (g << 8) | r;
+    const hsl = (hh, s, l) => { const a = s * Math.min(l, 1 - l), f = n => { const k = (n + hh / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return pack(f(0), f(8), f(4)); };
+    const sandColour = () => { const hh = 28 + 22 * Math.sin(hue) + (Math.random() - .5) * 8; return hsl(hh, .62 + Math.random() * .2, .56 + (Math.random() - .5) * .16); };
+    const waterColour = () => hsl(212 + Math.random() * 8, .85, .5 + Math.random() * .06);
+    const wallColour = () => { const v = 112 + Math.random() * 26 | 0; return pack(v, v + 4, v + 16); };
+    const put = (k, t) => { cell[k] = t; vel[k] = 0; side[k] = Math.random() < .5 ? 1 : -1; clr[k] = t === SAND ? sandColour() : t === WATER ? waterColour() : wallColour(); };
+    const dab = (cx, cy, r, t, density) => { const r2 = r * r;
+      for (let dy = -Math.ceil(r); dy <= r; dy++) for (let dx = -Math.ceil(r); dx <= r; dx++) {
+        if (dx * dx + dy * dy > r2) continue; const x = cx + dx | 0, y = cy + dy | 0; if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const k = x + y * W; if (t === ERASE) cell[k] = EMPTY; else if (t === WALL) { if (cell[k] !== WALL) put(k, WALL); } else if (!cell[k] && Math.random() < density) put(k, t); } };
+    // pointer: every sample is kept and the stroke is drawn as a continuous line between them
+    const toCell = e => { const [x, y] = ptr(cv, e); return [x / cv.w * W, y / cv.h * H]; };
+    cv.c.addEventListener('pointerdown', e => { cv.c.setPointerCapture(e.pointerId); touched = true; const p = toCell(e); pts.push(p); held = p; ctx.fb.tick(); });
+    cv.c.addEventListener('pointermove', e => { if (!held) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const c of (evs.length ? evs : [e])) pts.push(toCell(c)); held = pts[pts.length - 1]; });
+    const up = () => { held = null; pts = []; }; cv.c.addEventListener('pointerup', up); cv.c.addEventListener('pointercancel', up);
+    let last = null;
+    const paint = () => {
+      const r = tool === ERASE ? brush * 1.5 : tool === WALL ? Math.max(1.2, brush * .6) : brush, dens = tool === WATER ? .45 : .32;
+      if (!held) { last = null; return; }
+      if (!pts.length) pts.push(held);                       // finger held still: keep pouring
+      for (const p of pts) {
+        if (!last) { dab(p[0], p[1], r, tool, dens); last = p; continue; }
+        const L = Math.hypot(p[0] - last[0], p[1] - last[1]), n = Math.max(1, Math.ceil(L / Math.max(.7, r * .5)));
+        for (let i = 1; i <= n; i++) dab(last[0] + (p[0] - last[0]) * i / n, last[1] + (p[1] - last[1]) * i / n, r, tool, dens / Math.sqrt(n));
+        last = p; }
+      pts = []; hue += .012;
+    };
+    // the simulation step
+    const step = () => {
+      clock = (clock + 1) & 0xffff || 1; const [gx, gy] = RING[gi];
+      const o = order(gi, frame & 1), n = W * H;
+      for (let q = 0; q < n; q++) { const k = o[q], t = cell[k]; if ((t !== SAND && t !== WATER) || stamp[k] === clock) continue;
+        let x = k % W, y = (k - x) / W, cur = k;
+        // a diagonal move may not squeeze between two wall cells
+        const can = (dx, dy) => { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) return -1; const j = nx + ny * W, c = cell[j];
+          if (!(c === EMPTY || (t === SAND && c === WATER))) return -1;
+          if (dx && dy && cell[nx + y * W] === WALL && cell[x + ny * W] === WALL) return -1; return j; };
+        const swap = j => { const tc = cell[j], cc = clr[j], v = vel[j], sd = side[j]; cell[j] = cell[cur]; clr[j] = clr[cur]; vel[j] = vel[cur]; side[j] = side[cur];
+          cell[cur] = tc; clr[cur] = cc; vel[cur] = v; side[cur] = sd; if (tc) stamp[cur] = clock; cur = j; x = cur % W; y = (cur - x) / W; };
+        // 1. fall, accelerating: up to `v` cells a frame
+        let v = Math.min(6, vel[k] + .35), moved = 0;
+        for (let s = 0, m = Math.max(1, v | 0); s < m; s++) { const j = can(gx, gy); if (j < 0) break; const into = cell[j];
+          if (into === WATER && Math.random() < .45) break; swap(j); moved++; if (into === WATER) { v = Math.min(v, 1.5); break; } }
+        if (moved) { vel[cur] = v; stamp[cur] = clock; continue; }
+        vel[cur] = 0;
+        // 2. slide down a slope
+        const a = RING[(gi + 1) % 8], b = RING[(gi + 7) % 8], f = side[cur] > 0;
+        let j = can(...(f ? a : b)); if (j < 0) j = can(...(f ? b : a));
+        if (j >= 0 && !(t === SAND && cell[j] === WATER && Math.random() < .5)) { swap(j); stamp[cur] = clock; continue; }
+        // 3. water spreads sideways, a few cells a frame, and keeps its direction until blocked
+        if (t === WATER) { const sd = side[cur], s1 = RING[(gi + (sd > 0 ? 2 : 6)) % 8];
+          let went = 0; for (let s = 0; s < 4; s++) { const jj = can(s1[0], s1[1]); if (jj < 0 || cell[jj]) break; swap(jj); went++; if (can(gx, gy) >= 0) break; }
+          if (!went) side[cur] = -sd; stamp[cur] = clock; }
+      }
+    };
+    // tilt: gravity follows the phone (quantised to 8 directions, with hysteresis)
+    const onOri = e => { if (!S.get('tilt', false) || e.beta == null) return;
+      const B = e.beta * Math.PI / 180, G = (e.gamma || 0) * Math.PI / 180; let x = Math.sin(G) * Math.cos(B), y = Math.sin(B);
+      const ang0 = (screen.orientation && screen.orientation.angle || 0) * Math.PI / 180; [x, y] = [x * Math.cos(ang0) + y * Math.sin(ang0), -x * Math.sin(ang0) + y * Math.cos(ang0)];
+      if (Math.hypot(x, y) < .35) return;                    // lying flat: keep the last direction
+      const a = Math.atan2(y, x), cur = gi * Math.PI / 4; let d = Math.atan2(Math.sin(a - cur), Math.cos(a - cur));
+      if (Math.abs(d) > Math.PI / 8 + .14) { const ni = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; if (ni !== gi) { gi = ni; for (let k = 0; k < W * H; k++) vel[k] = 0; } } };
+    ctx.listen(window, 'deviceorientation', onOri);
+    // a short demo pours itself in until the first touch
+    const demo = () => {
+      if (frame === 1 && !cell.some(Boolean)) { for (let x = W * .08 | 0; x < W * .5; x++) { const y = H * .42 + (x - W * .08) * .3 | 0; dab(x, y, 1.1, WALL, 1); }
+        for (let x = W * .55 | 0; x < W * .92; x++) { const y = H * .68 - (x - W * .55) * .25 | 0; dab(x, y, 1.1, WALL, 1); } }
+      if (frame < 360) { if (frame < 220) dab(W * .24, 3, 2.2, SAND, .5); if (frame > 90) dab(W * .74, 3, 2, WATER, .55); hue += .01; }
+    };
+    ctx.loop(() => { if (!cell) return; frame++; if (!touched) demo(); paint(); step();
+      const D = new Uint32Array(img.data.buffer), [gx, gy] = RING[gi], bg = 0xff0f0906;
+      for (let k = 0, n = W * H; k < n; k++) { const t = cell[k]; if (!t) { D[k] = bg; continue; }
+        if (t === WATER) { const x = k % W, y = (k - x) / W, ux = x - gx, uy = y - gy, top = ux < 0 || uy < 0 || ux >= W || uy >= H || cell[ux + uy * W] !== WATER;
+          D[k] = top ? (clr[k] | 0x00303030) + 0 : clr[k]; continue; }
+        D[k] = clr[k]; }
+      og.putImageData(img, 0, 0); const g = cv.g; g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, cv.w, cv.h); });
+    const seg = segmented([[SAND, 'Kum'], [WATER, 'Su'], [WALL, 'Duvar'], [ERASE, 'Silgi']], SAND, v => { tool = +v; });
+    const size = segmented([[2, 'İnce'], [3, 'Orta'], [5, 'Kalın']], brush, v => { brush = +v; S.set('brush', brush); });
+    const tilt = toggle('Eğime göre aksın', S.get('tilt', false), async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); tilt.checked = false; v = false; } } S.set('tilt', v); if (!v) gi = 2; });
+    ctx.dock(h('div.sand-dock', seg.el, row(size.el, btn('Temizle', () => { cell.fill(0); touched = true; ctx.fb.thock(.6); }, 'ghost'))));
+    ctx.el.append(card(cv.wrap), card(tilt.el, note('Parmağınla çiz; basılı tutarsan dökmeye devam eder. Kum ivmelenerek düşer, şev oluşturur ve suyun içinde batar; su yayılır ve seviyesini bulur. Duvar sabittir, Silgi her şeyi siler. Eğim açıkken kumlar telefonun yere bakan tarafına akar.')));
   } },
 
   '10.08': { mount(ctx) { // Fraktal (Mandelbrot)

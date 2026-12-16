@@ -1,6 +1,9 @@
 // 01 Chronos — time tools. Timers run on deadlines (Date.now based), never on tick counting.
-import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, canvasBox, copy, num, setText } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, canvasBox, copy, num, setText, requestMotion, scrubber } from '../ui.js';
 import { prayerTimes, PRAYER_METHODS, fmtTime } from '../lib/astro.js';
+import { Hourglass } from '../lib/hourglass.js';
+import { hourglass as HG } from '../timers.js';
+import { Spring } from '../motion.js';
 
 const DAY = 86400000;
 const tr = new Intl.RelativeTimeFormat('tr', { numeric: 'auto' });
@@ -287,6 +290,69 @@ export default {
     });
     build();
     ctx.el.append(card(phaseEl, disp.el, roundEl, bar, h('div.spacer'), row(rs, go)), card(grid(2, f.prep.el, f.work.el, f.rest.el, f.rounds.el), note('Son 3 saniyede kısa bip, aşama değişiminde uzun bip. Ekranı açık tut: tarayıcılar arka planda sesi kısıtlayabilir.')));
+  } },
+
+  '01.13': { mount(ctx) { // Kum saati
+    const S = ctx.store, glass = new Hourglass(), cv = canvasBox(ctx, 1.12, 'hg-cv');
+    const COLORS = { sand: '#e9c47e', sand2: '#b98a46', glass: 'rgba(220,235,255,.5)', glassFill: 'rgba(160,200,255,.06)', frame: '#4a4a52', frame2: '#26262b' };
+    const time = h('div.hg-time.mono'), sub = h('div.hg-sub');
+    let st = HG.st(), dirty = true;
+    // angle = turn animation + lying on its side when paused + phone held upside down
+    const turn = new Spring(0, { kind: 'page', precision: .2, onUpdate: () => { dirty = true; } });
+    const tilt = new Spring(st.running ? 0 : 90, { kind: 'pop', precision: .2, onUpdate: () => { dirty = true; } });
+    tilt.set(st.running ? 0 : 90);
+    let turning = false;
+    async function flip() {
+      if (turning) return; turning = true; ctx.fb.lift();
+      tilt.to(0, { kind: 'pop' });
+      turn.set(0); await turn.to(180, { kind: 'page' });
+      st = HG.flip(); turn.set(0); turning = false; ctx.fb.thock(.9); sync();
+    }
+    function toggleRun() {
+      if (st.running) { st = HG.pause(); tilt.to(90, { kind: 'pop' }); ctx.fb.thock(.5); }
+      else if (HG.top(st) <= 0) return flip();
+      else { st = HG.resume(); tilt.to(0, { kind: 'pop' }); ctx.fb.select(); }
+      sync();
+    }
+    const go = btn('Başlat', toggleRun, 'big'), fl = btn('Çevir', () => flip(), 'primary big');
+    function sync() {
+      const empty = HG.top(st) <= 0;
+      go.textContent = st.running ? 'Duraklat' : empty ? 'Bitti' : HG.top(st) >= 1 ? 'Başlat' : 'Devam'; go.disabled = empty && !st.running;
+      setText(sub, st.running ? 'Kum akıyor' : empty ? 'Kumlar bitti · çevir ve yeniden başlat' : HG.top(st) >= 1 ? 'Hazır · başlatınca dik durur' : 'Duraklatıldı · yan yatırıldı');
+      dirty = true;
+    }
+    // durations: presets + a one-finger scrubber
+    const fmtM = m => m >= 60 ? `${Math.floor(m / 60)} sa${m % 60 ? ' ' + (m % 60) + ' dk' : ''}` : `${m} dk`;
+    const setDur = m => { if (turning) return; st = HG.setDur(m * 60000); tilt.to(90, { kind: 'pop' }); dur.set(m); sync(); };
+    const dur = scrubber({ label: 'Süre', min: 1, max: 120, step: 1, ticks: 12, value: Math.round(st.dur / 60000), format: fmtM, onChange: v => setDur(v) });
+    const presets = row(...[1, 2, 3, 5, 10, 15, 30, 60].map(m => btn(fmtM(m), () => { setDur(m); ctx.fb.select(); }, 'ghost')));
+    // physical flip: turning the phone upside down flips the glass too (it is fixed to the screen)
+    let upside = false, since = 0;
+    const onOri = e => {
+      if (e.beta == null || !S.get('phys', true)) return;
+      const now = performance.now(), want = upside ? e.beta < 35 : e.beta < -45;   // hysteresis
+      if (!want) { since = 0; return; }
+      if (!since) { since = now; return; }
+      if (now - since > 250) { since = 0; upside = !upside; st = HG.flip(); ctx.fb.thock(.8); sync(); }
+    };
+    ctx.listen(window, 'deviceorientation', onOri);
+    const phys = toggle('Telefonu ters çevirince dönsün', S.get('phys', true), async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); } } S.set('phys', v); });
+    // tap the glass to flip it
+    cv.c.addEventListener('click', () => flip());
+    let lastS = -1;
+    ctx.loop((dt) => {
+      const now = Date.now(), top = HG.top(st, now), rem = top * st.dur;
+      if (st.running && top <= 0) { if (HG.done()) { ctx.fb.alarm(); ctx.fb.notify('Kum saati', 'Kumlar bitti'); toast('Kumlar bitti'); } st = HG.st(); sync(); }
+      const sec = Math.ceil(rem / 1000); if (sec !== lastS) { lastS = sec; setText(time, hms(sec * 1000)); }
+      if (!st.running && !dirty && !turn.moving && !tilt.moving) return;
+      dirty = false;
+      const g = cv.g; g.clearRect(0, 0, cv.w, cv.h);
+      glass.draw(g, cv.w, cv.h, { top, angle: turn.value + tilt.value + (upside ? 180 : 0), sandAngle: turn.value + tilt.value, running: st.running && !turning && tilt.value < 3, colors: COLORS, detail: 1, dt });
+    });
+    cv.onResize = () => { dirty = true; };
+    css('hourglass', `.hg-cv { cursor: pointer; } .hg-time { text-align: center; font-size: clamp(40px, 13vw, 64px); font-weight: 600; letter-spacing: -.02em; margin-top: 6px; } .hg-sub { text-align: center; color: var(--muted); font-size: 15px; min-height: 20px; }`);
+    ctx.el.append(card(cv.wrap, time, sub, h('div.spacer'), row(go, fl)), card(label('SÜRE'), dur.el, h('div.spacer'), presets), card(phys.el, note('Cama dokun ya da Çevir: düşmüş kum üste geçer, gerçek bir kum saati gibi. Duraklatınca kum saati yan yatar. Kapatsan da süre işler, bitince haber verir.')));
+    sync();
   } },
 
   '01.12': { mount(ctx) { // Zaman damgası

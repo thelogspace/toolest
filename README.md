@@ -1,6 +1,12 @@
 # Uselessless
 
-**Unnecessarily useful.** Gerçekten çalışan 150 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır.
+**Unnecessarily useful.** Gerçekten çalışan 151 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır.
+
+## 2.3: Kum saati, yeni kum ve tek elle kullanım
+
+- **Kum saati (01.13):** gerçek bir cam profili; kumun hacmi her satırda hesaplanır, üstte huni çukuru, altta 32° şevle büyüyen bir koni oluşur. Çevirince düşmüş kum üste geçer, duraklatınca yan yatar ve kum yerçekimine göre düz durur. Telefonu ters çevirmek de kum saatini çevirir. Kapatsan da süre işler, bitince haber verir. Küp yüzünde canlı çalışır.
+- **Dijital kum (10.07) baştan yazıldı:** kum ivmelenerek düşer ve şev oluşturur, su birkaç hücre yayılıp seviyesini bulur, kum suda batar. Duvarlar artık çaprazdan sızdırmaz. Hızlı çizgiler kesintisiz, basılı tutunca dökmeye devam eder. Fırça kalınlığı seçilir, istenirse kum telefonun eğimine göre akar.
+- **Tek elle kullanım:** araçların ana düğmeleri (Başlat, Çevir, Sıfırla…) ekranın altındaki sabit bir şeride taşındı; başparmakla erişilir, sayfa kaysa da yerinde kalır.
 
 ## 2.2: Tuş küpler ve daha canlı bir ekran
 
@@ -31,7 +37,7 @@ Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hız�
 |---|---|
 | Küpe dokun | Küp tepsiye gömülür, sonra araç küpün içinden büyüyerek açılır |
 | Sola / sağa kaydır | Bütün ekran büyük bir küp gibi bir sonraki yüzüne döner |
-| Aşağı çek | Kitaplık açılır: arama, kategoriler, 150 aracın tamamı |
+| Aşağı çek | Kitaplık açılır: arama, kategoriler, 151 aracın tamamı |
 | Küpe basılı tut | Düzenleme modu açılır |
 | Düzenlemede sürükle | Küpün yerini değiştirir. Ekranın kenarına götürürsen sayfa da değişir |
 | Düzenlemede dokun | Renk seçilir, modül değiştirilir ya da küp kaldırılır |
@@ -76,7 +82,7 @@ Safari → Paylaş → **Ana Ekrana Ekle**. iOS'ta hareket sensörleri için uyg
 
 | # | Kategori | İçerik |
 |---|---|---|
-| 01 | Zaman | Kronometre, geri sayım, Pomodoro, dünya saati, namaz vakitleri, tarih ve yaş hesapları… |
+| 01 | Zaman | Kronometre, geri sayım, Pomodoro, kum saati, dünya saati, namaz vakitleri, tarih ve yaş hesapları… |
 | 02 | Ölçüm | Cetvel (kart kalibrasyonlu), açıölçer, su terazisi, pusula, rakım, GPS hız, ivmeölçer… |
 | 03 | Ses | Desibel ölçer, spektrum, spektrogram, akort, metronom, ton üreteci… |
 | 04 | Hesap | Hesap makinesi, bilimsel hesap, birim çevirici, denklem çözücü, taban dönüşümü… |
@@ -107,7 +113,7 @@ Safari → Paylaş → **Ana Ekrana Ekle**. iOS'ta hareket sensörleri için uyg
 | QR kodlayıcı (v1–v40, L/M/Q/H) | OpenCV çözücü | tüm geçerli kombinasyonlar çözüldü |
 | MD5 / CRC32 | RFC 1321 test vektörleri | birebir |
 
-Astronomi testleri İstanbul, Tromsø ve Sydney için yapıldı. Ek olarak `tests/smoke_tools.py` her aracı gerçek Chrome'da açar. Son çalıştırmada 150 aracın tamamı konsol hatası olmadan açıldı.
+Astronomi testleri İstanbul, Tromsø ve Sydney için yapıldı. Ek olarak `tests/smoke_tools.py` her aracı gerçek Chrome'da açar. Son çalıştırmada 151 aracın tamamı konsol hatası olmadan açıldı.
 
 ```bash
 node tests/check_hash.mjs

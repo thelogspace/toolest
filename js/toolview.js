@@ -41,7 +41,10 @@ export class ToolView {
     head.append(div('tv-kicker', `${glyphMarkup(t.sys.key)}<span>${t.sys.name}</span>`));
     const h1 = document.createElement('h1'); h1.className = 'tv-title'; h1.textContent = t.name;
     const en = document.createElement('p'); en.className = 'tv-en'; en.textContent = t.en;
-    head.append(h1, en); scroll.append(head, body);
+    head.append(h1, en);
+    // the thumb dock: a tool's main buttons live at the bottom of the screen, within reach of one hand
+    const dock = div('tool-dock');
+    scroll.append(head, body, dock);
     scroll.style.setProperty('--accent', color);
     scroll.addEventListener('scroll', () => { const on = scroll.scrollTop > head.offsetHeight - 30; this.bar.classList.toggle('scrolled', scroll.scrollTop > 4); this.barTitle.classList.toggle('show', on); }, { passive: true });
     return { scroll, head, body };

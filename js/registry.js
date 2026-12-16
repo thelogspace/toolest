@@ -1,4 +1,4 @@
-// Uselessless — Tool registry. 13 categories × 12 tools = 156 fixed IDs.
+// Uselessless — Tool registry. 13 categories × 12 tools = 156 fixed IDs from the spec, plus additions (01.13 Kum saati).
 // Only tools with a real implementation are shown (spec: "Henüz bitmeyen araç yayın ekranında gösterilmez").
 
 export const SYSTEMS = [
@@ -25,6 +25,7 @@ const RAW = [
   ['01.07','Namaz vakitleri','Prayer times','ezan imsak'], ['01.08','Tarih farkı','Date difference','gün hesap'],
   ['01.09','Yaş hesaplama','Age calculator','doğum birthday'], ['01.10','Etkinliğe geri sayım','Event countdown','event'],
   ['01.11','Interval timer','Interval timer','hiit tabata antrenman'], ['01.12','Zaman damgası','Timestamp','unix epoch'],
+  ['01.13','Kum saati','Hourglass','kum saati sand timer yumurta'],
 
   ['02.01','Cetvel','Ruler','mm cm inç'], ['02.02','Açıölçer','Protractor','açı angle'],
   ['02.03','Su terazisi','Bubble level','level düz'], ['02.04','Eğimölçer','Inclinometer','eğim slope tilt'],

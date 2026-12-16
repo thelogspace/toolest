@@ -56,6 +56,23 @@ export const pomodoro = {
   },
 };
 
+// Hourglass (01.13). Sand on top = time left. { dur, top (0…1 at time t), t, running, up (which bulb is up) }.
+// Flipping turns what has fallen into what is left, like the real thing; pausing lays the glass on its side.
+const HG = () => S('01.13').get('hg', { dur: 180000, top: 1, t: 0, running: false, up: true });
+export const hourglass = {
+  st: HG,
+  save: st => S('01.13').set('hg', st),
+  top(st = HG(), now = Date.now()) { return st.running ? Math.max(0, st.top - (now - st.t) / st.dur) : st.top; },
+  remaining(st = HG(), now = Date.now()) { return this.top(st, now) * st.dur; },
+  flip() { const st = HG(), now = Date.now(), f = 1 - this.top(st, now); const n = { ...st, top: f, t: now, running: f > 0, up: !st.up }; this.save(n); if (n.running) fb.askNotify && fb.askNotify(); return n; },
+  pause() { const st = HG(); if (!st.running) return st; const n = { ...st, top: this.top(st), t: Date.now(), running: false }; this.save(n); return n; },
+  resume() { const st = HG(); if (st.running || st.top <= 0) return st; const n = { ...st, t: Date.now(), running: true }; this.save(n); fb.askNotify && fb.askNotify(); return n; },
+  setDur(ms) { const st = HG(); const n = { ...st, dur: ms, top: 1, t: Date.now(), running: false }; this.save(n); return n; },
+  // the one action a cube face offers: run it, or flip it when it is empty
+  toggle() { const st = HG(); if (st.running) return this.pause().running; if (this.top(st) <= 0) return this.flip().running; return this.resume().running; },
+  done() { const st = HG(); if (st.running && this.top(st) <= 0) { this.save({ ...st, top: 0, t: Date.now(), running: false }); return true; } return false; },
+};
+
 // Called every second by the app. Skips the tool that is open (it runs its own engine).
 export function checkTimers(openId) {
   const now = Date.now();
@@ -65,6 +82,9 @@ export function checkTimers(openId) {
       S('01.02').set('timer', { ...st, running: false, remaining: 0 });
       fb.alarm(); fb.notify('Uselessless', 'Geri sayım tamamlandı'); toast('Geri sayım bitti');
     }
+  }
+  if (openId !== '01.13' && hourglass.done()) {
+    fb.alarm(); fb.notify('Kum saati', 'Kumlar bitti'); toast('Kum saati bitti');
   }
   if (openId !== '01.03') {
     const st = rec('01.03');
