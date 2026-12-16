@@ -12,6 +12,7 @@ const SETTINGS = {
   live: true,           // live cube faces
   theme: 'dark',        // dark (default) · light · system
 };
+const BACKUP_V = 2;
 const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
 
 let state;
@@ -53,17 +54,18 @@ export const store = {
   get recents() { return state.recents; },
   setRecents(list) { state.recents = list.slice(0, 12); save(); },
 
-  // backup: layout + settings, optionally every tool's data (usage statistics stay on the device)
-  exportState(withTools = false) {
+  // backup: layout + settings, optionally every tool's data (usage statistics stay on the device).
+  // File format v2 (1.0.21): adds appVersion. v1 files (1.0.13–1.0.20) still import.
+  exportState(withTools = false, appVersion = '') {
     const tools = withTools ? Object.fromEntries(Object.entries(state.tools).filter(([k]) => k !== '_stats')) : undefined;
-    return { app: 'Toolest', kind: 'layout-backup', v: 1, date: new Date().toISOString(), settings: state.settings, layout: state.layout, ...(tools ? { tools } : {}) };
+    return { app: 'Toolest', kind: 'layout-backup', v: BACKUP_V, appVersion, date: new Date().toISOString(), settings: state.settings, layout: state.layout, ...(tools ? { tools } : {}) };
   },
   // A backup file is checked before anything is replaced: its kind and version, the shape of every cube slot,
   // settings only of known names and types, tool data only under tool ids. Returns the cleaned copy + a summary.
   checkBackup(o) {
     const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
     if (!isObj(o) || o.kind !== 'layout-backup' || !Array.isArray(o.layout)) throw new Error('Bu bir Toolest düzen yedeği değil.');
-    if (o.v != null && !(typeof o.v === 'number' && o.v <= 1)) throw new Error('Bu yedek daha yeni bir Toolest sürümüyle alınmış. Önce uygulamayı güncelle.');
+    if (o.v != null && !(typeof o.v === 'number' && o.v <= BACKUP_V)) throw new Error('Bu yedek daha yeni bir Toolest sürümüyle alınmış. Önce uygulamayı güncelle.');
     const layout = o.layout.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
       ? { id: s.id, ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}) } : null) : []);
     const cubes = layout.flat().filter(Boolean).length;
@@ -73,15 +75,46 @@ export const store = {
     let tools = null;
     if (isObj(o.tools)) { tools = {}; for (const [k, v] of Object.entries(o.tools)) if (/^(\d\d\.\d\d|_global|_app)$/.test(k) && isObj(v)) tools[k] = v; }
     const date = typeof o.date === 'string' && !isNaN(Date.parse(o.date)) ? new Date(o.date) : null;
-    return { layout, settings, tools, summary: { pages: layout.filter(p => p.some(Boolean)).length, cubes, tools: tools ? Object.keys(tools).filter(k => !k.startsWith('_')).length : 0, date } };
+    const appVersion = typeof o.appVersion === 'string' && /^[\d.]{1,12}$/.test(o.appVersion) ? o.appVersion : null;
+    return { layout, settings, tools, summary: { pages: layout.filter(p => p.some(Boolean)).length, cubes, tools: tools ? Object.keys(tools).filter(k => !k.startsWith('_')).length : 0, date, appVersion, v: o.v || 1 } };
   },
-  importState(o) {
-    const c = store.checkBackup(o);
-    state.layout = c.layout;
-    state.settings = { ...SETTINGS, ...state.settings, ...c.settings };
-    if (c.tools) for (const [k, v] of Object.entries(c.tools)) state.tools[k] = v;
+  // What an import would change, before anything is touched. replace: the backup's board, settings and (if
+  // present) tool data win. merge: this board stays and the backup's cubes that are not on it follow on new
+  // pages; settings stay; tool data comes in only for tools with nothing saved here.
+  planImport(o, mode) {
+    const c = store.checkBackup(o), here = new Set((state.layout || []).flat().filter(Boolean).map(s => s.id));
+    const has = k => state.tools[k] && Object.keys(state.tools[k]).length > 0;
+    const incoming = c.tools ? Object.keys(c.tools).filter(k => !k.startsWith('_')) : [];
+    const newCubes = [...new Map(c.layout.flat().filter(s => s && !here.has(s.id)).map(s => [s.id, s])).values()];
+    return { c, mode, newCubes, overwrite: mode === 'replace' ? incoming.filter(has) : [], fill: incoming.filter(k => !has(k)), keep: mode === 'merge' ? incoming.filter(has) : [] };
+  },
+  importState(o, mode = 'replace') {
+    const p = store.planImport(o, mode), { c } = p;
+    if (mode === 'merge') {
+      const L = (state.layout || []).map(pg => pg.slice());
+      while (L.length && !L[L.length - 1].some(Boolean)) L.pop();
+      for (let i = 0; i < p.newCubes.length; i += 8) { const pg = p.newCubes.slice(i, i + 8); while (pg.length < 8) pg.push(null); L.push(pg); }
+      state.layout = L;
+      if (c.tools) for (const k of Object.keys(c.tools)) if (!(state.tools[k] && Object.keys(state.tools[k]).length)) state.tools[k] = c.tools[k];
+    } else {
+      state.layout = c.layout;
+      state.settings = { ...SETTINGS, ...state.settings, ...c.settings };
+      if (c.tools) for (const [k, v] of Object.entries(c.tools)) state.tools[k] = v;
+    }
+    save(); listeners.forEach(fn => fn('*'));
+    return p;
+  },
+  // The state just before an import, kept on this device so the import can be undone (also after a reload).
+  snapshot() { const snap = { date: new Date().toISOString(), layout: state.layout, settings: state.settings, tools: state.tools }; try { localStorage.setItem(KEY + '.undo', JSON.stringify(snap)); } catch { /* too big: the undo toast still works */ } return structuredClone(snap); },
+  lastSnapshot() { try { const s = JSON.parse(localStorage.getItem(KEY + '.undo') || 'null'); return s && Array.isArray(s.layout) ? s : null; } catch { return null; } },
+  restore(snap) {
+    state.layout = snap.layout; state.settings = { ...SETTINGS, ...snap.settings }; state.tools = snap.tools || {};
+    try { localStorage.removeItem(KEY + '.undo'); } catch {}
     save(); listeners.forEach(fn => fn('*'));
   },
+
+  // drop one key from every tool's data (Settings › Konum › Konumu unut)
+  forget(key) { for (const v of Object.values(state.tools)) if (v && typeof v === 'object') delete v[key]; save(); },
 
   // per-tool data bucket
   tool(id) {

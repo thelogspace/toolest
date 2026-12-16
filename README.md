@@ -4,6 +4,15 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.21: Katalog ve veri (ürün incelemesi R01, üçüncü aşama)
+
+- **Ortak konum (E07):** `placeButton` (`js/ui.js`) önce ortak konumu (`_global.loc`) okur; bir araçta seçilen yer bütün konum araçlarına ve küplere geçer. Ayarlar › Konum (seçici, "Konumu unut" → `store.forget('loc')`).
+- **Küplerde yer etiketi (D11):** `FACES` girişinde `place: true` ve `src` (hesap kaynağı); küp altında şehir ya da "İstanbul · varsayılan", ekran okuyucu etiketinde kaynakla birlikte. Namaz ve güneş küpleri konum ya da yöntem değişince yeniden hesaplar (önceden ertesi güne kadar eski yerde kalıyordu).
+- **İzin ve destek (E03):** `NEEDS` (`js/registry.js`) araçların kamera/mikrofon/konum/hareket/pil gereksinimini zorunlu ve isteğe bağlı olarak tutar; `js/caps.js` cihaz desteği ve Permissions API durumu. Kitaplık karosunda rozet (desteklenmiyorsa soluk), ⓘ yardımında "Gerekenler", Ayarlar › İzinler ve cihaz desteği paneli. Hiçbir izin buradan istenmez.
+- **Paylaşım sözleşmesi (E04):** paylaş düğmesi önizleme sayfası açar: görsel kart, metni kopyala, `.txt`, `.csv` (noktalı virgül + BOM), görseli indir. `resultText` / `resultCsv` (`js/share.js`) her araç için aynı biçim. Paylaşılan çıktıların metni `_outputs` altında en çok 30 kayıt, araç başına temizlenebilir.
+- **Yedek (E06):** dosya biçimi v2 (`appVersion` eklendi; v1 dosyaları okunur). İçe aktarmada "Yedekle değiştir" ya da "Birleştir" (`planImport`: eklenecek küpler, üzerine yazılacak / korunacak araç verisi önceden yazılır). İçe aktarmadan önceki durum `uselessless.v1.undo` anahtarına alınır: bildirimdeki "Geri al" ya da yedek sayfasındaki "Son içe aktarmayı geri al".
+- Kitaplık rozetleri küpün sağ alt köşesine taşındı (aramada ＋ düğmesinin altında kalıyordu); "İnternet" küçük harfe Türkçe kurala göre çevrilir.
+
 ## 1.0.20: Kısa rehber ve düzeltmeler
 
 - **Rehber B (Ç02):** `js/guide.js` üç adım: tanıtım → kullanım şekli (şablon) → gerçek ekranda bir küp. Şablon seçimi ilk küp sayfasını hemen doldurur (`TEMPLATES`, `templateLayout` in `js/main.js`); üç cihaz küpü her şablonda kalır, varsayılan düzenin geri kalanı sonraki sayfalara gelir (Sade tek sayfa). "Ekrana geç" sonrası ilk küp bir araç açılana dek nabız halkasıyla vurgulanır (`coach`).

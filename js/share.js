@@ -108,16 +108,51 @@ export async function renderCard({ tool, color, data, light = false }) {
 }
 
 // Share the card through the device's share sheet; fall back to a download.
-export async function shareCard(opts) {
-  const c = await renderCard(opts);
+export async function shareCard(opts, canvas = null) {
+  const c = canvas || await renderCard(opts);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  const name = `toolest-${opts.tool.id}-${Date.now()}.png`;
-  const file = new File([blob], name, { type: 'image/png' });
+  return shareFile(new File([blob], `${fileBase(opts.tool)}.png`, { type: 'image/png' }), `${opts.tool.name} · ${APP_NAME}`);
+}
+
+// ——— the same result as text: one contract for every tool (copy, .txt, .csv) ———
+// The text says what the card says: the tool, the main value, the stat rows, when, and Toolest.
+const stamp = (d = new Date()) => d.toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const p2 = n => String(n).padStart(2, '0');
+export const fileBase = (tool, d = new Date()) => `toolest-${tool.id}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`;
+export function resultText(tool, d, when = new Date()) {
+  const L = [tool.name];
+  if (d.value) L.push([d.value, d.unit].filter(Boolean).join(' '));
+  if (d.sub) L.push(d.sub);
+  for (const [k, v] of d.rows) L.push(`${k}: ${v}`);
+  L.push('', `${APP_NAME} · ${stamp(when)}`);
+  return L.join('\n');
+}
+// Semicolon separated with a BOM, so spreadsheet apps set to Turkish (decimal comma) open it in columns.
+export function resultCsv(tool, d, when = new Date()) {
+  const q = s => /[";\n]/.test(s) ? `"${String(s).replace(/"/g, '""')}"` : String(s);
+  const rows = [['Alan', 'Değer'], ['Araç', tool.name]];
+  if (d.value) rows.push(['Sonuç', [d.value, d.unit].filter(Boolean).join(' ')]);
+  if (d.sub) rows.push(['Ayrıntı', d.sub]);
+  for (const [k, v] of d.rows) rows.push([k, v]);
+  rows.push(['Zaman', stamp(when)]);
+  return '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n') + '\r\n';
+}
+export const textFile = (tool, text, ext, type) => new File([text], `${fileBase(tool)}.${ext}`, { type });
+// the phone's share sheet where it takes files, otherwise a download
+export async function shareFile(file, title) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: `${opts.tool.name} · ${APP_NAME}` }); return 'shared'; }
+    try { await navigator.share({ files: [file], title }); return 'shared'; }
     catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
   }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  return saveFile(file);
+}
+export function saveFile(file) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   return 'downloaded';
+}
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0;top:0';
+  document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} t.remove(); return ok;
 }

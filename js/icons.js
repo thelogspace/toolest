@@ -37,6 +37,12 @@ const P = {
   shield: '<path d="M12 3.4l7 2.7v5.2c0 4.5-3 7.9-7 9.3-4-1.4-7-4.8-7-9.3V6.1z"/><path d="M9 12.2l2.2 2.2 4-4.4"/>',
   share: '<path d="M12 3.8v11M8.2 7.4L12 3.6l3.8 3.8"/><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5H16"/>',
   flipPhone: '<rect x="8.2" y="4" width="7.6" height="16" rx="2"/><path d="M4 9.2a8.2 8.2 0 0 1 2.6-4.1M20 14.8a8.2 8.2 0 0 1-2.6 4.1M3.4 5.6l.6 3.6 3.5-.8M20.6 18.4l-.6-3.6-3.5.8"/>',
+  // what a tool needs from the device (library badges, Settings › İzinler)
+  cam: '<path d="M4 8.2h3l1.6-2.2h6.8L17 8.2h3v10.3H4z"/><circle cx="12" cy="13" r="3.3"/>',
+  mic: '<rect x="9" y="3.6" width="6" height="10.4" rx="3"/><path d="M5.8 11.4a6.2 6.2 0 0 0 12.4 0M12 17.6v2.8"/>',
+  pin: '<path d="M12 20.6s-6-5.6-6-10.4a6 6 0 0 1 12 0c0 4.8-6 10.4-6 10.4z"/><circle cx="12" cy="10.2" r="2.2"/>',
+  motion: '<rect x="8" y="3.6" width="8" height="16.8" rx="2"/><path d="M4.6 8.4a8 8 0 0 0 0 7.2M19.4 8.4a8 8 0 0 1 0 7.2"/>',
+  battery: '<rect x="3.6" y="7.6" width="15" height="8.8" rx="2"/><path d="M20.6 10.6v2.8M6.6 10.6v2.8M9.4 10.6v2.8"/>',
   palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.9 1.6-2-.4-1.4.6-2.6 2-2.6h1.6a3.3 3.3 0 0 0 3.3-3.3C20.5 7.6 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11.5" r=".8"/><circle cx="10.4" cy="7.6" r=".8"/><circle cx="15" cy="7.8" r=".8"/>',
 };
 

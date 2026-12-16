@@ -139,13 +139,13 @@ export const FACES = {
     const set = () => { const n = new Date(); Z.forEach(([, z], i) => { try { rows[i].textContent = n.toLocaleTimeString('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit' }); } catch { rows[i].textContent = '—'; } }); };
     set(); return { update: set };
   } },
-  '01.07': { mount(el, api) { // next prayer
+  '01.07': { place: true, src: 'Seçili yöntemle hesaplanır (varsayılan Diyanet).', mount(el, api) { // next prayer
     const N = [['fajr', 'İmsak'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
     const lab = dh('cf-sub up'), t = dh('cf-count mono'), left = dh('cf-sub'); el.append(lab, t, left);
     let day = '', times = null, tomorrow = null;
     const set = () => {
-      const now = new Date(), k = now.toDateString(), loc = api.loc();
-      if (k !== day) { day = k; times = prayerTimes(now, loc.lat, loc.lon, api.store('01.07').get('method', 'diyanet')); tomorrow = prayerTimes(new Date(now.getTime() + 864e5), loc.lat, loc.lon, api.store('01.07').get('method', 'diyanet')); }
+      const now = new Date(), loc = api.loc(), method = api.store('01.07').get('method', 'diyanet'), k = [now.toDateString(), loc.lat, loc.lon, method].join();
+      if (k !== day) { day = k; times = prayerTimes(now, loc.lat, loc.lon, method); tomorrow = prayerTimes(new Date(now.getTime() + 864e5), loc.lat, loc.lon, method); }
       let nx = N.find(([key]) => times[key] && times[key] > now), when;
       if (nx) when = times[nx[0]]; else { nx = N[0]; when = tomorrow.fajr; }
       const ms = when ? when - now : 0;
@@ -240,14 +240,14 @@ export const FACES = {
   } },
 
   // ——— Dünya ———
-  '09.04': { full: true, mount(el, api) { // sun arc with today's rise/set and current position
+  '09.04': { full: true, place: true, src: 'Gün doğumu ve batımı konuma göre hesaplanır.', mount(el, api) { // sun arc with today's rise/set and current position
     const box = dh('cf-sunbox'), times = dh('cf-row two'); el.append(box, times);
     const cv = canvasIn(box, () => draw());
     let st = null, day = '';
     function draw() {
       const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h);
       const now = new Date(), loc = api.loc();
-      if (now.toDateString() !== day) { day = now.toDateString(); st = sunTimes(now, loc.lat, loc.lon); }
+      const k = [now.toDateString(), loc.lat, loc.lon].join(); if (k !== day) { day = k; st = sunTimes(now, loc.lat, loc.lon); }
       const ink = api.ink(), acc = '#FFB340', cx = w / 2, by = h * .86, R = Math.min(w * .44, h * .78);
       g.strokeStyle = ink; g.globalAlpha = .18; g.lineWidth = 1; g.beginPath(); g.moveTo(w * .03, by); g.lineTo(w * .97, by); g.stroke();
       g.setLineDash([2, 3]); g.beginPath(); g.arc(cx, by, R, Math.PI, 0); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
@@ -261,15 +261,15 @@ export const FACES = {
       }
       times.innerHTML = `<span>↑ <b class="mono">${fmtTime(st.rise)}</b></span><span>↓ <b class="mono">${fmtTime(st.set)}</b></span>`;
     }
-    let n = 0;
-    return { update() { if (++n % 30 === 0 || !st) draw(); }, cleanup: cv.stop };
+    let n = 0, at = '';
+    return { update() { const l = api.loc(), k = l.lat + ',' + l.lon; if (++n % 30 === 0 || !st || k !== at) { at = k; draw(); } }, cleanup: cv.stop };
   } },
   '09.05': { full: true, mount: moonFace },
   '11.06': { full: true, mount: moonFace },
-  '09.09': { mount(el, api) { // day length
+  '09.09': { place: true, src: 'Gün ışığı süresi konuma göre hesaplanır.', mount(el, api) { // day length
     const lab = dh('cf-sub up', 'Gün ışığı'), v = dh('cf-mid'), s = dh('cf-sub'); el.append(lab, v, s);
     const set = () => { const n = new Date(), l = api.loc(), a = sunTimes(n, l.lat, l.lon), b = sunTimes(new Date(n.getTime() - 864e5), l.lat, l.lon); v.textContent = durTR(a.dayLength); const d = Math.round((a.dayLength - b.dayLength) / 60000 * 10) / 10; s.textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toLocaleString('tr-TR')} dk dünden`; };
-    set(); let n = 0; return { update() { if (++n % 60 === 0) set(); } };
+    set(); let n = 0, at = ''; return { update() { const l = api.loc(), k = l.lat + ',' + l.lon; if (++n % 60 === 0 || k !== at) { at = k; set(); } } };
   } },
 
   // ——— Deney ———

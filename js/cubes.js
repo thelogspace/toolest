@@ -17,7 +17,13 @@ const LONG_PRESS = 430, SLOTS = 8, RADIUS = .21;
 const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const emptyPage = () => Array(SLOTS).fill(null);
-const DEFAULT_LOC = { lat: 41.0082, lon: 28.9784 };
+const DEFAULT_LOC = { lat: 41.0082, lon: 28.9784, name: 'İstanbul' };
+// the place the location cubes use: the one chosen in any tool (shared), else İstanbul, said as the default
+const ns = (v, p, n) => `${Math.abs(v).toFixed(1)}°${v >= 0 ? p : n}`;
+function placeOf() {
+  const l = store.tool('_global').get('loc', null), p = l || DEFAULT_LOC, name = p.name || `${ns(p.lat, 'K', 'G')} ${ns(p.lon, 'D', 'B')}`;
+  return { short: l ? name : `${name} · varsayılan`, long: l ? name : `${name} (varsayılan konum; Ayarlar › Konum'dan değiştir)` };
+}
 const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 80));
 
 export function luminance(hex) {
@@ -208,7 +214,7 @@ export class Board {
     b.sp = new Spring([x, y, this.restZ(), 0, 0, 1], { onUpdate: () => this.applyBlock(b), precision: .01, kind: 'pop' });
     b.sp.set([x, y, this.restZ(), 0, 0, 1]);
     this.styleBlock(b, data); this.mountFace(b, data);
-    face.tabIndex = 0; face.setAttribute('role', 'button'); face.setAttribute('aria-label', t.name);
+    face.tabIndex = 0; face.setAttribute('role', 'button');   // its label is set in mountFace (location cubes add the place)
     p.blocks.set(slot, b); this.byEl.set(el, b);
     return b;
   }
@@ -244,7 +250,11 @@ export class Board {
     faceEl.replaceChildren();
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : ''));
     const head = div('cf-head', glyphMarkup(t.sys.key)), body = div('cf-live'), foot = div('cf-foot');
-    foot.append(div('cf-name', esc(t.name)), div('cf-cat', esc(t.sys.name)));
+    const plc = live && F.place ? placeOf() : null;
+    if (plc) cf.classList.add('placed');
+    foot.append(div('cf-name', esc(t.name)), plc ? div('cf-cat place', esc(plc.short)) : div('cf-cat', esc(t.sys.name)));
+    if (plc) { faceEl.setAttribute('aria-label', `${t.name}, ${plc.long}. ${F.src || ''}`.trim()); faceEl.title = `${plc.long}\n${F.src || ''}`.trim(); }
+    else { faceEl.setAttribute('aria-label', t.name); faceEl.removeAttribute('title'); }
     if (!live) cf.append(div('cf-mark', toolMarkup(t)));
     cf.append(head, body, foot);
     cf.append(div('rm', '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M7 12h10"/></svg>'));   // pointer shortcut; keyboard and screen readers remove from the cube's own sheet
@@ -278,7 +288,14 @@ export class Board {
     if (!this.visible || !store.settings.live || document.hidden) return;
     const p = this.cur(); if (!p) return;
     const now = new Date();
-    for (const b of p.blocks.values()) if (b.inst && b.inst.update) { try { b.inst.update(now); fitFace(b); } catch (e) { console.error(e); } }
+    for (const b of p.blocks.values()) if (b.inst && b.inst.update) { try { b.inst.update(now); this.placeLine(b); fitFace(b); } catch (e) { console.error(e); } }
+  }
+  // the place under a location cube follows a change made in a tool
+  placeLine(b) {
+    const el = b.face.querySelector('.cf-cat.place'); if (!el) return;
+    const p = placeOf(); if (el.textContent === p.short) return;
+    el.textContent = p.short; const F = FACES[b.data.id];
+    b.face.setAttribute('aria-label', `${b.tool.name}, ${p.long}. ${F.src || ''}`.trim()); b.face.title = `${p.long}\n${F.src || ''}`.trim();
   }
   refreshFaces() { for (const p of this.pages.values()) for (const b of p.blocks.values()) { this.unmountFace(b); b.ink = b.acc = null; this.styleBlock(b, b.data); this.mountFace(b, b.data); } }
   colors(page = this.page) { return (this.layout[page] || []).filter(Boolean).map(d => this.colorOf(d)); }
@@ -580,7 +597,7 @@ export class Board {
       if (v > 90 && !swapped) {
         swapped = true;
         this.unmountFace(b); b.data = data; b.tool = toolById[data.id]; b.ink = b.acc = null;
-        this.styleBlock(b, data); this.mountFace(b, data); b.face.setAttribute('aria-label', b.tool.name);
+        this.styleBlock(b, data); this.mountFace(b, data);
       }
       b.flipT = ` perspective(${persp}px) rotateX(${(v <= 90 ? -v : 180 - v).toFixed(2)}deg)`;
       this.applyBlock(b);

@@ -116,6 +116,16 @@ const RAW = [
 
 // Tools that need the internet (everything else works offline once the app is installed). The value is what
 // the label says; these tools talk only to Toolest's own server, or to an address the user types.
+// What a tool needs from the device, said before it is opened (library badge, Settings › İzinler ve cihaz
+// desteği). need: the tool's main job needs it; opt: it adds something (GPS button, tilt to flip…).
+export const NEEDS = {
+  cam: { need: ['05.05', '05.06', '05.12'], opt: ['05.01', '05.03'] },
+  mic: { need: ['03.01', '03.02', '03.05', '03.06', '03.07', '03.12'], opt: [] },
+  gps: { need: ['02.07', '02.09', '09.01', '09.12'], opt: ['02.08', '09.02', '09.03', '09.10', '11.02'] },
+  motion: { need: ['02.03', '02.04', '02.06', '02.10', '02.11', '07.12'], opt: ['01.13', '10.07', '09.06', '11.02'] },
+  battery: { need: ['07.01'], opt: [] },
+};
+const needsOf = id => Object.entries(NEEDS).flatMap(([k, v]) => v.need.includes(id) ? [{ cap: k, need: true }] : v.opt.includes(id) ? [{ cap: k, need: false }] : []);
 export const NEEDS_NET = { '07.05': 'İnternet gerekli', '07.06': 'İnternet gerekli', '07.04': 'Gecikme ölçümü için internet' };
 
 // What a tool is for, in the words people search with ("yol", "mutfak", "mikrofon"…): search words only.
@@ -138,7 +148,7 @@ const USE = {
 
 export const TOOLS = RAW.map(([id, tr, en, kw]) => {
   const sys = SYSTEMS[parseInt(id.slice(0, 2), 10) - 1];
-  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, net: NEEDS_NET[id] || null, keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
+  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, net: NEEDS_NET[id] || null, needs: needsOf(id), keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
 });
 
 export const toolById = Object.fromEntries(TOOLS.map(t => [t.id, t]));

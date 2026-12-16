@@ -1,5 +1,5 @@
 // Toolest — app shell: cube screen, tool view, sheets, history (Android back), settings.
-import { SYSTEMS, TOOLS, toolById, search, clearWinner } from './registry.js';
+import { SYSTEMS, TOOLS, toolById, search, clearWinner, NEEDS } from './registry.js';
 import { Board, emptyPage, luminance, SLOTS_PER_PAGE } from './cubes.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
@@ -7,13 +7,14 @@ import { fb } from './feedback.js';
 import { store } from './store.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
-import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion, clearButton } from './ui.js';
+import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers } from './timers.js';
 import { warmFonts } from './warm.js';
 import { stats } from './stats.js';
 import { openGuide } from './guide.js';
+import { CAPS, CAP_ORDER, support, permission, PERM_TEXT, mainNeed } from './caps.js';
 import { APP_NAME, SLOGAN, APP_VERSION, aboutPane, notesPane, legalPane } from './about.js';
-import { collect, hasContent, shareCard } from './share.js';
+import { collect, hasContent, shareCard, renderCard, fileBase, resultText, resultCsv, textFile, shareFile, saveFile, copyText } from './share.js';
 
 const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'system', 'script', 'terra', 'lab', 'cosmos', 'stars', 'sense', 'extra', 'orbit', 'voyager', 'forge'];
 const $ = id => document.getElementById(id);
@@ -288,8 +289,9 @@ function swapTool(id) {
   syncPin(id);
   tv.swap(t, t.sys.color, el => mountTool(id, el), unmountTool, order);
 }
-// Share the open tool's result as an image card. A tool can supply its own data (ctx.share = () => …);
-// otherwise the card is built from what the tool shows.
+// Share the open tool's result. One contract for every tool: a preview, then the image card, the same
+// result as text (copy, .txt) or as a table (.csv). A tool can supply its own data (ctx.share = () => …);
+// otherwise it is read from what the tool shows. What was shared or saved is kept, as text, on this device.
 let sharing = false;
 async function shareActive() {
   if (!active || sharing) return;
@@ -298,11 +300,37 @@ async function shareActive() {
   if (!hasContent(data)) { toast('Bu araçta paylaşılacak bir sonuç yok'); fb.error && fb.error(); return; }
   sharing = true; fb.select();
   try {
-    const r = await shareCard({ tool: t, color: t.sys.color, data, light: document.documentElement.dataset.theme === 'light' });
-    if (r !== 'cancelled') stats.share();
-    if (r === 'downloaded') toast('Kart indirildi');
+    const opts = { tool: t, color: t.sys.color, data, light: document.documentElement.dataset.theme === 'light' };
+    openShare(t, data, opts, await renderCard(opts));
   } catch (e) { console.error(e); toast('Kart oluşturulamadı'); }
   finally { sharing = false; }
+}
+const OUT_MAX = 30;
+function openShare(t, data, opts, canvas) {
+  const s = sheet({ title: 'Sonucu paylaş', detent: 'full', cls: 'share' });
+  const when = new Date(), text = resultText(t, data, when), title = `${t.name} · ${APP_NAME}`, out = store.tool('_outputs');
+  const remember = () => { const L = out.get('list', []); if (!L.some(x => x.text === text)) out.set('list', [{ id: t.id, at: when.toISOString(), text }, ...L].slice(0, OUT_MAX)); };
+  const done = (r, msg) => { if (r === 'cancelled') return; stats.share(); remember(); if (r === 'downloaded') toast(msg); };
+  const png = () => new Promise(r => canvas.toBlob(b => r(new File([b], `${fileBase(t, when)}.png`, { type: 'image/png' })), 'image/png'));
+  const copy = async txt => { if (await copyText(txt)) { fb.thock(); toast('Kopyalandı'); return true; } toast('Kopyalanamadı'); return false; };
+  canvas.classList.add('sh-card');
+  const hist = h('div.sh-hist');
+  const renderHist = () => {
+    const L = out.get('list', []).filter(x => x.id === t.id && x.text !== text).slice(0, 3);
+    hist.replaceChildren(...(L.length ? [h('div.sub-l', 'Bu araçtan önceki çıktılar'), ...L.map(x => h('div.sh-old', h('pre', x.text), btn('Kopyala', () => copy(x.text)))),
+      btn('Çıktı geçmişini temizle', () => { out.set('list', out.get('list', []).filter(x => x.id !== t.id)); renderHist(); toast('Bu aracın çıktı geçmişi silindi'); })] : []));
+  };
+  s.body.append(
+    h('div.sh-prev', canvas),
+    h('div.group.sh-acts',
+      btn('Görsel olarak paylaş', async () => done(await shareCard(opts, canvas), 'Görsel indirildi'), 'primary big'),
+      h('div.row2', btn('Metni kopyala', async () => { if (await copy(text)) { stats.share(); remember(); renderHist(); } }), btn('Görseli indir', async () => done(saveFile(await png()), 'Görsel indirildi'))),
+      h('div.row2', btn('Metin (.txt)', async () => done(await shareFile(textFile(t, text, 'txt', 'text/plain'), title), 'Metin dosyası indirildi')),
+        btn('Tablo (.csv)', async () => done(await shareFile(textFile(t, resultCsv(t, data, when), 'csv', 'text/csv'), title), 'Tablo indirildi')))),
+    h('div.sub-l', 'Metin olarak'), h('pre.sh-text', text),
+    hist,
+    h('p.note', `Paylaştığın ya da kaydettiğin çıktıların metni yalnızca bu cihazda tutulur (en son ${OUT_MAX}).`));
+  renderHist();
 }
 function syncPin(id = active && active.id) { tv.setPinned(store.pinned().includes(id)); }
 function togglePin() {
@@ -414,6 +442,8 @@ function showHelp() {
   if (!active || !active.help) return;
   const s = sheet({ title: 'Nasıl kullanılır', detent: 'half' });
   s.body.append(active.help);
+  const nd = toolById[active.id].needs || [];
+  if (nd.length) s.body.append(h('p.note', `Gerekenler: ${nd.map(n => CAPS[n.cap].name + (n.need ? '' : ' (isteğe bağlı)')).join(', ')}. İzin durumu: Ayarlar › İzinler ve cihaz desteği.`));
 }
 // One-handed use: a tool's main action row (big or primary buttons) moves to the dock at the bottom of
 // the screen. If the tool later rebuilds that row, the new one takes the old one's place in the dock.
@@ -515,7 +545,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color;
     return h('div.tile' + (luminance(c) > .3 ? '.ink-dark' : '') + (on && !pick ? '.on' : ''), { style: { '--c': c }, 'data-id': t.id },
-      h('button.tile-cube', { type: 'button', 'aria-label': t.net ? `${t.name} (${t.net.toLowerCase()})` : t.name }, h('span.tile-sym', { html: toolMarkup(t) }), t.net ? h('span.tile-net', { title: t.net }, icon('net')) : null),
+      tileCube(t),
       h('span.tile-name', t.name),
       pick ? null : h('button.tile-add', { type: 'button', 'aria-label': on ? 'Ana ekrandan kaldır' : 'Ana ekrana ekle' }, icon('plus'), icon('check')));
   };
@@ -594,7 +624,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color, quick = editing || !!input.value.trim();
     return h('div.tile' + (luminance(c) > .3 ? '.ink-dark' : '') + (on ? '.on' : ''), { style: { '--c': c }, 'data-id': t.id },
-      h('button.tile-cube', { type: 'button', 'aria-label': t.net ? `${t.name} (${t.net.toLowerCase()})` : t.name }, h('span.tile-sym', { html: toolMarkup(t) }), t.net ? h('span.tile-net', { title: t.net }, icon('net')) : null),
+      tileCube(t),
       h('span.tile-name', t.name),
       h('button.tile-add', { type: 'button', tabindex: quick ? 0 : -1, 'aria-label': `${t.name}: ${on ? 'ana ekrandan kaldır' : 'ana ekrana ekle'}` }, icon('plus'), icon('check')));
   };
@@ -798,6 +828,8 @@ function openSettings() {
   const S = store.settings, set = (k, v) => store.setSetting(k, v);
   const group = (title, ...kids) => h('div.group', h('div.group-l', title), ...kids);
   const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', text), sub ? h('small', sub) : null), icon('back', 'set-chev'));
+  const locLink = link('earth', 'Konum', sharedLoc() ? placeText(sharedLoc()) : `${DEFAULT_PLACE.name} · varsayılan`, () => backThen(() => pickShared()));
+  const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast('Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · varsayılan`; forgetB.remove(); });
   s.body.append(
     group('Görünüm',
       segmented([['dark', 'Koyu'], ['light', 'Açık'], ['system', 'Sisteme uy']], S.theme || 'dark', v => { set('theme', v); applyTheme(); board.refreshFaces(); ambient(board.page, true); }).el,
@@ -814,12 +846,16 @@ function openSettings() {
       toggle('Canlı küpler', S.live, v => { set('live', v); board.refreshFaces(); }).el,
       toggle('Paralaks', S.parallax, async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); } } set('parallax', v); setupParallax(); }).el,
       h('p.note', 'Canlı küpler saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir. Paralaks, telefonu eğdikçe küplerin yanlarını gösterir.')),
+    group('Konum',
+      locLink, sharedLoc() ? forgetB : null,
+      h('p.note', 'Namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile küpleri aynı konumu kullanır; birinde değiştirirsen hepsi izler. Konum yalnızca bu cihazda saklanır.')),
     group('Düzen',
       link('edit', 'Küpleri düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       link('cube', 'Pano şablonu', 'Günlük, Teknik, Yaratıcı ya da Sade', () => backThen(() => openTemplates())),
       holdButton('Basılı tut: varsayılan düzene dön', () => { store.layout = sanitize(null); board.page = 0; board.first = true; board.render(); toast('Varsayılan düzen'); })),
     group('Sen ve Toolest',
+      link('shield', 'İzinler ve cihaz desteği', 'Kamera, mikrofon, konum, sensörler', () => backThen(() => openCaps())),
       link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
       link('play', 'Rehberi göster', 'Kısa tanıtımı yeniden gör', () => backThen(() => runGuide(false))),
       link('info', 'Hakkında', `${APP_NAME} ve LogSpace`, () => backThen(() => openAbout('about'))),
@@ -833,6 +869,38 @@ function openSettings() {
 function tplIcon(t) {
   const tl = t.ids.map(id => toolById[id]).find(x => x && !x.id.startsWith('07.'));
   return tl ? h('span.set-ic', { style: { background: tl.sys.color, color: '#fff' }, html: toolMarkup(tl) }) : h('span.set-ic', icon('cube'));
+}
+// A library tile's cube, with a badge for what the tool needs (internet, camera, microphone…), said before
+// it is opened. A need this device cannot meet dims the tile and says why.
+function tileCube(t) {
+  const n = !t.net && mainNeed(t), c = n && CAPS[n.cap], sp = n ? support(n.cap) : null, no = sp && sp.ok === false;
+  const say = t.net ? t.net.toLocaleLowerCase('tr') : n ? `${c.say}${no ? `; bu cihazda yok: ${sp.why}` : ''}` : '';
+  const badge = t.net ? h('span.tile-net', { title: t.net }, icon('net')) : n ? h('span.tile-net' + (no ? '.no' : ''), { title: say }, icon(c.icon)) : null;
+  return h('button.tile-cube' + (no ? '.unsup' : ''), { type: 'button', 'aria-label': say ? `${t.name} (${say})` : t.name }, h('span.tile-sym', { html: toolMarkup(t) }), badge);
+}
+// Settings › İzinler ve cihaz desteği: for each thing a tool may need, whether this device has it, what the
+// browser says about the permission, and the tools that use it (tap to open).
+function openCaps() {
+  const s = sheet({ title: 'İzinler ve cihaz desteği', detent: 'full', cls: 'caps' });
+  const chip = (id, need) => { const t = toolById[id]; return t && available.has(id) ? h('button.chip' + (need ? '' : '.opt'), { type: 'button', onclick: () => { fb.select(); openTool(id, null); } }, t.name) : null; };
+  s.body.append(h('p.note', 'Toolest bir izni yalnızca aracın içinde, sen bir düğmeye bastığında ister. Kamera, mikrofon, konum ve sensör verileri cihazından çıkmaz.'));
+  for (const k of CAP_ORDER) {
+    const c = CAPS[k], sp = support(k), st = h('small.cap-st', sp.ok === false ? `Bu cihazda yok: ${sp.why}` : '…');
+    const N = NEEDS[k];
+    s.body.append(h('div.group.cap',
+      h('div.cap-h', h('span.set-ic' + (sp.ok === false ? '.off' : ''), icon(c.icon)), h('span.set-t', h('b', c.name), st)),
+      h('div.cap-tools', N.need.map(id => chip(id, true)), N.opt.map(id => chip(id, false)))));
+    if (sp.ok !== false) permission(k).then(p => { st.textContent = [sp.ok === null ? sp.why : '', p ? PERM_TEXT[p] : 'Tarayıcı izin durumunu söylemiyor; araçta sorulur'].filter(Boolean).join(' · '); st.classList.toggle('bad', p === 'denied'); });
+  }
+  s.body.append(h('p.note', 'Soluk adlı araçlarda bu izin isteğe bağlıdır (örneğin GPS düğmesi ya da eğerek çevirme). Verdiğin bir izni geri almak için tarayıcının site ayarlarını kullan: adres çubuğundaki kilit ya da ayar simgesi. Ana ekrana eklenmiş uygulamada telefonun Ayarlar › Uygulamalar bölümünden.'));
+}
+
+// the shared place (Settings › Konum): every location tool and cube follows it
+const sharedLoc = () => store.tool('_global').get('loc', null);
+async function pickShared() {
+  const m = await import('./worldpick.js'), v = await m.pickPlace(sheet, sharedLoc() || DEFAULT_PLACE);
+  if (!v) return;
+  store.tool('_global').set('loc', v); board.tickFaces(); fb.thock(); toast(`Konum: ${placeText(v)}`);
 }
 // Board templates: one tap replaces every cube page, Geri al brings the old ones back.
 function openTemplates() {
@@ -858,12 +926,15 @@ function openBackup() {
   let withTools = false;
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
   const doExport = async () => {
-    const json = JSON.stringify(store.exportState(withTools), null, 1), name = `toolest-duzen-${new Date().toISOString().slice(0, 10)}.json`;
+    const json = JSON.stringify(store.exportState(withTools, VERSION), null, 1), name = `toolest-duzen-${new Date().toISOString().slice(0, 10)}.json`;
     const f = new File([json], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Toolest düzen yedeği' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const a = h('a', { href: URL.createObjectURL(f), download: name }); document.body.append(a); a.click(); a.remove(); toast('Yedek indirildi');
   };
-  // reading a file only shows what it holds; the current layout is replaced after the user confirms
+  const reload = () => { store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); setupParallax(); cubesChanged(); };
+  const undoTo = snap => { store.restore(snap); reload(); fb.drop(); toast('İçe aktarma geri alındı'); };
+  const day = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  // reading a file only shows what it holds; nothing changes until the user picks how to bring it in
   const preview = h('div.bk-preview'); preview.hidden = true;
   file.addEventListener('change', async () => {
     const f = file.files && file.files[0]; file.value = ''; if (!f) return;
@@ -872,25 +943,41 @@ function openBackup() {
       if (f.size > 5 * 1048576) throw new Error('Dosya çok büyük (en fazla 5 MB).');
       let o; try { o = JSON.parse(await f.text()); } catch { throw new Error('Dosya okunamadı: geçerli bir JSON değil.'); }
       const { summary: m } = store.checkBackup(o);
-      const when = m.date ? m.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'tarihi bilinmiyor';
+      const when = m.date ? day(m.date) : 'tarihi bilinmiyor';
+      let mode = 'replace';
+      const what = h('p.note');
+      const say = () => {
+        const p = store.planImport(o, mode), n = k => k.length;
+        const parts = mode === 'replace'
+          ? ['Küp düzenin ve ayarların bu yedektekiyle değişir.', n(p.overwrite) && `${n(p.overwrite)} aracın bu cihazdaki verisi yedektekiyle değişir.`, n(p.fill) && `${n(p.fill)} araca veri gelir.`]
+          : ['Şimdiki küplerin ve ayarların kalır.', n(p.newCubes) ? `Panoda olmayan ${n(p.newCubes)} küp yeni sayfalara eklenir.` : 'Yedekteki bütün küpler zaten panoda.',
+            n(p.fill) && `Verisi bu cihazda olmayan ${n(p.fill)} araca veri gelir.`, n(p.keep) && `${n(p.keep)} aracın bu cihazdaki verisi olduğu gibi kalır.`];
+        what.textContent = parts.filter(Boolean).join(' ');
+        what.append(h('br'), 'İçe aktardıktan sonra geri alabilirsin.');
+      };
       preview.replaceChildren(
-        h('p', h('b', f.name), h('br'), `${when} · ${m.pages} sayfa · ${m.cubes} küp${m.tools ? ` · ${m.tools} aracın verisi` : ''}`),
-        h('p.note', `Geri yüklersen mevcut küp düzenin ve ayarların bu yedekle değişir${m.tools ? '; yedekte verisi olan araçların verileri de değişir' : ''}. Bu geri alınamaz; istersen önce şimdiki düzeni dışa aktar.`),
-        h('div.group.row2', btn('Vazgeç', () => { preview.hidden = true; }), btn('Geri yükle', () => {
+        h('p', h('b', f.name), h('br'), `${when} · ${m.pages} sayfa · ${m.cubes} küp${m.tools ? ` · ${m.tools} aracın verisi` : ''}${m.appVersion ? ` · Toolest ${m.appVersion}` : ''}`),
+        segmented([['replace', 'Yedekle değiştir'], ['merge', 'Birleştir']], mode, v => { mode = v; say(); }).el,
+        what,
+        h('div.group.row2', btn('Vazgeç', () => { preview.hidden = true; }), btn('İçe aktar', () => {
           try {
-            store.importState(o);
-            store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); setupParallax();
-            fb.thock(); toast('Düzen geri yüklendi'); back();
-          } catch (e) { fb.error && fb.error(); toast(e.message || 'Geri yüklenemedi'); }
+            const snap = store.snapshot();
+            const p = store.importState(o, mode);
+            reload(); fb.thock(); back();
+            toast(mode === 'merge' ? (p.newCubes.length ? `${p.newCubes.length} küp eklendi` : 'Yedek birleştirildi') : 'Düzen geri yüklendi', 6000, { label: 'Geri al', run: () => undoTo(snap) });
+          } catch (e) { fb.error && fb.error(); toast(e.message || 'İçe aktarılamadı'); }
         }, 'primary')));
-      preview.hidden = false;
+      say(); preview.hidden = false;
     } catch (e) { fb.error && fb.error(); toast(e.message || 'Dosya okunamadı'); }
   });
+  const last = store.lastSnapshot();
   s.body.append(
     h('p.note', 'Küp düzenini ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da tarayıcı verilerini temizlediğinde bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
     toggle('Araç verilerini de ekle (notlar, listeler, zamanlayıcılar)', false, v => { withTools = v; }).el,
     h('div.group.row2', btn('Dışa aktar', doExport, 'primary'), btn('İçe aktar', () => file.click())),
-    preview, file);
+    preview,
+    last ? h('div.group', btn(`Son içe aktarmayı geri al (${day(new Date(last.date))} öncesine dön)`, () => { undoTo(last); back(); })) : null,
+    file);
 }
 
 // Usage statistics: counted on this device only.

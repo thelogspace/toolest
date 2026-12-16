@@ -12,13 +12,21 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.20';
+export const APP_VERSION = '1.0.21';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.21', date: '2026-12-17', title: 'Ortak konum, izinler, paylaşım', notes: [
+    'Tek konum: namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile küpleri aynı yeri kullanır; birinde değiştirince hepsi izler. Ayarlar › Konum ile değiştir ya da sil.',
+    'Namaz, güneş ve gün uzunluğu küplerinin altında hangi şehre göre hesaplandığı yazar (seçmediysen “İstanbul · varsayılan”). Konum değişince küp hemen güncellenir.',
+    'Kitaplıkta kamera, mikrofon, konum ya da hareket sensörü isteyen araçların küpünde küçük bir işaret var; cihazın desteklemiyorsa söyler.',
+    'Ayarlar › İzinler ve cihaz desteği: her iznin durumu ve onu kullanan araçlar, tek ekranda.',
+    'Paylaş artık önce önizleme gösterir: görsel kart, metni kopyala, metin (.txt) ya da tablo (.csv). Paylaştığın çıktıların metni bu cihazda saklanır.',
+    'Düzen yedeği: içe aktarırken “Yedekle değiştir” ya da “Birleştir” seçilir, neyin değişeceği önceden yazar; içe aktarma geri alınabilir (uygulamayı kapatıp açsan da).',
+  ] },
   { v: '1.0.20', date: '2026-12-16', title: 'Kısa rehber', notes: [
     'Rehber üç adım: Toolest nedir, en çok neye lazım (Günlük, Teknik, Yaratıcı ya da Sade; ilk küp sayfan buna göre dolar), sonra gerçek ekranda dokunacağın küp parlar.',
     'Öteki hareketler (sayfa değiştirme, arama, düzenleme, geri) ilk gerektiğinde tek satırla, bir kez gösterilir; zaten kullandıysan hiç gösterilmez. Bilgisayarda klavye kısayollarını söyler.',

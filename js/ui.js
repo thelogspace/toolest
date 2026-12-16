@@ -414,7 +414,8 @@ export const DEFAULT_PLACE = { lat: 41.0082, lon: 28.9784, name: 'İstanbul', cc
 const ns = (v, p, n) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? p : n}`;
 export const placeText = p => p.name || `${ns(p.lat, 'K', 'G')}, ${ns(p.lon, 'D', 'B')}`;
 export function placeButton(ctx, onChange, cls = 'place-btn') {
-  let loc = ctx.store.get('loc', null) || ctx.globalLoc() || null;
+  // one place for every tool and cube: the last one chosen anywhere (Settings › Konum, or any tool)
+  let loc = ctx.globalLoc() || ctx.store.get('loc', null) || null;
   const b = h('button.' + cls, { type: 'button', 'aria-label': 'Konum seç' });
   const label = () => {
     const p = loc || DEFAULT_PLACE;
