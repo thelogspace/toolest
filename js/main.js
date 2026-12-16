@@ -15,7 +15,7 @@ const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'syste
 const $ = id => document.getElementById(id);
 const IMPL = {};
 let available = new Set();
-const VERSION = '2.1.0';
+const VERSION = '2.1.1';
 
 const DEFAULT_LAYOUT = [
   ['01.05', '01.07', '09.04', '09.05', '01.01', '04.01', '08.01', '02.06'],

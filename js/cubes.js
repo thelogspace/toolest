@@ -154,16 +154,28 @@ export class Board {
     adj.k = dir;
     fb.page();
     this.cb.onPage && this.cb.onPage(target, this.count);
+    this.turnTo = target;
     const ok = await this.angle.to(-dir * 90, { v, kind: 'page' });
+    if (this.turnTo === target) this.turnTo = null;
     if (ok) this.settle(target);
   }
-  settle(target) {
+  // A finger lands while a turn is still running. Past halfway the turn counts as done: commit it and
+  // carry the angle over, so the new swipe continues to the following page instead of redoing this one.
+  catchTurn() {
+    const t = this.turnTo, a = this.angle.value; this.angle.stop();
+    if (t == null) return;
+    this.turnTo = null;
+    const d = Math.sign(t - this.page);
+    if (d && Math.abs(a) >= 45) { this.settle(t, false); this.prepareTurn(); this.angle.set(a + d * 90); }
+    else this.cb.onPage && this.cb.onPage(this.page, this.count);
+  }
+  settle(target, sound = true) {
     this.page = target;
     for (const [i, p] of [...this.pages]) if (Math.abs(i - target) > 1 || i >= this.count) { this.destroyPage(p); this.pages.delete(i); }
     for (const p of this.pages.values()) p.k = p.index - target;
     this.angle.set(0);
     this.applyTilt();
-    fb.thock(.45);
+    if (sound) fb.thock(.45);
     this.cb.onPage && this.cb.onPage(this.page, this.count);
     this.tickFaces();
     this.prepareNeighbours();
@@ -323,7 +335,7 @@ export class Board {
     if (g.mode === 'pending' && dist > 9) {
       clearTimeout(g.lp); if (g.act) g.act.classList.remove('down');
       if (this.edit && g.b && !g.rm) this.startDrag(g);
-      else if (Math.abs(dx) > Math.abs(dy) * 1.1) { g.mode = 'page'; this.releaseBlock(g.b, false); g.a0 = this.angle.value; this.angle.stop(); this.prepareTurn(); }
+      else if (Math.abs(dx) >= Math.abs(dy) * .7) { g.mode = 'page'; this.releaseBlock(g.b, false); this.catchTurn(); this.prepareTurn(); g.a0 = this.angle.value; }
       else if (dy > 0 && !this.edit) { g.mode = 'pull'; this.releaseBlock(g.b, false); this.pullS.stop(); }
       else { g.mode = 'none'; this.releaseBlock(g.b, false); }
     }
@@ -371,8 +383,9 @@ export class Board {
     if (g.mode === 'drag') return this.drop(g);
     if (g.mode === 'page') {
       const [vx] = g.vel.get(), va = vx / this.bw * 90, a = this.angle.value;
-      const proj = a + va * .18;
-      let dir = proj < -38 ? 1 : proj > 38 ? -1 : 0;
+      // a quick flick turns the page however short it was; a slow drag turns it past a third of the way
+      const flick = Math.abs(vx) > 280 ? (vx < 0 ? 1 : -1) : 0, far = a < -30 ? 1 : a > 30 ? -1 : 0;
+      let dir = flick ? (far === -flick || (Math.sign(a) === flick && Math.abs(a) > 8) ? 0 : flick) : far;
       const beyond = !!g.armedLib && !cancel;
       if (this.page + dir < 0 || this.page + dir >= this.count) dir = 0;
       if (dir) this.goPage(this.page + dir, va); else this.angle.to(0, { v: va, kind: 'page' });
