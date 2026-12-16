@@ -294,6 +294,7 @@ export default {
 
   '01.13': { mount(ctx) { // Kum saati
     const S = ctx.store, glass = new Hourglass(), cv = canvasBox(ctx, 1.12, 'hg-cv');
+    cv.wrap.style.touchAction = 'auto';   // the glass only takes taps: a sideways swipe over it still goes back
     const COLORS = { sand: '#e9c47e', sand2: '#b98a46', glass: 'rgba(220,235,255,.5)', glassFill: 'rgba(160,200,255,.06)', frame: '#4a4a52', frame2: '#26262b' };
     const time = h('div.hg-time.mono'), sub = h('div.hg-sub');
     let st = HG.st(), dirty = true;

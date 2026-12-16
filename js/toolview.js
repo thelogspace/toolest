@@ -1,7 +1,8 @@
 // ToolView — the face of a cube grows into the full screen and becomes the tool.
 // One rect spring [x, y, w, h, radius] drives everything: clip, content scale, the face "morph"
-// fading into the tool, and the home screen receding. Dismiss is interactive (edge swipe or
-// pull the header): the tool follows the finger and flies back into its cube with your velocity.
+// fading into the tool, and the home screen receding. Dismiss is interactive (swipe right from
+// anywhere on the tool, edge swipe, or pull the header): the tool follows the finger and flies back
+// into its cube with your velocity.
 // Compositor only: the clip is a wrapper scaled (non-uniformly) to the rect, the content inside is
 // counter-scaled so it stays uniform. Nothing is re-painted while it moves.
 import { Spring, Velocity, smooth, clamp01, reduced } from './motion.js';
@@ -174,21 +175,36 @@ export class ToolView {
   }
 
   // ——— interactive dismiss ———
+  // A rightward swipe that starts anywhere on the tool goes back, so the thumb never has to reach an
+  // edge. It stays out of the way of anything that drags sideways itself: sliders, scrubbers, canvases,
+  // segmented controls, text fields and horizontal scrollers.
+  swipeable(t) {
+    for (let el = t; el && el !== this.el; el = el.parentElement) {
+      if (el.classList.contains('tv-scroll')) return true;
+      if (el.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"], .no-back-swipe')) return false;
+      const cs = getComputedStyle(el), ta = cs.touchAction;
+      if (ta !== 'auto' && ta !== 'manipulation' && !el.matches('.tool-body, .tool-dock')) return false;
+      if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2) return false;
+    }
+    return false;
+  }
   gestures() {
     let g = null; const vel = new Velocity();
     const begin = (e, kind) => { g = { kind, x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false }; vel.reset(); vel.add(e.clientX, e.clientY); };
     this.el.addEventListener('pointerdown', e => {
       if (!this.open_ || g) return;
       if ((e.target === this.edge || e.clientX < 22) && e.pointerType !== 'mouse') { begin(e, 'edge'); e.stopPropagation(); try { this.el.setPointerCapture(e.pointerId); } catch {} return; }
-      if (e.target.closest('.tv-bar, .tv-head') && !e.target.closest('button')) { begin(e, 'head'); g.scroll0 = this.cur.scroll.scrollTop; try { this.el.setPointerCapture(e.pointerId); } catch {} }
+      if (e.target.closest('.tv-bar, .tv-head') && !e.target.closest('button')) { begin(e, 'head'); g.scroll0 = this.cur.scroll.scrollTop; try { this.el.setPointerCapture(e.pointerId); } catch {} return; }
+      if (e.pointerType !== 'mouse' && e.isPrimary && this.el.classList.contains('settled') && this.swipeable(e.target)) begin(e, 'swipe');
     }, true);
     this.el.addEventListener('pointermove', e => {
       if (!g || e.pointerId !== g.id) return;
       vel.add(e.clientX, e.clientY);
       const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
       if (!g.on) {
-        if (Math.hypot(dx, dy) < 8) return;
+        if (Math.hypot(dx, dy) < (g.kind === 'swipe' ? 12 : 8)) return;
         if (g.kind === 'edge' && dx > Math.abs(dy)) g.on = true;
+        else if (g.kind === 'swipe' && dx > Math.abs(dy) * 1.3) { g.on = true; try { this.el.setPointerCapture(e.pointerId); } catch {} getSelection()?.removeAllRanges(); }
         else if (g.kind === 'head' && dy > Math.abs(dx) && this.cur.scroll.scrollTop <= 0) g.on = true;
         else if (g.kind === 'head' && Math.abs(dy) > Math.abs(dx)) { g.kind = 'scroll'; }
         else { g = null; return; }
@@ -196,10 +212,11 @@ export class ToolView {
       }
       if (g.kind === 'scroll') { this.cur.scroll.scrollTop = g.scroll0 - dy; return; }
       const W = innerWidth, H = innerHeight;
-      const q = Math.max(0, g.kind === 'edge' ? dx / (W * .8) : dy / (H * .7));
+      const side = g.kind === 'edge' || g.kind === 'swipe';
+      const q = Math.max(0, side ? dx / (W * .8) : dy / (H * .7));
       const s = 1 - Math.min(.5, q * .5);
       const w = W * s, h = H * s;
-      this.rect.set([(W - w) / 2 + dx * .72, (H - h) / 2 + Math.max(dy, 0) * .72 + (g.kind === 'edge' ? dy * .3 : 0), w, h, 14 + 40 * Math.min(1, q * 1.4)]);
+      this.rect.set([(W - w) / 2 + dx * .72, (H - h) / 2 + Math.max(dy, 0) * .72 + (side ? dy * .3 : 0), w, h, 14 + 40 * Math.min(1, q * 1.4)]);
       const pq = Math.min(1, q / .25);
       if (pq >= 1 && !g.armed) { g.armed = true; fb.tick(true); } else if (pq < 1 && g.armed) { g.armed = false; fb.tick(); }
     });
@@ -210,7 +227,7 @@ export class ToolView {
       this.blockClick = performance.now();   // the finger lifted over tool content: don't let it click
       const [vx, vy] = vel.get(), [x, y, w, h] = this.rect.value, W = innerWidth;
       const q = 1 - w / W;
-      if (was.armed || q > .14 || (was.kind === 'edge' ? vx : vy) > 700) {
+      if (was.armed || q > .14 || (was.kind === 'head' ? vy : vx) > 700) {
         this.cb.onBack && this.cb.onBack({ v: [vx, vy, -Math.abs(vx + vy) * .3, -Math.abs(vx + vy) * .3, 0] });
       } else {
         this.rect.to(this.full(), { v: [vx, vy, 0, 0, 0], kind: 'pop' }).then(ok => { if (ok && this.open_) this.settle(); });

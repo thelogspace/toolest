@@ -15,7 +15,7 @@ const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'syste
 const $ = id => document.getElementById(id);
 const IMPL = {};
 let available = new Set();
-const VERSION = '2.3.0';
+const VERSION = '2.3.1';
 
 const DEFAULT_LAYOUT = [
   ['01.05', '01.07', '09.04', '09.05', '01.01', '04.01', '08.01', '02.06'],
@@ -174,6 +174,8 @@ function openTool(id, from) {
   else pushLayer('tool', () => closeTool(), `#/t/${id}`);
   syncPin(id);
   tv.open(info, el => mountTool(id, el));
+  const hint = store.tool('_app');
+  if (!hint.get('backHint', false) && matchMedia('(pointer: coarse)').matches) setTimeout(() => { if (!tv.isOpen) return; toast('Geri dönmek için\nherhangi bir yerden sağa kaydır', 3600); hint.set('backHint', true); }, 1100);
 }
 function launchFromBoard(id) { const b = board.find(id); return b ? board.launchInfo(b) : null; }
 function centerRect() { const s = Math.min(innerWidth, innerHeight) * .3; return { left: (innerWidth - s) / 2, top: (innerHeight - s) / 2, width: s, height: s }; }
