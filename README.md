@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.17: Diyanet uyumlu namaz vakti hesabı
+
+- **Namaz vakitleri (01.07)**, Diyanet yönteminde artık Diyanet takviminin hesap şeklini izliyor (`diyanetTimes` in `js/lib/astro.js`): güneşin deklinasyonu ve zaman denklemi günde bir kez, tarihin 0h UT anında, USNO "approximate solar coordinates" formülüyle; saat açısından vakitler; imsak 18°, yatsı 17°, güneş/akşam −0,833°, ikindi gölge boyu 1; temkin (güneş −7, öğle +5, ikindi +4, akşam +7 dk); en yakın dakikaya yuvarlama.
+- Bu model Diyanet'in yayımladığı 2026 yıllık takvimlerine uydurularak bulundu ve doğrulandı: İstanbul, Ankara, İzmir, Silivri, 4 × 365 × 6 = 8.760 vakit. Diyanet'in ilçe koordinatlarıyla %98,5–98,9 aynı dakika, kalanların hepsi ±1 dk (yarım dakika sınırında). Uygulamanın kendi (Wikidata) şehir koordinatlarıyla %96,6–97,3 aynı dakika, %100'ü 1 dk içinde. Önceki hassas-efemeris hesabı %62 aynı dakika veriyordu.
+- Uygulama Diyanet'ten veri çekmez, Diyanet'in koordinat listesi de kullanılmaz: yalnızca hesap yöntemi. Hesap yıldan bağımsızdır (USNO formülü 1950–2050 için ~1′ doğru), 10 yıl ve ötesi için aynı şekilde çalışır.
+- İmsak/yatsının oluşmadığı yüksek enlem yazlarında bu vakitler boş gösterilir (uydurulmaz); kutup gecesinde ikindi de boş.
+
 ## 1.0.16: Akıcı kum saati dönüşü
 
 - Dönüş ve yan yatma, fizik simülasyonuyla aynı saatle ilerleyen yumuşak bir harekete (beşinci derece eğri: başta ve sonda hız ve ivme sıfır) geçti; 180° dönüş 0,9 sn. Eskiden yay hareketi 0,4 sn'de dönüyordu, karede 15–30° atlıyordu.

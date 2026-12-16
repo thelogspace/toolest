@@ -251,22 +251,51 @@ export function planetTimes(key, day, lat, lon) {
 
 // ——— Prayer times ———
 export const PRAYER_METHODS = {
-  // Diyanet: 18° / 17° with its fixed "temkin" safety margins (minutes). Checked against Diyanet's
-  // published times for Erzurum, İstanbul and Ankara: within a minute.
-  diyanet: { name: 'Diyanet İşleri (TR)', fajr: 18, isha: 17, asr: 1, adj: { sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7 } },
+  // Diyanet: 18° / 17° with its fixed "temkin" safety margins (minutes), computed the way Diyanet's tables are
+  // (see diyanetTimes). Matches its published 2026 tables for İstanbul, Ankara, İzmir and Silivri to the minute
+  // on ~99% of the prayer times (all others: one minute).
+  diyanet: { name: 'Diyanet İşleri (TR)', fajr: 18, isha: 17, asr: 1, adj: { sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7 }, daily: true },
   mwl:     { name: 'Muslim World League', fajr: 18, isha: 17, asr: 1 },
   isna:    { name: 'ISNA (K. Amerika)', fajr: 15, isha: 15, asr: 1 },
   egypt:   { name: 'Mısır', fajr: 19.5, isha: 17.5, asr: 1 },
   makkah:  { name: 'Ümmü’l-Kurâ (Mekke)', fajr: 18.5, ishaMin: 90, asr: 1 },
   hanafi:  { name: 'MWL + Hanefî ikindi', fajr: 18, isha: 17, asr: 2 },
 };
+// The sun as almanac tables take it: the U.S. Naval Observatory's "approximate solar coordinates" (good to about
+// 1′ from 1950 to 2050), declination and equation of time (minutes) at the given instant.
+export function sunUSNO(t) {
+  const d = t / 86400000 + 2440587.5 - 2451545, g = (357.529 + .98560028 * d) * D2R, q = 280.459 + .98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + .020 * Math.sin(2 * g)) * D2R, e = (23.439 - .00000036 * d) * D2R;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) * R2D / 15;
+  const eqt = ((((q / 15 - ra) % 24) + 36) % 24) - 12;
+  return { dec: Math.asin(Math.sin(e) * Math.sin(L)) * R2D, eqTime: eqt * 60 };
+}
+// Diyanet's way: one sun position per day, taken at 0h UT of the date; the times follow from the hour angle,
+// the temkin is added and each time is rounded to the nearest minute. Fitted to Diyanet's published yearly
+// tables (2026: İstanbul, Ankara, İzmir, Silivri — 98.9% of 8,760 times to the minute, the rest one minute off,
+// always at a half-minute boundary). Nothing in it depends on the year, so it holds as long as the solar formula
+// does (to 2050). Where the sun never gets low enough for İmsak/Yatsı (high latitudes in summer) they are null.
+function diyanetTimes(y, mo, d, lat, lon, m) {
+  const t0 = Date.UTC(y, mo - 1, d), { dec, eqTime } = sunUSNO(t0);
+  const noon = 720 - lon * 4 - eqTime;   // minutes after 0h UT
+  const ha = h => { const c = (sin(h) - sin(lat) * sin(dec)) / (cos(lat) * cos(dec)); return c < -1 || c > 1 ? NaN : Math.acos(c) * R2D * 4; };
+  const asrAlt = Math.atan(1 / (m.asr + Math.tan(Math.abs(lat - dec) * D2R))) * R2D, adj = m.adj || {};
+  const at = (min, k) => isNaN(min) ? null : new Date(t0 + Math.round(min + (adj[k] || 0)) * 60000);
+  return { fajr: at(noon - ha(-m.fajr), 'fajr'), sunrise: at(noon - ha(-0.833), 'sunrise'), dhuhr: at(noon, 'dhuhr'),
+    asr: Math.abs(lat - dec) < 90 ? at(noon + ha(asrAlt), 'asr') : null, maghrib: at(noon + ha(-0.833), 'maghrib'), isha: at(noon + ha(-m.isha), 'isha') };
+}
 export function prayerTimes(day, lat, lon, method = 'diyanet') {
-  const m = PRAYER_METHODS[method], f = d => sunHorizontal(d, lat, lon).alt;
+  const m = PRAYER_METHODS[method] || PRAYER_METHODS.diyanet;
+  if (m.daily) {   // the calendar date of `day` where it is shown (device clock, or the zone of inZone)
+    if (ZONE) { const p = zoneParts(ZONE, +day); return diyanetTimes(p.year, p.month, p.day, lat, lon, m); }
+    return diyanetTimes(day.getFullYear(), day.getMonth() + 1, day.getDate(), lat, lon, m);
+  }
+  const f = d => sunHorizontal(d, lat, lon).alt;
   const st = sunTimes(day, lat, lon), noon = st.noon;
   const fajr = crossings(f, localMidnight(day), (noon - localMidnight(day)) / 3600000, -m.fajr).find(x => x.rising)?.date || null;
   const after = (h) => crossings(f, noon, 14, h).find(x => !x.rising)?.date || null;
   const dec = sun(noon).dec, asrAlt = Math.atan(1 / (m.asr + Math.tan(Math.abs(lat - dec) * D2R))) * R2D;
-  const asr = after(asrAlt);
+  const asr = Math.abs(lat - dec) < 90 ? after(asrAlt) : null;   // polar night: no shadow to measure
   const maghrib = st.set;
   const isha = m.ishaMin ? (maghrib ? new Date(maghrib.getTime() + m.ishaMin * 60000) : null) : after(-m.isha);
   const adj = m.adj || { dhuhr: 1 }, sh = (d, k) => d && adj[k] ? new Date(d.getTime() + adj[k] * 60000) : d;

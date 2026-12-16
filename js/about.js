@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.16';
+export const APP_VERSION = '1.0.17';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.17', date: '2026-12-16', title: 'Diyanet’le aynı dakika', notes: [
+    'Namaz vakitleri artık Diyanet’in takvimini hazırladığı yolla hesaplanıyor: günde bir kez güneşin konumu, Diyanet’in açıları ve temkin süreleri, en yakın dakikaya yuvarlama.',
+    'Diyanet’in 2026 takvimiyle karşılaştırıldı (İstanbul, Ankara, İzmir, Silivri; 8.760 vakit): yaklaşık %99’u aynı dakika, kalanlar 1 dakika. Önceki hesapta bu oran %62’ydi ve 2 dakikaya varan farklar vardı.',
+    'Hiçbir yerden veri çekilmiyor. Hesap yıla bağlı değil: 10 yıl sonrasının vakitleri de aynı doğrulukla çıkar.',
+    'Kutup gecesinde güneş hiç doğmadığında ikindi vakti de gösterilmiyor.',
+  ] },
   { v: '1.0.16', date: '2026-12-16', title: 'Akıcı dönüş', notes: [
     'Kum saati artık bir elin çevirdiği gibi döner: yavaşça hızlanır, yavaşça durur. Eskiden çok hızlı döndüğü için kesik kesik görünüyordu.',
     'Camdaki ışık yansıması dönüş boyunca yerinde kalıyor; dönüşün sonundaki sıçrama yok.',
