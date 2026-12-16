@@ -12,13 +12,17 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.25';
+export const APP_VERSION = '1.0.26';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.26', date: '2026-12-18', title: 'Küçük düzeltmeler', notes: [
+    'Renkli ve Porselen küp stillerinde küplerin ikincil yazıları (kategori, alt satır, şehir) daha okunur.',
+    'Ekrana henüz dokunulmamışken titreşim denenmez (tarayıcı bunu reddedip hata yazıyordu).',
+  ] },
   { v: '1.0.25', date: '2026-12-18', title: 'Küçük ekranlar', notes: [
     'Dar telefonlarda (320–380 px) seçenek düğmeleri artık ekranın dışına taşmaz: yazı küçülür, uzun etiket iki satıra geçer, her düğme en uzun kelimesi kadar yer alır.',
     'Aracın altındaki büyük düğmeler dar ekranda üç ve daha fazlaysa iki satıra dizilir (Mors, metin araçları, çift sarkaç…).',

@@ -144,6 +144,10 @@ svg { display: block; }
 .cf-mark { position: absolute; right: -14cqmin; bottom: -16cqmin; width: 66cqmin; height: 66cqmin; color: var(--gc); opacity: .13; transform: rotate(-14deg); pointer-events: none; }
 .cf-mark .ico { width: 100%; height: 100%; stroke-width: 1.1; }
 .stage.style-porcelain .cf-mark { opacity: .16; }
+/* saturated (Renkli) and pale (Porselen) faces: the quiet lines need more ink to stay readable (4.5:1) */
+.stage.style-color .cf-cat, .stage.style-porcelain .cf-cat { opacity: .86; }
+.stage.style-color .cf-sub, .stage.style-color .cf-dv-l, .stage.style-porcelain .cf-sub, .stage.style-porcelain .cf-dv-l { opacity: .86; }
+.stage.style-color .cf.live .cf-name, .stage.style-color .cf.full .cf-name, .stage.style-porcelain .cf.live .cf-name, .stage.style-porcelain .cf.full .cf-name { opacity: .92; }
 .cf.live .cf-mark, .cf.full .cf-mark { display: none; }
 .cf-head .ico { width: 20cqmin; height: 20cqmin; stroke-width: 1.75; }
 .cf-live { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }

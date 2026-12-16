@@ -6,6 +6,8 @@ let ac = null, master = null, toolBus = null, buffers = {};
 const lastHaptic = { t: 0 };
 const hackLabel = () => document.getElementById('hapticHack');
 const canVibrate = typeof navigator.vibrate === 'function';
+// browsers refuse (and log an error for) vibration before the first tap on the page
+const touched = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
 const HAPTIC_SCALE = [0, .55, 1, 1.6];
 
 // Buffers are synthesised before any touch, one per idle slot, without an AudioContext (an
@@ -110,6 +112,7 @@ export const fb = {
     lastHaptic.t = now;
     const k = HAPTIC_SCALE[lvl] || 1;
     const p = Array.isArray(pattern) ? pattern.map((x, i) => i % 2 ? x : Math.max(3, Math.round(x * k))) : Math.max(3, Math.round(pattern * k));
+    if (!touched()) return;
     if (canVibrate) { try { navigator.vibrate(p); } catch {} }
     else { const l = hackLabel(); if (l) l.click(); } // iOS 18+ switch haptic
   },
@@ -140,7 +143,7 @@ export const fb = {
   },
   alarm(rounds = 3) {
     for (let r = 0; r < rounds; r++) for (let i = 0; i < 4; i++) fb.beep(i % 2 ? 1320 : 990, .12, .5, r * 1.1 + i * .16, 'triangle');
-    if (canVibrate && store.settings.haptic) try { navigator.vibrate([200, 100, 200, 100, 400]); } catch {}
+    if (canVibrate && store.settings.haptic && touched()) try { navigator.vibrate([200, 100, 200, 100, 400]); } catch {}
   },
   async notify(title, body) {
     try {

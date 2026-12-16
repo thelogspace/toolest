@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.26: Stil kontrastı, titreşim
+
+- Ana ekran kontrastı dört küp stili × iki tema tarandı. Aura ve Grafit temiz; Renkli ve Porselen'de `.cf-cat`, `.cf-sub`, `.cf-dv-l` ve canlı küp adı daha opak. Kalan tek eşik altı: beyaz yazı + iOS mavisi küp (#0A84FF, 4,3:1) — renk değişikliği tasarım kararı.
+- `fb.haptic` / `fb.alarm`: `navigator.userActivation.hasBeenActive` değilse titreşim çağrılmaz (Chrome hatası: "Blocked call to navigator.vibrate").
+- Kaynak testi: mikrofon (6 araç), kamera (3) ve GPS takibi (3) araçtan çıkınca kapanıyor.
+
 ## 1.0.25: Dar ekran düzeni
 
 - 320 px genişlikte her araç tarandı (`scrollWidth` ve ekran dışına taşan yaprak öğeler): 13 araçta içerik sağdan kesiliyordu.
