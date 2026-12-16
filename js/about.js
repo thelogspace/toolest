@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.15';
+export const APP_VERSION = '1.0.16';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.16', date: '2026-12-16', title: 'Akıcı dönüş', notes: [
+    'Kum saati artık bir elin çevirdiği gibi döner: yavaşça hızlanır, yavaşça durur. Eskiden çok hızlı döndüğü için kesik kesik görünüyordu.',
+    'Camdaki ışık yansıması dönüş boyunca yerinde kalıyor; dönüşün sonundaki sıçrama yok.',
+    'Kum boğazda tıkanmıyor, akış süreye hep yetişiyor. Arada bir kumun birden yeniden dizildiği o takılma giderildi.',
+    'Duvara yapışıp kalan ya da havada asılı kalan kum taneleri artık kayıp düşüyor; alttaki yığın boğaza kadar yükselmiyor.',
+  ] },
   { v: '1.0.15', date: '2026-12-16', title: 'Gerçek kum', notes: [
     'Kum saati baştan yazıldı: artık 1.500 tanecikli bir fizik simülasyonu. Her tanecik yerçekimiyle düşer, birbirine ve cama çarpar, sürtünmeyle durur; alt haznede gerçek bir yığın, üstte boşalırken çöken bir krater oluşur.',
     'Ters çevirince kum hazneler arasında gerçekten yuvarlanır, duraklatınca saat yan yatar ve kum iki haznede yayılır.',

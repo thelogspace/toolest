@@ -4,6 +4,14 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.16: Akıcı kum saati dönüşü
+
+- Dönüş ve yan yatma, fizik simülasyonuyla aynı saatle ilerleyen yumuşak bir harekete (beşinci derece eğri: başta ve sonda hız ve ivme sıfır) geçti; 180° dönüş 0,9 sn. Eskiden yay hareketi 0,4 sn'de dönüyordu, karede 15–30° atlıyordu.
+- Işık ekrana sabit: camdaki yansıma ve çerçeve parlaklığı dönüşle birlikte doğru tarafa kayar, dönüş sonunda zıplamaz.
+- Boğazdaki vanayı uyandıran koşuldaki işaret hatası düzeltildi; uyuyan taneler için hız eşikleri kare hızından bağımsız. Kum artık tıkanmadan akıyor (dakikada 1.500 tanenin çok üzerinde kapasite), simülasyon süreden geri kalıp yeniden dizilmiyor.
+- Saat dönüşün başında çevriliyor; kum hiçbir zaman saatin önüne geçmez, yalnızca arkasında kalır ve açık boğaz farkı kapatır.
+- Kum hazneyi %62 doldurur, cam sürtünmesi daha düşük, uyuyan kum zaman zaman bölge bölge uyandırılır: duvarda asılı kalan topaklar kayar.
+
 ## 1.0.15: Fizikle çalışan kum saati
 
 - **Kum saati (01.13)** baştan yazıldı (`js/lib/sandglass.js`): 1.500 tanecikli konum tabanlı (PBD) granüler simülasyon. Yerçekimi, tanecik-tanecik ve tanecik-cam çarpışması, statik/kinetik sürtünme; uyuyan tanecikler ve uzaysal ızgara sayesinde yavaş telefonda da akıcı (4× yavaşlatılmış CPU'da kare başına ~8 ms).

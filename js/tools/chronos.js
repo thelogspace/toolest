@@ -2,9 +2,8 @@
 import { icon } from '../icons.js';
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, placeButton, canvasBox, copy, num, setText, requestMotion, scrubber, roller } from '../ui.js';
 import { prayerTimes, PRAYER_METHODS, fmtTime, inZone } from '../lib/astro.js';
-import { SandGlass } from '../lib/sandglass.js';
+import { SandGlass, Turner } from '../lib/sandglass.js';
 import { hourglass as HG } from '../timers.js';
-import { Spring } from '../motion.js';
 
 const DAY = 86400000;
 const tr = new Intl.RelativeTimeFormat('tr', { numeric: 'auto' });
@@ -347,9 +346,7 @@ export default {
     const time = h('div.hg-time.mono'), sub = h('div.hg-sub'), roll = roller(time);
     let st = HG.st(), dirty = true;
     // the glass's own angle on screen: a turn (flip) plus lying on its side while paused
-    const turn = new Spring(0, { kind: 'page', precision: .2 });
-    const tilt = new Spring(st.running ? 0 : 90, { kind: 'pop', precision: .2 });
-    tilt.set(st.running ? 0 : 90);
+    const turn = new Turner(0), tilt = new Turner(st.running ? 0 : 90);
     let turning = false;
     // gravity on the screen: straight down, or the phone's real tilt when the sensor is on
     let gsx = 0, gsy = 1;
@@ -358,15 +355,18 @@ export default {
     reseed();
     async function flip() {
       if (turning) return; turning = true; ctx.fb.lift();
-      tilt.to(0, { kind: 'pop' });
-      turn.set(0); await turn.to(180, { kind: 'page' });
+      // the clock turns at once: what has fallen is what is left. The sand cannot pass the neck while the glass
+      // turns, so it is only ever behind the clock, never ahead (and the open neck catches up with it)
+      st = HG.flip(); sync();
+      tilt.to(0, .9);
+      turn.set(0); await turn.to(180, .9);
       // drawn upside down is the same as upright with the bulbs renamed
-      st = HG.flip(); sim.mirror(); sim.setUpper(-1); turn.set(0); turning = false; ctx.fb.thock(.9); sync();
+      sim.mirror(); sim.setUpper(-1); turn.set(0); turning = false; ctx.fb.thock(.9); sync();
     }
     function toggleRun() {
-      if (st.running) { st = HG.pause(); tilt.to(90, { kind: 'pop' }); ctx.fb.thock(.5); }
+      if (st.running) { st = HG.pause(); tilt.to(90); ctx.fb.thock(.5); }
       else if (HG.top(st) <= 0) return flip();
-      else { st = HG.resume(); tilt.to(0, { kind: 'pop' }); ctx.fb.select(); }
+      else { st = HG.resume(); tilt.to(0); ctx.fb.select(); }
       sync();
     }
     const go = btn('Başlat', toggleRun, 'big'), fl = btn('Çevir', () => flip(), 'primary big');
@@ -381,7 +381,7 @@ export default {
     const PRE = [1, 3, 5, 10, 15, 30, 60];
     const chips = h('div.hg-chips', { role: 'radiogroup', 'aria-label': 'Hazır süreler' }, PRE.map(m => h('button', { type: 'button', role: 'radio', 'data-m': m, onclick: () => { setDur(m); ctx.fb.select(); } }, h('b', m >= 60 ? String(m / 60) : String(m)), h('small', m >= 60 ? 'sa' : 'dk'))));
     const markChips = m => chips.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', +b.dataset.m === m));
-    const setDur = m => { if (turning) return; st = HG.setDur(m * 60000); tilt.to(90, { kind: 'pop' }); sim.seed(1, -1); settle(.3); dur.set(m); markChips(m); sync(); };
+    const setDur = m => { if (turning) return; st = HG.setDur(m * 60000); tilt.to(90); sim.seed(1, -1); settle(.3); dur.set(m); markChips(m); sync(); };
     const dur = scrubber({ label: 'Süre · kaydır', min: 1, max: 120, step: 1, ticks: 12, value: Math.round(st.dur / 60000), format: fmtM, onInput: v => markChips(v), onChange: v => setDur(v) });
     markChips(Math.round(st.dur / 60000));
     // the phone's tilt: gravity projected on the screen (beta/gamma, rotated to the screen orientation).
@@ -403,6 +403,7 @@ export default {
     cv.c.addEventListener('click', () => flip());
     let lastS = -1;
     ctx.loop((dt) => {
+      turn.step(dt); tilt.step(dt);
       const now = Date.now(), top = HG.top(st, now), rem = top * st.dur;
       if (st.running && top <= 0) { if (HG.done()) { ctx.fb.alarm(); ctx.fb.notify('Kum saati', 'Kumlar bitti'); toast('Kumlar bitti'); } st = HG.st(); sync(); }
       // the shown seconds roll: one step a second while it runs, a quick spin through the values on a jump
@@ -416,7 +417,8 @@ export default {
         const want = gy > .35 ? -1 : gy < -.35 ? 1 : sim.upper;
         if (want !== sim.upper) { sim.setUpper(want); st = HG.flip(); ctx.fb.thock(.8); sync(); }
       }
-      const open = st.running && !turning && Math.abs(tilt.value) < 3;
+      // the neck is open while it runs, and once it ran out (the last grains still fall)
+      const open = (st.running || HG.top(st, now) <= 0) && !turning && Math.abs(tilt.value) < 3;
       const target = Math.round(HG.top(st, now) * sim.n);
       // far from what the clock says (the app was in the background, or the timer was changed elsewhere): lay the sand anew
       if (!turning && Math.abs(sim.upperCount - target) > sim.n * .05 && (open || !st.running)) { sim.seed(HG.top(st, now), sim.upper); settle(.3); }

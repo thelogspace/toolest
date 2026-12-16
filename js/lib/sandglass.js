@@ -9,7 +9,7 @@
 const N_DEFAULT = 1500;
 const RW = .6, NECK = .042, ROWS = 400;                 // max half-width, neck half-width (bulb length = 1)
 const G = 70;                                           // gravity, bulb lengths / s²
-const MU_S = .95, MU_K = .65, MU_W = .45;                         // grain friction: static (sets the angle of repose) and kinetic
+const MU_S = .85, MU_K = .6, MU_W = .3;   // grain friction: static (sets the angle of repose) and kinetic; glass is smoother
 
 function profile(u) {
   const swell = Math.pow(Math.sin(Math.min(1, u / .6) * Math.PI / 2), 1.1);
@@ -28,8 +28,8 @@ let BULB = 0; for (let i = 1; i <= ROWS; i++) BULB += (HW[i - 1] + HW[i]) / ROWS
 export class SandGlass {
   constructor(n = N_DEFAULT) {
     this.n = n;
-    // sand fills ~80% of a bulb at ~85% packing
-    this.r = Math.sqrt(BULB * .8 * .85 / (n * Math.PI));
+    // sand fills ~62% of a bulb at ~85% packing: the cone it builds below stays clear of the neck
+    this.r = Math.sqrt(BULB * .62 * .85 / (n * Math.PI));
     this.x = new Float32Array(n); this.y = new Float32Array(n); this.px = new Float32Array(n); this.py = new Float32Array(n);
     this.side = new Int8Array(n); this.shade = new Uint8Array(n); this.calm = new Uint8Array(n); this.awake = n;
     for (let i = 0; i < n; i++) this.shade[i] = Math.random() * 4 | 0;
@@ -82,6 +82,12 @@ export class SandGlass {
     const n = this.n, r = this.r, D = 2 * r, D2 = D * D, X = this.x, Y = this.y, PX = this.px, PY = this.py, calm = this.calm;
     const h2 = h * h, vmax = r * 1.1, SLEEP = 24;
     // integrate the awake grains (speed capped: a falling grain never skips a neighbour)
+    // now and then a patch of sleeping sand is woken all at once: sand that rests settles again at once, a lump
+    // left clinging after the sand around it slid away (sleepers hold each other up) gets its chance to slide
+    if (this.idx && Math.random() < .05) {
+      const k = Math.random() * n | 0, R2 = (r * 10) ** 2;
+      if (calm[k] >= SLEEP) for (let i = 0; i < n; i++) { const dx = X[i] - X[k], dy = Y[i] - Y[k]; if (dx * dx + dy * dy < R2) calm[i] = 0; }
+    }
     let awake = 0;
     for (let i = 0; i < n; i++) {
       if (calm[i] >= SLEEP) { PX[i] = X[i]; PY[i] = Y[i]; continue; }
@@ -94,7 +100,7 @@ export class SandGlass {
     if (!awake && target == null) return;
     // the neck valve: grains waiting above an open neck are woken
     let allow = target == null ? 0 : Math.max(0, this.upperCount - target);
-    if (allow > 0) for (let i = 0; i < n; i++) if (Y[i] * this.upper > -.08 && Y[i] * this.upper <= 0 && Math.abs(X[i]) < NECK * 3) calm[i] = 0;
+    if (allow > 0) for (let i = 0; i < n; i++) { const u = Y[i] * this.upper; if (u >= 0 && u < .08 && Math.abs(X[i]) < NECK * 3) calm[i] = 0; }
     // spatial hash (counting sort by cell)
     const cs = this.cell, gw = this.gw, gh = this.gh, nc = gw * gh, start = this.cstart || (this.cstart = new Int32Array(nc + 1)), idx = this.idx || (this.idx = new Int32Array(n)), cellOf = this.cellOf || (this.cellOf = new Int32Array(n));
     start.fill(0);
@@ -104,7 +110,7 @@ export class SandGlass {
     for (let i = 0; i < n; i++) idx[fill[cellOf[i]]++] = i;
     // contacts. Lower grains (along gravity) count as heavier, so a pile carries its weight in one pass
     // (mass scaling / shock propagation); sleeping grains do not move.
-    const KH = 24;
+    const KH = 6;   // ≈ the slope of 1/(1+e^(−24·z)) at 0
     for (let iter = 0; iter < 2; iter++) {
       for (let i = 0; i < n; i++) {
         const ai = calm[i] < SLEEP, c = cellOf[i], ci = c % gw, cj = (c - ci) / gw;
@@ -119,7 +125,7 @@ export class SandGlass {
               // share of the push each one takes
               let wi, wj;
               if (!ai) { wi = 0; wj = 1; } else if (!aj) { wi = 1; wj = 0; }
-              else { const t = 1 / (1 + Math.exp(-KH * ((Y[i] - Y[j]) * -uy + (X[i] - X[j]) * -ux))); wi = t; wj = 1 - t; }
+              else { let t = .5 + KH * ((Y[j] - Y[i]) * uy + (X[j] - X[i]) * ux); t = t < .1 ? .1 : t > .9 ? .9 : t; wi = t; wj = 1 - t; }
               X[i] -= nx * pen * wi; Y[i] -= ny * pen * wi; X[j] += nx * pen * wj; Y[j] += ny * pen * wj;
               // friction: undo (part of) the sideways slip between the two during this step
               const rx = (X[j] - PX[j]) - (X[i] - PX[i]), ry = (Y[j] - PY[j]) - (Y[i] - PY[i]), rn = rx * nx + ry * ny;
@@ -132,7 +138,10 @@ export class SandGlass {
     }
     // the glass, the neck, and who may sleep
     const up = this.upper, hot = this.hot || (this.hot = new Uint8Array(nc)); hot.fill(0);
-    const still = (r * .1) ** 2, fast = (r * .4) ** 2;
+    // thresholds are speeds (tuned at 300 substeps a second), so the sand behaves the same at any frame rate.
+    // Anything that moves at all wakes its sleeping neighbours: a sleeper is an immovable support, and one left
+    // hanging over a gap would hold the sand up like a ceiling.
+    const hs = h * 300, still = (r * .1 * hs) ** 2, fast = (r * .15 * hs) ** 2;
     for (let i = 0; i < n; i++) {
       if (calm[i] >= SLEEP) continue;
       let x = X[i], y = Y[i];
@@ -192,19 +201,27 @@ export class SandGlass {
       if (gy * -s > .5) { let end = .98; for (let i = 0; i < this.n; i++) if (this.side[i] === -s && Math.abs(this.x[i]) < r * 2) end = Math.min(end, Math.abs(this.y[i])); g.globalAlpha = .55; g.fillStyle = c.sand; g.fillRect(-r * .35, s > 0 ? -end : 0, r * .7, end); g.globalAlpha = 1; }
     }
     // glass: reflections, outline
-    const hl = g.createLinearGradient(-RW, 0, RW, 0);
-    hl.addColorStop(0, 'rgba(255,255,255,0)'); hl.addColorStop(.16, 'rgba(255,255,255,.16)'); hl.addColorStop(.26, 'rgba(255,255,255,0)');
-    hl.addColorStop(.8, 'rgba(255,255,255,0)'); hl.addColorStop(.9, 'rgba(255,255,255,.07)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+    // the light stays on the screen's upper left while the glass turns: its direction in the glass frame
+    const lx = -.6 * Math.cos(a) - .8 * Math.sin(a), ly = .6 * Math.sin(a) - .8 * Math.cos(a);
+    const hl = g.createLinearGradient(-RW, 0, RW, 0), band = (p, al) => { p = Math.max(.08, Math.min(.92, p));
+      hl.addColorStop(p - .08, 'rgba(255,255,255,0)'); hl.addColorStop(p, `rgba(255,255,255,${al.toFixed(3)})`); hl.addColorStop(p + .08, 'rgba(255,255,255,0)'); };
+    const pL = .5 + .42 * Math.max(-1, Math.min(1, lx / .6)), pR = 1 - pL, kL = .16 * (.4 + .6 * Math.abs(lx) / 1), kR = .07 * (.4 + .6 * Math.abs(lx));
+    hl.addColorStop(0, 'rgba(255,255,255,0)');
+    if (pL < pR) { band(pL, kL); if (pR - pL > .17) band(pR, kR); } else { if (pL - pR > .17) band(pR, kR); band(pL, kL); }
+    hl.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = hl; g.fill(gp);
     g.lineWidth = 1.6 * lw; g.strokeStyle = c.glass; g.stroke(gp);
     // frame: two caps joined by posts
     const cW = RW * 1.32, post = .07, cH = .09;
-    const fr = g.createLinearGradient(-cW, 0, cW, 0); fr.addColorStop(0, c.frame2); fr.addColorStop(.45, c.frame); fr.addColorStop(1, c.frame2);
+    const fr = g.createLinearGradient(-cW, 0, cW, 0); fr.addColorStop(0, c.frame2); fr.addColorStop(.5, c.frame); fr.addColorStop(1, c.frame2);
     g.fillStyle = fr;
     for (const sx of [-1, 1]) { g.beginPath(); g.roundRect(sx * (cW - post * 1.6) - post / 2, -1 - cH * .2, post, 2 + cH * .4, post / 2); g.fill(); }
     for (const sy of [-1, 1]) {
       g.beginPath(); g.roundRect(-cW - post, sy > 0 ? 1 : -1 - cH, 2 * (cW + post), cH, cH / 2); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(-cW - post + .03, sy > 0 ? 1 + .01 : -1 - cH + .01, 2 * (cW + post) - .06, lw); g.fillStyle = fr;
+      // a lit rim on each cap edge that faces the light
+      for (const e of [-1, 1]) { const k = Math.max(0, e * ly); if (k < .02) continue;
+        g.fillStyle = `rgba(255,255,255,${(.16 * k).toFixed(3)})`; g.fillRect(-cW - post + .03, (sy > 0 ? 1 : -1 - cH) + (e < 0 ? .01 : cH - .01 - lw), 2 * (cW + post) - .06, lw); }
+      g.fillStyle = fr;
     }
     g.restore();
   }
@@ -212,4 +229,28 @@ export class SandGlass {
 function mix(a, b, t) {
   const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), A = p(a), B = p(b);
   return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
+}
+
+// The glass's angle: turns like a hand turns it, speeding up and slowing down smoothly (quintic ease, zero speed and
+// acceleration at both ends; a new target mid-turn starts from the current speed). Advanced by the caller's frame time,
+// the same clock the sand runs on.
+export class Turner {
+  constructor(v = 0) { this.value = v; this.v = 0; this.a = null; }
+  get moving() { return !!this.a; }
+  set(v) { this.value = v; this.v = 0; this.a = null; }
+  to(target, sec) {
+    const d = Math.abs(target - this.value);
+    if (d < 1e-3 && !this.a) { this.value = target; return Promise.resolve(); }
+    const T = sec ?? (.35 + .45 * Math.min(1, d / 180));
+    return new Promise(res => { this.a = { x0: this.value, x1: target, v0: this.v * T, t: 0, T, res }; });
+  }
+  step(dt) {
+    const A = this.a; if (!A) return;
+    A.t = Math.min(A.T, A.t + dt); const s = A.t / A.T, s2 = s * s, s3 = s2 * s, s4 = s3 * s, s5 = s4 * s;
+    const h5 = 10 * s3 - 15 * s4 + 6 * s5, h1 = s - 6 * s3 + 8 * s4 - 3 * s5;
+    const d5 = 30 * s2 - 60 * s3 + 30 * s4, d1 = 1 - 18 * s2 + 32 * s3 - 15 * s4;
+    this.value = A.x0 + (A.x1 - A.x0) * h5 + A.v0 * h1;
+    this.v = ((A.x1 - A.x0) * d5 + A.v0 * d1) / A.T;
+    if (s >= 1) { this.value = A.x1; this.v = 0; this.a = null; A.res(); }
+  }
 }
