@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.14';
+export const APP_VERSION = '1.0.15';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/uselessless/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.15', date: '2026-12-16', title: 'Gerçek kum', notes: [
+    'Kum saati baştan yazıldı: artık 1.500 tanecikli bir fizik simülasyonu. Her tanecik yerçekimiyle düşer, birbirine ve cama çarpar, sürtünmeyle durur; alt haznede gerçek bir yığın, üstte boşalırken çöken bir krater oluşur.',
+    'Ters çevirince kum hazneler arasında gerçekten yuvarlanır, duraklatınca saat yan yatar ve kum iki haznede yayılır.',
+    'Eğime göre akış açıkken telefonu eğdiğinde kum o yöne kayar; ters tuttuğunda saat kendiliğinden ters döner.',
+    'Akan kum miktarı süreye bağlı: boğazdan geçen tanecik sayısı zamanlayıcıyla birlikte ilerler, saat hep doğruyu gösterir.',
+  ] },
   { v: '1.0.14', date: '2026-12-16', title: 'Hiçbir yere bağlanmıyor', notes: [
     'Toolest artık hiçbir üçüncü taraf hizmete bağlanmıyor. Dışarıya veri gönderen her şey kaldırıldı, yerine kendi yazdığımız alternatifler geldi.',
     'Barometre yerine Basınç-yükseklik: okuduğun basınçtan yüksekliği ya da bir yüksekliğin beklenen basıncını hesaplar; deniz seviyesine indirgenmiş basınç, suyun kaynama noktası, hava yoğunluğu ve oksijen oranıyla. Konum hiçbir yere gönderilmez.',

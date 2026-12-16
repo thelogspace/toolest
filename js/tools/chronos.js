@@ -2,7 +2,7 @@
 import { icon } from '../icons.js';
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, placeButton, canvasBox, copy, num, setText, requestMotion, scrubber, roller } from '../ui.js';
 import { prayerTimes, PRAYER_METHODS, fmtTime, inZone } from '../lib/astro.js';
-import { Hourglass } from '../lib/hourglass.js';
+import { SandGlass } from '../lib/sandglass.js';
 import { hourglass as HG } from '../timers.js';
 import { Spring } from '../motion.js';
 
@@ -340,22 +340,28 @@ export default {
     ctx.el.append(card(phaseEl, disp.el, roundEl, bar, h('div.spacer'), row(rs, go)), card(grid(2, f.prep.el, f.work.el, f.rest.el, f.rounds.el), note('Son 3 saniyede kısa bip, aşama değişiminde uzun bip. Ekranı açık tut: tarayıcılar arka planda sesi kısıtlayabilir.')));
   } },
 
-  '01.13': { mount(ctx) { // Kum saati
-    const S = ctx.store, glass = new Hourglass(), cv = canvasBox(ctx, 1.12, 'hg-cv', 3);
+  '01.13': { mount(ctx) { // Kum saati — every grain is simulated (lib/sandglass.js); the timer decides only how many may pass the neck
+    const S = ctx.store, sim = new SandGlass(), cv = canvasBox(ctx, 1.12, 'hg-cv', 3);
     cv.wrap.style.touchAction = 'auto';   // the glass only takes taps: a sideways swipe over it still goes back
     const COLORS = { sand: '#e9c47e', sand2: '#b98a46', glass: 'rgba(220,235,255,.5)', glassFill: 'rgba(160,200,255,.06)', frame: '#4a4a52', frame2: '#26262b' };
     const time = h('div.hg-time.mono'), sub = h('div.hg-sub'), roll = roller(time);
     let st = HG.st(), dirty = true;
-    // angle = turn animation + lying on its side when paused + phone held upside down
-    const turn = new Spring(0, { kind: 'page', precision: .2, onUpdate: () => { dirty = true; } });
-    const tilt = new Spring(st.running ? 0 : 90, { kind: 'pop', precision: .2, onUpdate: () => { dirty = true; } });
+    // the glass's own angle on screen: a turn (flip) plus lying on its side while paused
+    const turn = new Spring(0, { kind: 'page', precision: .2 });
+    const tilt = new Spring(st.running ? 0 : 90, { kind: 'pop', precision: .2 });
     tilt.set(st.running ? 0 : 90);
     let turning = false;
+    // gravity on the screen: straight down, or the phone's real tilt when the sensor is on
+    let gsx = 0, gsy = 1;
+    const settle = sec => { const ang = (turn.value + tilt.value) * Math.PI / 180, c = Math.cos(ang), s_ = Math.sin(ang); for (let t = 0; t < sec; t += 1 / 60) sim.step(1 / 60, gsx * c + gsy * s_, -gsx * s_ + gsy * c, null); };
+    const reseed = () => { sim.seed(HG.top(st), -1); settle(.5); };
+    reseed();
     async function flip() {
       if (turning) return; turning = true; ctx.fb.lift();
       tilt.to(0, { kind: 'pop' });
       turn.set(0); await turn.to(180, { kind: 'page' });
-      st = HG.flip(); turn.set(0); turning = false; ctx.fb.thock(.9); sync();
+      // drawn upside down is the same as upright with the bulbs renamed
+      st = HG.flip(); sim.mirror(); sim.setUpper(-1); turn.set(0); turning = false; ctx.fb.thock(.9); sync();
     }
     function toggleRun() {
       if (st.running) { st = HG.pause(); tilt.to(90, { kind: 'pop' }); ctx.fb.thock(.5); }
@@ -375,24 +381,24 @@ export default {
     const PRE = [1, 3, 5, 10, 15, 30, 60];
     const chips = h('div.hg-chips', { role: 'radiogroup', 'aria-label': 'Hazır süreler' }, PRE.map(m => h('button', { type: 'button', role: 'radio', 'data-m': m, onclick: () => { setDur(m); ctx.fb.select(); } }, h('b', m >= 60 ? String(m / 60) : String(m)), h('small', m >= 60 ? 'sa' : 'dk'))));
     const markChips = m => chips.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', +b.dataset.m === m));
-    const setDur = m => { if (turning) return; st = HG.setDur(m * 60000); tilt.to(90, { kind: 'pop' }); dur.set(m); markChips(m); sync(); };
+    const setDur = m => { if (turning) return; st = HG.setDur(m * 60000); tilt.to(90, { kind: 'pop' }); sim.seed(1, -1); settle(.3); dur.set(m); markChips(m); sync(); };
     const dur = scrubber({ label: 'Süre · kaydır', min: 1, max: 120, step: 1, ticks: 12, value: Math.round(st.dur / 60000), format: fmtM, onInput: v => markChips(v), onChange: v => setDur(v) });
     markChips(Math.round(st.dur / 60000));
-    // physical flip: turning the phone upside down flips the glass too (it is fixed to the screen)
-    let upside = false, since = 0;
+    // the phone's tilt: gravity projected on the screen (beta/gamma, rotated to the screen orientation).
+    // Lying flat there is no sideways pull worth the name, so the glass counts as standing upright.
     const onOri = e => {
-      if (e.beta == null || !S.get('phys', true)) return;
-      const now = performance.now(), want = upside ? e.beta < 35 : e.beta < -45;   // hysteresis
-      if (!want) { since = 0; return; }
-      if (!since) { since = now; return; }
-      if (now - since > 250) { since = 0; upside = !upside; st = HG.flip(); ctx.fb.thock(.8); sync(); }
+      if (e.beta == null || !S.get('phys', true)) { gsx = 0; gsy = 1; return; }
+      const B = e.beta * Math.PI / 180, Gm = (e.gamma || 0) * Math.PI / 180; let x = Math.sin(Gm) * Math.cos(B), y = Math.sin(B);
+      const o = (screen.orientation && screen.orientation.angle || 0) * Math.PI / 180; [x, y] = [x * Math.cos(o) + y * Math.sin(o), -x * Math.sin(o) + y * Math.cos(o)];
+      const m = Math.hypot(x, y), k = Math.max(0, Math.min(1, (m - .3) / .4)), tx = m ? x / m * k : 0, ty = m ? y / m * k + (1 - k) : 1, tm = Math.hypot(tx, ty) || 1;
+      gsx += (tx / tm - gsx) * .25; gsy += (ty / tm - gsy) * .25;
     };
     ctx.listen(window, 'deviceorientation', onOri);
     // the physical-flip switch is a small icon button on the glass, so the screen needs no scrolling
-    const physBtn = h('button.hg-phys.round-btn.glass', { type: 'button', 'aria-label': 'Telefonu ters çevirince dönsün', 'aria-pressed': String(S.get('phys', true)) }, icon('flipPhone'));
+    const physBtn = h('button.hg-phys.round-btn.glass', { type: 'button', 'aria-label': 'Kum telefonun eğimine göre aksın', 'aria-pressed': String(S.get('phys', true)) }, icon('flipPhone'));
     physBtn.addEventListener('click', async e => { e.stopPropagation(); const v = !S.get('phys', true);
       if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); return; } }
-      S.set('phys', v); physBtn.setAttribute('aria-pressed', String(v)); ctx.fb.select(); toast(v ? 'Telefonu ters çevirince kum saati de döner' : 'Ters çevirme kapalı'); });
+      S.set('phys', v); physBtn.setAttribute('aria-pressed', String(v)); ctx.fb.select(); toast(v ? 'Kum telefonun eğimine göre akar; ters çevirince kum saati de döner' : 'Eğim kapalı: kum ekranın altına doğru akar'); });
     // tap the glass to flip it
     cv.c.addEventListener('click', () => flip());
     let lastS = -1;
@@ -402,10 +408,24 @@ export default {
       // the shown seconds roll: one step a second while it runs, a quick spin through the values on a jump
       const sec = Math.ceil(rem / 1000);
       if (sec !== lastS) { if (lastS < 0 || Math.abs(sec - lastS) <= 1) roll.set(hms(sec * 1000), sec > lastS ? 1 : -1); else roll.count(lastS, sec, v => hms(Math.round(v) * 1000)); lastS = sec; }
-      if (!st.running && !dirty && !turn.moving && !tilt.moving) return;
+      // gravity in the glass's frame
+      const ang = (turn.value + tilt.value) * Math.PI / 180, c = Math.cos(ang), s_ = Math.sin(ang);
+      const gx = gsx * c + gsy * s_, gy = -gsx * s_ + gsy * c;
+      // which bulb is up follows gravity; turning the phone over is a real flip
+      if (!turning && Math.abs(tilt.value) < 30) {
+        const want = gy > .35 ? -1 : gy < -.35 ? 1 : sim.upper;
+        if (want !== sim.upper) { sim.setUpper(want); st = HG.flip(); ctx.fb.thock(.8); sync(); }
+      }
+      const open = st.running && !turning && Math.abs(tilt.value) < 3;
+      const target = Math.round(HG.top(st, now) * sim.n);
+      // far from what the clock says (the app was in the background, or the timer was changed elsewhere): lay the sand anew
+      if (!turning && Math.abs(sim.upperCount - target) > sim.n * .05 && (open || !st.running)) { sim.seed(HG.top(st, now), sim.upper); settle(.3); }
+      const busy = open || turning || turn.moving || tilt.moving || sim.awake > 0 || Math.hypot(gsx, gsy - 1) > .05;
+      if (!busy && !dirty) return;
       dirty = false;
+      sim.step(Math.min(dt, 1 / 30), gx, gy, open ? target : null);
       const g = cv.g; g.clearRect(0, 0, cv.w, cv.h);
-      glass.draw(g, cv.w, cv.h, { top, angle: turn.value + tilt.value + (upside ? 180 : 0), sandAngle: turn.value + tilt.value, running: st.running && !turning && tilt.value < 3, colors: COLORS, detail: 1, dt });
+      sim.draw(g, cv.w, cv.h, turn.value + tilt.value, COLORS, open && HG.top(st, now) > 0 ? { gy } : null);
     });
     cv.onResize = () => { dirty = true; };
     css('hourglass', `

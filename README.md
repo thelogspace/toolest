@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.15: Fizikle çalışan kum saati
+
+- **Kum saati (01.13)** baştan yazıldı (`js/lib/sandglass.js`): 1.500 tanecikli konum tabanlı (PBD) granüler simülasyon. Yerçekimi, tanecik-tanecik ve tanecik-cam çarpışması, statik/kinetik sürtünme; uyuyan tanecikler ve uzaysal ızgara sayesinde yavaş telefonda da akıcı (4× yavaşlatılmış CPU'da kare başına ~8 ms).
+- Boğaz bir vana gibi çalışır: alt hazneye geçen tanecik sayısı zamanlayıcının kalan süresine bağlıdır, görüntü süreden sapmaz.
+- Ters çevirme, duraklatınca yan yatma ve cihaz eğimine göre kum akışı gerçek fizikle canlandırılır. Küp yüzündeki küçük kum saati eski hafif çizimi kullanmaya devam eder.
+
 ## 1.0.14: Üçüncü taraf bağlantısı yok
 
 Uygulama artık hiçbir üçüncü taraf hizmete bağlanmıyor; dışarıya veri gönderen her şey kaldırıldı ve yerine kendi yazdıklarımız geldi.
