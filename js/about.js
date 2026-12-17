@@ -12,13 +12,18 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.37';
+export const APP_VERSION = '1.0.38';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.38', date: '2026-12-18', title: 'Pusula ibresi', notes: [
+    'Pusula ibresinin zaman zaman çift görünmesi düzeltildi. İki sensör kaynağı aynı anda farklı değer verince ibre iki yön arasında gidip geliyordu; artık ilk okunan kaynak kullanılır.',
+    'Tek seferlik uç okumalar (bir anda 90°’den büyük sıçrama) tekrarlanmadıkça yok sayılır; iPhone’un kalibrasyon öncesi verdiği geçersiz okumalar atlanır.',
+    'İbre her ekran karesinde bir kez ve yumuşak çizilir. Pusula, ana ekran küpü ve Kıble aynı yöntemi kullanır.',
+  ] },
   { v: '1.0.37', date: '2026-12-18', title: 'Temaya uyan oyunlar', notes: [
     'Oyunların arka planı artık seçili temanın renginden geliyor: Obsidyen’de koyu, Minimal’de açık, Saha’da zeytin yeşili. Her oyun kendi rengini hafif bir ton olarak korur.',
     'Ateşböceği’nin gece göğü ve tepeleri, Kat Kat’ın yükseldikçe değişen gökyüzü de temanın renklerinden türetiliyor.',

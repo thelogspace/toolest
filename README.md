@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.38: Pusula ibresi
+
+- `lib/heading.js` `headingTracker()`: ilk okuma veren olay türüne (`deviceorientationabsolute` ya da `deviceorientation`) bağlı kalır, diğeri ancak 1 sn sessizlikten sonra devralır; `webkitCompassHeading < 0` okumaları atılır; son okumadan 90°'den fazla sapan bir değer, birbirine 25° yakın üç okumayla ve 120 ms boyunca tekrarlanmadıkça kabul edilmez. `step(dt)` gösterilen açıyı kare başına `1 − e^(−dt/τ)` ile yaklaştırır ve sarılmamış `turn` açısını verir.
+- Pusula (02.06), Kıble (09.06) ve pusula küpü bu izleyiciyi kullanır; ibre `ctx.loop` / `animLoop` içinde çizilir, kadranlardaki CSS `transition` kaldırıldı.
+
 ## 1.0.37: Temaya uyan oyunlar
 
 - `lib/arcade.js` `theme()`: `--bg`, `--bg-glow` ve açık/koyu bilgisini bir kez okur, `data-skin` değişene kadar saklar; `ink(a)` koyu temada beyaz, açıkta koyu yarı saydam çizgi rengi verir. `onTheme(fn)` tema değişince çağrılır (oyun kabuğunda `sh.onTheme`, araç kapanınca bırakılır).

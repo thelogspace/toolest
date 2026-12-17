@@ -7,7 +7,7 @@ import { stopwatch, countdown, pomodoro, hourglass, multi } from './timers.js';
 import { battery as devBattery, cpuWatch, readAll as devRead } from './lib/device.js';
 import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
-import { headingFrom } from './lib/heading.js';
+import { headingTracker } from './lib/heading.js';
 import { store } from './store.js';
 import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, brick, skyAt, slab, theme } from './lib/arcade.js';
 import { TOOL_ICONS } from './toolicons.js';
@@ -223,16 +223,15 @@ export const FACES = {
     const word = sizeOf(api) !== 's' ? dh('cf-compass-word') : null, W8 = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
     el.append(svg, msg, deg); if (word) el.append(word);
     // Android reports an absolute heading without asking; iOS only after the permission is given in the tool
-    let hd = null, shown = null;
-    const onAbs = e => { const v = headingFrom(e); if (v != null) hd = v; };   // tilt-compensated, see lib/heading.js
-    const onIos = e => { if (e.webkitCompassHeading != null || e.absolute) onAbs(e); };
+    // one source, stray readings dropped, eased per frame: the same tracker as the tool (lib/heading.js)
+    const hdg = headingTracker(.12), onAbs = e => hdg.read(e, 'abs'), onIos = e => hdg.read(e, 'dev');
     addEventListener('deviceorientationabsolute', onAbs); addEventListener('deviceorientation', onIos);
-    const stop = animLoop(api, 20, () => {
-      if (hd == null) return false;
-      if (shown == null) { shown = hd; svg.classList.remove('wait'); msg.remove(); }
-      let d = hd - shown; if (d > 180) d -= 360; if (d < -180) d += 360; shown = (shown + d * .2 + 360) % 360;
-      rose.setAttribute('transform', `rotate(${-shown} 50 50)`); deg.textContent = `${Math.round(shown) % 360}°`;
-      if (word) word.textContent = W8[Math.round(shown / 45) % 8];
+    let started = false;
+    const stop = animLoop(api, 20, dt => {
+      const r = hdg.step(dt); if (!r) return false;
+      if (!started) { started = true; svg.classList.remove('wait'); msg.remove(); }
+      rose.setAttribute('transform', `rotate(${(-r.deg).toFixed(2)} 50 50)`); deg.textContent = `${Math.round(r.deg) % 360}°`;
+      if (word) word.textContent = W8[Math.round(r.deg / 45) % 8];
     });
     return { cleanup() { stop(); removeEventListener('deviceorientationabsolute', onAbs); removeEventListener('deviceorientation', onIos); } };
   } },

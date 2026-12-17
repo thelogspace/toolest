@@ -2,7 +2,7 @@
 import { h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast, setText } from '../ui.js';
 import { lineChart } from '../lib/chart.js';
 import { haversine } from '../lib/astro.js';
-import { headingFrom } from '../lib/heading.js';
+import { headingTracker } from '../lib/heading.js';
 
 const iosPerm = () => typeof window.DeviceOrientationEvent?.requestPermission === 'function';
 
@@ -42,7 +42,7 @@ const normAngle = a => { while (a > 90) a -= 180; while (a < -90) a += 180; retu
 
 css('metric', `
 .rose{position:relative;width:min(82vw,320px);aspect-ratio:1;margin:6px auto}
-.rose svg{width:100%;height:100%;transition:transform .12s linear}
+.rose svg{width:100%;height:100%}
 .rose .lubber{position:absolute;left:50%;top:-9px;width:4px;height:22px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
 .cube-stage{perspective:700px;height:200px;display:grid;place-items:center}
 .cube{position:relative;width:110px;height:110px;transform-style:preserve-3d;transition:transform .06s linear}
@@ -290,21 +290,19 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     rose.classList.add('wait');   // no needle until the sensor has spoken
     const deg = readout('—', '°', 'mid'), dir = h('div.label.center', 'SENSÖR BEKLENİYOR'), src = note('');
     const names = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
-    // turn: the dial's angle kept unwrapped (it may pass 360 or go below 0), so crossing north moves it a few
-    // degrees, never a full spin back the long way (that spin read as a second, ghost needle)
-    let smooth = null, turn = 0, lastTick = -1;
-    const apply = hd => {
-      if (smooth == null) { smooth = hd; turn = hd; rose.classList.remove('wait'); } let d = hd - smooth; if (d > 180) d -= 360; if (d < -180) d += 360;
-      smooth = (smooth + d * .25 + 360) % 360; turn += d * .25;
-      rose.firstChild.style.transform = `rotate(${(-turn).toFixed(2)}deg)`; const sh = Math.round(smooth) % 360; deg.set(sh); dir.textContent = names[Math.round(smooth / 45) % 8].toUpperCase();
-      const t = Math.round(smooth / 15) % 24; if (t !== lastTick) { if (lastTick >= 0) ctx.fb.tick(t % 6 === 0); lastTick = t; }
-    };
-    const sens = sensors(ctx, {
-      deviceorientation: e => {
-        if (e.webkitCompassHeading != null) { src.textContent = `Kaynak: iOS manyetik pusula · doğruluk ±${Math.round(e.webkitCompassAccuracy ?? 0)}°`; apply(e.webkitCompassHeading); }
-        else if (e.absolute) { const hd = headingFrom(e); if (hd != null) { src.textContent = 'Kaynak: mutlak yönelim sensörü (manyetik kuzey), eğime göre düzeltilmiş.'; apply(hd); } }
-      },
-      deviceorientationabsolute: e => { const hd = headingFrom(e); if (hd != null) { src.textContent = 'Kaynak: mutlak yönelim sensörü (manyetik kuzey), eğime göre düzeltilmiş.'; apply(hd); } },
+    // one reading source, bad and stray readings dropped, eased once per frame (lib/heading.js headingTracker):
+    // the dial turns by the unwrapped angle, so crossing north never spins it the long way (a ghost needle)
+    const hdg = headingTracker(); let lastTick = -1, lastTurn = null, lastHow = '';
+    const take = kind => e => { if (!hdg.read(e, kind)) return;
+      const how = hdg.how === 'ios' ? `Kaynak: iOS manyetik pusula${hdg.accuracy >= 0 ? ` · doğruluk ±${Math.round(hdg.accuracy)}°` : ''}` : 'Kaynak: mutlak yönelim sensörü (manyetik kuzey), eğime göre düzeltilmiş.';
+      if (how !== lastHow) { lastHow = how; src.textContent = how; } };
+    const sens = sensors(ctx, { deviceorientation: take('dev'), deviceorientationabsolute: take('abs') });
+    ctx.loop(dt => {
+      const r = hdg.step(dt); if (!r) return false;
+      if (lastTurn == null) rose.classList.remove('wait');
+      if (lastTurn == null || Math.abs(r.turn - lastTurn) > .05) { lastTurn = r.turn; rose.firstChild.style.transform = `rotate(${(-r.turn).toFixed(2)}deg)`; }
+      deg.set(Math.round(r.deg) % 360); setText(dir, names[Math.round(r.deg / 45) % 8].toUpperCase());
+      const t = Math.round(r.deg / 15) % 24; if (t !== lastTick) { if (lastTick >= 0) ctx.fb.tick(t % 6 === 0); lastTick = t; }
     });
     ctx.el.append(card(rose, deg.el, dir, src, sens), card(note('Gösterilen yön manyetik kuzeydir; coğrafi kuzeyle farkı (sapma) Türkiye’de yaklaşık 5–6° doğudur. Metal nesneler ve mıknatıslar ölçümü bozar. Kalibrasyon için telefonu havada “8” çiz.')));
   } },

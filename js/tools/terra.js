@@ -4,12 +4,12 @@ import { sunTimes, sunHorizontal, moonTimes, moonPhases, PHASE_NAMES, PHASE_ICON
 import { toUTM, fromUTM, fmtLat, fmtLon, ddm, parseAngle } from '../lib/geo.js';
 import { refraction, drawMoon, moonInfo } from '../lib/sky.js';
 import { sensors, geoWatch } from './metric.js';
-import { headingFrom } from '../lib/heading.js';
+import { headingTracker } from '../lib/heading.js';
 import { encodeQR, qrToCanvas } from '../lib/qr.js';
 
 css('terra', `
 .coord{font:600 clamp(20px,6vw,30px)/1.3 var(--mono);text-align:center;letter-spacing:.01em}
-.qibla{position:relative;width:min(80vw,320px);aspect-ratio:1;margin:8px auto}.qibla svg{width:100%;height:100%;transition:transform .15s linear}
+.qibla{position:relative;width:min(80vw,320px);aspect-ratio:1;margin:8px auto}.qibla svg{width:100%;height:100%}
 .qibla .kaaba{position:absolute;left:50%;top:-4px;transform:translateX(-50%);font-size:26px}
 .qibla.on svg circle.ring{stroke:#86efac;stroke-width:3}
 .timeline{position:relative;height:34px;border-radius:10px;overflow:hidden;margin:10px 0}.timeline i{position:absolute;top:0;bottom:0}
@@ -102,11 +102,13 @@ export default {
     const svgEl = h('div', { html: `<svg viewBox="0 0 200 200"><circle class="ring" cx="100" cy="100" r="96" fill="rgba(10,14,26,.8)" stroke="rgba(255,255,255,.14)" stroke-width="1.5"/>${Array.from({ length: 72 }, (_, i) => { const a = i * 5 * Math.PI / 180, b = i % 6 === 0; return `<line x1="${100 + Math.sin(a) * 92}" y1="${100 - Math.cos(a) * 92}" x2="${100 + Math.sin(a) * (b ? 82 : 87)}" y2="${100 - Math.cos(a) * (b ? 82 : 87)}" stroke="rgba(220,230,250,${b ? .7 : .3})"/>`; }).join('')}<text x="100" y="26" fill="#ff6b6b" font-size="14" font-weight="700" text-anchor="middle">K</text><g id="qa"><path d="M100 22 L110 100 L100 112 L90 100Z" fill="var(--accent)"/><circle cx="100" cy="100" r="6" fill="#fff"/></g></svg>` }).firstChild;
     const dial = h('div.qibla', svgEl, h('div.kaaba', '🕋'));
     const render = () => { if (!loc) return; const qa = svgEl.querySelector('#qa'); qa.style.transformOrigin = '100px 100px'; qa.style.transform = `rotate(${q}deg)`;
-      if (heading != null) { svgEl.style.transform = `rotate(${-heading}deg)`; const diff = Math.abs(((q - heading + 540) % 360) - 180); const on = diff < 3; if (on && !dial.classList.contains('on')) ctx.fb.success(); dial.classList.toggle('on', on); dial.querySelector('.kaaba').style.opacity = on ? 1 : .25; st.textContent = on ? 'Kıble yönündesin' : `Telefonu ${(((q - heading + 540) % 360) - 180) > 0 ? 'sağa' : 'sola'} çevir · ${fmt(diff, 0)}°`; }
+      if (heading != null) { svgEl.style.transform = `rotate(${(-(turn ?? heading)).toFixed(2)}deg)`; const diff = Math.abs(((q - heading + 540) % 360) - 180); const on = diff < 3; if (on && !dial.classList.contains('on')) ctx.fb.success(); dial.classList.toggle('on', on); dial.querySelector('.kaaba').style.opacity = on ? 1 : .25; st.textContent = on ? 'Kıble yönündesin' : `Telefonu ${(((q - heading + 540) % 360) - 180) > 0 ? 'sağa' : 'sola'} çevir · ${fmt(diff, 0)}°`; }
       else dial.querySelector('.kaaba').style.opacity = 0; };
     const calc = v => { loc = v; q = bearing(v.lat, v.lon, KAABA.lat, KAABA.lon); deg.set(fmt(q, 1)); dd.set(`${fmt((vincenty(v.lat, v.lon, KAABA.lat, KAABA.lon) ?? haversine(v.lat, v.lon, KAABA.lat, KAABA.lon)) / 1000, 0)} km`); render(); };
-    let sm = null; const apply = hd => { if (sm == null) sm = hd; let d = hd - sm; if (d > 180) d -= 360; if (d < -180) d += 360; sm = (sm + d * .25 + 360) % 360; heading = sm; render(); };
-    const sens = sensors(ctx, { deviceorientation: e => { if (e.webkitCompassHeading != null || e.absolute) { const hd = headingFrom(e); if (hd != null) apply(hd); } }, deviceorientationabsolute: e => { const hd = headingFrom(e); if (hd != null) apply(hd); } }, 'Canlı yön için pusula sensörü gerekir.');
+    // one source, stray readings dropped, eased per frame (lib/heading.js); the dial turns by the unwrapped angle
+    const hdg = headingTracker(); let turn = null;
+    ctx.loop(dt => { const r = hdg.step(dt); if (!r) return false; heading = r.deg; if (turn == null || Math.abs(r.turn - turn) > .05) { turn = r.turn; render(); } });
+    const sens = sensors(ctx, { deviceorientation: e => hdg.read(e, 'dev'), deviceorientationabsolute: e => hdg.read(e, 'abs') }, 'Canlı yön için pusula sensörü gerekir.');
     ctx.el.append(card(dial, deg.el, h('p.note.center', 'Kuzeyden saat yönünde, büyük daire (en kısa yol) yönü'), st, sens), locationCard(ctx, calc), card(dd.el), card(note('Yön, konumundan Kâbe’ye (21,4225° K, 39,8262° D) olan büyük daire başlangıç açısıdır. Pusula manyetik kuzeyi gösterir; Türkiye’de manyetik sapma ≈ 5–6° doğudur, bu nedenle canlı gösterge birkaç derece kayabilir. Metal ve mıknatıslardan uzak tut.')));
   } },
 
