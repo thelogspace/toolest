@@ -4,23 +4,23 @@
 import { h, css, segmented, clamp } from '../ui.js';
 import { TOOLS } from '../registry.js';
 import { TOOL_ICONS } from '../toolicons.js';
-import { PAL, rrect, mix, brick, skyAt, slab, theme, fieldBg } from '../lib/arcade.js';
+import { PAL, rrect, mix, brick, slab, theme, fieldBg } from '../lib/arcade.js';
 import { shell, playBtn, ghostBtn, rows, keyboard, n0, mmss } from './arcade.js';
 
 css('arcade2', `
 .mm-field{display:grid;place-items:center}
 .mm-grid{display:grid;perspective:1000px}
 .mm-card{all:unset;position:relative;display:block;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:mm-deal .45s cubic-bezier(.2,.9,.3,1.15) backwards}
-.mm-card:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:var(--r)}
+.mm-card:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:var(--r)}
 .mm-in{position:absolute;inset:0;transition:transform .36s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d}
 .mm-card.up .mm-in{transform:rotateY(180deg)}
 .mm-back,.mm-face{position:absolute;inset:0;border-radius:var(--r);-webkit-backface-visibility:hidden;backface-visibility:hidden;display:grid;place-items:center}
-.mm-back{background:repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 5px,transparent 5px 11px),linear-gradient(150deg,#7564ff,#3b2ca8);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.24),0 3px 10px rgba(0,0,0,.35)}
-.mm-back svg{width:40%;height:40%;fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.5;stroke-linejoin:round}
-.mm-face{transform:rotateY(180deg);color:var(--c);background:linear-gradient(160deg,#272c52,#141731);box-shadow:inset 0 0 0 2px var(--c),0 3px 10px rgba(0,0,0,.35)}
+.mm-back{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--ink) 6%,transparent) 0 5px,transparent 5px 11px),linear-gradient(150deg,color-mix(in oklab,var(--accent) 30%,var(--card-hi)),color-mix(in oklab,var(--accent) 14%,var(--card)));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 35%,transparent),0 2px 8px var(--soft-sh)}
+.mm-back svg{width:40%;height:40%;fill:none;stroke:color-mix(in srgb,var(--accent) 70%,var(--ink));stroke-width:1.5;stroke-linejoin:round;opacity:.6}
+.mm-face{transform:rotateY(180deg);color:var(--c);background:color-mix(in oklab,var(--c) 10%,var(--card));box-shadow:inset 0 0 0 2px var(--c),0 2px 8px var(--soft-sh)}
 .mm-face svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mm-card.ok{cursor:default}
-.mm-card.ok .mm-face{background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--c) 38%,#141731),#141731 78%);animation:mm-ok .5s ease-out}
+.mm-card.ok .mm-face{background:radial-gradient(circle at 50% 42%,color-mix(in oklab,var(--c) 34%,var(--card)),color-mix(in oklab,var(--c) 12%,var(--card)) 78%);animation:mm-ok .5s ease-out}
 .mm-card.no .mm-face{animation:mm-no .42s}
 .mm-grid.win .mm-card{animation:mm-win .6s ease-in-out backwards;animation-delay:var(--d)}
 @keyframes mm-deal{from{transform:translateY(28px) scale(.6);opacity:0}}
@@ -271,7 +271,7 @@ function breaker(ctx) {
 // The field is 100 units wide; a floor is 6 tall. A drop within about 4% of the floor below is exact and snaps in.
 const SH = 6, W0 = 56;
 function stacker(ctx) {
-  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['floors', 'Kat']], 'var(--bg)');
+  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['floors', 'Kat']], fieldBg());
   const { cv, S, tone } = sh;
   let best = S.get('best', 0), state = 'ready', t = 0, ms = 0, u = 1, cam = 0, zoom = 1, lift = 0, overT = 0;
   let tower = [], mv = null, debris = [], rings = [], pops = [], score = 0, perfN = 0, perfects = 0, streakMax = 0, hue0 = 0;
@@ -325,39 +325,37 @@ function stacker(ctx) {
   sh.autoPause(pause);
   sh.ov.addEventListener('pointerdown', e => { if (state === 'ready' && !e.target.closest('button')) { e.preventDefault(); start(); } });
 
-  let skyKey = '', skyGr = null;
   function draw() {
     const g = cv.g, W = cv.w, H = cv.h; u = Math.min(W / 100, H / 120);
     const k = u * zoom, gy = H - 13 * u + (H * .34 - (H - 13 * u)) * lift, SX = x => W / 2 + (x - 50) * k, SY = y => gy - (y - cam) * k;
-    // the sky by height: day, sunset, night, then space with stars
-    const alt = cam, [top, bot] = skyAt(alt), key = top + bot + H;
-    if (key !== skyKey) { skyKey = key; skyGr = g.createLinearGradient(0, 0, 0, H); skyGr.addColorStop(0, top); skyGr.addColorStop(1, bot); }
-    g.fillStyle = skyGr; g.fillRect(0, 0, W, H);
+    // no painted sky: the theme's own background shows through (fieldBg). Low down soft clouds drift by,
+    // higher up they thin out and faint stars come out, both in the theme's ink
+    const T = theme(), alt = cam; g.clearRect(0, 0, W, H);
     const night = clamp((alt - 230) / 130, 0, 1);
-    if (night > 0) for (const [sx, sy, ph, r] of stars) { const y = ((sy * H + cam * k * .15) % H + H) % H; g.fillStyle = `rgba(240,240,255,${night * (.4 + .4 * Math.sin(t * 2 + ph))})`; g.fillRect(sx * W, y, r, r); }
+    if (night > 0) for (const [sx, sy, ph, r] of stars) { const y = ((sy * H + cam * k * .15) % H + H) % H; g.fillStyle = T.ink(night * (.25 + .25 * Math.sin(t * 2 + ph))); g.fillRect(sx * W, y, r, r); }
     const day = 1 - clamp((alt - 150) / 120, 0, 1);
     if (day > 0) for (const c of clouds) {
       const x = ((c.x + t * c.v) % 150 + 150) % 150 - 25, y = SY(c.y * 1) + (cam * k) * .4, s = 9 * k * c.s; if (y < -s * 2 || y > H + s) continue;
-      g.fillStyle = `rgba(255,255,255,${.75 * day})`; g.beginPath(); g.ellipse(SX(x), y, s * 1.6, s * .55, 0, 0, 7); g.ellipse(SX(x) - s * .7, y + s * .1, s * .8, s * .45, 0, 0, 7); g.ellipse(SX(x) + s * .5, y - s * .3, s * .9, s * .6, 0, 0, 7); g.fill();
+      g.fillStyle = T.ink((T.light ? .03 : .07) * day); g.beginPath(); g.ellipse(SX(x), y, s * 1.6, s * .55, 0, 0, 7); g.ellipse(SX(x) - s * .7, y + s * .1, s * .8, s * .45, 0, 0, 7); g.ellipse(SX(x) + s * .5, y - s * .3, s * .9, s * .6, 0, 0, 7); g.fill();
     }
     // the ground and its plinth
-    const g0 = SY(0); if (g0 < H) { const gg = g.createLinearGradient(0, g0, 0, H); gg.addColorStop(0, '#5fbf62'); gg.addColorStop(.15, '#3f9a4c'); gg.addColorStop(1, '#2a6b3a'); g.fillStyle = gg; g.fillRect(0, g0, W, H - g0 + 2);
+    const g0 = SY(0); if (g0 < H) { const gg = g.createLinearGradient(0, g0, 0, H); const gc = mix(T.card, '#4aa957', .42); gg.addColorStop(0, mix(gc, '#ffffff', .12)); gg.addColorStop(.15, gc); gg.addColorStop(1, mix(T.bg, '#4aa957', .25)); g.fillStyle = gg; g.fillRect(0, g0, W, H - g0 + 2);
       g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(W / 2, g0 + 1.5 * k, W0 * .62 * k, 2.2 * k, 0, 0, 7); g.fill(); }
     // the tower (only the floors on screen)
     const sk = SH * k, i0 = Math.max(0, Math.floor((cam - 4) / SH) - 1);
     for (let i = i0; i < tower.length; i++) { const f = tower[i], y = SY((i + 1) * SH); if (y > H) continue; if (y + sk < 0) break; slab(g, SX(f.x), y, f.w * k, sk + .5, hueOf(i)); }
-    for (const r of rings) { const a = 1 - r.t / .45, e = r.t * 14 * k; g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = Math.max(1.5, k * .7); g.strokeRect(SX(r.x) - e, SY(r.y + SH) - e, r.w * k + e * 2, sk + e * 2); }
+    for (const r of rings) { const a = 1 - r.t / .45, e = r.t * 14 * k; g.strokeStyle = T.ink(a); g.lineWidth = Math.max(1.5, k * .7); g.strokeRect(SX(r.x) - e, SY(r.y + SH) - e, r.w * k + e * 2, sk + e * 2); }
     if (mv && (state === 'play' || state === 'ready')) {
       const top = tower[tower.length - 1], y = SY((tower.length + 1) * SH);
-      g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(SX(top.x), y); g.lineTo(SX(top.x), y + sk); g.moveTo(SX(top.x + top.w), y); g.lineTo(SX(top.x + top.w), y + sk); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = T.ink(.28); g.lineWidth = 1; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(SX(top.x), y); g.lineTo(SX(top.x), y + sk); g.moveTo(SX(top.x + top.w), y); g.lineTo(SX(top.x + top.w), y + sk); g.stroke(); g.setLineDash([]);
       slab(g, SX(mv.x), y, mv.w * k, sk, hueOf(tower.length));
     }
     for (const d of debris) { g.save(); g.translate(SX(d.x + d.w / 2), SY(d.y + SH / 2)); g.rotate(d.a); slab(g, -d.w * k / 2, -sk / 2, d.w * k, sk, d.h); g.restore(); }
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const p of pops) { const a = p.t < .1 ? p.t / .1 : Math.max(0, 1 - (p.t - .6) / .4), z = Math.max(14, u * (p.big ? 6 : 4.6)); g.globalAlpha = a; g.font = `800 ${z}px ${sh.font}`; g.lineWidth = z * .2; g.strokeStyle = 'rgba(10,12,30,.55)';
-      const y = SY(p.y) - p.t * u * 8; g.strokeText(p.text, W / 2, y); g.fillStyle = p.big ? '#ffe27a' : '#fff'; g.fillText(p.text, W / 2, y); }
+    for (const p of pops) { const a = p.t < .1 ? p.t / .1 : Math.max(0, 1 - (p.t - .6) / .4), z = Math.max(14, u * (p.big ? 6 : 4.6)); g.globalAlpha = a; g.font = `800 ${z}px ${sh.font}`; g.lineWidth = z * .2; g.strokeStyle = T.bg;
+      const y = SY(p.y) - p.t * u * 8; g.strokeText(p.text, W / 2, y); g.fillStyle = p.big ? (T.light ? '#c98a00' : '#ffe27a') : T.ink(.95); g.fillText(p.text, W / 2, y); }
     g.globalAlpha = 1;
-    if (state === 'play' || state === 'dying') { const z = Math.max(30, u * 13); g.font = `800 ${z}px ${sh.font}`; g.textBaseline = 'top'; g.lineWidth = z * .1; g.strokeStyle = 'rgba(10,12,30,.35)'; g.strokeText(String(score), W / 2, u * 5); g.fillStyle = theme().light && cam < 300 ? '#1c2030' : '#fff'; g.fillText(String(score), W / 2, u * 5); }
+    if (state === 'play' || state === 'dying') { const z = Math.max(30, u * 13); g.font = `800 ${z}px ${sh.font}`; g.textBaseline = 'top'; g.fillStyle = T.ink(.92); g.fillText(String(score), W / 2, u * 5); }
   }
   ctx.loop(dt => {
     if (!cv.w) return;
@@ -400,7 +398,7 @@ export function pickIcons(n) {
 
 function memory(ctx) {
   const grid = h('div.mm-grid'), field = h('div.cv-wrap.mm-field', grid);
-  const sh = shell(ctx, [['moves', 'Hamle'], ['time', 'Süre'], ['pairs', 'Çift']], fieldBg('#4a3fb0'), field);
+  const sh = shell(ctx, [['moves', 'Hamle'], ['time', 'Süre'], ['pairs', 'Çift']], fieldBg(), field);
   const { S, tone } = sh;
   let size = S.get('size', 'm'), state = 'ready', cards = [], open = [], moves = 0, found = 0, ms = 0, started = false, streak = 0, closeTm = 0;
   const pairs = () => SIZES[size][0] * SIZES[size][1] / 2;

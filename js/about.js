@@ -12,13 +12,18 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.46';
+export const APP_VERSION = '1.0.47';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.47', date: '2026-12-18', title: 'Eşini Bul ve Kat Kat temada', notes: [
+    'Eşini Bul: kartların arkası ve yüzü artık temanın renklerinden; mor kartlar gitti, kartlar ana ekrandaki küpüyle aynı.',
+    'Kat Kat: boyalı gökyüzü kalktı, oyun alanı temanın kendi zemini. Bulutlar, yıldızlar, zemin ve yazılar tema renklerinden.',
+    'Paylaşılan oyun resminin arkası da temanın zemin rengi.',
+  ] },
   { v: '1.0.46', date: '2026-12-18', title: 'QR stüdyosu', notes: [
     'QR üretici sekmelere ayrıldı: İçerik, Hazır, Desen, Renk ve Logo. Önizleme üstte, her değişiklikte anında güncellenir.',
     'Desen: kare, yumuşak, nokta, akışkan, elmas ve çizgi modüller; köşe çerçevesi ve köşe merkezi için kare, yumuşak, yuvarlak ve yaprak; kenar boşluğu ayarı.',

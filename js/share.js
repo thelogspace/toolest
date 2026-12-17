@@ -76,7 +76,7 @@ export async function renderCard({ tool, color, data, light = false }) {
     const top = y + 30, room = footY - rowsH - 40 - top;
     if (room > 180) {
       const r = Math.min((W - pad * 2) / data.image.width, room / data.image.height), iw = data.image.width * r, ih = data.image.height * r, ix = (W - iw) / 2;
-      g.save(); g.beginPath(); g.roundRect(ix, top, iw, ih, 34); g.clip(); g.fillStyle = '#050507'; g.fillRect(ix, top, iw, ih); g.drawImage(data.image, ix, top, iw, ih); g.restore();
+      g.save(); g.beginPath(); g.roundRect(ix, top, iw, ih, 34); g.clip(); g.fillStyle = cs.getPropertyValue('--bg').trim() || '#050507'; g.fillRect(ix, top, iw, ih); g.drawImage(data.image, ix, top, iw, ih); g.restore();
       y = top + ih + 20;
     }
   }

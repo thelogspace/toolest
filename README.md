@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.47: Eşini Bul ve Kat Kat temada
+
+- Eşini Bul'un kartları (arka ve yüz) temanın renklerinden; ana ekrandaki küple aynı görünüm.
+- Kat Kat'ta boyalı gökyüzü yerine temanın zemini; bulut, yıldız, zemin ve yazılar tema renklerinden.
+- Paylaşım kartındaki oyun resminin arkası temanın zemin rengi.
+
 ## 1.0.46: QR stüdyosu
 
 - Yeni `js/lib/qrstyle.js`: modül şekilleri (`DOTS`), köşe çerçevesi/merkezi (`EYES`), `PRESETS`; tek geometri (SVG yol verisi, modül biriminde) → `qrSvg()` ve `qrCanvas()` (Path2D). Logo için ortada boşluk bırakılır, logo varken hata düzeltme H.

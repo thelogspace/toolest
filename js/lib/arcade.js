@@ -219,16 +219,6 @@ export function brick(color, w, h, hp = 1, max = 1) {
 }
 
 // ——— Kat Kat (14.05) ———
-// The sky by height (world units): day, sunset, night, space
-// Kat Kat's sky by height (day, sunset, night, space), each stage tinted from the theme's background
-const SKY0 = [[0, '#7cc4f5', '#d9f1ff', .3, .22], [140, '#ff8d6a', '#ffd79c', .36, .3], [300, '#1c2052', '#4c3a7a', .5, .38], [480, '#05060f', '#16132e', .7, .55], [1e9, '#05060f', '#16132e', .7, .55]];
-let SKY = null, skyKey = '';
-export function skyAt(a, T = theme()) {
-  if (T.key !== skyKey) { skyKey = T.key; SKY = SKY0.map(([h, top, bot, k1, k2]) => [h, mix(T.bg, top, k1), mix(T.glow, bot, k2)]); }
-  let i = 0; while (a >= SKY[i + 1][0]) i++;
-  const [a0, t0, b0] = SKY[i], [a1, t1, b1] = SKY[i + 1], f = Math.min(1, (a - a0) / Math.max(1, a1 - a0));
-  return [mix(t0, t1, f), mix(b0, b1, f)];
-}
 // One floor: body, a lit top edge, a darker underside, a glint on the left
 export function slab(g, x, y, w, h, hue) {
   g.fillStyle = `hsl(${hue},62%,58%)`; g.fillRect(x, y, w, h);
