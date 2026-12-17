@@ -1,5 +1,6 @@
 // 02 Metric — sensors. Every reading shows its uncertainty / source; permission denial keeps the tool alive.
-import { h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast, setText } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast, setText, startTab, field, num, clamp } from '../ui.js';
+import { SCREENS, GROUPS, screenById, screenInfo, detectScreen, pxinOf, estimate } from '../lib/screens.js';
 import { lineChart } from '../lib/chart.js';
 import { haversine } from '../lib/astro.js';
 import { headingTracker } from '../lib/heading.js';
@@ -47,57 +48,177 @@ css('metric', `
 .cube-stage{perspective:700px;height:200px;display:grid;place-items:center}
 .cube{position:relative;width:110px;height:110px;transform-style:preserve-3d;transition:transform .06s linear}
 .cube b{position:absolute;inset:0;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);display:grid;place-items:center;font:700 12px var(--mono);color:var(--ink);backface-visibility:visible}
+.rl-card{display:flex;flex-direction:column;gap:10px}
+.rl-card .seg,.rl-set .seg{flex:none}
+.rl-cv{flex:1 1 auto;min-height:260px;aspect-ratio:auto!important;border-radius:14px;background:color-mix(in srgb,var(--ink) 4%,var(--card));box-shadow:inset 0 0 0 1px var(--line);touch-action:none}
+.rl-cv canvas,.rl-fscv canvas{touch-action:none}
+.rl-bar{display:flex;gap:8px;align-items:stretch;flex:none}
+.rl-bar>.btn{flex:1 1 0}
+.rl-bar>.rl-scale+.btn{flex:none}
+.rl-scale{all:unset;box-sizing:border-box;flex:1 1 auto;min-width:0;display:grid;padding:7px 14px;border-radius:14px;background:var(--fill2);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rl-scale b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl-scale small{font-size:12px;color:var(--accent-text,var(--accent));font-weight:600}
+.rl-scale:active{transform:scale(.98)}
+.rl-set{display:flex;flex-direction:column;gap:12px}
+.rl-dev{display:grid;gap:5px;font-size:13px}
+.rl-dev>div{display:flex;justify-content:space-between;gap:12px}
+.rl-dev span{color:var(--muted);flex:none}
+.rl-dev b{font-weight:600;text-align:right;min-width:0}
+.rl-set select.input{width:100%}
+.rl-acts{display:flex;gap:8px}.rl-acts>.btn{flex:1 1 0}
+.rl-fs{position:fixed;inset:0;z-index:95;background:var(--bg);touch-action:none;-webkit-user-select:none;user-select:none}
+.rl-fs .rl-fscv{position:absolute;inset:0;aspect-ratio:auto!important;border-radius:0;background:var(--bg);box-shadow:none}
+.rl-fsbar{position:absolute;left:50%;bottom:calc(var(--safe-b,0px) + 22px);transform:translateX(-50%);display:flex;gap:10px;align-items:center}
+.rl-fsbar .btn{min-width:110px}
+.rl-x{all:unset;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--fill2);color:var(--ink);cursor:pointer;box-shadow:0 2px 10px var(--soft-sh)}
+.rl-x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.rl-x[hidden],.rl-fsbar .btn[hidden]{display:none}
 `);
 
-// CSS px per mm from the platform's density rule (see 02.01). why: a short Turkish label of the guess.
-function estPxmm() {
-  const ua = navigator.userAgent, dpr = devicePixelRatio || 1, sw = Math.min(screen.width, screen.height), touch = navigator.maxTouchPoints > 1;
-  const ios = /iPhone|iPod/.test(ua), ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch), android = /Android/.test(ua);
-  let ppi = 96, why = 'masaüstü';
-  if (ios) { ppi = dpr >= 3 ? 153 : 163; why = 'iPhone'; }
-  else if (ipad) { ppi = sw <= 744 ? 163 : 132; why = 'iPad'; }
-  else if (android) { ppi = 160; why = sw >= 600 ? 'Android tablet' : 'Android'; }
-  else if (/Macintosh/.test(ua)) { ppi = dpr >= 2 ? 113 : 96; why = 'Mac'; }
-  return { v: ppi / 25.4, why };
-}
+// The ruler's colours come from the theme (re-read on every paint: a paint only follows a finger or a resize)
+const rulerInk = () => { const cs = getComputedStyle(document.documentElement), v = k => cs.getPropertyValue(k).trim(); return { ink: v('--ink') || '#fff', muted: v('--muted') || '#aaa', accent: v('--accent') || '#22C3EE', accentInk: v('--accent-ink') || '#000', card: v('--card') || '#222', mono: v('--mono') || 'ui-monospace,monospace', font: v('--font') || 'system-ui' }; };
+const CARD_MM = 85.6;   // an ID-1 card's long side (bank card, ID card)
 
 export default {
-  '02.01': { mount(ctx) { // Cetvel
-    // A page never learns the screen's real size, so the starting scale is the platform's own density rule:
-    // iPhones draw 163 CSS px per inch at 2× and ~153 at 3× (460 ppi ÷ 3), iPads 132 (mini 163), Android uses
-    // 160 dp per inch (real panels land within about ±8 %), desktops 96 (Mac 113). A card calibration overrides it.
-    const S = ctx.store, est = estPxmm(), old = S.get('pxmm', null);
-    if (old && Math.abs(old - 96 / 25.4) > .01 && S.get('pxmmCal', null) == null) S.set('pxmmCal', old);   // a card calibration from before
-    let pxmm = S.get('pxmmCal', null) || est.v, unit = S.get('unit', 'cm'), mark = null;
-    const cv = canvasBox(ctx, 1.55), info = readout('—', '', 'mid');
-    const u = segmented([['cm', 'cm / mm'], ['in', 'inç']], unit, v => { unit = v; S.set('unit', v); draw(); });
-    function draw() {
-      const g = cv.g, W = cv.w, H = cv.h; g.clearRect(0, 0, W, H);
-      g.fillStyle = 'rgba(255,255,255,.03)'; g.fillRect(0, 0, W, H);
-      g.strokeStyle = '#dfe6f6'; g.fillStyle = '#c8d2ea'; g.font = '600 11px ui-monospace,monospace'; g.lineWidth = 1;
-      const step = unit === 'cm' ? pxmm : pxmm * 25.4 / 16, n = Math.floor(H / step);
-      for (let i = 0; i <= n; i++) {
-        const y = i * step + .5, big = unit === 'cm' ? i % 10 === 0 : i % 16 === 0, mid = unit === 'cm' ? i % 5 === 0 : i % 8 === 0;
-        const L = big ? 40 : mid ? 26 : unit === 'in' && i % 4 === 0 ? 20 : 13;
-        g.beginPath(); g.moveTo(0, y); g.lineTo(L, y); g.stroke(); g.beginPath(); g.moveTo(W, y); g.lineTo(W - L, y); g.stroke();
-        if (big && i) g.fillText(unit === 'cm' ? i / 10 : i / 16, 46, y + 4);
-      }
-      if (mark != null) {
-        g.strokeStyle = ctx.color; g.lineWidth = 2; g.shadowColor = ctx.color; g.shadowBlur = 10; g.beginPath(); g.moveTo(0, mark); g.lineTo(W, mark); g.stroke(); g.shadowBlur = 0;
-        const mm = mark / pxmm; info.set(unit === 'cm' ? fmtFixed(mm / 10, 2) : fmtFixed(mm / 25.4, 3), unit === 'cm' ? 'cm' : 'inç');
-      }
+  '02.01': { mount(ctx) { // Cetvel: centimetres down the left edge, inches down the right, as tall as the space allows,
+    // or the whole screen. The scale is a listed model (recognised or picked), a PPI or screen size, or a bank card.
+    ctx.fit = true;
+    const S = ctx.store; let det = screenInfo(), est = estimate(det);
+    // older versions kept a card calibration as CSS px per mm
+    if (S.get('cal', null) == null) { const old = S.get('pxmmCal', null) || ((o => o && Math.abs(o - 96 / 25.4) > .01 ? o : null)(S.get('pxmm', null))); if (old) S.set('cal', { k: 'card', pxin: old * 25.4 }); }
+    let cal = S.get('cal', null), mark = null, calib = false, calY = 0, tab = startTab(S, 'sec', 'rule', ['rule', 'set']);
+    // the scale now in use: CSS px per inch, the panel's ppi, and where it came from
+    function scale() {
+      if (cal?.k === 'preset') { const s = screenById(cal.id); if (s) return { pxin: pxinOf(s, det), ppi: s.ppi, src: s.name, how: 'Seçilen model' }; }
+      if (cal?.k === 'ppi') return { pxin: cal.v / det.dpr, ppi: cal.v, src: 'Özel PPI', how: 'Girilen PPI' };
+      if (cal?.k === 'diag') { const pxin = Math.hypot(det.sw, det.sl) / cal.v; return { pxin, ppi: pxin * det.dpr, src: `${fmt(cal.v, 2)} inç ekran`, how: 'Girilen ekran boyu' }; }
+      if (cal?.k === 'card') return { pxin: cal.pxin, ppi: cal.pxin * det.dpr, src: 'Kartla ayarlı', how: 'Banka kartıyla ayarlandı' };
+      const m = det.matches[0]; if (m) return { pxin: pxinOf(m, det), ppi: m.ppi, src: m.name, how: 'Cihazdan tanındı', auto: true };
+      return { pxin: est.pxin, ppi: est.pxin * det.dpr, src: `Tahmin (${est.why})`, how: 'Genel tahmin, ±%8', auto: true, rough: true };
     }
-    cv.onResize = draw;
-    cv.c.addEventListener('pointerdown', e => { cv.c.setPointerCapture(e.pointerId); const r = cv.c.getBoundingClientRect(); mark = e.clientY - r.top; draw(); ctx.fb.tick(); });
-    cv.c.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') { const r = cv.c.getBoundingClientRect(); const m = e.clientY - r.top; if (Math.round(m / pxmm) !== Math.round((mark || 0) / pxmm)) ctx.fb.tick(); mark = m; draw(); } });
-    // calibration with an ID-1 card (85.60 mm)
-    const cardBox = h('div', { style: { height: '54px', border: '2px dashed var(--accent)', borderRadius: '8px', margin: '10px 0', display: 'grid', placeItems: 'center', fontSize: '12px', color: 'var(--muted)' } }, 'Banka kartını buraya koy');
-    const src = h('p.note.keep'), showSrc = () => { const cal = S.get('pxmmCal', null); src.textContent = cal ? `Kalibre edildi · ${fmtFixed(pxmm * 25.4, 0)} px/inç` : `Tahmini ölçek (${est.why}) · ${fmtFixed(est.v * 25.4, 0)} px/inç`; };
-    const sl = h('input', { type: 'range', min: Math.min(2, est.v * .7), max: Math.max(9, est.v * 1.3), step: .005, value: pxmm, oninput: () => { pxmm = +sl.value; cardBox.style.width = (85.6 * pxmm) + 'px'; S.set('pxmmCal', pxmm); showSrc(); draw(); } });
-    const back = btn('Tahmine dön', () => { S.set('pxmmCal', null); pxmm = est.v; sl.value = pxmm; cardBox.style.width = (85.6 * pxmm) + 'px'; showSrc(); draw(); }, 'ghost');
-    cardBox.style.width = (85.6 * pxmm) + 'px'; showSrc();
-    ctx.el.append(card(u.el, cv.wrap, h('div.spacer'), info.el, src, note('Cetvelin üzerine dokunup sürükleyerek ölç. 0 noktası kutunun üst kenarıdır.')),
-      card(label('KALİBRASYON'), cardBox, sl, back, note('Tarayıcı ekranın gerçek boyutunu bildirmez; ölçek cihaz türüne göre tahmin edilir (±%8). Tam doğruluk için kesikli kutuyu bir banka kartıyla (85,60 mm) eşitle; ayar bu cihazda saklanır.')));
+    let sc = scale();
+    const setCal = c => { cal = c; S.set('cal', c); sc = scale(); refresh(); };
+
+    // ——— drawing ———
+    function paint(cv, full) {
+      const g = cv.g, W = cv.w, H = cv.h; if (!W || !H) return;
+      const T = rulerInk(), mm = sc.pxin / 25.4, y0 = calib ? calY : mark; g.clearRect(0, 0, W, H);
+      if (y0 != null) { g.globalAlpha = .1; g.fillStyle = T.accent; g.fillRect(0, 0, W, y0); g.globalAlpha = 1; }
+      g.strokeStyle = g.fillStyle = T.ink; g.lineWidth = 1; g.textBaseline = 'middle';
+      const big = Math.min(34, W * .1), lab = `600 ${W < 300 ? 12 : 13}px ${T.mono}`;
+      // centimetres, left edge
+      g.font = lab; g.textAlign = 'left';
+      for (let i = 0; i * mm <= H + .5; i++) {
+        const y = Math.round(i * mm) + .5, cm = i % 10 === 0, half = i % 5 === 0, L = cm ? big : half ? big * .66 : big * .38;
+        g.globalAlpha = cm ? 1 : half ? .8 : .55; g.beginPath(); g.moveTo(0, y); g.lineTo(L, y); g.stroke();
+        if (cm && i) { g.globalAlpha = 1; g.fillText(String(i / 10), big + 6, clamp(y, 8, H - 8)); }
+      }
+      // inches, right edge, to the sixteenth
+      g.textAlign = 'right'; const st = sc.pxin / 16;
+      for (let i = 0; i * st <= H + .5; i++) {
+        const y = Math.round(i * st) + .5, k = i % 16 === 0 ? 1 : i % 8 === 0 ? .7 : i % 4 === 0 ? .5 : i % 2 === 0 ? .36 : .24;
+        g.globalAlpha = k >= .7 ? 1 : k >= .5 ? .8 : .55; g.beginPath(); g.moveTo(W, y); g.lineTo(W - big * k, y); g.stroke();
+        if (i % 16 === 0 && i) { g.globalAlpha = 1; g.fillText(String(i / 16), W - big - 6, clamp(y, 8, H - 8)); }
+      }
+      g.globalAlpha = 1; g.font = `600 11px ${T.font}`; g.fillStyle = T.muted;
+      g.textAlign = 'left'; g.fillText('cm', big + 6, 12); g.textAlign = 'right'; g.fillText('inç', W - big - 6, 12);
+      g.textAlign = 'center';
+      if (calib) {
+        g.strokeStyle = T.accent; g.lineWidth = 2; g.setLineDash([7, 5]); g.beginPath(); g.moveTo(0, calY); g.lineTo(W, calY); g.stroke(); g.setLineDash([]);
+        pill(g, T, W / 2, calY, 'Kartın ucu', `${fmt(CARD_MM, 1)} mm`, true);
+        g.fillStyle = T.ink; g.font = `600 14px ${T.font}`;
+        const lines = ['Banka kartını uzun kenarı aşağı gelecek', 'şekilde ekrana koy, üst ucunu 0 çizgisine', 'daya. Kesikli çizgiyi kartın alt ucuna sürükle.'];
+        const ty = calY > H * .55 ? calY * .42 : calY + (H - calY) * .5; lines.forEach((l, i) => g.fillText(l, W / 2, ty + (i - 1) * 20));
+      } else if (mark != null) {
+        g.strokeStyle = T.accent; g.lineWidth = 2; g.beginPath(); g.moveTo(0, mark); g.lineTo(W, mark); g.stroke();
+        const m = mark / mm; pill(g, T, W / 2, mark, `${fmtFixed(m / 10, 1)} cm`, `${fmt(m, 0)} mm · ${fmtFixed(m / 25.4, 2)} inç`);
+      } else {
+        g.fillStyle = T.muted; g.font = `600 14px ${T.font}`; g.fillText('Ölçmek için dokun ve sürükle', W / 2, H / 2);
+        g.font = `500 12px ${T.font}`; g.fillText('0 çizgisi bu alanın üst kenarı', W / 2, H / 2 + 20);
+      }
+      if (full) { g.fillStyle = T.muted; g.font = `600 12px ${T.font}`; g.fillText(`Ekran boyu ${fmtFixed(H / mm / 10, 1)} cm`, W / 2, 18); }
+    }
+    // the reading: a pill on the line, above it unless there is no room
+    function pill(g, T, x, y, a, b, accent = false) {
+      g.font = `700 20px ${T.font}`; const wa = g.measureText(a).width; g.font = `600 12px ${T.font}`; const wb = g.measureText(b).width;
+      const w = Math.max(wa, wb) + 28, hh = 52, top = y - hh - 10 < 4 ? y + 10 : y - hh - 10;
+      g.fillStyle = accent ? T.accent : T.card; g.beginPath(); g.roundRect(x - w / 2, top, w, hh, 16); g.fill();
+      g.fillStyle = accent ? T.accentInk : T.ink; g.font = `700 20px ${T.font}`; g.fillText(a, x, top + 19);
+      g.globalAlpha = .75; g.font = `600 12px ${T.font}`; g.fillText(b, x, top + 39); g.globalAlpha = 1;
+    }
+    const all = () => { paint(cv, false); if (fs.cv && fs.el.isConnected) paint(fs.cv, true); };
+    function bind(c) {
+      let last = null;
+      const at = e => { const r = c.c.getBoundingClientRect(); return clamp(e.clientY - r.top, 0, c.h); };
+      const put = y => { const mmNow = Math.round(y / (sc.pxin / 25.4)); if (mmNow !== last) { ctx.fb.tick(mmNow % 10 === 0); last = mmNow; } if (calib) calY = Math.max(40, y); else mark = y; all(); };
+      c.c.addEventListener('pointerdown', e => { e.preventDefault(); c.c.setPointerCapture(e.pointerId); put(at(e)); });
+      c.c.addEventListener('pointermove', e => { if (c.c.hasPointerCapture(e.pointerId)) put(at(e)); });
+    }
+    const cv = canvasBox(ctx, 1.6); cv.wrap.classList.add('rl-cv'); cv.onResize = all; bind(cv);
+
+    // ——— full screen: the ruler covers the whole display, 0 at its top edge ———
+    const fs = { el: h('div.rl-fs'), cv: null };
+    const fsClose = h('button.rl-x', { type: 'button', 'aria-label': 'Tam ekrandan çık', html: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: () => closeFs() });
+    const fsSave = btn('Kaydet', () => saveCal(), 'primary'), fsCancel = btn('Vazgeç', () => endCal(), 'ghost');
+    const fsBar = h('div.rl-fsbar', fsCancel, fsClose, fsSave); fs.el.append(fsBar);
+    function openFs() {
+      if (!fs.cv) { fs.cv = canvasBox(ctx, 1); fs.cv.wrap.classList.add('rl-fscv'); fs.cv.onResize = all; bind(fs.cv); fs.el.prepend(fs.cv.wrap); }
+      document.body.append(fs.el); syncBars(); ctx.fb.tick();
+      const de = document.documentElement; if (de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('portrait').catch(() => {})).catch(() => {});
+    }
+    function closeFs() { if (!fs.el.isConnected) return; fs.el.remove(); if (calib) endCal(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); all(); }
+    ctx.listen(document, 'fullscreenchange', () => { if (!document.fullscreenElement && fs.el.isConnected) closeFs(); });
+    ctx.listen(window, 'keydown', e => { if (e.key === 'Escape' && fs.el.isConnected) { e.preventDefault(); e.stopImmediatePropagation(); closeFs(); } }, true);
+    ctx.cleanup(() => { fs.el.remove(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
+
+    // ——— card calibration ———
+    function startCal() {
+      show('rule'); calib = true; calY = CARD_MM * sc.pxin / 25.4; syncBars();
+      requestAnimationFrame(() => { if (calY > cv.h - 30) openFs(); calY = Math.min(calY, (fs.el.isConnected ? fs.cv.h || innerHeight : cv.h) - 30); all(); });
+    }
+    function endCal() { calib = false; syncBars(); all(); }
+    function saveCal() { const pxin = calY / CARD_MM * 25.4; calib = false; setCal({ k: 'card', pxin }); toast('Ölçek kaydedildi'); ctx.fb.success(); syncBars(); }
+
+    // ——— the ruler tab ———
+    const scaleB = h('button.rl-scale', { type: 'button', onclick: () => { ctx.fb.tick(); show('set'); } }, h('b'), h('small'));
+    const fullB = btn('Tam ekran', () => openFs(), 'ghost');
+    const bar = h('div.rl-bar', scaleB, fullB), calBar = h('div.rl-bar', btn('Vazgeç', () => endCal(), 'ghost'), btn('Kaydet', () => saveCal(), 'primary'));
+    function syncBars() { bar.hidden = calib; calBar.hidden = !calib; fsSave.hidden = fsCancel.hidden = !calib; fsClose.hidden = calib; }
+    const ruleCard = h('section.card.grow.rl-card', cv.wrap, bar, calBar);
+
+    // ——— the settings tab ———
+    const dl = h('div.rl-dev');
+    const sel = h('select.input', { 'aria-label': 'Model', onchange: () => { const v = sel.value; if (v === 'auto') setCal(null); else if (v !== 'custom') setCal({ k: 'preset', id: v }); ctx.fb.tick(); } },
+      h('option', { value: 'auto' }, 'Otomatik'), h('option', { value: 'custom', hidden: true }, 'Özel'),
+      ...GROUPS.map(gr => h('optgroup', { label: gr }, SCREENS.filter(s => s.g === gr).map(s => h('option', { value: s.id }, `${gr === 'iPhone' || gr === 'iPad' ? '' : gr + ' '}${s.name} · ${s.ppi} ppi`)))));
+    const ppiF = field('PPI', { inputmode: 'numeric', min: 60, max: 900 }, 'ppi'), diagF = field('Ekran boyu', { min: 2, max: 40 }, 'inç');
+    ppiF.input.addEventListener('input', () => { const v = num(ppiF.value); if (v >= 60 && v <= 900) setCal({ k: 'ppi', v }); });
+    diagF.input.addEventListener('input', () => { const v = num(diagF.value); if (v >= 2 && v <= 40) setCal({ k: 'diag', v }); });
+    const autoB = btn('Otomatiğe dön', () => { setCal(null); toast('Otomatik ölçek'); }, 'ghost');
+    const setCard = h('section.card.rl-set', label('BU CİHAZ'), dl,
+      h('label.field', h('span.field-l', 'Model'), h('span.field-box', sel)), grid(2, ppiF.el, diagF.el),
+      h('div.rl-acts', btn('Kartla ayarla', () => startCal(), 'primary'), autoB),
+      note('Tarayıcı ekranın gerçek boyutunu bildirmez. Modelini seç, PPI ya da ekran boyunu gir; en kesini banka kartıyla ayarlamak. Ayar bu cihazda saklanır.'));
+
+    function devRows() {
+      const d = det, rows = [['Ekran', `${d.sw} × ${d.sl} nokta · ${fmt(d.dpr, 2)}×`], ['Piksel', `${Math.round(d.sw * d.dpr)} × ${Math.round(d.sl * d.dpr)}`]];
+      if (d.android) rows.push(['Model', d.model || 'Bildirilmedi']);
+      rows.push(['Tanınan', d.matches.length ? d.matches.map(m => m.name).join(' ya da ') : (d.ios || d.ipad || d.android) ? 'Listede yok' : 'Telefon değil']);
+      const wcm = d.sw / sc.pxin * 2.54, hcm = d.sl / sc.pxin * 2.54;
+      rows.push(['Ölçek', `${sc.how} · ${fmt(sc.ppi, 0)} ppi`], ['Boyut', `${fmtFixed(wcm, 1)} × ${fmtFixed(hcm, 1)} cm · ${fmtFixed(Math.hypot(wcm, hcm) / 2.54, 1)} inç`]);
+      dl.replaceChildren(...rows.map(([k, v]) => h('div', h('span', k), h('b', v))));
+    }
+    function refresh() {
+      sc = scale(); setText(scaleB.firstChild, sc.src); setText(scaleB.lastChild, `${fmt(sc.ppi, 0)} ppi · ayarla`);
+      sel.value = cal?.k === 'preset' ? cal.id : cal ? 'custom' : 'auto';
+      if (document.activeElement !== ppiF.input) ppiF.value = String(Math.round(sc.ppi));
+      if (document.activeElement !== diagF.input) diagF.value = fmtFixed(Math.hypot(det.sw, det.sl) / sc.pxin, 2);
+      autoB.disabled = !cal; devRows(); all();
+    }
+    const tabs = segmented([['rule', 'Cetvel'], ['set', 'Ayar']], tab, v => show(v));
+    function show(k) { tab = k; S.set('sec', k); tabs.set(k); ruleCard.hidden = k !== 'rule'; setCard.hidden = k !== 'set'; (k === 'rule' ? ruleCard : setCard).prepend(tabs.el); if (k === 'rule') requestAnimationFrame(all); }
+    ctx.el.append(ruleCard, setCard); show(tab); syncBars(); refresh();
+    detectScreen().then(d => { det = d; est = estimate(d); refresh(); });
   } },
 
   '02.02': { mount(ctx) { // Açıölçer

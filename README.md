@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.48: Büyük cetvel, yeni karar çarkı
+
+- Cetvel kartın tamamını kaplıyor (solda cm, sağda inç); tam ekran modunda bütün ekranı kaplar.
+- Cihaz tanıma: iPhone/iPad ekran boyutundan, Android model adından (yalnızca cihazda okunur). Liste `js/lib/screens.js`.
+- Ayar sekmesi: hazır modeller, PPI ya da ekran boyu girişi, cetvel üzerinde banka kartıyla ayar.
+- Karar çarkı: temaya uyan yeni çizim, üstte ibre, ortada Çevir; seçenekler etiket olarak; karıştır ve kazananı çıkar.
+
 ## 1.0.47: Eşini Bul ve Kat Kat temada
 
 - Eşini Bul'un kartları (arka ve yüz) temanın renklerinden; ana ekrandaki küple aynı görünüm.

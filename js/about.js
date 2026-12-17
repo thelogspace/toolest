@@ -12,13 +12,21 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.47';
+export const APP_VERSION = '1.0.48';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.48', date: '2026-12-18', title: 'Büyük cetvel, yeni karar çarkı', notes: [
+    'Cetvel artık kartın tamamını kaplıyor: solda santimetre, sağda inç (1/16). Tam ekran düğmesiyle bütün ekranı kaplar ve ekranın boyunu da gösterir.',
+    'Cetvel cihazını tanımaya çalışır: iPhone ve iPad ekran boyutundan, Android telefon model adından. Tanınan model ve ekran bilgileri Ayar sekmesinde.',
+    'Ayar sekmesi: sık kullanılan iPhone, iPad, Samsung, Google, Xiaomi ve OnePlus modelleri listeden seçilebilir; PPI ya da ekran boyu (inç) elle de girilebilir.',
+    'Banka kartıyla ayar artık cetvelin üzerinde yapılıyor: kartı 0 çizgisine daya, çizgiyi kartın ucuna sürükle.',
+    'Karar çarkı yenilendi: temaya uyan düz tasarım, üstte ibre, ortada Çevir düğmesi; kazanan dilim öne çıkar.',
+    'Seçenekler artık etiket olarak eklenip siliniyor; karıştırma ve kazananı bir sonraki turda çıkarma seçeneği var.',
+  ] },
   { v: '1.0.47', date: '2026-12-18', title: 'Eşini Bul ve Kat Kat temada', notes: [
     'Eşini Bul: kartların arkası ve yüzü artık temanın renklerinden; mor kartlar gitti, kartlar ana ekrandaki küpüyle aynı.',
     'Kat Kat: boyalı gökyüzü kalktı, oyun alanı temanın kendi zemini. Bulutlar, yıldızlar, zemin ve yazılar tema renklerinden.',
