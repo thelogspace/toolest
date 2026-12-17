@@ -9,6 +9,7 @@ import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
 import { headingFrom } from './lib/heading.js';
 import { store } from './store.js';
+import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto } from './lib/arcade.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const pad = n => String(n).padStart(2, '0');
@@ -26,6 +27,8 @@ function actButton(el) { const b = dh('cf-act'); b.setAttribute('role', 'button'
 const fmtClock = d => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 // the cube's shape: s one cell, w wide (2×1), t tall (1×2). Big cubes show more of the same live data.
 const sizeOf = api => (api && api.size ? api.size() : 's');
+let fontFam = '';
+const FONT = () => fontFam || (fontFam = getComputedStyle(document.body).fontFamily);
 // a month as a small grid (Monday first), today marked
 function monthGrid(n) {
   const y = n.getFullYear(), m = n.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
@@ -52,6 +55,8 @@ function canvasIn(el, draw) {
   const ro = new ResizeObserver(fit); ro.observe(el);
   return { c, g, get w() { return w; }, get h() { return h; }, fit, stop: () => ro.disconnect() };
 }
+// a game cube's screen: inside the face, clear of the name at the bottom
+const gameBox = (el, round = false) => { const b = dh('cf-gbox' + (round ? ' round' : '')); el.append(b); return b; };
 function animLoop(api, fps, fn) {
   let on = true, last = 0;
   // Wakes only when it has work: every frame at high rates, on a timer at low ones, and twice a second
@@ -391,6 +396,114 @@ export const FACES = {
     const set = () => { const L = api.store('13.04').get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : 'Boş'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`;
       if (items) items.innerHTML = L.slice(0, size === 't' ? 9 : 5).map(x => `<div class="${x.d ? 'done' : ''}">${x.d ? '✓' : '○'} ${esc(x.t)}</div>`).join(''); };
     set(); return { update: set };
+  } },
+  // ——— Oyun: the cubes play by themselves (an autopilot); a tap opens the game ———
+  '14.01': { full: true, mount(el, api) { // Blok Yağmuru: blocks fall, stack and clear (wide: the next piece and the best score beside)
+    const sz = sizeOf(api), C = 8, R = sz === 't' ? 17 : 10, cv = canvasIn(gameBox(el), () => draw());
+    const B = new Uint8Array(C * R), nx = bag(); let k = nx(), nk = nx(), p = null, plan = null, acc = 0, clear = null, ct = 0;
+    const fresh = () => {
+      k = nk; nk = nx(); p = { r: 0, x: Math.floor((C - BOX[k]) / 2), y: 0 };
+      if (!fits(B, C, R, ROT[k][0], p.x, 0)) B.fill(0);
+      plan = bestMove(B, C, R, k) || { r: 0, x: p.x };
+    };
+    const tick = () => {
+      if (clear) { collapse(B, C, R, clear); clear = null; return; }
+      if (p.r !== plan.r) { const r = (p.r + 1) % 4; if (fits(B, C, R, ROT[k][r], p.x, p.y)) p.r = r; else plan.r = p.r; return; }
+      if (p.x !== plan.x) { const d = Math.sign(plan.x - p.x); if (fits(B, C, R, ROT[k][p.r], p.x + d, p.y)) p.x += d; else plan.x = p.x; return; }
+      if (fits(B, C, R, ROT[k][p.r], p.x, p.y + 1)) { p.y++; return; }
+      for (const [cx, cy] of ROT[k][p.r]) { const Y = p.y + cy; if (Y >= 0) B[Y * C + p.x + cx] = k + 1; }
+      const f = fullRows(B, C, R); if (f.length) { clear = f; ct = 0; }
+      fresh();
+    };
+    function draw() {
+      const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h);
+      const side = sz === 'w' ? 6.5 : 0, s = Math.min(w / (C + side), h / R), bw = s * C, bh = s * R, ox = (w - bw - s * side) / 2, oy = (h - bh) / 2;
+      rrect(g, ox - 2, oy - 2, bw + 4, bh + 4, s * .45); g.fillStyle = 'rgba(14,16,38,.86)'; g.fill();
+      for (let y = 0; y < R; y++) {
+        const fl = clear && clear.includes(y);
+        for (let x = 0; x < C; x++) { const v = B[y * C + x]; if (v) g.drawImage(block(PAL[v - 1], s), ox + x * s, oy + y * s, s, s); }
+        if (fl) { g.fillStyle = `rgba(255,255,255,${.7 * (1 - Math.min(1, ct / .25))})`; g.fillRect(ox, oy + y * s, bw, s); }
+      }
+      if (p) { const im = block(PAL[k], s); for (const [cx, cy] of ROT[k][p.r]) if (p.y + cy >= 0) g.drawImage(im, ox + (p.x + cx) * s, oy + (p.y + cy) * s, s, s); }
+      if (sz === 'w') {
+        const px = ox + bw + s * .9, cw = s * 5.6, ink = api.ink(), best = api.store('14.01').get('best', 0), lf = Math.max(7, h * .085);
+        g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.globalAlpha = .65; g.font = `700 ${lf}px ${FONT()}`; g.fillText('Sıradaki', px + cw / 2, oy + lf);
+        let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, y] of ROT[nk][0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        const q = s * .85, qx = px + cw / 2 - (x1 - x0 + 1) * q / 2 - x0 * q, qy = oy + lf * 1.5 + s * 1.2 - (y1 - y0 + 1) * q / 2 - y0 * q;
+        g.globalAlpha = 1; for (const [x, y] of ROT[nk][0]) g.drawImage(block(PAL[nk], q), qx + x * q, qy + y * q, q, q);
+        if (best) { g.globalAlpha = .65; g.fillText('Rekor', px + cw / 2, oy + bh - lf * 2.1); g.globalAlpha = 1; g.font = `800 ${Math.max(9, h * .15)}px ${FONT()}`; g.fillText(best.toLocaleString('tr-TR'), px + cw / 2, oy + bh - 1); }
+        g.globalAlpha = 1;
+      }
+    }
+    fresh();
+    const stop = animLoop(api, 30, dt => { ct += dt; acc += dt; const T = clear ? .26 : p.r !== plan.r || p.x !== plan.x ? .1 : .055; while (acc >= T) { acc -= T; tick(); } draw(); });
+    return { cleanup() { stop(); cv.stop(); } };
+  } },
+  '14.02': { full: true, mount(el, api) { // Yılancık: the snake hunts berries by itself, smoothly between cells
+    const sz = sizeOf(api), C = sz === 'w' ? 22 : 11, R = sz === 't' ? 21 : 9, cv = canvasIn(gameBox(el), () => draw());
+    let body, prev, dir, food, acc = 0, grow = 0, t = 0;
+    const place = () => { const occ = new Set(body.map(([x, y]) => y * C + x)), f = []; for (let i = 0; i < C * R; i++) if (!occ.has(i)) f.push(i); const i = f[Math.floor(Math.random() * f.length)]; food = [i % C, Math.floor(i / C)]; };
+    const reset = () => { const y = Math.floor(R / 2), x = Math.floor(C / 2); body = [[x, y], [x - 1, y], [x - 2, y]]; prev = body.map(q => q.slice()); dir = [1, 0]; grow = 0; place(); };
+    const step = () => {
+      dir = snakeAuto(body, food, C, R, dir);
+      const nx = body[0][0] + dir[0], ny = body[0][1] + dir[1];
+      if (nx < 0 || ny < 0 || nx >= C || ny >= R || body.slice(0, body.length - (grow ? 0 : 1)).some(([x, y]) => x === nx && y === ny) || body.length > C * R * .45) return reset();
+      prev = body.map(q => q.slice()); body.unshift([nx, ny]);
+      if (grow) { grow--; prev.push(prev[prev.length - 1].slice()); } else body.pop();
+      if (nx === food[0] && ny === food[1]) { grow += 2; place(); }
+    };
+    function draw() {
+      const { g, w, h } = cv; if (!w || !body) return; g.clearRect(0, 0, w, h);
+      const s = Math.min(w / C, h / R), ox = (w - s * C) / 2, oy = (h - s * R) / 2, a = Math.min(1, acc), X = x => ox + (x + .5) * s, Y = y => oy + (y + .5) * s;
+      rrect(g, ox - 2, oy - 2, s * C + 4, s * R + 4, s * .5); g.fillStyle = 'rgba(7,30,25,.88)'; g.fill();
+      berry(g, X(food[0]), Y(food[1]), s * .36 * (1 + .07 * Math.sin(t * 6)));
+      const n = body.length, P = [];
+      for (let i = 0; i < n; i++) { const b = body[i], q = prev[i] || b; P.push([q[0] + (b[0] - q[0]) * a, q[1] + (b[1] - q[1]) * a, i / Math.max(1, n - 1)]); if (i < n - 1) P.push([body[i + 1][0], body[i + 1][1], (i + .5) / Math.max(1, n - 1)]); }
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      for (const [wd, col] of [[.86, () => 'rgba(3,20,18,.5)'], [.72, f => mix(SNAKE[0], SNAKE[1], f)]]) {
+        g.lineWidth = s * wd; for (let i = 0; i < P.length - 1; i++) { g.strokeStyle = col(P[i][2]); g.beginPath(); g.moveTo(X(P[i][0]), Y(P[i][1])); g.lineTo(X(P[i + 1][0]), Y(P[i + 1][1])); g.stroke(); }
+      }
+      const cx = X(P[0][0]), cy = Y(P[0][1]), [dx, dy] = dir;
+      g.fillStyle = SNAKE[0]; g.beginPath(); g.arc(cx, cy, s * .46, 0, 7); g.fill();
+      for (const sd of [-1, 1]) { const ex = cx + dx * s * .14 - dy * s * .22 * sd, ey = cy + dy * s * .14 + dx * s * .22 * sd; g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, s * .14, 0, 7); g.fill(); g.fillStyle = '#0b1a1a'; g.beginPath(); g.arc(ex + dx * s * .05, ey + dy * s * .05, s * .075, 0, 7); g.fill(); }
+      const best = api.store('14.02').get('best', 0);
+      if (best && sz !== 's') { g.fillStyle = '#fff'; g.globalAlpha = .8; g.textAlign = 'right'; g.textBaseline = 'top'; g.font = `700 ${s * .8}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, ox + s * C - s * .4, oy + s * .3); g.globalAlpha = 1; }
+    }
+    reset();
+    const stop = animLoop(api, 30, dt => { t += dt; acc += dt * 7; while (acc >= 1) { acc -= 1; step(); } draw(); });
+    return { cleanup() { stop(); cv.stop(); } };
+  } },
+  '14.03': { full: true, mount(el, api) { // Ateşböceği: the firefly flies itself through the reeds under the moon
+    const sz = sizeOf(api), cv = canvasIn(gameBox(el, true), () => draw());
+    const OW = 12, GAP = 36, stars = Array.from({ length: 26 }, () => [Math.random(), Math.random() * .62, Math.random() * 7]);
+    let y = 45, vy = 0, obs = [], dist = 0, t = 0, Wu = 100, sky = null;
+    const add = x => { const prev = obs.length ? obs[obs.length - 1].gc : 45; obs.push({ x, gc: Math.max(GAP / 2 + 10, Math.min(100 - 11 - GAP / 2 - 6, prev + (Math.random() - .5) * 40)), k: Math.random() * 9 }); };
+    const reset = () => { obs = []; y = 45; vy = 0; for (let x = Wu * .75; x < Wu * 2.2; x += 50) add(x); };
+    function draw() {
+      const { g, w, h } = cv; if (!w) return; const u = h / 100, fx = Math.min(Wu * .3, 40), floor = 89 * u;
+      if (!sky || sky.w !== w || sky.h !== h) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0a0f2c'); gr.addColorStop(.7, '#211a4c'); gr.addColorStop(1, '#3b2a5c'); sky = { w, h, gr }; if (Wu !== w / u) { Wu = w / u; reset(); } }
+      g.fillStyle = sky.gr; g.fillRect(0, 0, w, h);
+      for (const [sx, sy, ph] of stars) { g.fillStyle = `rgba(235,235,255,${.35 + .3 * Math.sin(t * 2 + ph)})`; g.fillRect(sx * w, sy * h, 1.2, 1.2); }
+      const mr = Math.max(5, Math.min(w, h) * .075); g.fillStyle = 'rgba(255,240,210,.12)'; g.beginPath(); g.arc(w * .8, h * .2, mr * 2.2, 0, 7); g.fill(); g.fillStyle = '#f6ecd4'; g.beginPath(); g.arc(w * .8, h * .2, mr, 0, 7); g.fill();
+      for (const o of obs) reeds(g, o.x * u, OW * u, (o.gc - GAP / 2) * u, (o.gc + GAP / 2) * u, floor, t, o.k);
+      g.fillStyle = '#10301f'; g.fillRect(0, floor, w, h - floor);
+      firefly(g, fx * u, y * u, Math.max(4.5, 6 * u), t, Math.max(-.45, Math.min(.8, vy / 140)), .9 + .1 * Math.sin(t * 5));
+      const best = api.store('14.03').get('best', 0);
+      if (best && sz !== 's') { g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, u * 4, u * 4); }
+    }
+    const stop = animLoop(api, 60, dt => {
+      t += dt; const sp = 28, fx = Math.min(Wu * .3, 40);
+      if (!obs.length) reset();
+      for (const o of obs) o.x -= sp * dt; dist += sp * dt;
+      if (obs[0].x < -OW * 2) obs.shift();
+      if (obs[obs.length - 1].x < Wu + 10) add(obs[obs.length - 1].x + 50 + Math.random() * 8);
+      const nxt = obs.find(o => o.x + OW > fx - 3) || obs[0], target = nxt.gc + 5;
+      vy = Math.min(118, vy + 255 * dt); y += vy * dt;
+      if (y > target && vy > 0) vy = -70;
+      if (y < 3) { y = 3; vy = 0; } if (y > 86) { y = 86; vy = -70; }
+      draw();
+    });
+    return { cleanup() { stop(); cv.stop(); } };
   } },
 };
 

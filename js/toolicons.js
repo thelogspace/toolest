@@ -180,4 +180,8 @@ export const TOOL_ICONS = {
   '13.10': '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M7 3.5v17M10 3.5v17"/><path d="M13 4.5v15" stroke-dasharray="2 2"/><path d="M16.5 4.5v15" stroke-dasharray=".5 3"/>',
   '13.11': '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6.5 10.5v-2h2.5M17.5 13.5v2H15"/>',
   '13.12': '<path d="M4 3.5V20h16.5M6.5 17c3-.5 4.5-9.5 7.5-9.5s3 5 6 5"/>',
+  // 14 Oyun
+  '14.01': '<rect x="3.5" y="14.5" width="5.5" height="5.5" rx="1.4"/><rect x="9.25" y="14.5" width="5.5" height="5.5" rx="1.4"/><rect x="15" y="14.5" width="5.5" height="5.5" rx="1.4"/><rect x="9.25" y="5.5" width="5.5" height="5.5" rx="1.4"/><path d="M5 4v5M19 3.5v6.5"/>',
+  '14.02': '<path d="M4 19.5h9a3.2 3.2 0 0 0 0-6.4h-3.2a3.2 3.2 0 0 1 0-6.4h4.4"/><circle cx="17" cy="6.7" r="2.4"/>' + dot(17.6, 6.2, .55) + '<circle cx="18.7" cy="17.3" r="1.7"/>',
+  '14.03': '<ellipse cx="12.5" cy="13.8" rx="4.6" ry="3.3"/><path d="M11 10.7c-1.3-2.8-.4-5.5 2.1-6.2M14 10.7c1.6-2.4 4.2-3.3 6.2-2.1"/>' + dot(9.6, 13.9, 1.5) + '<path d="M4.5 13.8H3M5.6 9.6l-1-.9M5.6 18l-1 .9"/>',
 };

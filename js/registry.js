@@ -1,4 +1,5 @@
-// Toolest — Tool registry. 13 categories × 12 tools = 156 fixed IDs from the spec, plus additions (01.13 Kum saati, 01.14 Çoklu zamanlayıcı, 07.13 Cihaz durumu, 10.13 Üç cisim).
+// Toolest — Tool registry. 13 categories × 12 tools = 156 fixed IDs from the spec, plus additions (01.13 Kum saati, 01.14 Çoklu zamanlayıcı, 07.13 Cihaz durumu, 10.13 Üç cisim)
+// and a 14th category, Oyun: three games of Toolest's own (14.01 Blok Yağmuru, 14.02 Yılancık, 14.03 Ateşböceği).
 // Only tools with a real implementation are shown (spec: "Henüz bitmeyen araç yayın ekranında gösterilmez").
 
 export const SYSTEMS = [
@@ -15,6 +16,7 @@ export const SYSTEMS = [
   { code: '11', key: 'sky',     name: 'Gökyüzü',    en: 'Sky',          color: '#7D7AFF', desc: 'Gerçek gökyüzü hesapları.' },
   { code: '12', key: 'planets', name: 'Gezegenler', en: 'Planets',      color: '#FF7F50', desc: 'Güneş sistemi ve ötesi.' },
   { code: '13', key: 'make',    name: 'Üretkenlik', en: 'Productivity', color: '#C7C7CC', desc: 'Küçük, keskin aletler.' },
+  { code: '14', key: 'game',    name: 'Oyun',       en: 'Games',        color: '#9BE15D', desc: 'Kısa molalar için.' },
 ];
 
 // [id, Türkçe ad, English name, extra keywords]
@@ -112,6 +114,9 @@ const RAW = [
   ['13.07','JSON biçimlendirici','JSON formatter','json'], ['13.08','UUID üretici','UUID generator','guid'],
   ['13.09','Hash hesaplayıcı','Hash calculator','sha256'], ['13.10','Renk gradyan üretici','Gradient generator','css gradyan'],
   ['13.11','En-boy oranı hesaplayıcı','Aspect ratio','oran ekran'], ['13.12','Basit grafik çizici','Function plotter','grafik plot'],
+
+  ['14.01','Blok Yağmuru','Block Rain','oyun blok düşen parça satır bulmaca puzzle'], ['14.02','Yılancık','Little Snake','oyun yılan meyve kuyruk snake'],
+  ['14.03','Ateşböceği','Firefly','oyun uç kanat dokun sazlık böcek'],
 ];
 
 // Tools that need the internet (everything else works offline once the app is installed). The value is what
@@ -144,6 +149,7 @@ const USE = {
   '08.01': 'not al yaz', '08.11': 'oku sesli', '09.11': 'yol yürüyüş koşu bisiklet', '09.03': 'yol uzaklık km', '09.06': 'namaz yön',
   '09.01': 'konum nerede', '09.12': 'konum gönder', '11.02': 'gökyüzü harita gece', '12.11': 'gece gözlem',
   '13.01': 'say tespih', '13.04': 'alışveriş listesi yapılacaklar',
+  '14.01': 'eğlence mola zeka', '14.02': 'eğlence mola refleks', '14.03': 'eğlence mola refleks',
 };
 
 export const TOOLS = RAW.map(([id, tr, en, kw]) => {

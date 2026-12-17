@@ -26,8 +26,8 @@ const VERSION = APP_VERSION;
 // 'id:w' is a wide cube (2×1), 'id:t' a tall one (1×2): the first page shows both, so the big cubes are known
 const DEFAULT_LAYOUT = [
   ['01.05:w', '01.07:t', '07.01', '07.13', '07.03', '04.01'],   // first page: clock, prayer times, battery, device status (CPU), phone, calculator
-  ['08.01', '02.06', '09.04', '09.05', '01.01', '13.01', '01.02', '03.04'],
-  ['02.03', '05.06', '06.01', '06.03', '10.09', '10.01', '10.06', '12.01'],
+  ['01.01', '01.02', '02.06', '08.01', '14.01:t', '05.06', '13.01'],          // a tall game cube among the everyday tools
+  ['14.02', '05.03', '06.01', '06.03', '14.03', '02.03', '04.06', '09.04'],   // the other two games, spread out
 ];
 const idOf = s => s.split(':')[0];
 const entryOf = s => { const [id, size] = s.split(':'); return SIZES[size] ? { id, size } : { id }; };

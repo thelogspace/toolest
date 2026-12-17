@@ -12,13 +12,22 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.29';
+export const APP_VERSION = '1.0.30';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.30', date: '2026-12-18', title: 'Üç oyun', notes: [
+    'Yeni kategori: Oyun. Toolest’in kendi tasarladığı üç oyun; reklam yok, internet gerekmez, rekorların cihazında kalır.',
+    'Blok Yağmuru: düşen blokları yerleştir, dolan satırı sil. Sıradaki üç parça, bir parçayı saklama, iniş yeri göstergesi, zincir ve art arda bonusları; seviye arttıkça yağmur hızlanır. Dokun: döndür, sürükle: kaydır, aşağı fırlat: bırak, yukarı fırlat: sakla. Rahat, orta ya da hızlı başlanır.',
+    'Yılancık: meyveleri topla, uzadıkça hızlan; duvara da kendi kuyruğuna da çarpma. Duvarlı ya da geçişli alan, üç hız, birkaç saniyeliğine çıkan 5 puanlık altın meyve. Kaydırarak ya da yön tuşlarıyla oynanır.',
+    'Ateşböceği: dokundukça kanat çırpan ateşböceğini sazlarla sarmaşıkların arasından geçir, parıltıları topla. Puan arttıkça aralıklar daralır, yol hızlanır.',
+    'Oyun küpleri ana ekranda kendi kendine oynar ve rekorunu gösterir; tek, yatay ya da dikey olabilir. Uygulamadan çıkınca oyun kendiliğinden duraklar. Telefon yan çevrilince tuşlar başparmakların altına geçer; klavyeyle de oynanır.',
+    'Yeni kurulumda düzen yine üç sayfa: oyunlar ikinci ve üçüncü sayfada; QR okuyucu ve birim dönüştürücü de varsayılan küplere katıldı.',
+    'Sürüm notlarından kurum ve marka adları çıkarıldı.',
+  ] },
   { v: '1.0.29', date: '2026-12-18', title: 'Profesyonel su terazisi, akışkan kum saati', notes: [
     'Su terazisi baştan yazıldı: telefon yatayken yüzey (iki eksen, boğa gözü), kenarı üstündeyken kenar terazisi; uzun ya da kısa kenar, sağ/sol uç yüksekliği ve öne/arkaya yatıklık ayrı ayrı gösterilir. Birim: derece, % eğim ya da mm/m.',
     'Su terazisinde Tut (değeri dondur), Referans al (bu açıyı sıfır say) ve iki adımlı Kalibre et: telefonu çevirerek iki ölçüm alır, telefonun kendi hatasını yüzeyin eğiminden ayırır. Terazi sayılma payı ayarlanır, terazideyken titreşim isteğe bağlı.',
@@ -36,10 +45,10 @@ export const CHANGELOG = [
     'Kronometre dururken ve analog saat “Tık tık” kipinde boşuna çizim yapmaz: pil dostu.',
   ] },
   { v: '1.0.27', date: '2026-12-18', title: 'Uzun ekranlar, pusula, sensörler', notes: [
-    'iPhone ana ekran uygulamasında altta kalan boş bant kapatıldı: uygulama artık ekranın en altına kadar uzanır (iOS 26 hatasına karşı).',
+    'Ana ekrana eklenen uygulamada altta kalan boş bant kapatıldı: uygulama artık ekranın en altına kadar uzanır.',
     'Uzun ekranlı telefonlarda araçların altında boşluk kalmaz: ana kart ekranı doldurur, içeriği ortalanır. Notlar ve kelime sayacında yazı alanı ekran boyunca uzar.',
     'Pusula: tek ibre. Kuzeyden geçerken kadranın bir tur dönüp çift ibre gibi görünmesi düzeltildi; üstteki yön işareti ince bir çizgi oldu.',
-    'Sensörler araca girince kendiliğinden başlar, “Sensörleri etkinleştir” düğmesi yok. iPhone’da izin, aracı açan dokunuşta istenir. GPS araçları da açılınca konum aramaya başlar.',
+    'Sensörler araca girince kendiliğinden başlar, “Sensörleri etkinleştir” düğmesi yok. İzin isteyen telefonlarda izin, aracı açan dokunuşta istenir. GPS araçları da açılınca konum aramaya başlar.',
     'Renkli küp stilinde mavi küpler beyaz yazının okunacağı kadar koyulaştı; pil yüzdesi ve boş not yazısı da okunur.',
   ] },
   { v: '1.0.26', date: '2026-12-18', title: 'Küçük düzeltmeler', notes: [
@@ -63,11 +72,11 @@ export const CHANGELOG = [
     'URL çözümleyici: boşluklu bir metni artık alan adı saymaz.',
   ] },
   { v: '1.0.23', date: '2026-12-18', title: 'Yükle, paylaş, bildir', notes: [
-    'Ayarlar › Uygulama: ana ekrana yükleme (iPhone’da adım adım), çevrimdışı kullanımın durumu ve sorun bildirme.',
+    'Ayarlar › Uygulama: ana ekrana yükleme (adım adım), çevrimdışı kullanımın durumu ve sorun bildirme.',
     'Sorun bildir: gönderilecek metnin tamamı önce gösterilir (sürüm, tarayıcı, ekran, son hatalar). Notların, yerlerin, küplerin ve araç verilerin asla eklenmez; e-postayla gönderir ya da kopyalarsın.',
     'Sonucu olmayan bir araçta paylaş düğmesi aracın bağlantısını verir: kopyala ya da paylaş.',
     'İnternet gidince ve gelince kısa bir bildirim çıkar.',
-    'iPhone: ekranın üstünde ve altında kalan şeritler artık ana ekranın ve aracın rengini taşır, düz siyah bant görünmez.',
+    'Ekranın üstünde ve altında kalan şeritler artık ana ekranın ve aracın rengini taşır, düz siyah bant görünmez.',
     'Analog saatin kadranında eski ad yazıyordu, düzeltildi.',
   ] },
   { v: '1.0.22', date: '2026-12-17', title: 'Saniyenin içi', notes: [
@@ -113,9 +122,9 @@ export const CHANGELOG = [
     'QR kodu: seçilen hata düzeltme seviyesi aynı boyuta sığdığı için yükseltildiyse bu yazıyor.',
     'Kontrol listesi örnek maddelerle değil, boş başlıyor. Sayfa yakınlaştırması artık engellenmiyor.',
   ] },
-  { v: '1.0.17', date: '2026-12-16', title: 'Diyanet’le aynı dakika', notes: [
-    'Namaz vakitleri artık Diyanet’in takvimini hazırladığı yolla hesaplanıyor: günde bir kez güneşin konumu, Diyanet’in açıları ve temkin süreleri, en yakın dakikaya yuvarlama.',
-    'Diyanet’in 2026 takvimiyle karşılaştırıldı (İstanbul, Ankara, İzmir, Silivri; 8.760 vakit): yaklaşık %99’u aynı dakika, kalanlar 1 dakika. Önceki hesapta bu oran %62’ydi ve 2 dakikaya varan farklar vardı.',
+  { v: '1.0.17', date: '2026-12-16', title: 'Resmî takvimle aynı dakika', notes: [
+    'Namaz vakitleri artık resmî takvimin hazırlandığı yolla hesaplanıyor: günde bir kez güneşin konumu, resmî açılar ve temkin süreleri, en yakın dakikaya yuvarlama.',
+    'Resmî 2026 takvimiyle karşılaştırıldı (İstanbul, Ankara, İzmir, Silivri; 8.760 vakit): yaklaşık %99’u aynı dakika, kalanlar 1 dakika. Önceki hesapta bu oran %62’ydi ve 2 dakikaya varan farklar vardı.',
     'Hiçbir yerden veri çekilmiyor. Hesap yıla bağlı değil: 10 yıl sonrasının vakitleri de aynı doğrulukla çıkar.',
     'Kutup gecesinde güneş hiç doğmadığında ikindi vakti de gösterilmiyor.',
   ] },
@@ -137,7 +146,7 @@ export const CHANGELOG = [
     'Ağ adresi yerine Bağlantı durumu: bağlantı türü, tarayıcının hız ve gecikme tahmini, çevrimdışı kullanıma hazır olup olmadığı ve kendi sunucumuza gecikme. Genel IP gösterilmez, çünkü onu öğrenmenin tek yolu dışarıdaki bir servise sormak.',
     'İnternet hız testi ve Ping testi artık yalnızca Toolest’in kendi sunucusunu kullanıyor. Hız testi indirme hızını ölçer; yükleme ölçümü kaldırıldı.',
     'DNS sorgulama yerine URL çözümleyici: bir bağlantıyı parçalarına ayırır, uluslararası alan adlarını çözer, utm_*, fbclid gibi izleme parametrelerini temizler. Tamamen cihazda çalışır.',
-    'Rastgele koordinat noktayı OpenStreetMap yerine uygulamanın kendi küresinde gösteriyor.',
+    'Rastgele koordinat noktayı dış bir harita yerine uygulamanın kendi küresinde gösteriyor.',
   ] },
   { v: '1.0.13', date: '2026-12-16', title: 'Basınçlı su', notes: [
     'Dijital kumda su artık hidrolik kurallarına uyuyor: birbirine bağlı su kütlelerinde (U boru, birleşik kaplar) seviyeler eşitleniyor, yüzey düz kalıyor, eğimden aşağı akıyor.',
@@ -151,7 +160,7 @@ export const CHANGELOG = [
     'Hesap makinesinde geçmiş yeniden görünüyor: tuş takımı aşağıda kalıyor, geçmiş üstte; küçük ekranlarda da kaydırma yok.',
   ] },
   { v: '1.0.11', date: '2026-12-16', title: 'Titreşen küpler', notes: [
-    'Düzenleme modunda küpler iOS ana ekranındaki gibi titrer; hem ana ekranda hem Tüm araçlar sayfasında.',
+    'Düzenleme modunda küpler telefon ana ekranındaki gibi titrer; hem ana ekranda hem Tüm araçlar sayfasında.',
     'Ayarlar daha yukarıdan açılır; açık sayfaların arkası bulanıklaşır.',
     'Güncellemeler artık hiçbir zaman eski ve yeni dosyaları karıştırmaz. Bir önceki sürümde bazı cihazlarda araç sayısı 159 görünebiliyordu. Yeni sürüm, uygulama ana ekrandayken arka plana geçtiğinde sessizce yüklenir.',
     'Ad değişiklikleri: Pomodoro artık Odak zamanlayıcı, Interval timer Aralıklı zamanlayıcı, Flip clock Paletli saat, Tally sayaç Tık sayacı. Flip clock, Interval timer ve Tally adlarıyla arama yine çalışır.',
@@ -178,7 +187,7 @@ export const CHANGELOG = [
     'Açık tema.',
     'Sonuç paylaşma: bir aracın sonucunu LogSpace imzalı bir görsel kart olarak paylaş ya da indir.',
     'Yeni araçlar: Çoklu zamanlayıcı, Cihaz durumu (RAM, işlemci, pil, şarj hızı; küpte görünecek bilgileri sen seçersin), AR mesafe ölçümü, Barometre, Manyetik alan ölçümü, Canlı yıldız haritası, Takımyıldız atlası ve Samanyolu keşfi.',
-    'Namaz vakitleri Diyanet’in temkin süreleriyle hesaplanıyor; Erzurum, İstanbul ve Ankara’da resmî takvimle 1 dakika içinde örtüşüyor.',
+    'Namaz vakitleri resmî temkin süreleriyle hesaplanıyor; Erzurum, İstanbul ve Ankara’da resmî takvimle 1 dakika içinde örtüşüyor.',
     'Yeni yıldız kataloğu (2.851 yıldız, 88 takımyıldız, Samanyolu sınırları; d3-celestial) ve NOAA WMM2025 manyetik alan modeli; ikisi de çevrimdışı çalışır.',
     'Geri kaydırma yeniden tasarlandı: sayfa parmağı birebir izler ve bırakınca aynı yöne kayarak kapanır; artık önce sağa gidip sonra geri dönmez.',
     '3D zar baştan: her zarın kendi perspektifi ve dolu bir gövdesi var, yanlarda kopuk dilimler görünmez; zarlar havaya atılıp düşerek döner.',
@@ -186,7 +195,7 @@ export const CHANGELOG = [
     'Kum saati: kaydırmasız tek ekran düzeni, tek dokunuşla süre seçimi, keskin çizim; çevirince rakamlar dönerek yeni değere geçer.',
     'Çizim alanları araç açılırken küçültülmüş boyutta ölçülüp bulanık kalabiliyordu; artık her zaman tam çözünürlükte.',
     'Ana ekran: yarıda kalmış bir sayfa dönüşü kendiliğinden düzelir, komşu sayfa küplerin üstünde asılı kalamaz.',
-    'Windows 11’de (Edge) ana ekran widget’ı. Android widget’ı uygulama mağaza paketiyle gelecek.',
+    'Bilgisayarda, destekleyen tarayıcının widget panosunda ana ekran widget’ı. Telefon widget’ı uygulama mağazası paketiyle gelecek.',
   ] },
   { v: '1.0.7', was: '2.3.1', date: '2026-12-16', title: 'Kolay geri', notes: [
     'Bir araçtan çıkmak için ekranın kenarına uzanmak gerekmez: aracın herhangi bir yerinden sağa kaydırmak yeter.',

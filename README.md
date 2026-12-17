@@ -1,8 +1,19 @@
 # Toolest
 
-**The Best Toolset.** Gerçekten çalışan 160 araç, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
+**The Best Toolset.** Gerçekten çalışan 163 araç ve üç oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
+
+## 1.0.30: Üç oyun
+
+- **Oyun kategorisi (14):** `js/tools/arcade.js` (araçlar) ve `js/lib/arcade.js` (araçla küpün paylaştığı parçalar: parça şekilleri, 7'lik torba, blok sprite önbelleği, ateşböceği ve saz çizimi, küp otopilotları). Adlar, renkler, çizimler ve sesler Toolest'in kendi tasarımı; hiçbir oyunun adı, görünümü, sesi ya da bölümü kullanılmadı.
+- **14.01 Blok Yağmuru:** 9×18 kuyu, dört karelik yedi şekil, duvar itmeli döndürme, saklama, sıradaki üç parça, iniş göstergesi (köşe işaretleri + ışık), 0,5 sn kilit gecikmesi (15 harekete kadar yenilenir), satır puanı 100/250/450/800 × seviye, zincir ve art arda (×1,5) bonusu, temiz tahta bonusu, her 10 satırda seviye. Oyun bitince yığın dağılır. Dokunma hareketleri + 5 tuş (basılı tutunca tekrar) + klavye (← → ↓ ↑ Z X boşluk C P).
+- **14.02 Yılancık:** ızgara ekrana göre seçilir; adımlar arası ara konumla akıcı çizim; 3 dönüşlük girdi kuyruğu; duvarlı/geçişli kip (rekor kip başına), üç hız, her meyvede hızlanma, 7 sn'lik altın meyve. Başlangıç ekranında otopilot oynar.
+- **14.03 Ateşböceği:** dünya 100 birim yüksekliğinde (her ekranda aynı zorluk); yerçekimi, kanat çırpma, daralan aralık ve artan hız; parıltılar +1; paralaks tepeler, ay, yıldızlar, çimen. Dokunma, boşluk/↑/W.
+- **Ortak:** puan satırı, ses aç/kapa (`fb.beep`, araç ses kanalı), duraklat; sayfa gizlenince ya da pencere odağı gidince duraklar; rekor `store.tool(id)` içinde `best`. Yatay telefonda (`orientation: landscape` ve `max-height: 560px`) alt tuş şeridi gizlenir, tuşlar alanın alt köşelerine geçer.
+- **Küpler:** üç oyunun canlı yüzü (`js/faces.js`): blok otopilotu (en düz sonucu seçen arama), yılan otopilotu (BFS + yer kontrolü), ateşböceği otopilotu. Oyun ekranı `.cf-gbox` kutusunda, adın üstünde. Tek, yatay, dikey.
+- **Varsayılan düzen:** 3 sayfa. Sayfa 2: kronometre, geri sayım, pusula, hızlı not, Blok Yağmuru (dikey), el feneri, tık sayacı. Sayfa 3: Yılancık, QR okuyucu, zar, karar çarkı, Ateşböceği, su terazisi, birim dönüştürücü, güneş. Çıkanlar (kitaplıkta duruyor): ay evreleri, metronom, Game of Life, çift sarkaç, akışkan, güneş sistemi.
+- **Sürüm notları:** kurum ve marka adları notlardan çıkarıldı (uygulama içi ve README sürüm bölümleri). Yasal metinlerdeki marka bildirimi yerinde.
 
 ## 1.0.29: Profesyonel su terazisi, akışkan kum saati
 
@@ -109,11 +120,11 @@
 - **QR:** kodlayıcı 28 örnekte OpenCV ile çözüldü; hata düzeltme seviyesi yükseltildiğinde bilgi satırı söyler.
 - Kontrol listesi (13.04) boş başlar. Görünüm ölçeğinde `user-scalable=no` kaldırıldı (yakınlaştırma serbest); çift dokunma gecikmesi `touch-action: manipulation` ile.
 
-## 1.0.17: Diyanet uyumlu namaz vakti hesabı
+## 1.0.17: Resmî takvimle uyumlu namaz vakti hesabı
 
-- **Namaz vakitleri (01.07)**, Diyanet yönteminde artık Diyanet takviminin hesap şeklini izliyor (`diyanetTimes` in `js/lib/astro.js`): güneşin deklinasyonu ve zaman denklemi günde bir kez, tarihin 0h UT anında, USNO "approximate solar coordinates" formülüyle; saat açısından vakitler; imsak 18°, yatsı 17°, güneş/akşam −0,833°, ikindi gölge boyu 1; temkin (güneş −7, öğle +5, ikindi +4, akşam +7 dk); en yakın dakikaya yuvarlama.
-- Bu model Diyanet'in yayımladığı 2026 yıllık takvimlerine uydurularak bulundu ve doğrulandı: İstanbul, Ankara, İzmir, Silivri, 4 × 365 × 6 = 8.760 vakit. Diyanet'in ilçe koordinatlarıyla %98,5–98,9 aynı dakika, kalanların hepsi ±1 dk (yarım dakika sınırında). Uygulamanın kendi (Wikidata) şehir koordinatlarıyla %96,6–97,3 aynı dakika, %100'ü 1 dk içinde. Önceki hassas-efemeris hesabı %62 aynı dakika veriyordu.
-- Uygulama Diyanet'ten veri çekmez, Diyanet'in koordinat listesi de kullanılmaz: yalnızca hesap yöntemi. Hesap yıldan bağımsızdır (USNO formülü 1950–2050 için ~1′ doğru), 10 yıl ve ötesi için aynı şekilde çalışır.
+- **Namaz vakitleri (01.07)**, resmî yöntemde artık resmî takvimin hesap şeklini izliyor (`js/lib/astro.js`): güneşin deklinasyonu ve zaman denklemi günde bir kez, tarihin 0h UT anında, USNO "approximate solar coordinates" formülüyle; saat açısından vakitler; imsak 18°, yatsı 17°, güneş/akşam −0,833°, ikindi gölge boyu 1; temkin (güneş −7, öğle +5, ikindi +4, akşam +7 dk); en yakın dakikaya yuvarlama.
+- Bu model yayımlanmış resmî 2026 yıllık takvimlerine uydurularak bulundu ve doğrulandı: İstanbul, Ankara, İzmir, Silivri, 4 × 365 × 6 = 8.760 vakit. Resmî ilçe koordinatlarıyla %98,5–98,9 aynı dakika, kalanların hepsi ±1 dk (yarım dakika sınırında). Uygulamanın kendi şehir koordinatlarıyla %96,6–97,3 aynı dakika, %100'ü 1 dk içinde. Önceki hassas-efemeris hesabı %62 aynı dakika veriyordu.
+- Uygulama hiçbir kurumdan veri çekmez, resmî koordinat listesi de kullanılmaz: yalnızca hesap yöntemi. Hesap yıldan bağımsızdır (USNO formülü 1950–2050 için ~1′ doğru), 10 yıl ve ötesi için aynı şekilde çalışır.
 - İmsak/yatsının oluşmadığı yüksek enlem yazlarında bu vakitler boş gösterilir (uydurulmaz); kutup gecesinde ikindi de boş.
 
 ## 1.0.16: Akıcı kum saati dönüşü
@@ -139,7 +150,7 @@ Uygulama artık hiçbir üçüncü taraf hizmete bağlanmıyor; dışarıya veri
 - **İnternet hız testi (07.05):** speed.cloudflare.com yerine Toolest'in kendi sunucusundan, 4 MB sıkıştırılamaz dosyanın dört paralel akışla indirilmesi (en fazla 8 sn / ~40 MB, ilk saniye sayılmaz). Yükleme ölçümü kaldırıldı (durağan sunucu veri kabul etmez).
 - **Ping testi (07.06):** Cloudflare/Google hedefleri kaldırıldı; hedef kendi sunucumuz ya da kullanıcının yazdığı adres.
 - **DNS sorgulama → URL çözümleyici (07.07):** DNS-over-HTTPS (Cloudflare/Google) kaldırıldı. Yerine tamamen cihazda çalışan URL çözümleyici: parçalar, punycode (RFC 3492, kendi çözücümüz), sorgu parametreleri, izleme parametrelerini (utm_*, fbclid, gclid…) temizleme, kodlama/çözme.
-- **Rastgele koordinat (06.10):** OpenStreetMap bağlantısı yerine nokta uygulamanın kendi küresinde gösterilir; "çevresinde" modu yer seçiciyi kullanır.
+- **Rastgele koordinat (06.10):** dış harita bağlantısı yerine nokta uygulamanın kendi küresinde gösterilir; "çevresinde" modu yer seçiciyi kullanır.
 - Service worker `net/` altındaki test dosyalarını önbelleğe almaz. Gizlilik politikası ve KVKK metni buna göre güncellendi.
 
 ## 1.0.13: Basınçlı su
@@ -161,7 +172,7 @@ Uygulama artık hiçbir üçüncü taraf hizmete bağlanmıyor; dışarıya veri
 - **Ayarlar** daha yukarıdan açılır, arkası bulanıklaşır.
 - **Güncelleme düzeltmesi:** service worker kurulum dosyalarını HTTP önbelleğini atlayarak alır; yeni sürüm eski dosyalarla karışmaz. Yeni sürüm, uygulama ana ekrandayken arka plana geçince sessizce yüklenir.
 - **Adlar:** Odak zamanlayıcı (eski Pomodoro), Aralıklı zamanlayıcı, Paletli saat, Tık sayacı.
-- **Hukuki metinler:** gizlilik özeti internete bağlanan araçlarla uyumlu; QR Code, Bluetooth ve Diyanet bildirimleri.
+- **Hukuki metinler:** gizlilik özeti internete bağlanan araçlarla uyumlu; marka bildirimleri.
 
 ## 1.0.10: Zar ve Üç cisim
 
@@ -185,11 +196,11 @@ Uygulama artık hiçbir üçüncü taraf hizmete bağlanmıyor; dışarıya veri
 - **Ayarlar:** koyu (varsayılan) / açık / sisteme uyan tema, düzen yedeği (dışa / içe aktar), kullanım istatistikleri, Hakkında, sürüm notları ve yasal metinler (gizlilik, KVKK, kullanım koşulları).
 - **Sonuç paylaşma:** aracın sonucu LogSpace imzalı 1080×1350 bir görsel kart olarak paylaşılır ya da indirilir.
 - **Yeni araçlar:** Çoklu zamanlayıcı (01.14), Cihaz durumu (07.13; RAM, işlemci yükü tahmini, pil, ölçülen şarj hızı; küpte görünecek bilgileri sen seçersin), AR mesafe ölçümü (02.05, WebXR), Barometre (02.08), Manyetik alan (02.12, WMM2025), Canlı yıldız haritası (11.02), Takımyıldız atlası (11.03), Samanyolu keşfi (11.11). Artık gizli araç yok.
-- **Namaz vakitleri** Diyanet’in temkin süreleriyle: Erzurum, İstanbul ve Ankara’da resmî takvimle 1 dakika içinde.
+- **Namaz vakitleri** resmî temkin süreleriyle: Erzurum, İstanbul ve Ankara’da resmî takvimle 1 dakika içinde.
 - **Geri kaydırma:** sayfa parmağı birebir izler, bırakınca aynı yöne kayarak kapanır.
 - **Kaydırmasız düzenler:** kum saati, hesap makineleri, 3D zar, yeni gökyüzü araçları tek ekrana sığar; yatay ekranda iki sütun.
 - **3D zar** baştan: dolu gövde, zar başına perspektif, havaya atılıp düşerek dönüş.
-- **Widget:** Windows 11 (Edge) widget panosu için hızlı erişim kartı. Android widget’ı yerel paketle gelecek.
+- **Widget:** masaüstü tarayıcı widget panosu için hızlı erişim kartı. Telefon widget’ı yerel paketle gelecek.
 
 ## 2.3: Kum saati, yeni kum ve tek elle kullanım
 
@@ -321,7 +332,7 @@ python tests/smoke_tools.py out/     # pip install playwright; sunucu 8765'te a�
 - **Cihaz durumu:** RAM tarayıcının yuvarladığı değerdir, işlemci yükü bir tahmindir, şarj hızı pil yüzdesi değiştikçe ölçülür.
 - Tarayıcılar ICMP ping gönderemez. "Ping testi" HTTP gecikmesini ölçer ve bunu ekranda açıkça yazar. Hız testi yalnızca indirme hızını, Toolest'in kendi sunucusundaki (`net/blob.bin`) test dosyasıyla ölçer; yükleme hızı ölçülmez.
 - Web Bluetooth ve pil bilgisi iOS'ta yoktur. Bu araçlar orada desteklenmediklerini belirtir.
-- Namaz vakitleri astronomik hesap ve Diyanet temkin süreleriyle bulunur; yerel farklarda 1–2 dakika sapma olabilir.
+- Namaz vakitleri astronomik hesap ve resmî temkin süreleriyle bulunur; yerel farklarda 1–2 dakika sapma olabilir.
 - Meteor yağmuru tarihleri IMO takvimindeki tipik tepe geceleridir (±1 gün).
 
 ## Mimari

@@ -246,7 +246,8 @@ html[data-theme="light"] .empty { opacity: .88; }
 .cf-hg { display: flex; align-items: center; gap: 5cqmin; height: 100%; min-height: 0; }
 .cf-hg-glass { position: relative; flex: 0 0 30cqmin; height: 100%; max-height: 58cqmin; }
 .cf-hg-info { min-width: 0; }
-.cf.full .cf-canvas.inset { inset: 8cqmin 8cqmin 20cqmin; width: auto; height: auto; }
+.cf-gbox { position: absolute; inset: 8cqmin 8cqmin 21cqmin; }
+.cf-gbox.round { border-radius: 5cqmin; overflow: hidden; }
 
 /* ——— tool view ——— */
 .tool { position: fixed; inset: 0; z-index: 20; overflow: hidden; --face: #2c2c31; --face-glyph: var(--accent); }
