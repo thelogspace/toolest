@@ -8,7 +8,7 @@ const SETTINGS = {
   accent: '#0A84FF',
   persp: 0.5,           // perspective strength
   feel: 'tok',          // motion preset: soft · tok · snappy
-  parallax: true,       // faces slide over their sides with device tilt / pointer
+  parallax: true,       // cube shadows slide a little with device tilt / pointer (the cubes stay put)
   live: true,           // live cube faces
   theme: 'obsidian',    // obsidian (default) · light (Minimal) · field (Saha): the theme changes colours only
 };

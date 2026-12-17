@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.39: Düz küpler
+
+- `cubes.js`: küp iki katman (gölge, yüz). `walls()` artık yalnızca gölge birimi `e`'yi verir (`sw = tw = 0`); yüz hücreyi doldurur (`fw = cw`, `fh = ch`, `r = ro`). Taban (`.cb-skirt`) kaldırıldı.
+- `applyBlock()`: yüz hücresinde sabit, yalnızca çevirme dönüşümü alır. Basma, kaldırma ve paralaks gölgenin konumu, ölçeği ve opaklığıyla anlatılır; basmada blok `scale` ve hafif `rotateX/Y` alır.
+- `.cb-face`: kontur yok; koyu temalarda yalnızca üst kenarda %4,5'lik ışık çizgisi, gölge `0 1px 2px`. Kitaplık `.tile-cube` aynı biçimde; basınca `scale(.95)`.
+
 ## 1.0.38: Pusula ibresi
 
 - `lib/heading.js` `headingTracker()`: ilk okuma veren olay türüne (`deviceorientationabsolute` ya da `deviceorientation`) bağlı kalır, diğeri ancak 1 sn sessizlikten sonra devralır; `webkitCompassHeading < 0` okumaları atılır; son okumadan 90°'den fazla sapan bir değer, birbirine 25° yakın üç okumayla ve 120 ms boyunca tekrarlanmadıkça kabul edilmez. `step(dt)` gösterilen açıyı kare başına `1 − e^(−dt/τ)` ile yaklaştırır ve sarılmamış `turn` açısını verir.

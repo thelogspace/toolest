@@ -12,13 +12,18 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.38';
+export const APP_VERSION = '1.0.39';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.39', date: '2026-12-18', title: 'Düz küpler', notes: [
+    'Küpler artık kenarsız, düz karolar: alttaki taban ve yüzün etrafındaki çizgi kaldırıldı; derinliği yalnızca yumuşak bir gölge verir.',
+    'Küpler yerinden kaymıyor: telefonu eğince ya da imleci gezdirince yalnızca gölgeler hafifçe kayar, küpler arası boşluk hep eşit kalır. Dokununca küp hafifçe küçülüp eğilir.',
+    'Kitaplık karoları ve Ayarlar’daki küp önizlemesi de aynı düz görünümde.',
+  ] },
   { v: '1.0.38', date: '2026-12-18', title: 'Pusula ibresi', notes: [
     'Pusula ibresinin zaman zaman çift görünmesi düzeltildi. İki sensör kaynağı aynı anda farklı değer verince ibre iki yön arasında gidip geliyordu; artık ilk okunan kaynak kullanılır.',
     'Tek seferlik uç okumalar (bir anda 90°’den büyük sıçrama) tekrarlanmadıkça yok sayılır; iPhone’un kalibrasyon öncesi verdiği geçersiz okumalar atlanır.',

@@ -3,11 +3,11 @@
 // null, an empty cell) that always adds up to 8 cells; where each entry stands is worked out for the current
 // orientation (pack), so one board reflows between portrait and landscape.
 //
-// Built for the compositor: a cube is three flat layers (shadow, skirt, face) moved only with
+// Built for the compositor: a cube is two flat layers (a soft shadow and the face) moved only with
 // transforms, never a tree of 3D planes. That keeps every frame on the GPU (no re-paint, no 3D
 // plane sorting, nothing intersecting), and makes every cube identical and mirror-symmetric.
-// The skirt is the cube's side seen from slightly above; the face slides over it when you press
-// (key travel), when it lifts (edit), and with device tilt (parallax).
+// The face is the whole cube: a flat tile with no rim. It never moves inside its cell (a pressed cube
+// shrinks and leans, a lifted one grows its shadow); device tilt (parallax) moves only the shadow.
 // Pages are the faces of one big cube: a single flat layer per page turns in 3D while swiping.
 import { Spring, Velocity, rubber, reduced } from './motion.js';
 import { fb } from './feedback.js';
@@ -94,7 +94,8 @@ const fitFace = b => fitFaces([b], true);
 // a font that arrives late changes every width: measure everything again
 if (document.fonts) document.fonts.addEventListener('loadingdone', () => { for (const el of document.querySelectorAll(FIT)) el._fit = null; });
 // Keycap walls: a thin, fixed rim (front a little deeper than the sides and back), the same in every theme.
-export const walls = (cw, ch) => { const e = Math.max(4, Math.round(Math.min(cw, ch) * .05)), sw = Math.max(2, Math.round(e * .32)); return { e, sw, tw: Math.max(1, Math.round(sw * .7)) }; };
+// e: the shadow's depth unit (how far it falls and spreads); a cube has no visible wall (sw, tw: 0)
+export const walls = (cw, ch) => ({ e: Math.max(4, Math.round(Math.min(cw, ch) * .05)), sw: 0, tw: 0 });
 export class Board {
   constructor(stage, cb = {}) {
     this.stage = stage; this.cb = cb;
@@ -135,10 +136,9 @@ export class Board {
     let cw = (W - 2 * m - (cols - 1) * G) / cols, ch = (H - 2 * m - (rows - 1) * G) / rows;
     if (cw / ch > 1.3) cw = ch * 1.3; else if (cw / ch < .8) ch = cw / .8;
     cw = Math.floor(cw); ch = Math.floor(ch);
-    // Keycap: the top face sits inside its base, so a wall shows on every side, deepest at the front.
+    // a flat tile: the face fills its cell
     const { e, sw, tw } = walls(cw, ch);
-    const ro = Math.round(Math.min(cw, ch - e) * RADIUS);                 // base radius
-    const fw = cw - 2 * sw, fh = ch - e - tw, r = Math.max(4, ro - Math.round(sw * .8));   // face, concentric with the base
+    const ro = Math.round(Math.min(cw, ch) * RADIUS), fw = cw, fh = ch, r = ro;
     const bw = cols * cw + (cols - 1) * G, bh = rows * ch + (rows - 1) * G;
     Object.assign(this, { W, H, cols, rows, cw, ch, G, e, sw, tw, fw, fh, r, ro, bw, bh, R: bw / 2, S: Math.min(fw, fh), f: 1 });
     const st = this.stage.style;
@@ -170,7 +170,7 @@ export class Board {
     if (b.dim === k) return; b.dim = k;
     const st = b.el.style, big = r.w > 1 || r.h > 1, size = r.w > 1 ? 'w' : r.h > 1 ? 't' : 's';
     b.el.classList.toggle('wide', r.w > 1); b.el.classList.toggle('tall', r.h > 1);
-    for (const [n, v] of Object.entries({ cw: r.W, ch: r.H, fw: r.W - 2 * this.sw, fh: r.H - this.e - this.tw })) big ? st.setProperty('--' + n, v + 'px') : st.removeProperty('--' + n);
+    for (const [n, v] of Object.entries({ cw: r.W, ch: r.H, fw: r.W, fh: r.H })) big ? st.setProperty('--' + n, v + 'px') : st.removeProperty('--' + n);
     // a live face that has more to show on a big cube is built again for its new shape
     const was = b.size; b.size = size;
     if (was && was !== size && b.face.firstChild) { this.unmountFace(b); this.mountFace(b, b.data); }
@@ -331,10 +331,10 @@ export class Board {
   // ——— blocks ———
   makeBlock(p, slot, data) {
     const t = toolById[data.id]; if (!t) return null;
-    const el = div('block'), bob = div('cb-bob'), shadow = div('cb-shadow'), skirt = div('cb-skirt'), face = div('cb-face');
-    bob.append(shadow, skirt, face); el.append(bob);
+    const el = div('block'), bob = div('cb-bob'), shadow = div('cb-shadow'), face = div('cb-face');
+    bob.append(shadow, face); el.append(bob);
     p.el.append(el);
-    const b = { el, bob, shadow, skirt, face, faces: { front: face }, slot, data, tool: t, page: p, flipT: '', sz: null, dim: null };
+    const b = { el, bob, shadow, face, faces: { front: face }, slot, data, tool: t, page: p, flipT: '', sz: null, dim: null };
     bob.style.animationDelay = `${(-Math.random() * 3).toFixed(2)}s`;
     this.sizeBlock(b);
     const [x, y] = this.pos(slot, p.index);
@@ -350,18 +350,17 @@ export class Board {
     const [x, y, z, rx, ry, s] = b.sp.x, e = this.e;
     const tilt = (Math.abs(rx) > .01 || Math.abs(ry) > .01) ? ` perspective(${Math.round(this.cw * 4)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)` : '';
     b.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)${tilt} scale(${s.toFixed(4)})`;
-    // the face travels over the skirt: pressed → sinks (skirt shrinks), lifted → rises
+    // the face stays in its cell (only a flip turns it); the shadow tells press, lift and tilt:
+    // pressed → it tucks in, lifted → it falls further and softens, tilted → it slides a little away from the light
+    if (b.faceT !== b.flipT) { b.faceT = b.flipT; b.face.style.transform = b.flipT || ''; }
     const [px, py] = b.page.index === this.page ? this.par : [0, 0];
-    const fy = (z < 0 ? -z * e * .82 : -Math.min(z * e * .4, this.tw * .8)) + py;
-    b.face.style.transform = `translate3d(${px.toFixed(2)}px, ${fy.toFixed(2)}px, 0)${b.flipT}`;
-    const lz = Math.max(0, z), sz = Math.round(lz * 100) + ':' + Math.round(px) + ':' + Math.round(py);
-    if (sz !== b.sz) { b.sz = sz; b.shadow.style.transform = `translate3d(${(-px * .6).toFixed(1)}px, ${(lz * e * 1.6 - py * .4).toFixed(1)}px, 0) scale(${(1 + lz * .05).toFixed(3)})`; b.shadow.style.opacity = (1 - lz * .3).toFixed(3); }
+    const lz = Math.max(0, z), pz = Math.max(0, -z), sz = Math.round(z * 100) + ':' + Math.round(px * 2) + ':' + Math.round(py * 2);
+    if (sz !== b.sz) { b.sz = sz; b.shadow.style.transform = `translate3d(${px.toFixed(1)}px, ${(lz * e * 1.4 - pz * e * .5 + py).toFixed(1)}px, 0) scale(${(1 + lz * .05 - pz * .04).toFixed(3)})`; b.shadow.style.opacity = (1 - lz * .25 - pz * .3).toFixed(3); }
   }
-  // Parallax: the faces slide over their skirts the way the light would show the sides.
+  // Parallax: the shadows slide a little against the tilt, as if the light stayed put; the cubes never move.
   applyTilt() {
-    // never more than the wall is wide, so the face can't slide off its base
     const [ux, uy] = this.tilt.value;
-    this.par = [-ux * this.sw * .85, uy < 0 ? -uy * this.e * .35 : -uy * this.tw * .8];
+    this.par = [-ux * this.e * .6, -uy * this.e * .5];
     const p = this.cur(); if (!p) return;
     for (const b of p.blocks.values()) if (!b.sp.moving) this.applyBlock(b);
   }

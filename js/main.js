@@ -896,23 +896,22 @@ function editSlot({ page, slot, data }) {
   );
 }
 
-// The cube as it stands on the board (same keycap, same style), big. Tilt it with a finger; tap to press it.
+// The cube as it stands on the board (the same flat tile), big. Tilt it with a finger; tap to press it.
 function miniCube(t, color) {
   const S = store.settings, cw = 150, ch = 158;
   const { e, sw, tw } = walls(cw, ch);
-  const ro = Math.round(Math.min(cw, ch - e) * .21), r = Math.max(4, ro - Math.round(sw * .8));
-  const vars = { cw, ch, fw: cw - 2 * sw, fh: ch - e - tw, e, sw, tw, r, ro };
+  const ro = Math.round(Math.min(cw, ch) * .21), r = ro;
+  const vars = { cw, ch, fw: cw, fh: ch, e, sw, tw, r, ro };
   const face = h('div.cb-face', { html: `<div class="cf"><div class="cf-head">${toolMarkup(t)}<div class="cf-name"></div></div><div class="cf-live"><div class="cf-glyph">${toolMarkup(t)}</div></div><div class="cf-foot"><div class="cf-cat"></div></div></div>` });
   face.querySelector('.cf-name').textContent = t.name; face.querySelector('.cf-cat').textContent = t.sys.name;
-  const block = h('div.block.mc-block', h('div.cb-bob', h('div.cb-shadow'), h('div.cb-skirt'), face));
+  const block = h('div.block.mc-block', h('div.cb-bob', h('div.cb-shadow'), face));
   const wrap = h('div.mc-stage.stage', block);
   for (const [k, v] of Object.entries(vars)) wrap.style.setProperty('--' + k, v + 'px');
   const setC = c => { if (c) block.style.setProperty('--c', c); else block.style.removeProperty('--c'); block.classList.toggle('tinted', !!c); };
   setC(color);
   // [tilt x, tilt y, press 0…1]
   const sp = new Spring([0, 0, 0], { kind: 'pop', precision: .02, onUpdate: ([x, y, z]) => {
-    block.style.transform = `perspective(700px) rotateX(${x.toFixed(2)}deg) rotateY(${y.toFixed(2)}deg)`;
-    face.style.transform = `translate3d(${(-y * .12).toFixed(2)}px, ${(z * e * .8 + x * .12).toFixed(2)}px, 0)`;
+    block.style.transform = `perspective(700px) rotateX(${x.toFixed(2)}deg) rotateY(${y.toFixed(2)}deg) scale(${(1 - z * .03).toFixed(4)})`;
   } });
   sp.set([0, 0, 0]);
   let g = null;
@@ -958,7 +957,7 @@ function openSettings() {
     group('Canlılık',
       toggle('Canlı küpler', S.live, v => { set('live', v); board.refreshFaces(); }).el,
       toggle('Paralaks', S.parallax, async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); } } set('parallax', v); setupParallax(); }).el,
-      h('p.note', 'Canlı küpler saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir. Paralaks, telefonu eğdikçe küplerin yanlarını gösterir.')),
+      h('p.note', 'Canlı küpler saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir. Paralaks, telefonu eğdikçe küplerin gölgesini hafifçe kaydırır; küpler yerinde durur.')),
     group('Konum',
       locLink, sharedLoc() ? forgetB : null,
       h('p.note', 'Namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile küpleri aynı konumu kullanır; birinde değiştirirsen hepsi izler. Konum yalnızca bu cihazda saklanır.')),
