@@ -19,6 +19,13 @@ html, body { margin: 0; height: 100%; color: var(--ink); font-family: var(--font
 html { background-color: var(--bg); background-image: var(--amb, none); background-repeat: no-repeat; background-size: 100% 100vh; background-size: 100% 100lvh; }
 html.tool-on { background-image: radial-gradient(120% 34% at 50% -6%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
 html[data-theme="light"].tool-on { background-image: radial-gradient(120% 34% at 50% -6%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%); }
+/* iOS home-screen app (black-translucent + viewport-fit=cover): it launches with a layout box one status bar shorter
+   than the screen (873 of 932 pt on a 15 Pro Max) and the fixed layers stop there, leaving an empty band at the bottom.
+   Sizing the root to the screen in standalone mode makes iOS grow the app to full height (WebKit 301108 / 301994). */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; }
+  html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+}
 html { touch-action: manipulation; }   /* pinch zoom stays available (accessibility); a double tap does not zoom */
 body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font-size: 17px; letter-spacing: -.01em; }
 input, textarea, select, .selectable { user-select: text; -webkit-user-select: text; }
@@ -146,6 +153,7 @@ svg { display: block; }
 .stage.style-porcelain .cf-mark { opacity: .16; }
 /* saturated (Renkli) and pale (Porselen) faces: the quiet lines need more ink to stay readable (4.5:1) */
 .stage.style-color .cf-cat, .stage.style-porcelain .cf-cat { opacity: .86; }
+.stage.style-color .cf-big small, .stage.style-porcelain .cf-big small { opacity: .85; } .stage.style-color .cf-note.empty { opacity: .78; }
 .stage.style-color .cf-sub, .stage.style-color .cf-dv-l, .stage.style-porcelain .cf-sub, .stage.style-porcelain .cf-dv-l { opacity: .86; }
 .stage.style-color .cf.live .cf-name, .stage.style-color .cf.full .cf-name, .stage.style-porcelain .cf.live .cf-name, .stage.style-porcelain .cf.full .cf-name { opacity: .92; }
 .cf.live .cf-mark, .cf.full .cf-mark { display: none; }
@@ -221,10 +229,10 @@ html[data-theme="light"] .empty { opacity: .88; }
 .cf-clock .ss circle { fill: #FF9F0A; }
 .cf-clock .pin, .cf-compass .pin { fill: var(--base, #222); stroke: currentColor; stroke-width: .8; }
 .cf-compass text { fill: #FF453A; font: 700 9px var(--font); text-anchor: middle; }
-.cf-compass .n { fill: #FF453A; } .cf-compass .s { fill: currentColor; opacity: .55; }
+.cf-compass .n { fill: #FF453A; }
 /* no reading yet: no needle, a dimmed dial and the reason */
 .rose.wait svg path { display: none; } .rose.wait svg { opacity: .45; }
-.cf-compass.wait .n, .cf-compass.wait .s, .cf-compass.wait .pin { display: none; } .cf-compass.wait .rose { opacity: .35; }
+.cf-compass.wait .n, .cf-compass.wait .pin { display: none; } .cf-compass.wait .rose { opacity: .35; }
 .cf-compass-msg { position: absolute; left: 8cqmin; right: 8cqmin; top: 37cqmin; text-align: center; font-size: 8cqmin; font-weight: 650; opacity: .8; }
 .cf-compass-deg { position: absolute; left: 0; right: 0; top: 4cqmin; text-align: center; font-size: 8cqmin; font-weight: 650; opacity: .8; }
 .cf-die { position: absolute; inset: 20cqmin 22cqmin 28cqmin; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4cqmin; place-items: center; }
@@ -304,6 +312,13 @@ html[data-theme="light"] .empty { opacity: .88; }
   padding: 22px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px);
   background: linear-gradient(to top, var(--bg) calc(100% - 20px), color-mix(in srgb, var(--bg) 0%, transparent)); animation: rise var(--ease-ms) var(--ease) both; animation-delay: 160ms; }
 .tool-dock:empty { display: none; }
+/* the others fill a tall screen too: the main card grows into the free height and centres its content (a page longer
+   than the screen is untouched: there is no free height). align-content works on a plain block box, so the card's
+   own layout stays as it is. */
+.tv-scroll:not(.fit) .tool-body { display: flex; flex-direction: column; }
+.tv-scroll:not(.fit) .tool-body > .hero { flex-grow: 1; align-content: center; }
+.tv-scroll:not(.fit) .tool-body > .hero.hero-top { align-content: start; }
+.tv-scroll:not(.fit) .tool-body > .hero.hero-area { display: flex; flex-direction: column; } .hero.hero-area > textarea { flex: 1 1 auto; }
 /* fit tools fill one screen: the body stretches, its .grow card takes what is left */
 .tv-scroll.fit .tool-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .tv-scroll.fit .tv-head, .tv-scroll.fit .tool-dock { flex: none; }

@@ -169,8 +169,8 @@ export const FACES = {
   '02.06': { full: true, mount(el, api) { // compass: the live heading when the sensor already reports one, never a made-up north
     let ticks = '';
     for (let i = 0; i < 72; i++) { const a = i * 5 * Math.PI / 180, big = i % 18 === 0, r0 = big ? 36 : i % 2 ? 41 : 39; ticks += `<line x1="${50 + Math.sin(a) * r0}" y1="${50 - Math.cos(a) * r0}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" class="${big ? 'big' : ''}"/>`; }
-    const svg = svgEl(`<svg viewBox="0 0 100 100" class="cf-compass wait"><circle cx="50" cy="50" r="47" class="dial"/><g class="rose">${ticks}<text x="50" y="27">K</text></g><path class="n" d="M50 31 56 50H44z"/><path class="s" d="M50 69 44 50h12z"/><circle cx="50" cy="50" r="2.4" class="pin"/></svg>`);
-    const rose = svg.querySelector('.rose'), msg = dh('cf-compass-msg', 'Sensör gerekli'), deg = dh('cf-compass-deg mono');
+    const svg = svgEl(`<svg viewBox="0 0 100 100" class="cf-compass wait"><circle cx="50" cy="50" r="47" class="dial"/><g class="rose">${ticks}<text x="50" y="27">K</text><path class="n" d="M50 30 54.5 52Q50 49.5 45.5 52z"/></g><circle cx="50" cy="50" r="2.4" class="pin"/></svg>`);
+    const rose = svg.querySelector('.rose'), msg = dh('cf-compass-msg', 'Başlatmak için dokun'), deg = dh('cf-compass-deg mono');
     el.append(svg, msg, deg);
     // Android reports an absolute heading without asking; iOS only after the permission is given in the tool
     let hd = null, shown = null;

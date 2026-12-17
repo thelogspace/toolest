@@ -1,31 +1,42 @@
 // 02 Metric — sensors. Every reading shows its uncertainty / source; permission denial keeps the tool alive.
-import { h, card, row, grid, btn, readout, stat, segmented, note, label, gate, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, segmented, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast } from '../ui.js';
 import { lineChart } from '../lib/chart.js';
 import { haversine } from '../lib/astro.js';
 import { headingFrom } from '../lib/heading.js';
 
 const iosPerm = () => typeof window.DeviceOrientationEvent?.requestPermission === 'function';
 
-// Sensor gate: auto-starts where no permission prompt is needed (Android/desktop), button on iOS.
-export function sensors(ctx, handlers, text = 'Bu araç cihazının hareket sensörlerini kullanır.') {
-  const status = note(''); let got = false;
+// Motion sensors start on arrival, no button. On iOS the tap that opened the tool has already asked for the
+// permission (primeMotion in main.js); opened from a link or a reload, iOS still wants one touch, so the first
+// touch anywhere in the tool asks.
+export function motionStart(ctx, start, status) {
+  const go = () => start().catch(e => {
+    if (iosPerm() && e && e.name === 'NotAllowedError' && e.message !== 'denied') {
+      status.textContent = 'Sensörleri başlatmak için ekrana bir kez dokun.';
+      const once = () => { document.removeEventListener('touchend', once); document.removeEventListener('click', once); status.textContent = ''; start().catch(e2 => { status.textContent = errorText(e2); }); };
+      ctx.listen(document, 'touchend', once); ctx.listen(document, 'click', once);
+    } else status.textContent = errorText(e);
+  });
+  go();
+}
+export function sensors(ctx, handlers) {
+  const status = note(''); let got = false, on = false;
   const start = async () => {
     await requestMotion();
+    if (on) return; on = true;
     for (const [ev, fn] of Object.entries(handlers)) ctx.listen(window, ev, e => { got = true; fn(e); });
     ctx.later(() => { if (!got) status.textContent = 'Sensör verisi gelmiyor. Bu cihazda uygun sensör yok olabilir (masaüstü bilgisayarlarda normaldir) ya da tarayıcı engelliyor. Uygulama HTTPS üzerinden açılmalıdır.'; }, 1800);
   };
-  if (!iosPerm()) { start().catch(e => { status.textContent = errorText(e); }); return status; }
-  const g = gate({ title: 'Sensör izni', text, button: 'Sensörleri etkinleştir', run: start });
-  return h('div', g, status);
+  motionStart(ctx, start, status);
+  return status;
 }
 export function geoWatch(ctx, onPos, onErr) {
-  const status = note('');
-  const g = gate({ title: 'Konum izni', text: 'Bu araç GPS verisi kullanır. Konum yalnızca bu ekranda işlenir, saklanmaz.', button: 'GPS’i başlat', run: async () => {
-    if (!navigator.geolocation) throw new Error('Konum servisi desteklenmiyor.');
-    const id = navigator.geolocation.watchPosition(p => { status.textContent = ''; onPos(p); }, e => { status.textContent = errorText(e); onErr && onErr(e); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
-    ctx.cleanup(() => navigator.geolocation.clearWatch(id));
-  } });
-  return h('div', g, status);
+  // starts on arrival (the browser asks once if it has to); the position is used on this screen only, never stored
+  const status = note('Konum aranıyor… Konum yalnızca bu ekranda işlenir, saklanmaz.');
+  if (!navigator.geolocation) { status.textContent = 'Konum servisi desteklenmiyor.'; return status; }
+  const id = navigator.geolocation.watchPosition(p => { status.textContent = ''; onPos(p); }, e => { status.textContent = errorText(e); onErr && onErr(e); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  ctx.cleanup(() => navigator.geolocation.clearWatch(id));
+  return status;
 }
 const normAngle = a => { while (a > 90) a -= 180; while (a < -90) a += 180; return a; };
 
@@ -40,7 +51,7 @@ css('metric', `
 .tube::before,.tube::after{content:'';position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.4);left:calc(50% - 26px)}.tube::after{left:calc(50% + 26px)}
 .rose{position:relative;width:min(82vw,320px);aspect-ratio:1;margin:6px auto}
 .rose svg{width:100%;height:100%;transition:transform .12s linear}
-.rose .lubber{position:absolute;left:50%;top:-6px;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:16px solid var(--accent);transform:translateX(-50%);filter:drop-shadow(0 0 6px var(--accent))}
+.rose .lubber{position:absolute;left:50%;top:-9px;width:4px;height:22px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
 .cube-stage{perspective:700px;height:200px;display:grid;place-items:center}
 .cube{position:relative;width:110px;height:110px;transform-style:preserve-3d;transition:transform .06s linear}
 .cube b{position:absolute;inset:0;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);display:grid;place-items:center;font:700 12px var(--mono);color:var(--ink);backface-visibility:visible}
@@ -111,7 +122,7 @@ export default {
       sx.set(fmtFixed(gm, 1) + '°'); sy.set(fmtFixed(b, 1) + '°');
       const lv = Math.abs(b) < .5 && Math.abs(gm) < .5; vial.classList.toggle('level', lv); if (lv && !wasLevel) ctx.fb.tick(true); wasLevel = lv;
     } });
-    ctx.el.append(card(vial, tube, grid(2, sx.el, sy.el), h('div.spacer'), row(btn('Sıfırla (kalibre et)', () => { off = { ...cur }; S.set('off', off); toast('Bu konum sıfır kabul edildi'); }), btn('Fabrika', () => { off = { b: 0, g: 0 }; S.set('off', off); }, 'ghost'))), sens,
+    ctx.el.append(card(vial, tube, grid(2, sx.el, sy.el), h('div.spacer'), row(btn('Sıfırla (kalibre et)', () => { off = { ...cur }; S.set('off', off); toast('Bu konum sıfır kabul edildi'); }), btn('Fabrika', () => { off = { b: 0, g: 0 }; S.set('off', off); }, 'ghost')), sens),
       card(note('Telefonu düz bir yüzeye koy. Merkezde ±0,5° içinde yeşil parıltı ve tık hissedilir. Kamera çıkıntısı varsa “Sıfırla” ile bilinen düz bir yüzeyde kalibre et.')));
   } },
 
@@ -128,22 +139,25 @@ export default {
       gg.set(deg); const t = Math.tan(Math.abs(deg) * Math.PI / 180);
       pct.set(Math.abs(deg) > 89 ? '∞' : fmtFixed(t * 100, 1) + ' %'); ratio.set(t < 1e-3 ? 'düz' : `1 : ${fmtFixed(1 / t, 1)}`);
     } });
-    ctx.el.append(card(seg.el, gg.el, grid(2, pct.el, ratio.el)), sens, card(note('“Kenar üstünde”: telefonu uzun kenarı üzerine dik koy, eğimi ölç. “Yüzeyde”: telefonu eğimli yüzeye yatır. İvmeölçer yer çekimi vektöründen hesaplanır; titreşim ölçümü etkiler.')));
+    ctx.el.append(card(seg.el, gg.el, grid(2, pct.el, ratio.el), sens), card(note('“Kenar üstünde”: telefonu uzun kenarı üzerine dik koy, eğimi ölç. “Yüzeyde”: telefonu eğimli yüzeye yatır. İvmeölçer yer çekimi vektöründen hesaplanır; titreşim ölçümü etkiler.')));
   } },
 
   '02.06': { mount(ctx) { // Pusula
     const ticks = [];
     for (let d = 0; d < 360; d += 5) { const big = d % 30 === 0, a = d * Math.PI / 180; ticks.push(`<line x1="${100 + Math.sin(a) * 92}" y1="${100 - Math.cos(a) * 92}" x2="${100 + Math.sin(a) * (big ? 80 : 86)}" y2="${100 - Math.cos(a) * (big ? 80 : 86)}" stroke="${d === 0 ? '#ff6b6b' : 'rgba(220,230,250,' + (big ? .8 : .35) + ')'}" stroke-width="${big ? 2 : 1}"/>`); if (big && d % 90) ticks.push(`<text x="${100 + Math.sin(a) * 70}" y="${100 - Math.cos(a) * 70 + 3}" fill="#8e9ab6" font-size="8" text-anchor="middle" font-family="monospace">${d}</text>`); }
     const card4 = [['K', 0, '#ff6b6b'], ['D', 90, '#dfe6f6'], ['G', 180, '#dfe6f6'], ['B', 270, '#dfe6f6']].map(([t, d, c]) => { const a = d * Math.PI / 180; return `<text x="${100 + Math.sin(a) * 66}" y="${100 - Math.cos(a) * 66 + 5}" fill="${c}" font-size="15" font-weight="700" text-anchor="middle" font-family="system-ui">${t}</text>`; }).join('');
-    const rose = h('div.rose', { html: `<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="97" fill="rgba(10,14,26,.8)" stroke="rgba(255,255,255,.12)"/>${ticks.join('')}${card4}<path d="M100 40 L106 100 L100 106 L94 100Z" fill="#ff6b6b" opacity=".85"/><path d="M100 160 L106 100 L100 94 L94 100Z" fill="#c8d2ea" opacity=".5"/><circle cx="100" cy="100" r="4" fill="#fff"/></svg><div class="lubber"></div>` });
+    const rose = h('div.rose', { html: `<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="97" fill="rgba(10,14,26,.8)" stroke="rgba(255,255,255,.12)"/>${ticks.join('')}${card4}<path d="M100 34 L108.5 104 Q100 99 91.5 104Z" fill="#ff5a52"/><circle cx="100" cy="100" r="5" fill="#fff"/></svg><div class="lubber"></div>` });
     rose.classList.add('wait');   // no needle until the sensor has spoken
     const deg = readout('—', '°', 'mid'), dir = h('div.label.center', 'SENSÖR BEKLENİYOR'), src = note('');
     const names = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
-    let smooth = null, lastTick = -1;
+    // turn: the dial's angle kept unwrapped (it may pass 360 or go below 0), so crossing north moves it a few
+    // degrees, never a full spin back the long way (that spin read as a second, ghost needle)
+    let smooth = null, turn = 0, lastTick = -1;
     const apply = hd => {
-      if (smooth == null) { smooth = hd; rose.classList.remove('wait'); } let d = hd - smooth; if (d > 180) d -= 360; if (d < -180) d += 360; smooth = (smooth + d * .25 + 360) % 360;
-      rose.firstChild.style.transform = `rotate(${-smooth}deg)`; deg.set(Math.round(smooth)); dir.textContent = names[Math.round(smooth / 45) % 8].toUpperCase();
-      const t = Math.round(smooth / 15); if (t !== lastTick) { if (lastTick >= 0) ctx.fb.tick(t % 6 === 0); lastTick = t; }
+      if (smooth == null) { smooth = hd; turn = hd; rose.classList.remove('wait'); } let d = hd - smooth; if (d > 180) d -= 360; if (d < -180) d += 360;
+      smooth = (smooth + d * .25 + 360) % 360; turn += d * .25;
+      rose.firstChild.style.transform = `rotate(${(-turn).toFixed(2)}deg)`; const sh = Math.round(smooth) % 360; deg.set(sh); dir.textContent = names[Math.round(smooth / 45) % 8].toUpperCase();
+      const t = Math.round(smooth / 15) % 24; if (t !== lastTick) { if (lastTick >= 0) ctx.fb.tick(t % 6 === 0); lastTick = t; }
     };
     const sens = sensors(ctx, {
       deviceorientation: e => {
@@ -152,7 +166,7 @@ export default {
       },
       deviceorientationabsolute: e => { const hd = headingFrom(e); if (hd != null) { src.textContent = 'Kaynak: mutlak yönelim sensörü (manyetik kuzey), eğime göre düzeltilmiş.'; apply(hd); } },
     });
-    ctx.el.append(card(rose, deg.el, dir, src), sens, card(note('Gösterilen yön manyetik kuzeydir; coğrafi kuzeyle farkı (sapma) Türkiye’de yaklaşık 5–6° doğudur. Metal nesneler ve mıknatıslar ölçümü bozar. Kalibrasyon için telefonu havada “8” çiz.')));
+    ctx.el.append(card(rose, deg.el, dir, src, sens), card(note('Gösterilen yön manyetik kuzeydir; coğrafi kuzeyle farkı (sapma) Türkiye’de yaklaşık 5–6° doğudur. Metal nesneler ve mıknatıslar ölçümü bozar. Kalibrasyon için telefonu havada “8” çiz.')));
   } },
 
   '02.07': { mount(ctx) { // Rakımölçer
@@ -162,7 +176,7 @@ export default {
       const a = p.coords.altitude; if (a == null) { alt.set('—'); acc.set('Cihaz rakım vermiyor'); return; }
       n++; lo = Math.min(lo, a); hi = Math.max(hi, a); alt.set(fmt(a, 0)); acc.set(p.coords.altitudeAccuracy != null ? `±${Math.round(p.coords.altitudeAccuracy)} m` : 'bilinmiyor'); mn.set(fmt(lo, 0) + ' m'); mx.set(fmt(hi, 0) + ' m'); sp.set(n);
     });
-    ctx.el.append(card(alt.el, grid(2, acc.el, sp.el, mn.el, mx.el)), g, card(note('GPS rakımı yataydaki konumdan daha belirsizdir (tipik ±10–30 m). Standarda göre değer WGS84 elipsoidine göredir; bazı cihazlar deniz seviyesine çevrilmiş değer verir. Barometrik sensöre web üzerinden erişilemez.')));
+    ctx.el.append(card(alt.el, grid(2, acc.el, sp.el, mn.el, mx.el), g), card(note('GPS rakımı yataydaki konumdan daha belirsizdir (tipik ±10–30 m). Standarda göre değer WGS84 elipsoidine göredir; bazı cihazlar deniz seviyesine çevrilmiş değer verir. Barometrik sensöre web üzerinden erişilemez.')));
   } },
 
   '02.09': { mount(ctx) { // GPS hızölçer
@@ -180,7 +194,7 @@ export default {
       if (t0 == null) t0 = p.timestamp; tl = p.timestamp; last = p; v = Math.max(0, v || 0); max = Math.max(max, v);
       const k = U[unit][0]; gg.set(v * k); mxS.set(fmt(max * k, 1)); avS.set(tl > t0 ? fmt(dist / ((tl - t0) / 1000) * k, 1) : '—'); dS.set(dist > 1000 ? fmt(dist / 1000, 2) + ' km' : fmt(dist, 0) + ' m'); aS.set(`±${Math.round(c.accuracy)} m`);
     });
-    ctx.el.append(card(seg.el, wrap, grid(2, mxS.el, avS.el, dS.el, aS.el), h('div.spacer'), row(btn('Sıfırla', () => { dist = 0; max = 0; t0 = null; }, 'ghost'))), g, card(note('Hız, GPS Doppler ölçümünden (varsa) veya ardışık konumlardan hesaplanır. Kapalı alanda ve düşük hızlarda belirsizlik artar. Araç kullanırken ekrana bakma.')));
+    ctx.el.append(card(seg.el, wrap, grid(2, mxS.el, avS.el, dS.el, aS.el), h('div.spacer'), row(btn('Sıfırla', () => { dist = 0; max = 0; t0 = null; }, 'ghost')), g), card(note('Hız, GPS Doppler ölçümünden (varsa) veya ardışık konumlardan hesaplanır. Kapalı alanda ve düşük hızlarda belirsizlik artar. Araç kullanırken ekrana bakma.')));
   } },
 
   '02.10': { mount(ctx) { // İvmeölçer
@@ -192,7 +206,7 @@ export default {
       ch.push([a.x, a.y, a.z]); const m = Math.hypot(a.x, a.y, a.z); peak = Math.max(peak, m);
       tot.set(fmtFixed(m, 2)); pk.set(fmtFixed(peak, 2) + ' m/s²'); gs.set(fmtFixed(m / 9.80665, 3) + ' g');
     } });
-    ctx.el.append(card(seg.el, tot.el, h('div.spacer'), ch.el, h('div.spacer'), grid(2, pk.el, gs.el), h('div.spacer'), row(btn('Tepeyi sıfırla', () => { peak = 0; }, 'ghost'))), sens);
+    ctx.el.append(card(seg.el, tot.el, h('div.spacer'), ch.el, h('div.spacer'), grid(2, pk.el, gs.el), h('div.spacer'), row(btn('Tepeyi sıfırla', () => { peak = 0; }, 'ghost')), sens));
   } },
 
   '02.11': { mount(ctx) { // Jiroskop
@@ -204,6 +218,6 @@ export default {
       devicemotion: e => { const r = e.rotationRate; if (r && r.alpha != null) ch.push([r.alpha, r.beta, r.gamma]); },
       deviceorientation: e => { if (e.beta == null) return; cube.style.transform = `rotateX(${e.beta}deg) rotateY(${-e.gamma}deg) rotateZ(${e.alpha || 0}deg)`; o.set(`${Math.round(e.alpha || 0)}°, ${Math.round(e.beta)}°, ${Math.round(e.gamma)}°`); },
     });
-    ctx.el.append(card(h('div.cube-stage', cube), o.el), card(label('DÖNÜŞ HIZI (°/s)'), ch.el), sens);
+    ctx.el.append(card(h('div.cube-stage', cube), o.el, sens), card(label('DÖNÜŞ HIZI (°/s)'), ch.el));
   } },
 };

@@ -47,6 +47,7 @@ export default {
     ta.value = get().text; save();
     const del = btn('Sil', () => { if (!confirm('Bu not silinsin mi?')) return; const i = notes.findIndex(n => n.id === cur); notes.splice(i, 1); if (!notes.length) notes.push({ id: Date.now(), text: '', t: Date.now() }); cur = notes[0].id; ta.value = notes[0].text; save(); }, 'ghost danger');
     ctx.el.append(card(tabs), card(ta, info, row(btn('Kopyala', () => copy(ta.value)), btn('.txt indir', () => download(ta.value, `not-${new Date().toISOString().slice(0, 10)}.txt`)), navigator.share ? btn('Paylaş', () => navigator.share({ text: ta.value }).catch(() => {})) : null, del)), card(note('Notlar yalnızca bu cihazda, tarayıcının yerel deposunda saklanır.')));
+    ctx.hero = ta.parentNode; ctx.hero.classList.add('hero-area');   // the page is the note: it takes the free height
   } },
 
   '08.02': { mount(ctx) { // Kelime sayacı
@@ -56,6 +57,7 @@ export default {
       const freq = {}; wl.filter(x => x.length > 2).forEach(x => freq[x] = (freq[x] || 0) + 1); top.replaceChildren(...Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => li(k, null, h('b.mono', v)))); };
     ta.addEventListener('input', up); up();
     ctx.el.append(card(ta), card(grid(3, ...Object.values(s).map(x => x.el))), card(label('EN SIK KELİMELER'), top), card(note('Okuma hızı dakikada 200, konuşma hızı dakikada 130 kelime varsayılır (Türkçe ortalaması).')));
+    ctx.hero = ta.parentNode; ctx.hero.classList.add('hero-area');
   } },
 
   '08.03': { mount(ctx) { // Karakter sayacı

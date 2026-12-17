@@ -7,7 +7,7 @@ import { fb } from './feedback.js';
 import { store } from './store.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
-import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
+import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers } from './timers.js';
 import { warmFonts } from './warm.js';
 import { stats } from './stats.js';
@@ -216,9 +216,11 @@ function ambient(page, force = false) {
 }
 
 // ——— tools ———
+// A sensor tool starts its sensors on arrival: iOS grants motion only inside a tap, so the tap that opens it asks.
+const askSensors = id => { if (NEEDS.motion.need.includes(id)) primeMotion(); };
 function openTool(id, from) {
   const t = toolById[id]; if (!t || tv.isOpen) return;
-  fb.unlock();
+  fb.unlock(); askSensors(id);
   const info = from || launchFromBoard(id) || { tool: t, color: t.sys.color, rect: centerRect(), radius: 28 };
   info.tool = t;
   if (info.block) board.launched(info.block, true);
@@ -293,7 +295,7 @@ function nextHint() {
 function swapTool(id) {
   const t = toolById[id], prev = active && active.id;
   const order = TOOLS.findIndex(x => x.id === id) >= TOOLS.findIndex(x => x.id === prev) ? 1 : -1;
-  syncPin(id);
+  syncPin(id); askSensors(id);
   tv.swap(t, t.sys.color, el => mountTool(id, el), unmountTool, order);
 }
 // Share the open tool's result. One contract for every tool: a preview, then the image card, the same
@@ -421,6 +423,9 @@ function mountTool(id, body) {
   if (CV_FIT.has(id) && !ctx.fit) canvasFit(body, ctx);
   // fit: the tool is laid out to fill exactly one screen (no scrolling); its .grow card takes the free height
   body.parentElement && body.parentElement.classList.toggle('fit', !!ctx.fit);
+  // every other tool: on a screen taller than its content, the main card (the tool's own pick, or the first card)
+  // takes the free height and centres what it holds, so nothing hangs at the top of a tall phone over an empty half
+  if (!ctx.fit) { const hero = ctx.hero || [...body.children].find(c => c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
   active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
   tv.setInfo(!!active.help);

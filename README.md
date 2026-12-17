@@ -4,6 +4,15 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.27: Uzun ekranlar, pusula, sensörler
+
+- iOS ana ekran uygulaması (black-translucent + viewport-fit=cover) açılışta ekrandan bir durum çubuğu kısa yerleşim kutusuyla başlıyor (15 Pro Max'te 932 yerine 873 pt) ve sabit katmanlar orada bitiyordu. `@media (display-mode: standalone)` altında `html, body { height: 100vh }` ve `html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))) }` (WebKit 301108 / 301994).
+- Uzun ekran: 430×932'de 77 araç içeriğin altında 120 px'ten fazla boşluk bırakıyordu. Tek ekran (`fit`) olmayan araçlarda `.tool-body` sütun; ana kart (`ctx.hero` ya da ilk görünür kart) `flex-grow: 1` + `align-content: center` (blok kutuda hizalama, kartın kendi düzeni değişmez). Kaydırmalı 47 aracın öğe geometrisi değişiklik öncesiyle birebir karşılaştırıldı: aynı. Notlar ve kelime sayacında yazı alanı büyür, kontrol listesinde liste kartı.
+- Pusula: kadran açısı sarılmadan tutulur (CSS geçişi 359°→0° tam tur dönmez); kadranda tek, kuyruksuz kuzey oku; sabit yön işareti ince çizgi. Küp yüzünde de aynı ok.
+- Sensörler: `sensors()` / `motionStart()` kapı düğmesi olmadan başlar. iOS'ta `primeMotion()` hareket iznini aracı açan dokunuşta ister (`openTool` / `swapTool`); bağlantıdan açılınca ilk dokunuşta. `geoWatch()` açılışta konum izler. Cihaz durumu ve manyetik alan da kendiliğinden başlar.
+- Renkli stil: beyaz yazılı küpte `--c` = `inkPair(c).fill` (iOS mavisi #0975E3). Ana ekran kontrastı 4 stil × 2 tema: 0 eşik altı.
+- Ses: ekrana dokunulmadan ses denenmez (Chrome "AudioContext was not allowed to start" uyarısı).
+
 ## 1.0.26: Stil kontrastı, titreşim
 
 - Ana ekran kontrastı dört küp stili × iki tema tarandı. Aura ve Grafit temiz; Renkli ve Porselen'de `.cf-cat`, `.cf-sub`, `.cf-dv-l` ve canlı küp adı daha opak. Kalan tek eşik altı: beyaz yazı + iOS mavisi küp (#0A84FF, 4,3:1) — renk değişikliği tasarım kararı.

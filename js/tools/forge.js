@@ -92,6 +92,7 @@ export default {
     const add = () => { const t = nf.value.trim(); if (!t) return; L.push({ t, d: false }); nf.value = ''; render(); ctx.fb.select(); };
     nf.input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); render();
     ctx.el.append(card(nf.el, row(btn('Ekle', add, 'primary'))), card(st, box, row(btn('Tamamlananları sil', () => { L = L.filter(x => !x.d); render(); }, 'ghost'), btn('Metin olarak kopyala', () => copy(L.map(x => `${x.d ? '[x]' : '[ ]'} ${x.t}`).join('\n')), 'ghost'))));
+    ctx.hero = box.parentNode; ctx.hero.classList.add('hero-top');   // the list grows, not the field
   } },
 
   '13.05': { mount(ctx) { // Zaman çizelgesi

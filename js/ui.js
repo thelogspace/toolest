@@ -404,10 +404,21 @@ export function css(id, text) { if (injected.has(id)) return; injected.add(id); 
 export function list(items) { return h('div.list', items); }
 export function li(main, sub, right) { return h('div.li', h('div.grow', h('div', main), sub ? h('small', sub) : null), right ?? null); }
 
-// iOS needs explicit permission for motion/orientation, on a user gesture.
+// iOS needs explicit permission for motion/orientation, on a user gesture. The tap that opens a sensor tool
+// asks right away (primeMotion), so the tool starts its sensors on arrival without a button of its own.
+let motionAsk = null;
+export function primeMotion() {
+  const D = window.DeviceOrientationEvent, M = window.DeviceMotionEvent;
+  if (!D || typeof D.requestPermission !== 'function' || motionAsk) return;
+  try {
+    motionAsk = D.requestPermission().then(r => r === 'granted' && M && typeof M.requestPermission === 'function' ? M.requestPermission() : r);
+    motionAsk.then(r => { if (r !== 'granted') motionAsk = null; }, () => { motionAsk = null; });
+  } catch { motionAsk = null; }
+}
 export async function requestMotion() {
   const D = window.DeviceOrientationEvent, M = window.DeviceMotionEvent;
   if (!D && !M) throw new Error('Bu cihaz/tarayıcı hareket sensörlerini desteklemiyor.');
+  if (motionAsk) { try { if (await motionAsk === 'granted') return; } catch {} }
   if (D && typeof D.requestPermission === 'function') { const r = await D.requestPermission(); if (r !== 'granted') throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); }
   if (M && typeof M.requestPermission === 'function') { const r = await M.requestPermission(); if (r !== 'granted') throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); }
 }

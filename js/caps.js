@@ -1,5 +1,5 @@
 // What the device can do for the tools that need it: support, and the browser's permission state.
-// Nothing here asks for a permission: tools ask inside, when the user presses their button.
+// Nothing here asks for a permission: tools ask when they are used (sensors and GPS on arrival, camera and mic on their button).
 import { NEEDS } from './registry.js';
 
 export const CAPS = {
@@ -40,7 +40,7 @@ export async function permission(cap) {
 export const PERM_TEXT = {
   granted: 'İzin verildi',
   denied: 'Engellendi: tarayıcının site ayarlarından açabilirsin',
-  prompt: 'Araçta düğmeye basınca sorulur',
+  prompt: 'Araç ilk kullanıldığında sorulur',
   none: 'İzin gerekmez',
 };
 

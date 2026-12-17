@@ -1,5 +1,6 @@
 // 07 System — device & network diagnostics. Shows only what the browser actually exposes; never invents values.
 import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, fmtFixed, toast, copy, gate, requestMotion, errorText, gauge, canvasBox, list, li } from '../ui.js';
+import { motionStart } from './metric.js';
 
 css('system', `
 .fs{position:fixed;inset:0;z-index:90;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -266,8 +267,8 @@ export default {
       ctx.listen(window, 'deviceorientation', e => { A.a.set(e.alpha == null ? '—' : `${fmt(e.alpha, 1)}°`); A.b.set(e.beta == null ? '—' : `${fmt(e.beta, 1)}°`); A.g.set(e.gamma == null ? '—' : `${fmt(e.gamma, 1)}°`); });
       ctx.listen(window, 'devicemotion', e => { const a = e.accelerationIncludingGravity || {}; A.x.set(fmt(a.x, 2)); A.y.set(fmt(a.y, 2)); A.z.set(fmt(a.z, 2)); const r = e.rotationRate; A.r.set(r ? `${fmt(Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0), 0)}°/s` : '—'); const now = performance.now(); if (last) A.i.set(`${fmt(e.interval || now - last, 0)} ms`); last = now; });
     };
-    const needGate = typeof window.DeviceOrientationEvent?.requestPermission === 'function'; if (!needGate) start().catch(() => {});
-    ctx.el.append(card(label('DESTEKLENEN ÖZELLİKLER'), kv(avail.map(([k, v]) => [k, v ? '✓ var' : '✕ yok']))), card(label('MEDYA'), devs), needGate ? gate({ title: 'Canlı sensörler', text: 'Tarayıcın sensör verisi için izin istiyor.', button: 'İzin ver', run: start }) : h('div'), live,
+    const liveMsg = note(''); live.append(liveMsg); motionStart(ctx, start, liveMsg);
+    ctx.el.append(card(label('DESTEKLENEN ÖZELLİKLER'), kv(avail.map(([k, v]) => [k, v ? '✓ var' : '✕ yok']))), card(label('MEDYA'), devs), live,
       card(note('“Var” tarayıcının API’yi sunduğunu gösterir; donanımın mevcut olduğu ancak izin verilince kesinleşir. İvme değerleri m/s² cinsindendir ve yerçekimini içerir.')));
   } },
 };

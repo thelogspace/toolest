@@ -264,7 +264,8 @@ export class Board {
   styleBlock(b, data) {
     const t = toolById[data.id], c = this.colorOf(data, t), style = store.settings.style;
     const tinted = !!data.color || style === 'color';
-    b.el.style.setProperty('--c', c);
+    // a colour cube under white text is darkened just enough to read at 4.5:1 (iOS blue → #0975E3)
+    b.el.style.setProperty('--c', tinted ? inkPair(c).fill : c);
     b.el.classList.toggle('tinted', tinted);
     b.el.classList.toggle('ink-dark', (tinted && luminance(c) > .3) || (!tinted && style === 'porcelain'));
   }

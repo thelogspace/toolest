@@ -117,7 +117,8 @@ export default {
       s.start(); ctx.cleanup(() => s.stop());
       live.replaceChildren(liveRead.el, dev);
     };
-    live.append(gate({ title: 'Canlı sensör', text: 'Telefonun manyetometresinden anlık alan şiddetini oku; mıknatıs ya da metal yaklaştırınca değer yükselir.', button: 'Sensörü başlat', run: startLive }));
+    // starts on arrival: most browsers do not expose the magnetometer, and then they say so here
+    const liveMsg = h('p.note'); live.append(liveMsg); startLive().catch(e => { liveMsg.textContent = errorText(e); });
     ctx.el.append(card(F.el, sub, h('div.stat-grid', decl.el, incl.el, Hh.el, Z.el, dD.el, north.el), h('div.row', place.el)), card(h('div.label', 'CANLI ÖLÇÜM'), live),
       card(note('Model: NOAA/BGS World Magnetic Model 2025 (2025–2030 için geçerli; NOAA test değerleriyle doğrulandı). Yerel kayaçlar, binalar ve elektronik cihazlar gerçek değeri birkaç µT ile onlarca µT arasında saptırabilir.')));
     model();

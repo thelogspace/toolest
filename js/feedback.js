@@ -97,7 +97,7 @@ export const fb = {
     if (!(store.settings.volume > 0) || !ac || !buffers[name] || fb.micActive) return;
     // a suspended context (before the first tap) would queue sounds and fire them all at once later:
     // play only if it resumes right away (the tap that unlocks it), otherwise drop the sound
-    if (ac.state !== 'running') { const t = performance.now(); ac.resume().then(() => { if (performance.now() - t < 120 && ac.state === 'running') fb.play(name, gain, rate); }).catch(() => {}); return; }
+    if (ac.state !== 'running') { if (!touched()) return; const t = performance.now(); ac.resume().then(() => { if (performance.now() - t < 120 && ac.state === 'running') fb.play(name, gain, rate); }).catch(() => {}); return; }
     const s = ac.createBufferSource(), g = ac.createGain();
     s.buffer = buffers[name]; s.playbackRate.value = rate ?? (1 + (Math.random() - .5) * .05); g.gain.value = gain;
     s.connect(g).connect(master); s.start();

@@ -40,7 +40,7 @@ export default {
     const gw = geoWatch(ctx, p => { const k = p.coords; last = k; c.textContent = posStr(k.latitude, k.longitude); dmsEl.textContent = `${fmtLat(k.latitude)}  ·  ${fmtLon(k.longitude)}`;
       s.acc.set(`±${fmt(k.accuracy, 0)} m`); s.alt.set(k.altitude != null ? `${fmt(k.altitude, 1)} m` : '—'); s.aacc.set(k.altitudeAccuracy != null ? `±${fmt(k.altitudeAccuracy, 0)} m` : '—');
       s.hd.set(k.heading != null && !isNaN(k.heading) ? `${fmt(k.heading, 0)}° ${compass(k.heading)}` : '—'); s.sp.set(k.speed != null ? `${fmt(k.speed * 3.6, 1)} km/sa` : '—'); s.t.set(new Date(p.timestamp).toLocaleTimeString('tr-TR')); ctx.fb.tick(); });
-    ctx.el.append(gw, card(c, dmsEl, links), card(grid(3, ...Object.values(s).map(x => x.el))), card(note('Koordinatlar WGS-84 datumundadır. Doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir. Kapalı alanda ve binalar arasında hata büyür.')));
+    ctx.el.append(card(c, dmsEl, links, gw), card(grid(3, ...Object.values(s).map(x => x.el))), card(note('Koordinatlar WGS-84 datumundadır. Doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir. Kapalı alanda ve binalar arasında hata büyür.')));
   } },
 
   '09.02': { mount(ctx) { // Koordinat dönüştürücü
@@ -107,7 +107,7 @@ export default {
     const calc = v => { loc = v; q = bearing(v.lat, v.lon, KAABA.lat, KAABA.lon); deg.set(fmt(q, 1)); dd.set(`${fmt((vincenty(v.lat, v.lon, KAABA.lat, KAABA.lon) ?? haversine(v.lat, v.lon, KAABA.lat, KAABA.lon)) / 1000, 0)} km`); render(); };
     let sm = null; const apply = hd => { if (sm == null) sm = hd; let d = hd - sm; if (d > 180) d -= 360; if (d < -180) d += 360; sm = (sm + d * .25 + 360) % 360; heading = sm; render(); };
     const sens = sensors(ctx, { deviceorientation: e => { if (e.webkitCompassHeading != null || e.absolute) { const hd = headingFrom(e); if (hd != null) apply(hd); } }, deviceorientationabsolute: e => { const hd = headingFrom(e); if (hd != null) apply(hd); } }, 'Canlı yön için pusula sensörü gerekir.');
-    ctx.el.append(card(dial, deg.el, h('p.note.center', 'Kuzeyden saat yönünde, büyük daire (en kısa yol) yönü'), st), sens, locationCard(ctx, calc), card(dd.el), card(note('Yön, konumundan Kâbe’ye (21,4225° K, 39,8262° D) olan büyük daire başlangıç açısıdır. Pusula manyetik kuzeyi gösterir; Türkiye’de manyetik sapma ≈ 5–6° doğudur, bu nedenle canlı gösterge birkaç derece kayabilir. Metal ve mıknatıslardan uzak tut.')));
+    ctx.el.append(card(dial, deg.el, h('p.note.center', 'Kuzeyden saat yönünde, büyük daire (en kısa yol) yönü'), st, sens), locationCard(ctx, calc), card(dd.el), card(note('Yön, konumundan Kâbe’ye (21,4225° K, 39,8262° D) olan büyük daire başlangıç açısıdır. Pusula manyetik kuzeyi gösterir; Türkiye’de manyetik sapma ≈ 5–6° doğudur, bu nedenle canlı gösterge birkaç derece kayabilir. Metal ve mıknatıslardan uzak tut.')));
   } },
 
   '09.07': { mount(ctx) { // Güneş açısı
