@@ -1,6 +1,7 @@
 // Toolest — app shell: cube screen, tool view, sheets, history (Android back), settings.
 import { SYSTEMS, TOOLS, toolById, search, clearWinner, NEEDS } from './registry.js';
-import { Board, emptyPage, luminance, inkPair, accentText, SLOTS_PER_PAGE } from './cubes.js';
+import { Board, emptyPage, luminance, inkPair, accentText, SIZES, pageCells } from './cubes.js';
+import { FACES } from './faces.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
@@ -96,6 +97,7 @@ async function boot() {
     onOpen: info => openTool(info.id, info),
     onEditSlot: editSlot,
     onRemoved: (page, slot, data) => removedToast(page, slot, data),
+    onMoved: moved => toast(moved.map(m => `${toolById[m.e.id].name} sayfa ${m.page + 1}’e taşındı`).join('\n') + '\nBu sayfada yer kalmadı', 4200),
     onEditChange: on => {
       homeEl.classList.toggle('editing', on);
       $('hhTitle').textContent = on ? 'Düzenle' : 'Toolest';
@@ -160,7 +162,20 @@ async function boot() {
 
 function sanitize(L) {
   if (!Array.isArray(L) || !L.length) L = DEFAULT_LAYOUT.map(p => p.map(id => ({ id })));
-  L = L.map(p => { const a = emptyPage(); (Array.isArray(p) ? p : []).slice(0, 8).forEach((s, i) => { if (s && available.has(s.id)) a[i] = s.color ? { id: s.id, color: s.color } : { id: s.id }; }); return a; });
+  const out = [];
+  for (const p of L) {
+    let a = (Array.isArray(p) ? p : []).slice(0, 8).map(s => s && available.has(s.id) ? { id: s.id, ...(s.color ? { color: s.color } : {}), ...(SIZES[s.size] ? { size: s.size } : {}) } : null);
+    // exactly 8 cells: empty cells give way first, then the last cubes go on to a page of their own right after
+    for (;;) {
+      const carry = [];
+      while (pageCells(a) > 8) { const i = a.lastIndexOf(null); if (i >= 0) a.splice(i, 1); else carry.unshift(a.pop()); }
+      while (pageCells(a) < 8) a.push(null);
+      out.push(a);
+      if (!carry.length) break;
+      a = carry;
+    }
+  }
+  L = out;
   while (L.length > 1 && !L[L.length - 1].some(Boolean)) L.pop();
   return L;
 }
@@ -357,8 +372,23 @@ function openLinkShare(t) {
 function syncPin(id = active && active.id) { tv.setPinned(store.pinned().includes(id)); }
 function togglePin() {
   const id = active && active.id; if (!id) return;
+  if (store.pinned().includes(id) && FACES[id]) return cubeSheet(id);   // a live cube: its size can be set from here
   if (store.pinned().includes(id)) unpinTool(id); else pinTool(id);
   syncPin(id);
+}
+// A live cube's settings from inside its tool: how big it stands on the board, or off the board.
+function cubeSheet(id) {
+  const t = toolById[id], first = spotsOf(id)[0]; if (!first) return;
+  const s = sheet({ title: 'Küplerde', detent: 'half' });
+  const size = segmented([['s', 'Tek'], ['w', 'Yatay (2×1)'], ['t', 'Dikey (1×2)']], (first.data.size && SIZES[first.data.size]) ? first.data.size : 's', v => {
+    const n = spotsOf(id).length;
+    for (let k = 0; k < n; k++) { const sp = spotsOf(id)[k]; if (sp) board.setSize(sp.page, sp.slot, v === 's' ? null : v); }
+  });
+  s.body.append(
+    h('p.note', `${t.name} ana ekranda, sayfa ${first.page + 1}.`),
+    h('div.group', h('div.group-l', 'Küp boyutu'), size.el, h('p.note', 'Yatay ya da dikey küp iki yer kaplar ve canlı bilgiyi daha büyük gösterir. Sayfada yer yoksa son küp başka sayfaya geçer.')),
+    h('div.group', btn('Ana ekrandan kaldır', () => backThen(() => { unpinTool(id); syncPin(id); }), 'danger')),
+    h('p.note', 'Kaldırmak aracın kayıtlı verilerini silmez.'));
 }
 
 // ——— adding and removing cubes: every change says where, and can be undone ———
@@ -369,7 +399,10 @@ function restoreSpots(spots) {
   for (const { page, slot, data } of spots) {
     const L = store.layout;
     if (L[page] && !L[page][slot]) board.setSlot(page, slot, data);
-    else { const r = board.pin(data.id); if (data.color && store.layout[r.page][r.slot]) { store.layout[r.page][r.slot].color = data.color; store.saveLayout(); board.recolor(r.page, r.slot); } }
+    else {
+      const r = board.pin(data.id); if (data.color && store.layout[r.page][r.slot]) { store.layout[r.page][r.slot].color = data.color; store.saveLayout(); board.recolor(r.page, r.slot); }
+      if (data.size && SIZES[data.size]) board.setSize(r.page, r.slot, data.size);   // a big cube comes back big
+    }
   }
   fb.thock(); cubesChanged();
 }
@@ -772,7 +805,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
 // Tapping a cube in edit mode, or an empty well.
 function editSlot({ page, slot, data }) {
   if (!data) return openLibrary({ title: 'Küpe modül seç', pick: id => board.setSlot(page, slot, { id }) });
-  const t = toolById[data.id], pos = { page, slot }, N = SLOTS_PER_PAGE;
+  const t = toolById[data.id], pos = { page, slot };
   const s = sheet({ title: t.name, detent: 'half', cls: 'editor' });
   const prev = miniCube(t, data.color);
   const sw = swatches(PALETTE, data.color || null, c => {
@@ -786,14 +819,21 @@ function editSlot({ page, slot, data }) {
   back1.setAttribute('aria-label', 'Bir önceki yere taşı'); fwd1.setAttribute('aria-label', 'Bir sonraki yere taşı');
   const pages = h('div.ed-pages');
   const go = (tp, ts) => {
-    if (!board.moveTo(pos.page, pos.slot, tp, ts)) return;
-    pos.page = tp; pos.slot = ts; if (board.page !== tp) board.goPage(tp); upd();
+    const r = board.moveTo(pos.page, pos.slot, tp, ts); if (!r) return;
+    pos.page = tp; pos.slot = r.slot ?? ts; if (board.page !== tp) board.goPage(tp); upd();
   };
-  const step = d => { const i = pos.page * N + pos.slot + d; if (i >= 0 && i < store.layout.length * N) go(Math.floor(i / N), i % N); };
+  // every place on the board in order (pages may hold fewer entries when they have big cubes)
+  const places = () => store.layout.flatMap((pg, k) => pg.map((_, i) => [k, i]));
+  const step = d => { const all = places(), i = all.findIndex(([k, j]) => k === pos.page && j === pos.slot), n = all[i + d]; if (i >= 0 && n) go(n[0], n[1]); };
+  // the cube's size: one cell, wide (two side by side) or tall (two one above the other)
+  const cur = () => store.layout[pos.page] && store.layout[pos.page][pos.slot];
+  const size = segmented([['s', 'Tek'], ['w', 'Yatay (2×1)'], ['t', 'Dikey (1×2)']], (data.size && SIZES[data.size]) ? data.size : 's', v => {
+    const r = board.setSize(pos.page, pos.slot, v === 's' ? null : v); if (r.slot >= 0) pos.slot = r.slot; upd();
+  });
   function upd() {
-    const L = store.layout, i = pos.page * N + pos.slot;
+    const L = store.layout, all = places(), i = all.findIndex(([k, j]) => k === pos.page && j === pos.slot);
     at.textContent = `Şu an: sayfa ${pos.page + 1}, ${pos.slot + 1}. yer`;
-    back1.disabled = i === 0; fwd1.disabled = i >= L.length * N - 1;
+    back1.disabled = i <= 0; fwd1.disabled = i < 0 || i >= all.length - 1;
     pages.replaceChildren(...L.map((pg, k) => {
       const free = pg.findIndex(x => !x), here = k === pos.page;
       const fresh = !here && k === L.length - 1 && !pg.some(Boolean);   // the empty page edit mode keeps at the end
@@ -806,9 +846,10 @@ function editSlot({ page, slot, data }) {
   s.body.append(
     prev.el,
     h('div.group', h('div.group-l', 'Küp rengi'), sw.el, h('p.note', 'Parmağını şeritte gezdir. İlk renk kategorinin kendi rengidir.')),
+    h('div.group', h('div.group-l', 'Küp boyutu'), size.el, h('p.note', 'Büyük küp iki yer kaplar; canlı küplerde daha çok bilgi gösterir. Sayfada yer yoksa son küp başka sayfaya geçer.')),
     h('div.group', h('div.group-l', 'Yerini değiştir'), h('div.row2', back1, fwd1), h('div.ed-pages-l', h('small', 'Başka sayfaya taşı (ilk boş yere):'), pages), at),
     h('div.group.row2',
-      btn('Modülü değiştir', () => backThen(() => openLibrary({ title: 'Yeni modül', pick: id => { const c = store.layout[pos.page][pos.slot] && store.layout[pos.page][pos.slot].color; board.setSlot(pos.page, pos.slot, c ? { id, color: c } : { id }); } })), 'primary'),
+      btn('Modülü değiştir', () => backThen(() => openLibrary({ title: 'Yeni modül', pick: id => { const o = cur() || {}; board.setSlot(pos.page, pos.slot, { id, ...(o.color ? { color: o.color } : {}), ...(o.size ? { size: o.size } : {}) }); } })), 'primary'),
       btn('Kaldır', () => backThen(() => setTimeout(() => { const d = store.layout[pos.page][pos.slot]; board.removeSlot(pos.page, pos.slot); removedToast(pos.page, pos.slot, d && { ...d }); }, 60)), 'danger')),
     h('p.note', 'Kaldırmak yalnızca küpü ana ekrandan alır; aracın kayıtlı verileri silinmez.'),
   );

@@ -4,6 +4,16 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.28: Büyük küpler
+
+- Pano modeli: bir sayfa her zaman 8 hücre tutan sıralı bir giriş listesi; girişin `size`'ı `'w'` (2×1) ya da `'t'` (1×2) olabilir. Konumlar her yönelim için yeniden hesaplanır (`Board.pack`: satır satır ilk boş yer). Sığmayan büyük küp önce döndürülür, sonra tek küp olur. Bloklar girişlere kimlikle bağlanır (`resync`).
+- Boyut değişimi (`setSize`): büyürken hemen sonraki boş hücreyi alır, küçülürken arkasında boş hücre bırakır; taşan küpler ilk yer olan sayfaya (gerekirse yeni sayfaya) gider (`settlePage`), `onMoved` bildirir.
+- Sürükleme hücre bazlı: parmağın altındaki hücrenin sahibiyle yer değiştirilir; başka sayfaya bırakınca iki sayfa da 8 hücreye oturtulur.
+- Ayarlar: düzenle sayfasında “Küp boyutu”; canlı küplü araçların sabitleme düğmesi `cubeSheet` açar (boyut + ana ekrandan kaldır).
+- Büyük yüzler: 01.04, 01.05, 01.07, 01.08, 07.13, 13.04 boyuta göre yeniden kurulur (`api.size()`); diğerleri büyür.
+- `sanitize`: 8 hücreyi aşan sayfanın son küpleri hemen arkasına açılan sayfaya geçer (boyut korunur). Yedek kontrolü `size`'ı korur; birleştirerek içe aktarma sayfaları hücreye göre doldurur. Kaldırılan büyük küp geri alınınca boyutuyla döner.
+- Performans (Ç08 ölçümü, 4× CPU yavaşlatma): kronometre dururken aynı kareyi yeniden yazmaz (boşta ana iş parçacığı %51,9 → %11,7); analog saat “Tık tık” kipinde yalnız saniye değişince çizer (%25 → %14). 40 araç × 5 aç-kapa turunda heap büyümesi −0,01 MB.
+
 ## 1.0.27: Uzun ekranlar, pusula, sensörler
 
 - iOS ana ekran uygulaması (black-translucent + viewport-fit=cover) açılışta ekrandan bir durum çubuğu kısa yerleşim kutusuyla başlıyor (15 Pro Max'te 932 yerine 873 pt) ve sabit katmanlar orada bitiyordu. `@media (display-mode: standalone)` altında `html, body { height: 100vh }` ve `html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))) }` (WebKit 301108 / 301994).

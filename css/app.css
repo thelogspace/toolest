@@ -806,6 +806,31 @@ html[data-theme="light"] .sheet { --sc: #fff; }
 .cf-dv-l { font-size: 7.6cqmin; font-weight: 600; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; }
 .cf-dv-v { font-size: 10.5cqmin; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; flex: none; }
 .cf-dv[data-n="1"] .cf-dv-r { flex-direction: column; align-items: flex-start; } .cf-dv[data-n="1"] .cf-dv-v { font-size: 19cqmin; }
+/* big cubes (2×1 wide, 1×2 tall): the same live data, more of it. cqmin is the short side, so type keeps
+   the size it has on a single cube and the extra length holds the extra rows or a second column. */
+.cf-col { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.cf.size-w .cf-live.split { flex-direction: row; align-items: flex-end; gap: 9cqmin; }
+.cf.size-w .cf-live.split > * { flex: 1 1 0; min-width: 0; }
+.cf.size-t .cf-live.split { gap: 8cqmin; }
+.cf-pt .cf-row { margin-top: .9cqmin; } .cf-pt .cf-row.on { color: var(--gc); } .cf-pt .cf-row.on span { opacity: 1; }
+.cf-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4cqmin 1.4cqmin; text-align: center; font-size: 5.6cqmin; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; align-self: center; }
+.cf-month b { opacity: .5; font-weight: 700; font-size: 4.6cqmin; }
+.cf-month i { font-style: normal; line-height: 1.55; border-radius: 3cqmin; }
+.cf-month i.on { background: #FF453A; color: #fff; }
+.stage .tinted .cf-month i.on { background: var(--ink); color: var(--c); }
+.cf-items { font-size: 7.6cqmin; font-weight: 600; line-height: 1.5; min-width: 0; }
+.cf-items div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cf-items .done { opacity: .5; text-decoration: line-through; }
+.cf.size-t .cf-live.split { justify-content: flex-start; } .cf.size-t .cf-items { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.cf.size-w .cf-zones { display: grid; grid-template-columns: 1fr 1fr; column-gap: 9cqmin; }
+.cf.size-t .cf-note { -webkit-line-clamp: 14; } .cf.size-w .cf-note { -webkit-line-clamp: 4; }
+.cf.size-w .cf-dv { grid-template-columns: 1fr 1fr; column-gap: 9cqmin; }
+/* analog clock: the dial on the left and the time beside it (wide), or the time under it (tall) */
+.cf.full.size-w .cf-clock { left: 8cqmin; right: auto; top: 7cqmin; bottom: auto; margin: 0; width: 76cqmin; height: 76cqmin; }
+.cf.full.size-t .cf-clock { top: 12cqmin; bottom: auto; margin: 0 auto; width: 76cqmin; height: 76cqmin; }
+.cf-side { position: absolute; right: 11cqmin; top: 50%; transform: translateY(-62%); text-align: right; }
+.cf.size-t .cf-side { left: 0; right: 0; top: auto; bottom: 25cqmin; transform: none; text-align: center; }
+.cf-side .cf-sub { margin-top: 1.8cqmin; text-transform: capitalize; }
+.cf.full.size-w .cf-foot { left: auto; right: 11cqmin; text-align: right; }
 
 /* place button (opens the globe picker) */
 .place-btn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--fill2); font-weight: 600; font-size: 17px; color: var(--ink); transition: transform var(--pop-ms) var(--pop), background .2s; }

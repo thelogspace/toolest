@@ -67,7 +67,7 @@ export const store = {
     if (!isObj(o) || o.kind !== 'layout-backup' || !Array.isArray(o.layout)) throw new Error('Bu bir Toolest düzen yedeği değil.');
     if (o.v != null && !(typeof o.v === 'number' && o.v <= BACKUP_V)) throw new Error('Bu yedek daha yeni bir Toolest sürümüyle alınmış. Önce uygulamayı güncelle.');
     const layout = o.layout.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
-      ? { id: s.id, ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}) } : null) : []);
+      ? { id: s.id, ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}), ...(s.size === 'w' || s.size === 't' ? { size: s.size } : {}) } : null) : []);
     const cubes = layout.flat().filter(Boolean).length;
     if (!cubes) throw new Error('Yedekte hiç küp yok.');
     const settings = {};
@@ -93,7 +93,12 @@ export const store = {
     if (mode === 'merge') {
       const L = (state.layout || []).map(pg => pg.slice());
       while (L.length && !L[L.length - 1].some(Boolean)) L.pop();
-      for (let i = 0; i < p.newCubes.length; i += 8) { const pg = p.newCubes.slice(i, i + 8); while (pg.length < 8) pg.push(null); L.push(pg); }
+      // new pages of 8 cells: a wide or tall cube takes two
+      const cells = s => (s.size === 'w' || s.size === 't') ? 2 : 1;
+      let pg = [], n = 0;
+      const flush = () => { while (n < 8) { pg.push(null); n++; } L.push(pg); pg = []; n = 0; };
+      for (const s of p.newCubes) { if (n + cells(s) > 8) flush(); pg.push(s); n += cells(s); }
+      if (pg.length) flush();
       state.layout = L;
       if (c.tools) for (const k of Object.keys(c.tools)) if (!(state.tools[k] && Object.keys(state.tools[k]).length)) state.tools[k] = c.tools[k];
     } else {

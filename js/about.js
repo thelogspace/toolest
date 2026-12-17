@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.27';
+export const APP_VERSION = '1.0.28';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.28', date: '2026-12-18', title: 'Büyük küpler', notes: [
+    'Ana ekranda yatay (2×1) ve dikey (1×2) küpler: düzenle modunda küpe dokun › Küp boyutu. Canlı küplü araçlarda araç içinden de seçilir (üstteki “Küplerde” düğmesi).',
+    'Büyük küp daha çok gösterir: analog saatte dijital saat ve tarih, dünya saatinde altı şehir, namaz vakitlerinde günün bütün vakitleri, takvimde ayın tamamı, cihaz durumunda altı ölçüm, kontrol listesinde maddeler.',
+    'Sayfada yer kalmazsa son küp ilk boş yeri olan sayfaya geçer, nereye gittiği söylenir. Yatay ekranda dikey küp sığmazsa yan yatar.',
+    'Büyük küpler sürüklenir, sayfalar arasında taşınır; kaldırınca “Geri al” onu aynı boyutta geri getirir. Yedekler küp boyutunu da saklar.',
+    'Kronometre dururken ve analog saat “Tık tık” kipinde boşuna çizim yapmaz: pil dostu.',
+  ] },
   { v: '1.0.27', date: '2026-12-18', title: 'Uzun ekranlar, pusula, sensörler', notes: [
     'iPhone ana ekran uygulamasında altta kalan boş bant kapatıldı: uygulama artık ekranın en altına kadar uzanır (iOS 26 hatasına karşı).',
     'Uzun ekranlı telefonlarda araçların altında boşluk kalmaz: ana kart ekranı doldurur, içeriği ortalanır. Notlar ve kelime sayacında yazı alanı ekran boyunca uzar.',

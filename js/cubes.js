@@ -1,4 +1,7 @@
-// Board — the cube screen. 2×4 (portrait) or 4×2 (landscape) cubes per page, filling the screen.
+// Board — the cube screen. 2×4 (portrait) or 4×2 (landscape) cells per page, filling the screen.
+// A cube takes one cell, or two: wide (2×1) or tall (1×2). A page is an ordered list of entries (a cube or
+// null, an empty cell) that always adds up to 8 cells; where each entry stands is worked out for the current
+// orientation (pack), so one board reflows between portrait and landscape.
 //
 // Built for the compositor: a cube is three flat layers (shadow, skirt, face) moved only with
 // transforms, never a tree of 3D planes. That keeps every frame on the GPU (no re-paint, no 3D
@@ -17,6 +20,22 @@ const LONG_PRESS = 430, SLOTS = 8, RADIUS = .21;
 const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const emptyPage = () => Array(SLOTS).fill(null);
+// cube sizes: w = wide (2 cells side by side), t = tall (2 cells one above the other)
+export const SIZES = { w: [2, 1], t: [1, 2] };
+export const cellsOf = e => (e && SIZES[e.size] ? 2 : 1);
+export const pageCells = pg => pg.reduce((n, e) => n + cellsOf(e), 0);
+// Brings a page back to exactly 8 cells: empty cells are added at the end, or taken away (from the end) when a
+// cube grew. With no empty cell left, the last cubes (never `keep`) leave the page; they are returned.
+export function fitPage(pg, keep = null) {
+  let n = pageCells(pg); const out = [];
+  while (n > SLOTS) {
+    let i = pg.lastIndexOf(null);
+    if (i < 0) { for (let k = pg.length - 1; k >= 0; k--) if (pg[k] !== keep) { i = k; break; } if (i < 0) break; out.push(pg[i]); }
+    n -= cellsOf(pg[i]); pg.splice(i, 1);
+  }
+  while (n < SLOTS) { pg.push(null); n++; }
+  return out;
+}
 const DEFAULT_LOC = { lat: 41.0082, lon: 28.9784, name: 'İstanbul' };
 // the place the location cubes use: the one chosen in any tool (shared), else İstanbul, said as the default
 const ns = (v, p, n) => `${Math.abs(v).toFixed(1)}°${v >= 0 ? p : n}`;
@@ -118,13 +137,79 @@ export class Board {
     this.world.style.perspective = Math.round(Math.max(W, H) * 1.5) + 'px';
     return true;
   }
-  pos(i) { const c = i % this.cols, r = Math.floor(i / this.cols); return [c * (this.cw + this.G), r * (this.ch + this.G)]; }
+  // Where each entry of page pi stands: in order, each in the first free cells it fits (row by row, so a later
+  // single cube fills a hole a big one left). A big cube that finds no room in this orientation lies the other
+  // way, or stands as a single.
+  pack(pi = this.page) {
+    const L = this.layout[pi] || [], C = this.cols, R = this.rows, grid = Array(C * R).fill(-1), at = [];
+    const free = (c, r, w, h) => { if (c + w > C || r + h > R) return false; for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (grid[y * C + x] >= 0) return false; return true; };
+    const put = (i, w, h) => { for (let k = 0; k < C * R; k++) { const c = k % C, r = (k / C) | 0; if (free(c, r, w, h)) { for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) grid[y * C + x] = i; at[i] = { c, r, w, h }; return true; } } return false; };
+    // no room for its shape here: turned (a tall cube lies wide), else a single cube
+    L.forEach((e, i) => { const [w, h] = (e && SIZES[e.size]) || [1, 1]; if (!put(i, w, h) && !(w * h > 1 && (put(i, h, w) || put(i, 1, 1)))) at[i] = { c: 0, r: 0, w: 1, h: 1 }; });
+    return { at, grid };
+  }
+  rect(slot, pi = this.page) {
+    const a = this.pack(pi).at[slot] || { c: 0, r: 0, w: 1, h: 1 };
+    return { x: a.c * (this.cw + this.G), y: a.r * (this.ch + this.G), w: a.w, h: a.h, W: a.w * this.cw + (a.w - 1) * this.G, H: a.h * this.ch + (a.h - 1) * this.G };
+  }
+  pos(slot, pi = this.page) { const r = this.rect(slot, pi); return [r.x, r.y]; }
+  // a cube's own size: one cell, or two with the gap between them
+  sizeBlock(b) {
+    const r = this.rect(b.slot, b.page.index), k = `${r.W}x${r.H}`;
+    if (b.dim === k) return; b.dim = k;
+    const st = b.el.style, big = r.w > 1 || r.h > 1, size = r.w > 1 ? 'w' : r.h > 1 ? 't' : 's';
+    b.el.classList.toggle('wide', r.w > 1); b.el.classList.toggle('tall', r.h > 1);
+    for (const [n, v] of Object.entries({ cw: r.W, ch: r.H, fw: r.W - 2 * this.sw, fh: r.H - this.e - this.tw })) big ? st.setProperty('--' + n, v + 'px') : st.removeProperty('--' + n);
+    // a live face that has more to show on a big cube is built again for its new shape
+    const was = b.size; b.size = size;
+    if (was && was !== size && b.face.firstChild) { this.unmountFace(b); this.mountFace(b, b.data); }
+    else if (b.inst) requestAnimationFrame(() => fitFace(b));
+  }
+  // every cube of a page to where (and how big) its entry now stands; the wells too
+  reflow(p, except = null) {
+    for (const b of p.blocks.values()) { if (b === except) continue; this.sizeBlock(b); const [x, y] = this.pos(b.slot, p.index); b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); }
+    this.updateWells(p);
+  }
+  // After a change that may have shifted the entries of a page: blocks follow their own entry (by identity),
+  // new entries get a block, blocks whose entry left are removed.
+  resync(p) {
+    const L = this.layout[p.index] || [], old = [...p.blocks.values()]; p.blocks.clear();
+    L.forEach((e, i) => { if (!e) return; const b = old.find(x => x.data === e); if (b) { old.splice(old.indexOf(b), 1); b.slot = i; p.blocks.set(i, b); } else this.makeBlock(p, i, e); });
+    for (const b of old) { this.unmountFace(b); b.el.remove(); }
+    this.reflow(p);
+  }
+  // fit a changed page to 8 cells; cubes that no longer fit go to the first page with room (or a new page)
+  settlePage(pi, keep = null) {
+    const L = this.layout, out = fitPage(L[pi], keep), moved = [];
+    for (const e of out) {
+      let k = L.findIndex((pg, j) => j !== pi && pg.filter(x => !x).length >= cellsOf(e));
+      if (k < 0) { L.push(emptyPage()); k = L.length - 1; }
+      L[k][L[k].indexOf(null)] = e; fitPage(L[k]); moved.push({ e, page: k });
+      const q = this.pages.get(k); if (q) this.resync(q);
+    }
+    const p = this.pages.get(pi); if (p) this.resync(p);
+    if (moved.length) this.cb.onPage && this.cb.onPage(this.page, this.count);
+    return moved;
+  }
+  // wide / tall / single. Growing takes the empty cell right after the cube if there is one; shrinking leaves
+  // an empty cell right after it, so the rest of the page moves as little as possible.
+  setSize(pi, slot, size) {
+    const L = this.layout[pi], e = L && L[slot]; if (!e) return { slot, moved: [] };
+    const was = cellsOf(e);
+    if (size && SIZES[size]) e.size = size; else delete e.size;
+    const now = cellsOf(e);
+    if (now > was && L[slot + 1] === null) L.splice(slot + 1, 1);
+    else if (now < was) L.splice(slot + 1, 0, null);
+    const moved = this.settlePage(pi, e);
+    this.save(); fb.thock(.7);
+    return { slot: L.indexOf(e), moved };
+  }
   restZ() { return this.edit ? .3 : 0; }
   relayout() {
     if (!this.measure()) return;
     for (const p of this.pages.values()) {
-      p.wells.forEach((w, i) => { const [x, y] = this.pos(i); w.style.transform = `translate(${x}px, ${y}px)`; });
-      for (const b of p.blocks.values()) { const [x, y] = this.pos(b.slot); b.sp.set([x, y, null, null, null, null]); }
+      this.updateWells(p);
+      for (const b of p.blocks.values()) { b.dim = null; this.sizeBlock(b); const [x, y] = this.pos(b.slot, p.index); b.sp.set([x, y, null, null, null, null]); }
     }
     this.applyTilt(); this.applyWorld();
   }
@@ -153,7 +238,7 @@ export class Board {
   buildPage(index) {
     const el = div('page');
     const p = { index, k: index - this.page, el, blocks: new Map(), wells: [] };
-    for (let i = 0; i < SLOTS; i++) { const w = div('well', '<span></span>'); w.dataset.slot = i; const [x, y] = this.pos(i); w.style.transform = `translate(${x}px, ${y}px)`; el.append(w); p.wells.push(w); }
+    for (let i = 0; i < SLOTS; i++) { const w = div('well', '<span></span>'); el.append(w); p.wells.push(w); }   // one per cell; updateWells places them
     (this.layout[index] || []).forEach((d, i) => { if (d) this.makeBlock(p, i, d); });
     this.updateWells(p);
     this.pages.set(index, p); this.world.append(el);
@@ -161,7 +246,15 @@ export class Board {
     return p;
   }
   destroyPage(p) { for (const b of p.blocks.values()) this.unmountFace(b); p.el.remove(); }
-  updateWells(p) { p.wells.forEach((w, i) => w.classList.toggle('filled', !!(this.layout[p.index] && this.layout[p.index][i]))); }
+  // a well per grid cell: it belongs to the entry standing there (an empty entry can be tapped to fill)
+  updateWells(p) {
+    const L = this.layout[p.index] || [], { grid } = this.pack(p.index);
+    p.wells.forEach((w, k) => {
+      const c = k % this.cols, r = (k / this.cols) | 0, i = grid[k];
+      w.style.transform = `translate(${c * (this.cw + this.G)}px, ${r * (this.ch + this.G)}px)`;
+      w.dataset.slot = i >= 0 ? i : ''; w.classList.toggle('filled', i >= 0 && !!L[i]);
+    });
+  }
   cur() { return this.pages.get(this.page); }
 
   applyWorld() {
@@ -230,9 +323,10 @@ export class Board {
     const el = div('block'), bob = div('cb-bob'), shadow = div('cb-shadow'), skirt = div('cb-skirt'), face = div('cb-face');
     bob.append(shadow, skirt, face); el.append(bob);
     p.el.append(el);
-    const b = { el, bob, shadow, skirt, face, faces: { front: face }, slot, data, tool: t, page: p, flipT: '', sz: null };
+    const b = { el, bob, shadow, skirt, face, faces: { front: face }, slot, data, tool: t, page: p, flipT: '', sz: null, dim: null };
     bob.style.animationDelay = `${(-Math.random() * 3).toFixed(2)}s`;
-    const [x, y] = this.pos(slot);
+    this.sizeBlock(b);
+    const [x, y] = this.pos(slot, p.index);
     // spring: x, y, z (−1 pressed … 0 rest … 1+ lifted), tilt x/y (deg), scale
     b.sp = new Spring([x, y, this.restZ(), 0, 0, 1], { onUpdate: () => this.applyBlock(b), precision: .01, kind: 'pop' });
     b.sp.set([x, y, this.restZ(), 0, 0, 1]);
@@ -272,7 +366,7 @@ export class Board {
   mountFace(b, data) {
     const t = toolById[data.id], F = FACES[data.id], live = store.settings.live && F, faceEl = b.face;
     faceEl.replaceChildren();
-    const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : ''));
+    const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : '') + ' size-' + (b.size || 's'));
     const head = div('cf-head', glyphMarkup(t.sys.key)), body = div('cf-live'), foot = div('cf-foot');
     const plc = live && F.place ? placeOf() : null;
     if (plc) cf.classList.add('placed');
@@ -291,6 +385,7 @@ export class Board {
         active: () => this.visible && b.page.index === this.page && !this.angle.moving && !(this.g && this.g.mode === 'page'),
         store: id => store.tool(id),
         loc: () => store.tool('_global').get('loc', null) || DEFAULT_LOC,
+        size: () => b.size || 's',   // s: one cell · w: wide (2×1) · t: tall (1×2)
       };
       try { inst = F.mount(body, api) || {}; } catch (e) { console.error('face', data.id, e); }
     }
@@ -375,7 +470,7 @@ export class Board {
   releaseBlock(b, sound = true) {
     if (!b) return;
     b.el.classList.remove('pressed');
-    const [x, y] = this.pos(b.slot);
+    const [x, y] = this.pos(b.slot, b.page.index);
     b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' });
     if (sound) fb.release();
   }
@@ -396,7 +491,7 @@ export class Board {
   receive(b) {
     if (!b) return;
     this.launched(b, false);
-    const [x, y] = this.pos(b.slot);
+    const [x, y] = this.pos(b.slot, b.page.index);
     // the face lands where the tool left it, then the key dips and springs back: no jump at hand-over
     b.sp.set([x, y, this.restZ(), 0, 0, 1]);
     b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop', v: [0, 0, -9, 0, 0, -.12] });
@@ -467,7 +562,7 @@ export class Board {
       if (g.b && g.rm && this.edit) { const pg = this.page, sl = g.b.slot, d = g.b.data; this.removeSlot(pg, sl); this.cb.onRemoved && this.cb.onRemoved(pg, sl, d); return; }
       if (g.act) { g.act.classList.remove('down'); this.releaseBlock(g.b, false); try { g.b.inst.action(); } catch (err) { console.error(err); } return; }
       if (g.b) { this.releaseBlock(g.b); if (dt < 900) this.tap(g.b); return; }
-      if (g.well && this.edit) { fb.select(); return this.cb.onEditSlot && this.cb.onEditSlot({ page: this.page, slot: +g.well.dataset.slot, data: null }); }
+      if (g.well && this.edit && g.well.dataset.slot !== '') { fb.select(); return this.cb.onEditSlot && this.cb.onEditSlot({ page: this.page, slot: +g.well.dataset.slot, data: null }); }
       if (this.edit) this.setEdit(false);
       return;
     }
@@ -497,7 +592,7 @@ export class Board {
     fb.lift();
     if (!this.edit) this.setEdit(true, g.b);
     g.mode = 'armed';
-    const [x, y] = this.pos(g.b.slot);
+    const [x, y] = this.pos(g.b.slot, g.b.page.index);
     g.b.el.classList.remove('pressed');
     g.b.sp.to([x, y, 1.2, 0, 0, 1.05], { kind: 'pop' });
   }
@@ -512,7 +607,7 @@ export class Board {
     let n = 0;
     for (const p of this.pages.values()) for (const b of p.blocks.values()) {
       if (b === except) continue;
-      const [x, y] = this.pos(b.slot), delay = (n++ % SLOTS) * 22;
+      const [x, y] = this.pos(b.slot, p.index), delay = (n++ % SLOTS) * 22;
       setTimeout(() => b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }), delay);
     }
     if (!on) setTimeout(() => fb.thock(.6), 140);
@@ -530,8 +625,8 @@ export class Board {
   startDrag(g) {
     const b = g.b; g.mode = 'drag';
     b.el.classList.remove('pressed'); b.el.classList.add('dragging');
-    g.from = { page: this.page, slot: b.slot }; g.hover = b.slot;
-    const [x, y] = this.pos(b.slot);
+    g.from = { page: this.page, slot: b.slot }; g.hover = -1;
+    const [x, y] = this.pos(b.slot, b.page.index);
     this.float.append(b.el);          // lift out of the page so page turns don't carry it
     b.page.blocks.delete(b.slot);
     g.bx = x; g.by = y;
@@ -545,24 +640,23 @@ export class Board {
     // which slot is under the finger
     const wr = this.world.getBoundingClientRect(), px = g.x - wr.left, py = g.y - wr.top;
     const c = clamp(Math.floor((px + this.G / 2) / (this.cw + this.G)), 0, this.cols - 1), r = clamp(Math.floor((py + this.G / 2) / (this.ch + this.G)), 0, this.rows - 1);
-    const slot = r * this.cols + c;
-    if (slot !== g.hover) { g.hover = slot; clearTimeout(g.swapT); g.swapT = setTimeout(() => this.hoverSlot(g, slot), 110); }
+    const cell = r * this.cols + c;   // a grid cell; the entry standing on it is looked up when it counts
+    if (cell !== g.hover) { g.hover = cell; clearTimeout(g.swapT); g.swapT = setTimeout(() => this.hoverSlot(g, cell), 110); }
     // edge → turn the page
     const sr = this.stage.getBoundingClientRect();
     const edge = g.x < sr.left + 26 ? -1 : g.x > sr.right - 26 ? 1 : 0;
     if (edge !== g.edge) { g.edge = edge; clearTimeout(g.edgeT); if (edge) g.edgeT = setTimeout(() => this.edgeTurn(g, edge), 520); }
   }
   // Same page: the cube under the finger slides into the gap (swap). Across pages: decided on drop.
-  hoverSlot(g, slot) {
-    if (this.g !== g || g.mode !== 'drag' || g.from.page !== this.page || slot === g.from.slot) return;
+  hoverSlot(g, cell) {
+    if (this.g !== g || g.mode !== 'drag' || g.from.page !== this.page) return;
+    const slot = this.pack(this.page).grid[cell];
+    if (slot == null || slot < 0 || slot === g.from.slot) return;
     const p = this.cur(), occ = p.blocks.get(slot), L = this.layout[this.page];
-    if (occ) {
-      p.blocks.delete(slot); occ.slot = g.from.slot; p.blocks.set(g.from.slot, occ);
-      const [x, y] = this.pos(g.from.slot); occ.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' });
-    }
+    if (occ) { p.blocks.delete(slot); occ.slot = g.from.slot; p.blocks.set(g.from.slot, occ); }
     [L[slot], L[g.from.slot]] = [L[g.from.slot], L[slot]];
     g.from.slot = slot; fb.tick(!!occ);
-    this.updateWells(p);
+    this.reflow(p, g.b);   // a big cube changes how the others pack: they all go to their new places
   }
   async edgeTurn(g, dir) {
     if (this.g !== g || g.mode !== 'drag') return;
@@ -573,37 +667,42 @@ export class Board {
   drop(g) {
     const b = g.b; clearTimeout(g.swapT); clearTimeout(g.edgeT);
     b.el.classList.remove('dragging');
-    const from = g.from, L = this.layout, page = this.page;
-    let slot = g.hover;
-    if (from.page === page) slot = from.slot;
+    const from = g.from, L = this.layout, page = this.page, p = this.cur();
+    p.el.append(b.el); b.page = p;
+    if (from.page === page) { b.slot = from.slot; p.blocks.set(b.slot, b); this.reflow(p); }
     else {
-      // dropped on another page: swap with whatever sits there
+      // dropped on another page: swap with whatever stands on that cell; both pages are then fitted to 8 cells
+      let slot = g.hover >= 0 ? this.pack(page).grid[g.hover] : -1; if (slot == null || slot < 0) slot = L[page].indexOf(null);
+      if (slot < 0) slot = L[page].length - 1;
       const there = L[page][slot];
       L[page][slot] = L[from.page][from.slot]; L[from.page][from.slot] = there;
-      const p = this.cur(), occ = p.blocks.get(slot);
-      if (occ) { this.unmountFace(occ); occ.el.remove(); p.blocks.delete(slot); }
-      const fp = this.pages.get(from.page);
-      if (fp && there) this.makeBlock(fp, from.slot, there);
-      if (fp) this.updateWells(fp);
+      b.slot = slot; p.blocks.set(-1, b);   // resync finds it by its entry
+      const moved = this.settlePage(from.page).concat(this.settlePage(page, b.data));
+      if (moved.length) this.cb.onMoved && this.cb.onMoved(moved);
     }
-    const p = this.cur();
-    p.el.append(b.el); b.page = p; b.slot = slot; p.blocks.set(slot, b);
-    const [x, y] = this.pos(slot);
-    b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' });
     setTimeout(() => fb.thock(.9), 120);
-    this.updateWells(p); this.save();
+    this.save();
   }
 
   // ——— content changes ———
   async setSlot(page, slot, data) {
-    const L = this.layout; L[page][slot] = data; this.save();
+    const L = this.layout, old = L[page][slot]; L[page][slot] = data;
+    if (cellsOf(old) !== cellsOf(data)) {   // a big cube came or went: the page is fitted to 8 cells again
+      if (cellsOf(old) > cellsOf(data)) L[page].splice(slot + 1, 0, null);
+      else if (L[page][slot + 1] === null) L[page].splice(slot + 1, 1);
+      if (!data && old) { const p0 = this.pages.get(page), b0 = p0 && p0.blocks.get(slot); if (b0) { p0.blocks.delete(slot); fb.drop(); b0.el.classList.add('leaving'); b0.sp.to([b0.sp.x[0], b0.sp.x[1], -1, 0, 0, .72], { kind: 'press' }).then(() => { this.unmountFace(b0); b0.el.remove(); }); } }
+      const moved = this.settlePage(page, data); this.save();
+      if (moved.length) this.cb.onMoved && this.cb.onMoved(moved);
+      return;
+    }
+    this.save();
     const p = this.pages.get(page); if (!p) return;
     const b = p.blocks.get(slot);
     if (b && data) return this.rollTo(b, data);
     if (b && !data) return this.removeSlot(page, slot);
     if (!b && data) {
       const nb = this.makeBlock(p, slot, data); if (!nb) return;
-      const [x, y] = this.pos(slot);
+      const [x, y] = this.pos(slot, page);
       nb.sp.set([x, y - this.ch * .3, 2, -12, 6, 1.1]);
       nb.el.style.opacity = 0;
       requestAnimationFrame(() => { nb.el.classList.add('fade'); nb.el.style.opacity = ''; nb.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); });
@@ -613,7 +712,7 @@ export class Board {
   }
   // Module change: the face flips over like a flap and comes back with the new module.
   async rollTo(b, data) {
-    const [x, y] = this.pos(b.slot), persp = Math.round(this.cw * 3.2);
+    const [x, y] = this.pos(b.slot, b.page.index), persp = Math.round(this.cw * 3.2);
     fb.flip();
     b.sp.to([x, y, this.restZ() + .6, 0, 0, 1.02], { kind: 'ui' });
     let swapped = false;
@@ -632,12 +731,14 @@ export class Board {
     setTimeout(() => fb.thock(.8), 110);
   }
   async removeSlot(page, slot) {
+    const old = this.layout[page][slot];
+    if (cellsOf(old) > 1) return this.setSlot(page, slot, null);   // a big cube leaves two empty cells
     const p = this.pages.get(page), b = p && p.blocks.get(slot);
     this.layout[page][slot] = null; this.save();
     if (!b) return;
     p.blocks.delete(slot);
     fb.drop();
-    const [x, y] = this.pos(slot);
+    const [x, y] = this.pos(slot, page);
     b.el.classList.add('leaving');
     await b.sp.to([x, y + this.ch * .04, -1, 0, 0, .72], { kind: 'press' });
     this.unmountFace(b); b.el.remove();
@@ -655,24 +756,16 @@ export class Board {
   // Without dragging: swap the cube at (page, slot) with whatever is at (toPage, toSlot), empty or not.
   moveTo(page, slot, toPage, toSlot) {
     const L = this.layout; if (!L[page] || !L[toPage] || (page === toPage && slot === toSlot)) return false;
-    [L[page][slot], L[toPage][toSlot]] = [L[toPage][toSlot], L[page][slot]]; this.save();
-    if (page === toPage) {
-      const p = this.pages.get(page);
-      if (p) {
-        const a = p.blocks.get(slot), b = p.blocks.get(toSlot); p.blocks.delete(slot); p.blocks.delete(toSlot);
-        for (const [blk, s] of [[a, toSlot], [b, slot]]) if (blk) { blk.slot = s; p.blocks.set(s, blk); const [x, y] = this.pos(s); blk.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); }
-        this.updateWells(p);
-      }
-    } else for (const [pg, s] of [[page, slot], [toPage, toSlot]]) {
-      const p = this.pages.get(pg); if (!p) continue;
-      const old = p.blocks.get(s); if (old) { this.unmountFace(old); old.el.remove(); p.blocks.delete(s); }
-      if (L[pg][s]) this.makeBlock(p, s, L[pg][s]);
-      this.updateWells(p);
-    }
-    fb.tick(true);
-    return true;
+    const e = L[page][slot];
+    [L[page][slot], L[toPage][toSlot]] = [L[toPage][toSlot], L[page][slot]];
+    if (page === toPage) { const p = this.pages.get(page); if (p) this.resync(p); }
+    else { const moved = this.settlePage(page).concat(this.settlePage(toPage, e)); if (moved.length) this.cb.onMoved && this.cb.onMoved(moved); }
+    this.save(); fb.tick(true);
+    return L[toPage].indexOf(e) >= 0 ? { page: toPage, slot: L[toPage].indexOf(e) } : true;
   }
-  unpin(id) { this.layout.forEach((pg, pi) => pg.forEach((s, si) => { if (s && s.id === id) this.setSlot(pi, si, null); })); }
+  unpin(id) {   // every place it stands; each looked up again, since removing a big cube shifts the page
+    for (let pi = 0; pi < this.layout.length; pi++) { let si; while ((si = this.layout[pi].findIndex(s => s && s.id === id)) >= 0) this.setSlot(pi, si, null); }
+  }
 
   recolor(page, slot) {
     const p = this.pages.get(page), b = p && p.blocks.get(slot); if (!b) return;

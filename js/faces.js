@@ -24,6 +24,16 @@ const PLUS = '<svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/><
 // The round button in a face's corner. Tapping it acts in place (the board routes the tap here).
 function actButton(el) { const b = dh('cf-act'); b.setAttribute('role', 'button'); el.closest('.cf').append(b); return b; }
 const fmtClock = d => d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+// the cube's shape: s one cell, w wide (2×1), t tall (1×2). Big cubes show more of the same live data.
+const sizeOf = api => (api && api.size ? api.size() : 's');
+// a month as a small grid (Monday first), today marked
+function monthGrid(n) {
+  const y = n.getFullYear(), m = n.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  let html = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'].map(d => `<b>${d}</b>`).join('');
+  for (let i = 0; i < first; i++) html += '<i></i>';
+  for (let d = 1; d <= days; d++) html += `<i${d === n.getDate() ? ' class="on"' : ''}>${d}</i>`;
+  return html;
+}
 const durTR = ms => { const m = Math.max(0, Math.round(ms / 60000)); const h = Math.floor(m / 60); return h ? `${h} sa ${m % 60} dk` : `${m} dk`; };
 
 function canvasIn(el, draw) {
@@ -49,14 +59,17 @@ function animLoop(api, fps, fn) {
 
 export const FACES = {
   // ——— Zaman ———
-  '01.05': { full: true, mount(el) { // analog clock
+  '01.05': { full: true, mount(el, api) { // analog clock (big: with the time in digits and the date beside or under it)
     let ticks = '';
     for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, big = i % 5 === 0, r0 = big ? 38 : 41.5; ticks += `<line x1="${50 + Math.sin(a) * r0}" y1="${50 - Math.cos(a) * r0}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" class="${big ? 'big' : ''}"/>`; }
     const s = svgEl(`<svg viewBox="0 0 100 100" class="cf-clock"><circle cx="50" cy="50" r="47" class="dial"/>${ticks}<line class="hh" x1="50" y1="50" x2="50" y2="27"/><line class="mm" x1="50" y1="50" x2="50" y2="14"/><g class="ss"><line x1="50" y1="58" x2="50" y2="10"/><circle cx="50" cy="50" r="2.2"/></g><circle cx="50" cy="50" r="1" class="pin"/></svg>`);
     el.append(s);
     const [hh, mm, ss] = ['.hh', '.mm', '.ss'].map(q => s.querySelector(q));
+    const side = sizeOf(api) === 's' ? null : dh('cf-side', '<div class="cf-big mono"></div><div class="cf-sub"></div><div class="cf-sub"></div>');
+    if (side) el.append(side);
     const set = () => { const d = new Date(), sec = d.getSeconds(), m = d.getMinutes() + sec / 60, h = (d.getHours() % 12) + m / 60;
-      hh.style.transform = `rotate(${h * 30}deg)`; mm.style.transform = `rotate(${m * 6}deg)`; ss.style.transform = `rotate(${sec * 6}deg)`; };
+      hh.style.transform = `rotate(${h * 30}deg)`; mm.style.transform = `rotate(${m * 6}deg)`; ss.style.transform = `rotate(${sec * 6}deg)`;
+      if (side) { const [t, w, dt] = side.children; t.innerHTML = `${pad(d.getHours())}<i>:</i>${pad(d.getMinutes())}`; w.textContent = d.toLocaleDateString('tr-TR', { weekday: 'long' }); dt.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }); } };
     set(); return { update: set };
   } },
   '01.06': { mount(el) { // flip clock
@@ -133,15 +146,19 @@ export const FACES = {
     };
     set(); return { update: set, action() { const on = pomodoro.toggle(); on ? fb.select() : fb.thock(.6); set(); } };
   } },
-  '01.04': { mount(el) { // world clock
-    const Z = [['Londra', 'Europe/London'], ['New York', 'America/New_York'], ['Tokyo', 'Asia/Tokyo']];
-    const rows = Z.map(([n]) => { const r = dh('cf-row', `<span>${n}</span><b class="mono"></b>`); el.append(r); return r.querySelector('b'); });
+  '01.04': { mount(el, api) { // world clock (big: six cities)
+    const Z = [['Londra', 'Europe/London'], ['New York', 'America/New_York'], ['Tokyo', 'Asia/Tokyo'], ['Dubai', 'Asia/Dubai'], ['Sidney', 'Australia/Sydney'], ['Los Angeles', 'America/Los_Angeles']].slice(0, sizeOf(api) === 's' ? 3 : 6);
+    const box = dh('cf-zones'); el.append(box);
+    const rows = Z.map(([n]) => { const r = dh('cf-row', `<span>${n}</span><b class="mono"></b>`); box.append(r); return r.querySelector('b'); });
     const set = () => { const n = new Date(); Z.forEach(([, z], i) => { try { rows[i].textContent = n.toLocaleTimeString('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit' }); } catch { rows[i].textContent = '—'; } }); };
     set(); return { update: set };
   } },
   '01.07': { place: true, src: 'Seçili yöntemle hesaplanır (varsayılan Diyanet).', mount(el, api) { // next prayer
     const N = [['fajr', 'İmsak'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
-    const lab = dh('cf-sub up'), t = dh('cf-count mono'), left = dh('cf-sub'); el.append(lab, t, left);
+    const lab = dh('cf-sub up'), t = dh('cf-count mono'), left = dh('cf-sub'), big = sizeOf(api) !== 's';
+    const main = big ? dh('cf-col') : el, list = big ? dh('cf-pt') : null;
+    main.append(lab, t, left);
+    if (big) { el.classList.add('split'); el.append(main, list); }
     let day = '', times = null, tomorrow = null;
     const set = () => {
       const now = new Date(), loc = api.loc(), method = api.store('01.07').get('method', 'diyanet'), k = [now.toDateString(), loc.lat, loc.lon, method].join();
@@ -152,12 +169,18 @@ export const FACES = {
       lab.textContent = `${nx[1]} · ${fmtTime(when)}`;
       t.textContent = clock(ms); t.classList.toggle('l', ms < 3600000);
       left.textContent = 'kaldı';
+      if (list) list.innerHTML = N.map(([key, name]) => `<div class="cf-row${key === nx[0] ? ' on' : ''}"><span>${name}</span><b class="mono">${times[key] ? fmtTime(times[key]) : '—'}</b></div>`).join('');
     };
     set(); return { update: set };
   } },
-  '01.08': { mount(el) { // calendar page
-    const w = dh('cf-cal-w'), d = dh('cf-cal-d'), m = dh('cf-sub'); el.append(w, d, m);
-    const set = () => { const n = new Date(); w.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long' }); d.textContent = n.getDate(); m.textContent = n.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }); };
+  '01.08': { mount(el, api) { // calendar page (big: with the month beside or under it)
+    const w = dh('cf-cal-w'), d = dh('cf-cal-d'), m = dh('cf-sub'), big = sizeOf(api) !== 's';
+    const main = big ? dh('cf-col') : el, grid = big ? dh('cf-month') : null;
+    main.append(w, d, m);
+    if (big) { el.classList.add('split'); el.append(main, grid); }
+    let shown = '';
+    const set = () => { const n = new Date(); w.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long' }); d.textContent = n.getDate(); m.textContent = n.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+      if (grid && shown !== n.toDateString()) { shown = n.toDateString(); grid.innerHTML = monthGrid(n); } };
     set(); return { update: set };
   } },
   '01.12': { mount(el) { // unix time
@@ -209,7 +232,9 @@ export const FACES = {
   } },
   '07.13': { mount(el, api) { // device status: the 1–3 metrics chosen in the tool
     const box = dh('cf-dv'); el.append(box);
-    const keys = () => store.tool('07.13').get('face', ['battery', 'rate', 'cpu']);
+    const big = sizeOf(api) !== 's';
+    // big cubes: the chosen metrics first, then the others the device reports, up to six
+    const keys = () => { const k = store.tool('07.13').get('face', ['battery', 'rate', 'cpu']); return big ? [...new Set([...k, ...Object.keys(devRead())])].slice(0, 6) : k; };
     let watching = false;
     const set = () => {
       const ks = keys(), m = devRead();
@@ -324,9 +349,14 @@ export const FACES = {
       v.animate([{ transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
     } };
   } },
-  '13.04': { mount(el, api) { // checklist progress
-    const ring = svgEl('<svg viewBox="0 0 40 40" class="cf-ring"><circle cx="20" cy="20" r="16" class="tr"/><circle cx="20" cy="20" r="16" class="fg" pathLength="100"/></svg>'), v = dh('cf-mid mono'); el.append(ring, v);
-    const set = () => { const L = api.store('13.04').get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : 'Boş'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`; };
+  '13.04': { mount(el, api) { // checklist progress (big: the items too)
+    const ring = svgEl('<svg viewBox="0 0 40 40" class="cf-ring"><circle cx="20" cy="20" r="16" class="tr"/><circle cx="20" cy="20" r="16" class="fg" pathLength="100"/></svg>'), v = dh('cf-mid mono'), size = sizeOf(api);
+    const main = size !== 's' ? dh('cf-col') : el, items = size !== 's' ? dh('cf-items') : null;
+    main.append(ring, v);
+    if (items) { el.classList.add('split'); el.append(main, items); }
+    const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const set = () => { const L = api.store('13.04').get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : 'Boş'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`;
+      if (items) items.innerHTML = L.slice(0, size === 't' ? 9 : 5).map(x => `<div class="${x.d ? 'done' : ''}">${x.d ? '✓' : '○'} ${esc(x.t)}</div>`).join(''); };
     set(); return { update: set };
   } },
 };

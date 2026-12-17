@@ -144,9 +144,11 @@ export default {
       ghost.style.display = many || splits.length === 1 ? '' : 'none';
       if (splits.length) ghost.setAttribute('transform', `rotate(${((many ? best : splits[0]) % 60000) / 60000 * 360})`);
     }
-    let lastArc = '', lastMain = '';
+    let lastArc = '', lastMain = '', lastT = -1, lastLaps = -1;
     ctx.loop(() => {
       const t = el(), lapT = t - (st.laps[st.laps.length - 1] || 0);
+      if (t === lastT && st.laps.length === lastLaps) return;   // stopped: nothing has moved, nothing to draw
+      lastT = t; lastLaps = st.laps.length;
       const m = hms(Math.floor(t / 1000) * 1000); if (m !== lastMain) { main.textContent = m; lastMain = m; }
       cs.textContent = '.' + pad(Math.floor(t / 10) % 100);
       hand.setAttribute('transform', `rotate(${((t % 60000) / 60000 * 360).toFixed(2)})`);
@@ -269,7 +271,7 @@ export default {
     const cv = canvasBox(ctx, 1), dig = h('div.center.mono', { style: { fontSize: '20px', marginTop: '12px', color: 'var(--muted)' } });
     // The dial never changes: paint it once into an offscreen canvas and only draw the hands per frame.
     const tf = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), df = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
-    let dial = null, dialKey = '', lastS = -1;
+    let dial = null, dialKey = '', lastS = -1, lastKey = '';
     const paintDial = (w, hh, dpr, day) => {
       const key = `${w}x${hh}@${dpr}:${day}`; if (key === dialKey) return; dialKey = key;
       dial = dial || document.createElement('canvas'); dial.width = Math.max(1, w * dpr); dial.height = Math.max(1, hh * dpr);
@@ -287,6 +289,8 @@ export default {
     ctx.loop(() => {
       const w = cv.w, hh = cv.h; if (w < 2 || hh < 2) return;
       const g = cv.g, R = Math.min(w, hh) / 2 - 10, cx = w / 2, cy = hh / 2, now = new Date();
+      // ticking hands move once a second: the frames in between would draw the same picture
+      const key = mode.value === 'sweep' ? '' : `${now.getSeconds()} ${w} ${hh} ${ctx.color}`; if (key && key === lastKey) return; lastKey = key;
       paintDial(w, hh, cv.dpr, now.getDate());
       g.clearRect(0, 0, w, hh); g.drawImage(dial, 0, 0, w, hh);
       const ms = now.getMilliseconds(), s = now.getSeconds() + (mode.value === 'sweep' ? ms / 1000 : 0), m = now.getMinutes() + s / 60, hr = now.getHours() % 12 + m / 60;
