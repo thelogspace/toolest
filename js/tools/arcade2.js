@@ -150,7 +150,8 @@ function breaker(ctx) {
     if (b.y < BR) { b.y = BR; b.dy = Math.abs(b.dy); tone(300, .02, .04); }
     const py = PY();
     if (b.dy > 0 && b.y + BR >= py && b.y - BR <= py + PH && Math.abs(b.x - px) <= pw / 2 + BR) {
-      const off = clamp((b.x - px) / (pw / 2), -1, 1), a = Math.abs(off) < .1 ? (off < 0 || (off === 0 && b.dx < 0) ? -.1 : .1) : off * 1.05;   // never straight up: no endless loops b.dx = Math.sin(a); b.dy = -Math.cos(a); b.y = py - BR;
+      const off = clamp((b.x - px) / (pw / 2), -1, 1), a = Math.abs(off) < .1 ? (off < 0 || (off === 0 && b.dx < 0) ? -.1 : .1) : off * 1.05;   // never straight up: no endless loops
+      b.dx = Math.sin(a); b.dy = -Math.cos(a); b.y = py - BR;
       combo = 0; hits++; tone(392 + Math.abs(off) * 60, .05, .1, 0, 'square'); ctx.fb.haptic(4);
     }
     for (let i = 0; i < bricks.length; i++) {

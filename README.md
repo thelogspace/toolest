@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.45: Işık Topu raketi
+
+- `arcade2.js` `stepBall`: raket sekmesini yapan `b.dx = …; b.dy = …; b.y = py - BR;` satırı aynı satırdaki `//` yorumunun içinde kalmıştı (1.0.33'ten beri). Top rakete değince yön değiştirmiyor, içinden geçip düşüyordu. Kod yorumdan çıkarıldı.
+
 ## 1.0.44: Uyumlu oyun küpleri
 
 - Oyun küpü önizlemeleri (`faces.js` 14.01–14.06) arka plan boyamıyor: tuval temizlenir, küpün kart rengi görünür. Ateşböceği ve Kat Kat zemini `mix(T.card, yeşil)`; `theme()` artık `card` da veriyor.
