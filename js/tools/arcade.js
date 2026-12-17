@@ -59,6 +59,7 @@ const I = {
   left: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', right: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
   up: '<path d="M5.5 15L12 8.5l6.5 6.5"/>', down: '<path d="M5.5 9L12 15.5 18.5 9"/>',
   rot: '<path d="M18.5 12.5a6.5 6.5 0 1 1-2-4.7"/><path d="M17.4 3.8v4.3h-4.3"/>',
+  turnL: '<path d="M17 19v-6.5A4.5 4.5 0 0 0 12.5 8H6"/><path d="M9.5 4.5L6 8l3.5 3.5"/>', turnR: '<path d="M7 19v-6.5A4.5 4.5 0 0 1 11.5 8H18"/><path d="M14.5 4.5L18 8l-3.5 3.5"/>',
   soft: '<path d="M6 7l6 6 6-6M6 12.5l6 6 6-6"/>',
   drop: '<path d="M12 4v10.5M7.5 10l4.5 4.5 4.5-4.5M5.5 19.5h13"/>',
 };
@@ -134,9 +135,9 @@ function blocks(ctx) {
   const { cv, S, tone } = sh, B = new Uint8Array(C1 * R1);
   let next = bag(), queue = [], cur = null, holdK = -1, canHold = true;
   let score = 0, lines = 0, level = 1, startLv = S.get('start', 1), chain = -1, b2b = false, best = S.get('best', 0);
-  let state = 'ready', fall = 0, lock = 0, lockN = 0, soft = false, clearing = null, parts = [], pops = [], streaks = [], glow = null, shake = 0, ms = 0, L = null, bg = null, t = 0;
+  let state = 'ready', fall = 0, lock = 0, lockN = 0, soft = false, slam = null, slide = 0, clearing = null, parts = [], pops = [], streaks = [], glow = null, shake = 0, ms = 0, L = null, bg = null, t = 0;
   const cells = p => ROT[p.k][p.r];
-  const live = () => state === 'play' && cur && !clearing;
+  const live = () => state === 'play' && cur && !clearing && !slam;
   const grounded = () => !fits(B, C1, R1, cells(cur), cur.x, cur.y + 1);
   const touched = () => { if (grounded() && lockN < 15) { lock = 0; lockN++; } };
 
@@ -159,9 +160,7 @@ function blocks(ctx) {
   const down = () => { if (!live() || grounded()) return false; cur.y++; score++; fall = 0; return true; };
   const hardDrop = () => {
     if (!live()) return;
-    const y = landY(B, C1, R1, cells(cur), cur.x, cur.y), n = y - cur.y;
-    if (n > 0 && L) for (const [cx, cy] of cells(cur)) streaks.push({ x: cur.x + cx, y0: cur.y + cy, y1: y + cy, c: PAL[cur.k], t: 0 });
-    score += 2 * n; cur.y = y; shake = Math.min(.16, .05 + n * .008); lockPiece();
+    slam = { y0: cur.y, acc: 0 }; soft = false; tone(240, .12, .06, 0, 'triangle');   // it falls fast but visibly, then locks
   };
   const hold = () => {
     if (!live() || !canHold) return;
@@ -193,7 +192,7 @@ function blocks(ctx) {
     clearing = { rows: full, t: 0 };
   }
   function gameOver() {
-    state = 'over'; cur = null; clearing = null; soft = false;
+    state = 'over'; cur = null; clearing = null; soft = false; slam = null; slide = 0;
     // the stack crumbles: every block falls out of the well
     for (let y = 0; y < R1; y++) for (let x = 0; x < C1; x++) { const v = B[y * C1 + x]; if (v) parts.push({ x: x + .5, y: y + .5, vx: (Math.random() - .5) * 5, vy: -Math.random() * 5, c: PAL[v - 1], t: -Math.random() * .25 - (R1 - y) * .02, max: 1.6, blk: true, a: 0, va: (Math.random() - .5) * 8 }); }
     B.fill(0);
@@ -204,7 +203,7 @@ function blocks(ctx) {
   }
   function start() {
     B.fill(0); queue = []; next = bag(); holdK = -1; canHold = true; score = 0; lines = 0; level = startLv; chain = -1; b2b = false;
-    parts = []; pops = []; streaks = []; glow = null; ms = 0; soft = false; state = 'play'; sh.hide(); sh.pauseB.disabled = false; spawn();
+    parts = []; pops = []; streaks = []; glow = null; ms = 0; soft = false; slam = null; slide = 0; state = 'play'; sh.hide(); sh.pauseB.disabled = false; spawn();
     tone(523, .08, .1); tone(784, .1, .1, .07); ctx.fb.tick(true);
   }
   const pause = () => { if (state !== 'play') return; state = 'pause'; soft = false; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Seviye', String(level)], ['Satır', String(lines)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start)); };
@@ -278,7 +277,7 @@ function blocks(ctx) {
           g.moveTo(x + s - m, y + s - m - e); g.lineTo(x + s - m, y + s - m); g.lineTo(x + s - m - e, y + s - m); g.moveTo(x + m + e, y + s - m); g.lineTo(x + m, y + s - m); g.lineTo(x + m, y + s - m - e); g.stroke(); }
         g.globalAlpha = 1;
       }
-      piece(g, cur.k, cur.r, bx + cur.x * s, by + cur.y * s, s, grounded() ? 1 - .3 * Math.min(1, lock / .5) * (.5 + .5 * Math.sin(t * 30)) : 1);
+      piece(g, cur.k, cur.r, bx + cur.x * s, by + (cur.y + slide) * s, s, grounded() ? 1 - .3 * Math.min(1, lock / .5) * (.5 + .5 * Math.sin(t * 30)) : 1);
     }
     g.restore();
     // next three, and the kept one
@@ -301,9 +300,15 @@ function blocks(ctx) {
     if (state === 'play') {
       ms += dt * 1000;
       if (clearing) { clearing.t += dt; if (clearing.t >= .3) { collapse(B, C1, R1, clearing.rows); clearing = null; spawn(); } }
+      else if (cur && slam) {   // the hard drop: about 42 rows a second, drawn row by row
+        slam.acc += dt * 42; slide = 0;
+        while (slam.acc >= 1 && !grounded()) { slam.acc--; cur.y++; score += 2; }
+        if (grounded()) { const n = cur.y - slam.y0; for (const [cx, cy] of cells(cur)) streaks.push({ x: cur.x + cx, y0: slam.y0 + cy, y1: cur.y + cy, c: PAL[cur.k], t: 0 }); shake = Math.min(.16, .05 + n * .008); slam = null; lockPiece(); }
+        else slide = slam.acc;
+      }
       else if (cur) {
-        if (grounded()) { lock += dt; if (lock >= .5) lockPiece(); }
-        else { const ft = soft ? Math.min(fallTime(level), .03) : fallTime(level); fall += dt; while (cur && fall >= ft && !grounded()) { fall -= ft; cur.y++; if (soft) score++; } if (cur && grounded()) fall = 0; }
+        if (grounded()) { lock += dt; slide = 0; if (lock >= .5) lockPiece(); }
+        else { const ft = soft ? Math.min(fallTime(level), .05) : fallTime(level); fall += dt; while (cur && fall >= ft && !grounded()) { fall -= ft; cur.y++; if (soft) score++; } if (cur && grounded()) fall = 0; slide = cur && !grounded() ? Math.min(.999, fall / ft) : 0; }
       }
     }
     for (const p of parts) { p.t += dt; if (p.t > 0) { p.vy += 26 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.a != null) p.a += p.va * dt; } }
@@ -366,7 +371,7 @@ function snake(ctx) {
   let mode = S.get('mode', 'wall'), pace = S.get('pace', 'n'), bestOf = () => S.get('best_' + mode, 0);
   let C = 15, R = 19, body = [], prev = [], dir = [1, 0], q = [], food = [0, 0], gold = null, grow = 0, acc = 0, rate = 7, score = 0, eaten = 0;
   let state = 'ready', dying = 0, parts = [], pops = [], t = 0, ms = 0, blink = 3, L = null, bg = null, gridKey = '';
-  const ew = () => sideKeys() ? Math.max(cv.w * .5, cv.w - 340) : cv.w;   // the width left between the side keys
+  const ew = () => sideKeys() ? Math.max(cv.w * .5, cv.w - 160) : cv.w;   // the width left between the side keys
   const pickGrid = () => { const base = Math.min(ew(), cv.h) / 15.5; C = clamp(Math.floor(ew() / base), 11, 30); R = clamp(Math.floor(cv.h / base), 11, 36); };
   const free = () => { const occ = new Set(body.map(([x, y]) => y * C + x)); if (gold) occ.add(gold.y * C + gold.x); const f = []; for (let i = 0; i < C * R; i++) if (!occ.has(i) && i !== food[1] * C + food[0]) f.push(i); return f; };
   const placeFood = () => { const f = free(); if (!f.length) return false; const i = f[Math.floor(Math.random() * f.length)]; food = [i % C, Math.floor(i / C)]; return true; };
@@ -375,12 +380,12 @@ function snake(ctx) {
     body = [[hx, hy], [hx - 1, hy], [hx - 2, hy], [hx - 3, hy]]; prev = body.map(p => p.slice()); dir = [1, 0]; q = []; gold = null; grow = 0; acc = 0; eaten = 0; score = 0;
     food = [-1, -1]; placeFood(); rate = PACE[pace];
   }
-  const turn = d => {
-    if (state === 'ready' || state === 'over') start();
-    if (state !== 'play') return;
-    const last = q.length ? q[q.length - 1] : dir;
-    if ((d[0] === -last[0] && d[1] === -last[1]) || (d[0] === last[0] && d[1] === last[1])) return;
-    if (q.length < 3) q.push(d);
+  // Two keys: the snake turns to its own left or right (y grows downwards: left of [dx, dy] is [dy, -dx])
+  const turn = side => {
+    if (state === 'ready' || state === 'over') { start(); return; }
+    if (state !== 'play' || q.length >= 2) return;
+    const [dx, dy] = q.length ? q[q.length - 1] : dir;
+    q.push(side < 0 ? [dy, -dx] : [-dy, dx]); tone(side < 0 ? 520 : 600, .03, .05, 0, 'triangle');
   };
   function step(auto) {
     if (auto) dir = snakeAuto(body, food, C, R, dir); else if (q.length) dir = q.shift();
@@ -422,7 +427,7 @@ function snake(ctx) {
     const p = segmented([['r', 'Yavaş'], ['n', 'Normal'], ['f', 'Hızlı']], pace, v => { pace = v; S.set('pace', v); });
     showBest();
     sh.show('', h('h2', 'Yılancık'), h('p', 'Meyveleri topla, uzadıkça hızlan. Duvara da kendi kuyruğuna da çarpma.'), m.el, p.el, playBtn('Başla', start),
-      h('p.ga-help', 'Kaydırarak ya da yön tuşlarıyla yönlendir · Altın meyve 5 puan'), bl);
+      h('p.ga-help', 'İki tuşla oynanır: yılan kendi soluna ya da sağına döner. Alanın sol ya da sağ yarısına dokunmak da olur. Altın meyve 5 puan.'), bl);
   }
   function over(rec) {
     sh.show('', h('h2', 'Yılancık yoruldu'), h('div.ga-big', n0(score)), rec && score ? h('div.ga-rec', 'YENİ REKOR') : h('p.ga-help', `Rekor ${n0(bestOf())}`),
@@ -504,23 +509,12 @@ function snake(ctx) {
     draw(state === 'play' || state === 'ready' ? Math.min(1, acc) : 1);
     return state !== 'pause' && state !== 'over' || parts.length > 0 || pops.length > 0;
   });
-  // swipes: each stroke of about half a cell turns; the finger can keep zig-zagging without lifting
-  let sw = null;
-  cv.c.addEventListener('pointerdown', e => { try { cv.c.setPointerCapture(e.pointerId); } catch {} sw = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-  cv.c.addEventListener('pointermove', e => {
-    if (!sw || sw.id !== e.pointerId) return;
-    const dx = e.clientX - sw.x, dy = e.clientY - sw.y, need = Math.max(16, (L ? L.s : 20) * .55);
-    if (Math.hypot(dx, dy) < need) return;
-    turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]); sw.x = e.clientX; sw.y = e.clientY;
-  });
-  const up = e => { if (sw && sw.id === e.pointerId) sw = null; };
-  cv.c.addEventListener('pointerup', up); cv.c.addEventListener('pointercancel', up);
-  const keys = () => [padKey(ctx, 'Sola', 'left', () => turn([-1, 0])), padKey(ctx, 'Yukarı', 'up', () => turn([0, -1])),
-    padKey(ctx, 'Aşağı', 'down', () => turn([0, 1])), padKey(ctx, 'Sağa', 'right', () => turn([1, 0]))];
-  ctx.dock(h('div.ga-dock', { style: { gridTemplateColumns: 'repeat(4,1fr)' } }, ...keys()));
-  cv.wrap.append(h('div.ga-side.l.cross', ...keys()));
-  const k = d => [() => turn(d)];
-  keyboard(ctx, { ArrowLeft: k([-1, 0]), ArrowRight: k([1, 0]), ArrowUp: k([0, -1]), ArrowDown: k([0, 1]), KeyA: k([-1, 0]), KeyD: k([1, 0]), KeyW: k([0, -1]), KeyS: k([0, 1]),
+  // a touch on the field's left half turns left, on the right half turns right
+  cv.c.addEventListener('pointerdown', e => { const r = cv.c.getBoundingClientRect(); turn(e.clientX - r.left < r.width / 2 ? -1 : 1); });
+  const tl = () => padKey(ctx, 'Sola dön', 'turnL', () => turn(-1)), tr = () => padKey(ctx, 'Sağa dön', 'turnR', () => turn(1));
+  ctx.dock(h('div.ga-dock', { style: { gridTemplateColumns: 'repeat(2,1fr)' } }, tl(), tr()));
+  cv.wrap.append(h('div.ga-side.l', tl()), h('div.ga-side.r', tr()));
+  keyboard(ctx, { ArrowLeft: [() => turn(-1)], ArrowRight: [() => turn(1)], KeyA: [() => turn(-1)], KeyD: [() => turn(1)],
     KeyP: [() => state === 'play' ? pause() : resume()], Enter: [() => { if (state === 'ready' || state === 'over') start(); else if (state === 'pause') resume(); }] });
   ctx.share = () => ({ value: `${n0(score)} puan`, sub: 'Yılancık', rows: [['Rekor', n0(bestOf())], ['Boy', String(body.length)], ['Kip', mode === 'wall' ? 'Duvarlı' : 'Geçişli']], image: cv.c });
   requestAnimationFrame(() => ready());

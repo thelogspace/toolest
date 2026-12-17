@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.32: İki tuşlu Yılancık, görünür bırakma
+
+- **14.02:** göreli dönüş: `turn(-1|1)`, sol = `[dy, -dx]`, sağ = `[-dy, dx]`; 2 dönüşlük kuyruk. Kaydırma ve dört yön tuşu kalktı; dokunma alanın yarısına göre döner, alt şeritte iki tuş, yatay telefonda iki köşe tuşu, klavyede ← → / A D.
+- **14.01:** sert bırakma `slam` durumu: saniyede ~42 satır, kare kare çizilir, yere değince kilitlenir (iz + sarsıntı); bu sırada girdi alınmaz. Düşüş satırlar arasında ara konumla (`slide`) çizilir; hızlı iniş en çok saniyede 20 satır.
+
 ## 1.0.31: Daha sessiz dokunuşlar
 
 - `js/feedback.js`: gündelik arayüz sesleri (`tick`, `select`, `press`, `release`, `thock`, `arrive`, `flip`, `page`, `open`, `close`) `SOFT = .55` kazançla çalar (≈ −5 dB). `limit`, `success`, `error`, `lock`, `drop`, `lift`, alarm ve araç sesleri (`beep`) değişmedi. Ses düzeyi ayarı bunların hepsinin üstünde yine geçerli.
