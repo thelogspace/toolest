@@ -12,13 +12,16 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.40';
+export const APP_VERSION = '1.0.41';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.41', date: '2026-12-18', title: 'Daha açık Obsidyen', notes: [
+    'Obsidyen temanın arka planı %10 açıldı (parlaklık +10): ana ekran, araçlar ve oyun alanları bu tondan renk alır.',
+  ] },
   { v: '1.0.40', date: '2026-12-18', title: 'Eşit küp aralıkları', notes: [
     'Paralaks kaldırıldı. Telefonda ilk dokunuşla hareket sensörü açılınca küplerin gölgeleri eğime göre kayıyor, bazı aralıkları doldurup bazılarını açık bırakıyordu; artık hiçbir şey eğimle oynamaz.',
     'Gölge küpün hemen altında, her küpte aynı ve kısa: yan aralıklara taşmaz, satır ve sütun aralıkları eşit görünür.',

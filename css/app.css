@@ -2,7 +2,7 @@
    One structure for every theme: shapes, radii, depth and shadows never change. A theme is only this list of
    colours (Minimal, Obsidyen, Saha), so every part of the app reads them and fits all three. */
 :root, html[data-skin="obsidian"] {
-  --bg: #0b0c0f; --bg-glow: #171b23;
+  --bg: #21242c; --bg-glow: #2b3342;
   --card: #1b1d22; --card-hi: #24272e; --card-lo: #131418; --card-rim: rgba(255, 255, 255, .09); --card-edge: #121317; --card-edge2: #050506;
   --card-sh: rgba(0, 0, 0, .62); --soft-sh: rgba(0, 0, 0, .38);
   --surface: #1b1d22; --surface2: #272a31; --surface3: #343842; --sheet: #15171b;

@@ -80,7 +80,7 @@ export function theme() {
   if (!onTheme.mo) onTheme(() => {});
   if (themeNow) return themeNow;
   const r = document.documentElement, cs = getComputedStyle(r), v = (k, d) => { const x = cs.getPropertyValue(k).trim(); return /^#[0-9a-f]{6}$/i.test(x) ? x : d; };
-  const bg = v('--bg', '#0b0c0f'), glow = v('--bg-glow', '#171b23'), light = r.dataset.theme === 'light';
+  const bg = v('--bg', '#21242c'), glow = v('--bg-glow', '#2b3342'), light = r.dataset.theme === 'light';
   return (themeNow = { bg, glow, light, key: bg + glow, ink: a => light ? `rgba(28,32,48,${Math.min(1, a * 1.8).toFixed(3)})` : `rgba(255,255,255,${a})` });
 }
 // a play field's CSS background: the theme's glow at the top fading into its base, tinted a little with the game's own colour

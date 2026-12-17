@@ -1209,7 +1209,7 @@ function openStats() {
 // ——— theme ———
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 // A theme is a set of colours (css/app.css, html[data-skin]); data-theme says only whether it is light or dark.
-const SKINS = { light: { name: 'Minimal', bg: '#ebebed', card: '#f6f6f7', acc: '#3B82F6', dark: false }, obsidian: { name: 'Obsidyen', bg: '#0b0c0f', card: '#1b1d22', acc: '#22C3EE', dark: true }, field: { name: 'Saha', bg: '#33362a', card: '#4a4e3a', acc: '#F2A93B', dark: true } };
+const SKINS = { light: { name: 'Minimal', bg: '#ebebed', card: '#f6f6f7', acc: '#3B82F6', dark: false }, obsidian: { name: 'Obsidyen', bg: '#21242c', card: '#1b1d22', acc: '#22C3EE', dark: true }, field: { name: 'Saha', bg: '#33362a', card: '#4a4e3a', acc: '#F2A93B', dark: true } };
 function applyTheme() {
   const S = store.settings, root = document.documentElement, skin = SKINS[S.theme] ? S.theme : 'obsidian', k = SKINS[skin], theme = k.dark ? 'dark' : 'light';
   root.dataset.skin = skin; root.dataset.theme = theme;

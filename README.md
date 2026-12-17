@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.41: Daha açık Obsidyen
+
+- Obsidyen `--bg` #0b0c0f → #21242c, `--bg-glow` #171b23 → #2b3342 (HSL parlaklığı +10). `SKINS.obsidian.bg` (tarayıcı çubuğu rengi) ve `lib/arcade.js` yedek değerleri aynı.
+
 ## 1.0.40: Eşit küp aralıkları
 
 - Paralaks tümüyle kaldırıldı (`setupParallax`, `Board.setParallax`, `tilt` yayı, `settings.parallax`; eski kayıtlardan silinir). iOS hareket iznini ilk dokunuşta verdiği için gölgeler o andan sonra tutuluş açısına göre kayıyor, aralıklar düzensiz görünüyordu.
