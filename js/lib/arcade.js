@@ -176,3 +176,42 @@ export function berry(g, x, y, r, gold = false) {
 }
 // The snake's colours, head to tail
 export const SNAKE = ['#5BE7A9', '#2BB5C9'];
+
+// ——— Işık Topu (14.04) ———
+// A glass tile: lit top, a sheen, a bright inner frame when it takes more than one hit, cracks once hit
+const glass = new Map();
+export function brick(color, w, h, hp = 1, max = 1) {
+  const d = Math.min(2, devicePixelRatio || 1), W = Math.max(4, Math.round(w * d)), H = Math.max(3, Math.round(h * d)), key = `${color}|${W}|${H}|${hp}|${max}`;
+  let c = glass.get(key); if (c) return c;
+  if (glass.size > 160) glass.clear();
+  c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), r = Math.min(H * .3, W * .2);
+  rrect(g, .5, .5, W - 1, H - 1, r);
+  const lg = g.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, mix(color, '#ffffff', .38)); lg.addColorStop(.5, color); lg.addColorStop(1, mix(color, '#000000', .38));
+  g.fillStyle = lg; g.fill();
+  g.save(); g.clip();
+  g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, 0, W, H * .4);
+  if (max > 1) { g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(1, H * .1); rrect(g, H * .2, H * .2, W - H * .4, H - H * .4, r * .5); g.stroke(); }
+  if (hp < max) {
+    g.strokeStyle = 'rgba(25,10,35,.6)'; g.lineWidth = Math.max(1, H * .07); g.beginPath();
+    g.moveTo(W * .28, 0); g.lineTo(W * .36, H * .45); g.lineTo(W * .3, H * .72); g.lineTo(W * .4, H); g.moveTo(W * .36, H * .45); g.lineTo(W * .58, H * .38); g.lineTo(W * .7, H * .8); g.stroke();
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(255,255,255,.42)'; g.lineWidth = Math.max(1, d * .8); rrect(g, .5, .5, W - 1, H - 1, r); g.stroke();
+  glass.set(key, c); return c;
+}
+
+// ——— Kat Kat (14.05) ———
+// The sky by height (world units): day, sunset, night, space
+const SKY = [[0, '#7cc4f5', '#d9f1ff'], [140, '#ff8d6a', '#ffd79c'], [300, '#1c2052', '#4c3a7a'], [480, '#05060f', '#16132e'], [1e9, '#05060f', '#16132e']];
+export function skyAt(a) {
+  let i = 0; while (a >= SKY[i + 1][0]) i++;
+  const [a0, t0, b0] = SKY[i], [a1, t1, b1] = SKY[i + 1], f = Math.min(1, (a - a0) / Math.max(1, a1 - a0));
+  return [mix(t0, t1, f), mix(b0, b1, f)];
+}
+// One floor: body, a lit top edge, a darker underside, a glint on the left
+export function slab(g, x, y, w, h, hue) {
+  g.fillStyle = `hsl(${hue},62%,58%)`; g.fillRect(x, y, w, h);
+  g.fillStyle = `hsl(${hue},72%,72%)`; g.fillRect(x, y, w, Math.max(1, h * .22));
+  g.fillStyle = `hsl(${hue},55%,44%)`; g.fillRect(x, y + h * .8, w, h * .2);
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x, y, Math.max(1, Math.min(w, h * .35)), h);
+}

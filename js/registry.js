@@ -117,6 +117,8 @@ const RAW = [
 
   ['14.01','Blok Yağmuru','Block Rain','oyun blok düşen parça satır bulmaca puzzle'], ['14.02','Yılancık','Little Snake','oyun yılan meyve kuyruk snake'],
   ['14.03','Ateşböceği','Firefly','oyun uç kanat dokun sazlık böcek'],
+  ['14.04','Işık Topu','Light Ball','oyun top raket tuğla karo kır cam'], ['14.05','Kat Kat','Stack Up','oyun kule kat üst üste dizme tek dokunuş'],
+  ['14.06','Eşini Bul','Find the Pair','oyun hafıza kart eşleştir çift memory'],
 ];
 
 // Tools that need the internet (everything else works offline once the app is installed). The value is what
@@ -150,6 +152,7 @@ const USE = {
   '09.01': 'konum nerede', '09.12': 'konum gönder', '11.02': 'gökyüzü harita gece', '12.11': 'gece gözlem',
   '13.01': 'say tespih', '13.04': 'alışveriş listesi yapılacaklar',
   '14.01': 'eğlence mola zeka', '14.02': 'eğlence mola refleks', '14.03': 'eğlence mola refleks',
+  '14.04': 'eğlence mola refleks', '14.05': 'eğlence mola zamanlama', '14.06': 'eğlence mola hafıza zeka çocuk',
 };
 
 export const TOOLS = RAW.map(([id, tr, en, kw]) => {

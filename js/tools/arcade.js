@@ -52,7 +52,7 @@ css('arcade', `
 }
 `);
 
-const I = {
+export const I = {
   pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
   snd: '<path d="M4 9.8v4.4h3.4L12 18V6L7.4 9.8z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/>',
   mute: '<path d="M4 9.8v4.4h3.4L12 18V6L7.4 9.8z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
@@ -63,28 +63,30 @@ const I = {
   soft: '<path d="M6 7l6 6 6-6M6 12.5l6 6 6-6"/>',
   drop: '<path d="M12 4v10.5M7.5 10l4.5 4.5 4.5-4.5M5.5 19.5h13"/>',
 };
-const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const SIDE_Q = '(orientation: landscape) and (max-height: 560px)', sideKeys = () => matchMedia(SIDE_Q).matches;
-const n0 = v => fmt(v, 0);
-const mmss = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+const SIDE_Q = '(orientation: landscape) and (max-height: 560px)';
+export const sideKeys = () => matchMedia(SIDE_Q).matches;
+export const n0 = v => fmt(v, 0);
+export const mmss = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // The frame every game shares: a row of scores, the play field, an overlay for start / pause / end, sound on or off.
-function shell(ctx, stats, bg) {
+// field: a ready-made element to play in (a game drawn in HTML); without it, a canvas.
+export function shell(ctx, stats, bg, field = null) {
   ctx.fit = true;
-  const S = ctx.store, cv = canvasBox(ctx, 1, '', 2), st = {}, hud = h('div.ga-hud');
-  cv.c.style.touchAction = 'none'; cv.wrap.style.background = bg;
+  const S = ctx.store, cv = field ? null : canvasBox(ctx, 1, '', 2), wrap = field || cv.wrap, st = {}, hud = h('div.ga-hud');
+  if (cv) cv.c.style.touchAction = 'none'; wrap.style.background = bg;
   for (const [k, lab] of stats) { const b = h('b', '0'); st[k] = b; hud.append(h('div.ga-st', h('small', lab), b)); }
   let sound = S.get('snd', true);
   const sndB = h('button.ga-ib', { type: 'button', html: ico(sound ? 'snd' : 'mute'), 'aria-label': 'Ses', 'aria-pressed': String(sound) });
   const pauseB = h('button.ga-ib', { type: 'button', html: ico('pause'), 'aria-label': 'Duraklat' });
   sndB.classList.toggle('off', !sound);
   hud.append(sndB, pauseB);
-  const ov = h('div.ga-ov'); cv.wrap.append(ov);
-  const main = card(hud, cv.wrap); main.classList.add('ga-card', 'grow'); ctx.el.append(main);
+  const ov = h('div.ga-ov'); wrap.append(ov);
+  const main = card(hud, wrap); main.classList.add('ga-card', 'grow'); ctx.el.append(main);
   sndB.onclick = () => { sound = !sound; S.set('snd', sound); sndB.innerHTML = ico(sound ? 'snd' : 'mute'); sndB.classList.toggle('off', !sound); sndB.setAttribute('aria-pressed', String(sound)); ctx.fb.tick(); if (sound) tone(660, .06, .12); };
   const tone = (f, d = .08, gain = .18, when = 0, type = 'sine') => { if (sound && !ctx.fb.micActive) ctx.fb.beep(f, d, gain, when, type); };
   return {
-    cv, S, ov, pauseB, tone, font: getComputedStyle(document.body).fontFamily,
+    cv, wrap, S, ov, pauseB, tone, font: getComputedStyle(document.body).fontFamily,
     set: (k, v) => setText(st[k], v),
     show(cls, ...kids) { ov.className = 'ga-ov' + (cls ? ' ' + cls : ''); ov.replaceChildren(...kids.filter(Boolean)); ov.hidden = false; const b = ov.querySelector('.btn.primary'); if (b && matchMedia('(pointer: fine)').matches) b.focus({ preventScroll: true }); },
     hide() { ov.hidden = true; ov.replaceChildren(); },
@@ -92,12 +94,12 @@ function shell(ctx, stats, bg) {
     autoPause(fn) { ctx.listen(document, 'visibilitychange', () => { if (document.hidden) fn(); }); ctx.listen(window, 'blur', fn); },
   };
 }
-const playBtn = (text, fn) => h('button.btn.primary.big', { type: 'button', onclick: e => { e.stopPropagation(); fn(); } }, text);
-const ghostBtn = (text, fn) => h('button.btn.ghost', { type: 'button', onclick: e => { e.stopPropagation(); fn(); } }, text);
-const rows = list => h('div.ga-rows', list.flatMap(([k, v]) => [h('span', k), h('b', v)]));
+export const playBtn = (text, fn) => h('button.btn.primary.big', { type: 'button', onclick: e => { e.stopPropagation(); fn(); } }, text);
+export const ghostBtn = (text, fn) => h('button.btn.ghost', { type: 'button', onclick: e => { e.stopPropagation(); fn(); } }, text);
+export const rows = list => h('div.ga-rows', list.flatMap(([k, v]) => [h('span', k), h('b', v)]));
 
 // Keyboard: binds = { code: [fn, repeat?, onRelease?] }. Held arrows repeat at the game's own pace, not the system's.
-function keyboard(ctx, binds) {
+export function keyboard(ctx, binds) {
   const tms = {}, stop = c => { clearTimeout(tms[c]); delete tms[c]; };
   ctx.listen(window, 'keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .sheet'))) return;
@@ -109,7 +111,7 @@ function keyboard(ctx, binds) {
   ctx.listen(window, 'blur', all); ctx.cleanup(all);
 }
 // An on-screen key: acts on touch-down (no click delay), repeats while held if asked
-function padKey(ctx, label, icon, fn, { repeat = false, up = null } = {}) {
+export function padKey(ctx, label, icon, fn, { repeat = false, up = null } = {}) {
   const b = h('button.btn', { type: 'button', 'aria-label': label, html: ico(icon) });
   let tm = 0, down = false;
   const stop = () => { clearTimeout(tm); tm = 0; if (down) { down = false; up && up(); } };

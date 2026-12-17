@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.32';
+export const APP_VERSION = '1.0.33';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.33', date: '2026-12-18', title: 'Üç oyun daha', notes: [
+    'Işık Topu: raketi sürükle, topu düşürme, cam karoların hepsini kır. Bazı karolar iki vuruşta kırılır. Düşen kapsüller raketi genişletir, topu üçe böler, yavaşlatır ya da can verir. Bölümler gittikçe zorlaşır.',
+    'Kat Kat: tek dokunuşla kayan katı kulenin üstüne bırak. Taşan kısım kesilip düşer. Tam isabet katı korur, üst üste üç tam isabet katı büyütür. Kule yükseldikçe gökyüzü gündüzden geceye döner.',
+    'Eşini Bul: kartları ikişer çevir, Toolest simgelerinin eşlerini bul. Üç boyut var. Ne kadar az hamle, o kadar çok yıldız; her boyutun rekoru ayrı tutulur.',
+    'Üç oyunun da ana ekranda kendi kendine oynayan canlı küpü var.',
+  ] },
   { v: '1.0.32', date: '2026-12-18', title: 'İki tuşlu Yılancık', notes: [
     'Yılancık artık iki tuşla oynanıyor: yılan kendi soluna ya da sağına döner. Alanın sol ya da sağ yarısına dokunmak da olur; klavyede ← →.',
     'Blok Yağmuru: Bırak tuşunda parça ışınlanmıyor, hızla ama görünerek iniyor. Parçalar satırdan satıra atlamadan, akıcı kayarak düşüyor.',

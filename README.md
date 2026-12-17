@@ -1,8 +1,16 @@
 # Toolest
 
-**The Best Toolset.** Gerçekten çalışan 163 araç ve üç oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
+**The Best Toolset.** Gerçekten çalışan 160 araç ve altı oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
+
+## 1.0.33: Üç oyun daha
+
+- **14.04 Işık Topu** (`js/tools/arcade2.js`): 100 birim genişliğinde alan, yüksekliği ekrana göre 110–185. Top alt adımlarla ilerler (en çok 0,7 birim), daire–kutu çarpışması; raketten dönüş açısı vuruş noktasına göre (±60°, tam dik değil). Bölümler tohumlu rastgeleyle üretilir (duvar, piramit, dama, merdiven, elmas, aynalı rastgele); 3. bölümden üst sıralar iki vuruşluk. Kapsüller: Geniş (14 sn), Üç top (en çok 9), Yavaş (10 sn), +1 can (en çok 5). Kombo puanı, bölüm bonusu, 3 can.
+- **14.05 Kat Kat:** kat 6 birim; ±%4 (en az 1,5 birim) içinde bırakmak tam isabet sayılır ve oturur, üçüncüden sonra her tam isabet katı 4 birim büyütür (en çok 70). Hız 36 → 90 birim/sn. Gökyüzü `skyAt()` ile yüksekliğe göre gündüz → gün batımı → gece → uzay; oyun bitince kamera bütün kuleyi gösterecek kadar uzaklaşır.
+- **14.06 Eşini Bul:** DOM kartları, CSS 3B çevirme; simgeler `TOOL_ICONS`, renkler kategori renkleri (her çift mümkünse başka kategoriden). 3×4 / 4×4 / 4×5, yatayda satır–sütun yer değiştirir. Yıldız: hamle ≤ 1,5×çift → 3, ≤ 2,2×çift → 2. Rekor boyut başına en az hamle (`best_<boyut>`) ve en kısa süre.
+- Ortak çerçeve `arcade.js` içinden adlı dışa aktarımlarla paylaşılır (`shell`, `padKey`, `keyboard`…); `shell` artık canvas yerine hazır bir alan da alabiliyor. Yeni çizim yardımcıları `js/lib/arcade.js`: `brick`, `skyAt`, `slab`.
+- Küpler: Işık Topu (raket topu kendisi izler), Kat Kat (kule kendini kurar), Eşini Bul (gördüğünü hatırlayan kartlar).
 
 ## 1.0.32: İki tuşlu Yılancık, görünür bırakma
 

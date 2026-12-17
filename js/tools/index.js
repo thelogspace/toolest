@@ -18,6 +18,7 @@ export const WHERE = {
   orbit: '10.13',
   voyager: '12.01 12.02 12.03 12.04 12.05 12.06 12.07 12.08 12.09 12.10 12.11 12.12',
   arcade: '14.01 14.02 14.03',
+  arcade2: '14.04 14.05 14.06',
   forge: '13.01 13.02 13.03 13.04 13.05 13.06 13.07 13.08 13.09 13.10 13.11 13.12',
 };
 export const MODULE_OF = Object.fromEntries(Object.entries(WHERE).flatMap(([m, s]) => s.split(' ').map(id => [id, m])));

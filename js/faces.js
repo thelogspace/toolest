@@ -9,7 +9,8 @@ import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
 import { headingFrom } from './lib/heading.js';
 import { store } from './store.js';
-import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto } from './lib/arcade.js';
+import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, brick, skyAt, slab } from './lib/arcade.js';
+import { TOOL_ICONS } from './toolicons.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const pad = n => String(n).padStart(2, '0');
@@ -504,6 +505,103 @@ export const FACES = {
       draw();
     });
     return { cleanup() { stop(); cv.stop(); } };
+  } },
+  '14.04': { full: true, mount(el, api) { // Işık Topu: the paddle follows the ball by itself; a new wall when the old one is gone
+    const sz = sizeOf(api), cv = canvasIn(gameBox(el, true), () => draw()), C = sz === 'w' ? 12 : 7, R = sz === 't' ? 7 : 4;
+    let tiles = [], b = { x: 50, y: 60, dx: .5, dy: -.866 }, px = 50, aim = 0, Hh = 100, wait = 0, tr = [];
+    const geo = () => { const tw = (100 - 8 - 1.4 * (C - 1)) / C, th = Math.min(tw * .45, Hh * .075); return { tw, th, top: Hh * .09 }; };
+    const wall = () => { tiles = []; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) tiles.push({ c, r }); };
+    const step = d => {
+      const { tw, th, top } = geo(), py = Hh - 7, br = 2;
+      b.x += b.dx * d; b.y += b.dy * d;
+      if (b.x < br) { b.x = br; b.dx = Math.abs(b.dx); } if (b.x > 100 - br) { b.x = 100 - br; b.dx = -Math.abs(b.dx); } if (b.y < br) { b.y = br; b.dy = Math.abs(b.dy); }
+      if (b.dy > 0 && b.y + br >= py) { const off = Math.max(-1, Math.min(1, (b.x - px) / 12)), a = off * .95 || .3; b.dx = Math.sin(a); b.dy = -Math.cos(a); b.y = py - br; aim = (Math.random() - .5) * 16; }
+      for (let i = 0; i < tiles.length; i++) { const q = tiles[i], x = 4 + q.c * (tw + 1.4), y = top + q.r * (th + 1.4);
+        if (b.x + br < x || b.x - br > x + tw || b.y + br < y || b.y - br > y + th) continue;
+        if (b.x > x && b.x < x + tw) b.dy = -b.dy; else b.dx = -b.dx; tiles.splice(i, 1); break; }
+    };
+    function draw() {
+      const { g, w, h } = cv; if (!w) return; const u = w / 100; Hh = h / u; const { tw, th, top } = geo(), py = Hh - 7;
+      g.fillStyle = 'rgba(12,14,40,.92)'; g.fillRect(0, 0, w, h);
+      for (const q of tiles) g.drawImage(brick(PAL[q.r % PAL.length], tw * u, th * u), (4 + q.c * (tw + 1.4)) * u, (top + q.r * (th + 1.4)) * u, tw * u, th * u);
+      tr.forEach(([x, y], i) => { g.fillStyle = `rgba(150,235,255,${i / tr.length * .35})`; g.beginPath(); g.arc(x * u, y * u, 2 * u * (.4 + .6 * i / tr.length), 0, 7); g.fill(); });
+      const pw = 24 * u, pg = g.createLinearGradient(0, py * u, 0, (py + 2.6) * u); pg.addColorStop(0, '#fff'); pg.addColorStop(1, '#5fc9e0');
+      rrect(g, px * u - pw / 2, py * u, pw, 2.6 * u, 1.3 * u); g.fillStyle = pg; g.fill();
+      const r = Math.max(2.2, 2 * u), gl = g.createRadialGradient(b.x * u, b.y * u, 0, b.x * u, b.y * u, r * 3); gl.addColorStop(0, 'rgba(150,230,255,.5)'); gl.addColorStop(1, 'rgba(150,230,255,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(b.x * u, b.y * u, r * 3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(b.x * u, b.y * u, r, 0, 7); g.fill();
+      const best = api.store('14.04').get('best', 0);
+      if (best && sz !== 's') { g.fillStyle = 'rgba(255,255,255,.8)'; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, w - 4 * u, (py - 3) * u); }
+    }
+    wall();
+    const stop = animLoop(api, 60, dt => {
+      if (!tiles.length) { wait += dt; if (wait > .7) { wait = 0; wall(); } }
+      const sp = 52 * dt, n = Math.ceil(sp); for (let i = 0; i < n; i++) step(sp / n);
+      px += Math.max(-95 * dt, Math.min(95 * dt, b.x + aim * (b.dy > 0 ? 1 : .3) - px)); px = Math.max(12, Math.min(88, px));
+      tr.push([b.x, b.y]); if (tr.length > 8) tr.shift();
+      draw();
+    });
+    return { cleanup() { stop(); cv.stop(); } };
+  } },
+  '14.05': { full: true, mount(el, api) { // Kat Kat: the tower builds itself, mostly exact, now and then a cut; the sky darkens as it rises
+    const sz = sizeOf(api), cv = canvasIn(gameBox(el, true), () => draw()), SH = 7;
+    let tower, mv, deb = [], cam = 0, hue0 = 0, err = 0, pause = 0;
+    const reset = () => { hue0 = Math.floor(Math.random() * 360); tower = [{ x: 22, w: 56 }]; cam = 0; next(); };
+    const next = () => { const top = tower[tower.length - 1], l = tower.length % 2 === 1; mv = { x: l ? -10 : 110 - top.w, w: top.w, d: l ? 1 : -1 }; err = Math.random() < .55 ? 0 : (Math.random() < .5 ? -1 : 1) * (2 + Math.random() * 7); };
+    const drop = () => {
+      const top = tower[tower.length - 1], L = Math.max(mv.x, top.x), R = Math.min(mv.x + mv.w, top.x + top.w), y = tower.length * SH;
+      if (Math.abs(mv.x - top.x) < 1) tower.push({ x: top.x, w: top.w });
+      else { deb.push({ x: mv.x > top.x ? R : mv.x, w: mv.x > top.x ? mv.x + mv.w - R : L - mv.x, y, h: (hue0 + tower.length * 9) % 360, vx: Math.sign(mv.x - top.x) * 10, vy: 0, a: 0 }); tower.push({ x: L, w: R - L }); }
+      if (tower[tower.length - 1].w < 12 || tower.length > 60) { pause = 1.2; mv = null; } else next();
+    };
+    function draw() {
+      const { g, w, h } = cv; if (!w || !tower) return; const u = Math.min(w / 100, h / 60), gy = h - 6 * u, SX = x => w / 2 + (x - 50) * u, SY = y => gy - (y - cam) * u;
+      const [a, b] = skyAt(cam * 1.2), gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      const g0 = SY(0); if (g0 < h) { g.fillStyle = '#4aa957'; g.fillRect(0, g0, w, h - g0); }
+      for (let i = 0; i < tower.length; i++) { const f = tower[i], y = SY((i + 1) * SH); if (y > h || y + SH * u < 0) continue; slab(g, SX(f.x), y, f.w * u, SH * u + .5, (hue0 + i * 9) % 360); }
+      if (mv) slab(g, SX(mv.x), SY((tower.length + 1) * SH), mv.w * u, SH * u, (hue0 + tower.length * 9) % 360);
+      for (const d of deb) { g.save(); g.translate(SX(d.x + d.w / 2), SY(d.y + SH / 2)); g.rotate(d.a); slab(g, -d.w * u / 2, -SH * u / 2, d.w * u, SH * u, d.h); g.restore(); }
+      const best = api.store('14.05').get('best', 0);
+      if (best && sz !== 's') { g.fillStyle = 'rgba(255,255,255,.9)'; g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, 4 * u, 4 * u); }
+    }
+    reset();
+    const stop = animLoop(api, 60, dt => {
+      const h = cv.h, u = Math.min(cv.w / 100, h / 60) || 1;
+      if (pause > 0) { pause -= dt; if (pause <= 0) { deb = []; reset(); } }
+      else if (mv) { const top = tower[tower.length - 1], sp = 34 + Math.min(30, tower.length); mv.x += mv.d * sp * dt; const goal = top.x + err;
+        if ((mv.d > 0 && mv.x >= goal) || (mv.d < 0 && mv.x <= goal)) { mv.x = goal; drop(); } }
+      const want = Math.max(0, (tower.length + 1) * SH - (h - 6 * u - h * .4) / u); cam += (want - cam) * Math.min(1, dt * 4);
+      for (const d of deb) { d.vy -= 150 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.a += Math.sign(d.vx) * 2 * dt; } deb = deb.filter(d => d.y > cam - 80);
+      draw();
+    });
+    return { cleanup() { stop(); cv.stop(); } };
+  } },
+  '14.06': { full: true, mount(el, api) { // Eşini Bul: a small table of cards turns itself over two at a time, remembering what it saw
+    const sz = sizeOf(api), [C, R] = sz === 'w' ? [6, 2] : sz === 't' ? [3, 4] : [3, 2], box = gameBox(el), grid = dh('cf-mm');
+    grid.style.gridTemplateColumns = `repeat(${C},1fr)`; grid.style.gridTemplateRows = `repeat(${R},1fr)`; box.append(grid);
+    const ids = Object.keys(TOOL_ICONS).filter(k => !k.startsWith('14.'));
+    let cards = [], open = [], seen = new Map(), acc = 0, done = 0;
+    const turn = (c, up) => { c.up = up; c.el.style.transform = 'scaleX(0)'; setTimeout(() => { c.el.classList.toggle('up', up); c.el.style.transform = ''; }, 140); };
+    const deal = () => {
+      const pick = []; while (pick.length < C * R / 2) { const k = ids[Math.floor(Math.random() * ids.length)]; if (!pick.includes(k)) pick.push(k); }
+      const list = pick.flatMap((k, i) => [[k, i], [k, i]]); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+      cards = list.map(([k, i]) => { const e = document.createElement('i'); e.style.color = PAL[i % PAL.length]; e.innerHTML = `<svg viewBox="0 0 24 24">${TOOL_ICONS[k]}</svg>`; return { el: e, k, up: false, ok: false }; });
+      grid.replaceChildren(...cards.map(c => c.el)); open = []; seen = new Map(); done = 0;
+    };
+    const note = c => { const l = seen.get(c.k) || []; if (!l.includes(c)) l.push(c); seen.set(c.k, l); };
+    const move = () => {
+      if (cards.every(c => c.ok)) { if (++done > 4) deal(); return; }
+      if (open.length === 2) { for (const c of open) turn(c, false); open = []; return; }
+      const down = cards.filter(c => !c.up && !c.ok), rnd = l => l[Math.floor(Math.random() * l.length)];
+      let c;
+      if (!open.length) { const known = [...seen.values()].find(l => l.length === 2 && !l[0].ok); c = known && Math.random() < .85 ? known[0] : rnd(down.filter(x => !(seen.get(x.k) || []).includes(x))) || rnd(down); }
+      else { const twin = (seen.get(open[0].k) || []).find(x => x !== open[0] && !x.ok); c = twin && Math.random() < .8 ? twin : rnd(down.filter(x => x !== open[0])); }
+      if (!c) return;
+      turn(c, true); note(c); open.push(c);
+      if (open.length === 2 && open[0].k === open[1].k) { for (const x of open) { x.ok = true; setTimeout(() => x.el.classList.add('ok'), 160); } open = []; }
+    };
+    deal();
+    const stop = animLoop(api, 5, dt => { acc += dt; if (acc >= .6) { acc = 0; move(); } });
+    return { cleanup() { stop(); } };
   } },
 };
 

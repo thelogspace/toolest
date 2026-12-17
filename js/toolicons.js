@@ -184,4 +184,7 @@ export const TOOL_ICONS = {
   '14.01': '<rect x="3.5" y="14.5" width="5.5" height="5.5" rx="1.4"/><rect x="9.25" y="14.5" width="5.5" height="5.5" rx="1.4"/><rect x="15" y="14.5" width="5.5" height="5.5" rx="1.4"/><rect x="9.25" y="5.5" width="5.5" height="5.5" rx="1.4"/><path d="M5 4v5M19 3.5v6.5"/>',
   '14.02': '<path d="M4 19.5h9a3.2 3.2 0 0 0 0-6.4h-3.2a3.2 3.2 0 0 1 0-6.4h4.4"/><circle cx="17" cy="6.7" r="2.4"/>' + dot(17.6, 6.2, .55) + '<circle cx="18.7" cy="17.3" r="1.7"/>',
   '14.03': '<ellipse cx="12.5" cy="13.8" rx="4.6" ry="3.3"/><path d="M11 10.7c-1.3-2.8-.4-5.5 2.1-6.2M14 10.7c1.6-2.4 4.2-3.3 6.2-2.1"/>' + dot(9.6, 13.9, 1.5) + '<path d="M4.5 13.8H3M5.6 9.6l-1-.9M5.6 18l-1 .9"/>',
+  '14.04': '<rect x="3.5" y="4" width="5" height="3" rx=".8"/><rect x="9.5" y="4" width="5" height="3" rx=".8"/><rect x="15.5" y="4" width="5" height="3" rx=".8"/><rect x="6.5" y="8.5" width="5" height="3" rx=".8"/><rect x="12.5" y="8.5" width="5" height="3" rx=".8"/><circle cx="14.5" cy="15.3" r="1.6"/><path d="M6.5 20h9"/>',
+  '14.05': '<rect x="4" y="16.5" width="16" height="4" rx="1"/><rect x="5.5" y="11" width="13" height="4" rx="1"/><rect x="7" y="5.5" width="9.5" height="4" rx="1"/><path d="M18.5 4.5l2.5 1.6-1 1.8"/>',
+  '14.06': '<rect x="3" y="4.5" width="8.5" height="13" rx="1.8"/><rect x="12.5" y="6.5" width="8.5" height="13" rx="1.8"/><path d="M5.5 9.5l3.5-3M5.5 13.5l3.5-3.5M5.5 16.5l3.5-3.5"/><circle cx="16.75" cy="13" r="2"/>',
 };
