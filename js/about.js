@@ -12,13 +12,16 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.30';
+export const APP_VERSION = '1.0.31';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.31', date: '2026-12-18', title: 'Daha sessiz dokunuşlar', notes: [
+    'Dokunma, sayfa çevirme, küp bırakma ve araç açılıp kapanma sesleri yaklaşık yarı yarıya kısıldı. Uyarı, başarı, hata ve alarm sesleri aynı seviyede.',
+  ] },
   { v: '1.0.30', date: '2026-12-18', title: 'Üç oyun', notes: [
     'Yeni kategori: Oyun. Toolest’in kendi tasarladığı üç oyun; reklam yok, internet gerekmez, rekorların cihazında kalır.',
     'Blok Yağmuru: düşen blokları yerleştir, dolan satırı sil. Sıradaki üç parça, bir parçayı saklama, iniş yeri göstergesi, zincir ve art arda bonusları; seviye arttıkça yağmur hızlanır. Dokun: döndür, sürükle: kaydır, aşağı fırlat: bırak, yukarı fırlat: sakla. Rahat, orta ya da hızlı başlanır.',

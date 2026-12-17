@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.31: Daha sessiz dokunuşlar
+
+- `js/feedback.js`: gündelik arayüz sesleri (`tick`, `select`, `press`, `release`, `thock`, `arrive`, `flip`, `page`, `open`, `close`) `SOFT = .55` kazançla çalar (≈ −5 dB). `limit`, `success`, `error`, `lock`, `drop`, `lift`, alarm ve araç sesleri (`beep`) değişmedi. Ses düzeyi ayarı bunların hepsinin üstünde yine geçerli.
+
 ## 1.0.30: Üç oyun
 
 - **Oyun kategorisi (14):** `js/tools/arcade.js` (araçlar) ve `js/lib/arcade.js` (araçla küpün paylaştığı parçalar: parça şekilleri, 7'lik torba, blok sprite önbelleği, ateşböceği ve saz çizimi, küp otopilotları). Adlar, renkler, çizimler ve sesler Toolest'in kendi tasarımı; hiçbir oyunun adı, görünümü, sesi ya da bölümü kullanılmadı.

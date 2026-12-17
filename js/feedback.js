@@ -9,6 +9,7 @@ const canVibrate = typeof navigator.vibrate === 'function';
 // browsers refuse (and log an error for) vibration before the first tap on the page
 const touched = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
 const HAPTIC_SCALE = [0, .55, 1, 1.6];
+const SOFT = .55;   // everyday UI sounds (taps, page turns, open/close) sit about 5 dB under the rest
 
 // Buffers are synthesised before any touch, one per idle slot, without an AudioContext (an
 // AudioBuffer stands on its own), so the first tap never waits for sound synthesis.
@@ -118,22 +119,24 @@ export const fb = {
   },
 
   // ——— semantic events ———
-  tick(major = false) { fb.play(major ? 'major' : 'fine', major ? .75 : .5); fb.haptic(major ? 12 : 6); },
+  // Everyday taps, page turns and opening/closing are kept soft (SOFT); what reports something (limit,
+  // success, error, alarm) keeps its full level.
+  tick(major = false) { fb.play(major ? 'major' : 'fine', (major ? .75 : .5) * SOFT); fb.haptic(major ? 12 : 6); },
   limit() { fb.play('limit', .8); fb.haptic(22); },
-  select() { fb.play('select', .5); fb.haptic(9); },
+  select() { fb.play('select', .5 * SOFT); fb.haptic(9); },
   lock() { fb.play('lock', .55); fb.haptic(10); },
   success() { fb.play('success', .55); fb.haptic([10, 60, 12]); },
   error() { fb.play('error', .55); fb.haptic([26, 50, 26]); },
-  arrive() { fb.play('thock', .6); },
-  press() { fb.play('press', .8); fb.haptic(10); },
-  release() { fb.play('release', .55); fb.haptic(5); },
-  thock(g = 1) { fb.play('thock', .75 * g); fb.haptic(Math.round(14 * g)); },
+  arrive() { fb.play('thock', .6 * SOFT); },
+  press() { fb.play('press', .8 * SOFT); fb.haptic(10); },
+  release() { fb.play('release', .55 * SOFT); fb.haptic(5); },
+  thock(g = 1) { fb.play('thock', .75 * g * SOFT); fb.haptic(Math.round(14 * g)); },
   drop() { fb.play('drop', .8); fb.haptic(20); },
   lift() { fb.play('lift', .6); fb.haptic([8, 30, 14]); },
-  flip() { fb.play('flip', .7); },
-  page() { fb.play('page', .55); fb.haptic(8); },
-  open() { fb.play('open', .55); },
-  close() { fb.play('close', .5); },
+  flip() { fb.play('flip', .7 * SOFT); },
+  page() { fb.play('page', .55 * SOFT); fb.haptic(8); },
+  open() { fb.play('open', .55 * SOFT); },
+  close() { fb.play('close', .5 * SOFT); },
 
   beep(f = 880, dur = .15, gain = .35, when = 0, type = 'sine') {
     const c = fb.unlock(); if (!c) return;
