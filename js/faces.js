@@ -1,7 +1,7 @@
 // Live cube faces. Each entry draws real, current data into the cube's front face.
 // mount(el, api) → { update?(now), cleanup?() }. update runs ~1×/s while the face is visible.
 // api: { ink(), accent(), active(), store(id), loc(), size() }
-import { sunTimes, sunHorizontal, moonIllumination, phaseName, prayerTimes, fmtTime, helio, PLANETS } from './lib/astro.js';
+import { sunTimes, sunHorizontal, moonIllumination, phaseName, prayerTimes, fmtTime, helio, PLANETS, moonPhases, PHASE_NAMES } from './lib/astro.js';
 import { drawMoon } from './lib/sky.js';
 import { stopwatch, countdown, pomodoro, hourglass, multi } from './timers.js';
 import { battery as devBattery, cpuWatch, readAll as devRead } from './lib/device.js';
@@ -34,6 +34,15 @@ function monthGrid(n) {
   for (let d = 1; d <= days; d++) html += `<i${d === n.getDate() ? ' class="on"' : ''}>${d}</i>`;
   return html;
 }
+// A big cube: the face's own block, and beside it (wide) or under it (tall) a list of rows. On a single cube the
+// parts go straight in and there is no list (null).
+function bigSplit(el, api, ...parts) {
+  if (sizeOf(api) === 's') { el.append(...parts); return null; }
+  const col = dh('cf-col'), list = dh('cf-pt'); col.append(...parts); el.classList.add('split'); el.append(col, list); return list;
+}
+const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const rowsHtml = rows => rows.map(([k, v, on]) => `<div class="cf-row${on ? ' on' : ''}"><span>${esc(k)}</span><b class="mono">${esc(v)}</b></div>`).join('');
+function setRows(list, rows) { if (!list) return; const html = rowsHtml(rows); if (list._h !== html) { list._h = html; list.innerHTML = html; } }
 const durTR = ms => { const m = Math.max(0, Math.round(ms / 60000)); const h = Math.floor(m / 60); return h ? `${h} sa ${m % 60} dk` : `${m} dk`; };
 
 function canvasIn(el, draw) {
@@ -51,8 +60,9 @@ function animLoop(api, fps, fn) {
   const f = now => { if (!on) return;
     if (!api.active()) { last = 0; later(400); return; }
     if (last && now - last < 1000 / fps - 2) { requestAnimationFrame(f); return; } // 60 fps cap on 90/120 Hz screens
-    fn(last ? Math.min(.1, (now - last) / 1000) : .016); last = now;
-    if (fps >= 30) requestAnimationFrame(f); else later(1000 / fps - 8); };
+    const r = fn(last ? Math.min(.1, (now - last) / 1000) : .016); last = now;
+    if (r === false) later(500);   // nothing to show yet (a sensor that has not spoken): look again in a while
+    else if (fps >= 30) requestAnimationFrame(f); else later(1000 / fps - 8); };
   requestAnimationFrame(f);
   return () => { on = false; };
 }
@@ -72,29 +82,31 @@ export const FACES = {
       if (side) { const [t, w, dt] = side.children; t.innerHTML = `${pad(d.getHours())}<i>:</i>${pad(d.getMinutes())}`; w.textContent = d.toLocaleDateString('tr-TR', { weekday: 'long' }); dt.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }); } };
     set(); return { update: set };
   } },
-  '01.06': { mount(el) { // flip clock
-    const t = dh('cf-big mono'), d = dh('cf-sub'); el.append(t, d);
-    const set = () => { const n = new Date(); t.innerHTML = `${pad(n.getHours())}<i>:</i>${pad(n.getMinutes())}`; d.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'short' }); };
+  '01.06': { mount(el, api) { // flip clock (big: with the seconds and the full date)
+    const t = dh('cf-big mono'), d = dh('cf-sub cf-date'), big = sizeOf(api) !== 's'; el.append(t, d);
+    const set = () => { const n = new Date(); t.innerHTML = `${pad(n.getHours())}<i>:</i>${pad(n.getMinutes())}` + (big ? `<i>:</i>${pad(n.getSeconds())}` : ''); d.textContent = n.toLocaleDateString('tr-TR', big ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'short' }); };
     set(); return { update: set };
   } },
-  '01.01': { mount(el, api) { // stopwatch: live count, start / stop in place
-    const t = dh('cf-count mono'), sub = dh('cf-sub'); el.append(t, sub);
+  '01.01': { mount(el, api) { // stopwatch: live count, start / stop in place (big: the last laps)
+    const t = dh('cf-count mono'), sub = dh('cf-sub'), laps = bigSplit(el, api, t, sub), nl = sizeOf(api) === 't' ? 6 : 3;
     const act = actButton(el);
     let raf = 0;
     const draw = () => {
       const st = stopwatch.st(), ms = stopwatch.elapsed();
       t.textContent = clock(ms, true);
       sub.textContent = st.running ? (st.laps.length ? `Tur ${st.laps.length + 1}` : 'Çalışıyor') : ms ? 'Durdu' : 'Hazır';
+      if (laps) { const L = st.laps || []; setRows(laps, L.length ? L.map((x, i) => [`Tur ${i + 1}`, clock(x - (L[i - 1] || 0), true)]).slice(-nl).reverse() : [['Tur yok', '—']]); }
       act.innerHTML = st.running ? PAUSE : PLAY; act.classList.toggle('on', st.running);
       act.setAttribute('aria-label', st.running ? 'Durdur' : 'Başlat');
     };
-    const loop = () => { raf = 0; if (!stopwatch.st().running) return; if (api.active()) draw(); raf = requestAnimationFrame(loop); };
-    const kick = () => { draw(); if (stopwatch.st().running && !raf) raf = requestAnimationFrame(loop); };
+    let tm = 0;
+    const loop = () => { raf = 0; if (!stopwatch.st().running) return; if (api.active()) { draw(); raf = requestAnimationFrame(loop); } else tm = setTimeout(() => { tm = 0; if (!raf) raf = requestAnimationFrame(loop); }, 400); };
+    const kick = () => { draw(); if (stopwatch.st().running && !raf && !tm) raf = requestAnimationFrame(loop); };
     kick();
-    return { update: kick, action() { const on = stopwatch.toggle(); on ? fb.select() : fb.thock(.6); kick(); }, cleanup() { cancelAnimationFrame(raf); } };
+    return { update: kick, action() { const on = stopwatch.toggle(); on ? fb.select() : fb.thock(.6); kick(); }, cleanup() { cancelAnimationFrame(raf); clearTimeout(tm); } };
   } },
-  '01.02': { mount(el) { // countdown: time left + progress, start / pause in place
-    const t = dh('cf-count mono'), bar = dh('cf-bar acc', '<i></i>'), sub = dh('cf-sub'); el.append(t, bar, sub);
+  '01.02': { mount(el, api) { // countdown: time left + progress, start / pause in place (big: end, length, gone)
+    const t = dh('cf-count mono'), bar = dh('cf-bar acc', '<i></i>'), sub = dh('cf-sub'), info = bigSplit(el, api, t, bar, sub);
     const act = actButton(el);
     const set = () => {
       const st = countdown.st(), busy = countdown.busy(), r = countdown.remaining();
@@ -102,6 +114,8 @@ export const FACES = {
       t.textContent = clock(ms); t.classList.toggle('l', ms < 3600000);
       bar.firstChild.style.width = (busy && st.total ? (1 - r / st.total) * 100 : 0) + '%';
       sub.textContent = st.running ? `Bitiş ${fmtClock(new Date(st.deadline))}` : busy ? 'Duraklatıldı' : 'Hazır';
+      const total = busy && st.total ? st.total : countdownLast() * 1000;
+      setRows(info, [['Bitiş', st.running ? fmtClock(new Date(st.deadline)) : '—', st.running], ['Süre', clock(total)], ['Geçen', clock(busy ? total - r : 0)]]);
       act.innerHTML = st.running ? PAUSE : PLAY; act.classList.toggle('on', st.running); act.setAttribute('aria-label', st.running ? 'Duraklat' : 'Başlat');
     };
     set(); return { update: set, action() { const on = countdown.toggle(); on ? fb.select() : fb.thock(.6); set(); } };
@@ -124,17 +138,18 @@ export const FACES = {
     draw();
     return { update: draw, action() { const on = hourglass.toggle(); on ? fb.select() : fb.thock(.6); draw(); }, cleanup() { cv.stop(); } };
   } },
-  '01.14': { mount(el) { // multi timer: the soonest one, and how many run
-    const t = dh('cf-count mono'), bar = dh('cf-bar acc', '<i></i>'), sub = dh('cf-sub'); el.append(t, bar, sub);
+  '01.14': { mount(el, api) { // multi timer: the soonest one, and how many run (big: the list)
+    const t = dh('cf-count mono'), bar = dh('cf-bar acc', '<i></i>'), sub = dh('cf-sub'), info = bigSplit(el, api, t, bar, sub), nl = sizeOf(api) === 't' ? 6 : 3;
     const set = () => {
       const l = multi.list(), n = multi.next(), run = l.filter(x => x.running).length, done = l.filter(x => x.done).length;
       if (n) { const r = multi.rem(n); t.textContent = clock(r); t.classList.toggle('l', r < 3600000); bar.firstChild.style.width = (1 - r / n.dur) * 100 + '%'; sub.textContent = run > 1 ? `${n.name} · +${run - 1} daha` : n.name; }
       else { t.textContent = l.length ? '00:00' : '—'; t.classList.add('l'); bar.firstChild.style.width = '0%'; sub.textContent = done ? `${done} tanesi bitti` : l.length ? `${l.length} zamanlayıcı hazır` : 'Zamanlayıcı yok'; }
+      setRows(info, l.length ? [...l].sort((a, b) => (b.running - a.running) || multi.rem(a) - multi.rem(b)).slice(0, nl).map(x => [x.name, x.done ? 'bitti' : clock(multi.rem(x)), x.running]) : [['Liste boş', '—']]);
     };
     set(); return { update: set };
   } },
-  '01.03': { mount(el) { // pomodoro: phase, time left, start / pause in place
-    const lab = dh('cf-sub up'), t = dh('cf-count mono l'), bar = dh('cf-bar acc', '<i></i>'); el.append(lab, t, bar);
+  '01.03': { mount(el, api) { // pomodoro: phase, time left, start / pause in place (big: the cycle and what comes next)
+    const lab = dh('cf-sub up'), t = dh('cf-count mono l'), bar = dh('cf-bar acc', '<i></i>'), info = bigSplit(el, api, lab, t, bar);
     const act = actButton(el), NAMES = { focus: 'Odak', short: 'Kısa mola', long: 'Uzun mola' };
     const set = () => {
       const st = pomodoro.st(), ph = pomodoro.phase(), cfg = pomodoro.cfg(), busy = st.running || st.remaining > 0;
@@ -143,6 +158,8 @@ export const FACES = {
       t.textContent = clock(ms);
       bar.firstChild.style.width = (busy && st.total ? (1 - ms / st.total) * 100 : 0) + '%';
       act.innerHTML = st.running ? PAUSE : PLAY; act.classList.toggle('on', st.running); act.setAttribute('aria-label', st.running ? 'Duraklat' : 'Başlat');
+      if (info) { const k = ph.done % cfg.every, next = ph.phase === 'focus' ? (k + 1 >= cfg.every ? 'long' : 'short') : 'focus';
+        setRows(info, [['Döngü', '●'.repeat(k) + '○'.repeat(Math.max(0, cfg.every - k))], [next === 'focus' ? 'Sonra odak' : next === 'long' ? 'Sonra uzun mola' : 'Sonra mola', `${cfg[next]} dk`], ['Biten odak', String(ph.done)]]); }
     };
     set(); return { update: set, action() { const on = pomodoro.toggle(); on ? fb.select() : fb.thock(.6); set(); } };
   } },
@@ -156,7 +173,7 @@ export const FACES = {
   '01.07': { place: true, src: 'Seçili yöntemle hesaplanır (varsayılan Diyanet).', mount(el, api) { // next prayer
     const N = [['fajr', 'İmsak'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
     const lab = dh('cf-sub up'), t = dh('cf-count mono'), left = dh('cf-sub'), big = sizeOf(api) !== 's';
-    const main = big ? dh('cf-col') : el, list = big ? dh('cf-pt') : null;
+    const main = big ? dh('cf-col') : el, list = big ? dh('cf-pt cf-pray') : null;
     main.append(lab, t, left);
     if (big) { el.classList.add('split'); el.append(main, list); }
     let day = '', times = null, tomorrow = null;
@@ -183,9 +200,12 @@ export const FACES = {
       if (grid && shown !== n.toDateString()) { shown = n.toDateString(); grid.innerHTML = monthGrid(n); } };
     set(); return { update: set };
   } },
-  '01.12': { mount(el) { // unix time
-    const lab = dh('cf-sub up', 'UNIX'), t = dh('cf-mid mono'); el.append(lab, t);
-    const set = () => { t.textContent = Math.floor(Date.now() / 1000); }; set(); return { update: set };
+  '01.12': { mount(el, api) { // unix time (big: UTC, day of the year, ISO week)
+    const lab = dh('cf-sub up', 'UNIX'), t = dh('cf-mid mono'), info = bigSplit(el, api, lab, t);
+    const set = () => { const n = new Date(); t.textContent = Math.floor(n.getTime() / 1000);
+      if (info) { const y0 = Date.UTC(n.getUTCFullYear(), 0, 1), doy = Math.floor((n.getTime() - y0) / 864e5) + 1, d = new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())), wd = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - wd); const wk = Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+        setRows(info, [['UTC', n.toISOString().slice(11, 19)], ['Yılın günü', String(doy)], ['ISO hafta', String(wk)]]); } };
+    set(); return { update: set };
   } },
 
   // ——— Ölçüm ———
@@ -194,38 +214,43 @@ export const FACES = {
     for (let i = 0; i < 72; i++) { const a = i * 5 * Math.PI / 180, big = i % 18 === 0, r0 = big ? 36 : i % 2 ? 41 : 39; ticks += `<line x1="${50 + Math.sin(a) * r0}" y1="${50 - Math.cos(a) * r0}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" class="${big ? 'big' : ''}"/>`; }
     const svg = svgEl(`<svg viewBox="0 0 100 100" class="cf-compass wait"><circle cx="50" cy="50" r="47" class="dial"/><g class="rose">${ticks}<text x="50" y="27">K</text><path class="n" d="M50 30 54.5 52Q50 49.5 45.5 52z"/></g><circle cx="50" cy="50" r="2.4" class="pin"/></svg>`);
     const rose = svg.querySelector('.rose'), msg = dh('cf-compass-msg', 'Başlatmak için dokun'), deg = dh('cf-compass-deg mono');
-    el.append(svg, msg, deg);
+    const word = sizeOf(api) !== 's' ? dh('cf-compass-word') : null, W8 = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
+    el.append(svg, msg, deg); if (word) el.append(word);
     // Android reports an absolute heading without asking; iOS only after the permission is given in the tool
     let hd = null, shown = null;
     const onAbs = e => { const v = headingFrom(e); if (v != null) hd = v; };   // tilt-compensated, see lib/heading.js
     const onIos = e => { if (e.webkitCompassHeading != null || e.absolute) onAbs(e); };
     addEventListener('deviceorientationabsolute', onAbs); addEventListener('deviceorientation', onIos);
     const stop = animLoop(api, 20, () => {
-      if (hd == null) return;
+      if (hd == null) return false;
       if (shown == null) { shown = hd; svg.classList.remove('wait'); msg.remove(); }
       let d = hd - shown; if (d > 180) d -= 360; if (d < -180) d += 360; shown = (shown + d * .2 + 360) % 360;
       rose.setAttribute('transform', `rotate(${-shown} 50 50)`); deg.textContent = `${Math.round(shown) % 360}°`;
+      if (word) word.textContent = W8[Math.round(shown / 45) % 8];
     });
     return { cleanup() { stop(); removeEventListener('deviceorientationabsolute', onAbs); removeEventListener('deviceorientation', onIos); } };
   } },
 
   // ——— Şans ———
-  '06.01': { full: true, mount(el) { // die face
-    const n = 1 + (crypto.getRandomValues(new Uint8Array(1))[0] % 6);
-    const P = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n];
-    const d = dh('cf-die'); for (let i = 0; i < 9; i++) d.append(dh(P.includes(i) ? 'pip on' : 'pip')); el.append(d);
+  '06.01': { full: true, mount(el, api) { // die face (big: a pair)
+    const die = () => { const n = 1 + (crypto.getRandomValues(new Uint8Array(1))[0] % 6), P = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n];
+      const d = dh('cf-die'); for (let i = 0; i < 9; i++) d.append(dh(P.includes(i) ? 'pip on' : 'pip')); return d; };
+    if (sizeOf(api) === 's') el.append(die()); else { const pair = dh('cf-dice'); pair.append(die(), die()); el.append(pair); }
     return {};
   } },
-  '06.05': { full: true, mount(el) { // random colour of the moment
-    const sw = dh('cf-swatch'); el.append(sw);
-    const set = () => { const h = Math.floor(Math.random() * 360), s = 62 + Math.random() * 25, l = 52 + Math.random() * 12; sw.style.background = `hsl(${h} ${s}% ${l}%)`; sw.textContent = hslHex(h, s, l); };
+  '06.05': { full: true, mount(el, api) { // random colour of the moment (big: in RGB and HSL too)
+    const sw = dh('cf-swatch'), big = sizeOf(api) !== 's', j = sizeOf(api) === 't' ? ',' : ', '; el.append(sw);
+    const set = () => { const h = Math.floor(Math.random() * 360), s = 62 + Math.random() * 25, l = 52 + Math.random() * 12, hex = hslHex(h, s, l); sw.style.background = `hsl(${h} ${s}% ${l}%)`;
+      sw.textContent = big ? `${hex}\nrgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(j)})\nhsl(${h}${j}${Math.round(s)}%${j}${Math.round(l)}%)` : hex; };
     set(); let n = 0; return { update() { if (++n % 8 === 0) set(); } };
   } },
 
   // ——— Cihaz ———
-  '07.01': { mount(el) { // battery
-    const v = dh('cf-big mono', '—'), bar = dh('cf-bar', '<i></i>'), st = dh('cf-sub', 'Pil'); el.append(v, bar, st);
-    let bat = null; const set = () => { if (!bat) return; v.innerHTML = `${Math.round(bat.level * 100)}<small>%</small>`; bar.firstChild.style.width = bat.level * 100 + '%'; bar.classList.toggle('low', bat.level < .2 && !bat.charging); st.textContent = bat.charging ? 'Şarj oluyor' : 'Pil'; };
+  '07.01': { mount(el, api) { // battery (big: time to full or to empty, when the browser says)
+    const v = dh('cf-big mono', '—'), bar = dh('cf-bar', '<i></i>'), st = dh('cf-sub', 'Pil'), info = bigSplit(el, api, v, bar, st);
+    const hm = s => Number.isFinite(s) && s > 0 ? durTR(s * 1000) : '—';
+    let bat = null; const set = () => { if (!bat) return; v.innerHTML = `${Math.round(bat.level * 100)}<small>%</small>`; bar.firstChild.style.width = bat.level * 100 + '%'; bar.classList.toggle('low', bat.level < .2 && !bat.charging); st.textContent = bat.charging ? 'Şarj oluyor' : 'Pil';
+      setRows(info, [['Durum', bat.charging ? (bat.level >= 1 ? 'Dolu' : 'Şarjda') : 'Pilde', bat.charging], [bat.charging ? 'Dolmasına' : 'Bitmesine', hm(bat.charging ? bat.chargingTime : bat.dischargingTime)], ['Seviye', `%${Math.round(bat.level * 100)}`]]); };
     if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; set(); ['levelchange', 'chargingchange'].forEach(e => b.addEventListener(e, set)); }).catch(() => { st.textContent = 'Desteklenmiyor'; });
     else st.textContent = 'Tarayıcı bildirmiyor';
     return { cleanup() { if (bat) ['levelchange', 'chargingchange'].forEach(e => bat.removeEventListener(e, set)); } };
@@ -235,25 +260,29 @@ export const FACES = {
     const big = sizeOf(api) !== 's';
     // big cubes: the chosen metrics first, then the others the device reports, up to six
     const keys = () => { const k = store.tool('07.13').get('face', ['battery', 'rate', 'cpu']); return big ? [...new Set([...k, ...Object.keys(devRead())])].slice(0, 6) : k; };
-    let watching = false;
+    let watching = false, shown = '';
     const set = () => {
       const ks = keys(), m = devRead();
       const wantCpu = ks.includes('cpu') && api.active();
       if (wantCpu !== watching) { cpuWatch(wantCpu); watching = wantCpu; }
-      box.replaceChildren(...ks.filter(k => m[k]).map(k => { const r = dh('cf-dv-r'), x = m[k], l = dh('cf-dv-l'), v = dh('cf-dv-v mono'); l.textContent = x.tag || x.label; v.textContent = x.short || x.value; r.append(l, v); return r; }));
-      box.dataset.n = ks.length;
+      const show = ks.filter(k => m[k]), key = show.join();
+      if (key !== shown) { shown = key; box.replaceChildren(...show.map(() => { const r = dh('cf-dv-r'); r.append(dh('cf-dv-l'), dh('cf-dv-v mono')); return r; })); box.dataset.n = ks.length; }
+      show.forEach((k, i) => { const x = m[k], [l, v] = box.children[i].children, a = x.tag || x.label, b = x.short || x.value; if (l.textContent !== a) l.textContent = a; if (v.textContent !== b) v.textContent = b; });
     };
     devBattery().then(set); set();
     return { update: set, cleanup() { if (watching) cpuWatch(false); } };
   } },
-  '07.03': { mount(el) { // screen
-    const v = dh('cf-mid mono'), s = dh('cf-sub'); el.append(v, s);
-    const set = () => { v.textContent = `${screen.width}×${screen.height}`; s.textContent = `@${+(devicePixelRatio || 1).toFixed(2)}x · ${innerWidth}×${innerHeight}`; };
+  '07.03': { mount(el, api) { // screen (big: window, pixels, orientation, colour)
+    const v = dh('cf-mid mono'), s = dh('cf-sub'), info = bigSplit(el, api, v, s);
+    const set = () => { const d = devicePixelRatio || 1; v.textContent = `${screen.width}×${screen.height}`; s.textContent = `@${+d.toFixed(2)}x · ${innerWidth}×${innerHeight}`;
+      const o = screen.orientation && screen.orientation.type || '';
+      setRows(info, [['Piksel', `${Math.round(screen.width * d)}×${Math.round(screen.height * d)}`], ['Pencere', `${innerWidth}×${innerHeight}`], ['Yön', o.startsWith('land') ? 'Yatay' : o.startsWith('port') ? 'Dikey' : '—'], ['Renk', `${screen.colorDepth || 24} bit`]]); };
     set(); return { update: set };
   } },
-  '07.04': { mount(el) { // network state
-    const v = dh('cf-mid'), s = dh('cf-sub'); el.append(v, s);
-    const set = () => { const c = navigator.connection; v.textContent = navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'; v.classList.toggle('bad', !navigator.onLine); s.textContent = c ? [c.effectiveType && c.effectiveType.toUpperCase(), c.downlink ? `~${c.downlink} Mb/sn` : ''].filter(Boolean).join(' · ') : 'Ağ durumu'; };
+  '07.04': { mount(el, api) { // network state (big: type, speed, delay, data saver)
+    const v = dh('cf-mid'), s = dh('cf-sub'), info = bigSplit(el, api, v, s);
+    const set = () => { const c = navigator.connection; v.textContent = navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'; v.classList.toggle('bad', !navigator.onLine); s.textContent = c ? [c.effectiveType && c.effectiveType.toUpperCase(), c.downlink ? `~${c.downlink} Mb/sn` : ''].filter(Boolean).join(' · ') : 'Ağ durumu';
+      setRows(info, c ? [['Tür', c.type ? ({ wifi: 'Wi-Fi', cellular: 'Hücresel', ethernet: 'Kablolu', none: 'Yok' }[c.type] || c.type) : (c.effectiveType || '—').toUpperCase()], ['Hız', c.downlink ? `~${c.downlink} Mb/sn` : '—'], ['Gecikme', c.rtt != null ? `~${c.rtt} ms` : '—'], ['Tasarruf', c.saveData ? 'Açık' : 'Kapalı']] : [['Ayrıntı', 'Tarayıcı bildirmiyor']]); };
     set(); return { update: set };
   } },
 
@@ -266,7 +295,7 @@ export const FACES = {
 
   // ——— Dünya ———
   '09.04': { full: true, place: true, src: 'Gün doğumu ve batımı konuma göre hesaplanır.', mount(el, api) { // sun arc with today's rise/set and current position
-    const box = dh('cf-sunbox'), times = dh('cf-row two'); el.append(box, times);
+    const box = dh('cf-sunbox'), times = dh('cf-row two'), more = sizeOf(api) !== 's' ? dh('cf-row two cf-sunx') : null; el.append(box, times); if (more) el.append(more);
     const cv = canvasIn(box, () => draw());
     let st = null, day = '';
     function draw() {
@@ -285,6 +314,7 @@ export const FACES = {
         g.fillStyle = up ? '#FFD36B' : '#8E8E93'; g.beginPath(); g.arc(x, y, 4.6, 0, 7); g.fill();
       }
       times.innerHTML = `<span>↑ <b class="mono">${fmtTime(st.rise)}</b></span><span>↓ <b class="mono">${fmtTime(st.set)}</b></span>`;
+      if (more) more.innerHTML = `<span>Öğle <b class="mono">${fmtTime(st.noon)}</b></span><span>Gün <b>${durTR(st.dayLength)}</b></span>`;
     }
     let n = 0, at = '';
     return { update() { const l = api.loc(), k = l.lat + ',' + l.lon; if (++n % 30 === 0 || !st || k !== at) { at = k; draw(); } }, cleanup: cv.stop };
@@ -292,18 +322,20 @@ export const FACES = {
   '09.05': { full: true, mount: moonFace },
   '11.06': { full: true, mount: moonFace },
   '09.09': { place: true, src: 'Gün ışığı süresi konuma göre hesaplanır.', mount(el, api) { // day length
-    const lab = dh('cf-sub up', 'Gün ışığı'), v = dh('cf-mid'), s = dh('cf-sub'); el.append(lab, v, s);
-    const set = () => { const n = new Date(), l = api.loc(), a = sunTimes(n, l.lat, l.lon), b = sunTimes(new Date(n.getTime() - 864e5), l.lat, l.lon); v.textContent = durTR(a.dayLength); const d = Math.round((a.dayLength - b.dayLength) / 60000 * 10) / 10; s.textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toLocaleString('tr-TR')} dk dünden`; };
+    const lab = dh('cf-sub up', 'Gün ışığı'), v = dh('cf-mid'), s = dh('cf-sub'), info = bigSplit(el, api, lab, v, s);
+    const set = () => { const n = new Date(), l = api.loc(), a = sunTimes(n, l.lat, l.lon), b = sunTimes(new Date(n.getTime() - 864e5), l.lat, l.lon); v.textContent = durTR(a.dayLength); const d = Math.round((a.dayLength - b.dayLength) / 60000 * 10) / 10; s.textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d).toLocaleString('tr-TR')} dk dünden`;
+      setRows(info, [['Doğuş', fmtTime(a.rise)], ['Öğle', fmtTime(a.noon)], ['Batış', fmtTime(a.set)], ['Alacakaranlık', a.civil && a.civil.set ? fmtTime(a.civil.set) : '—']]); };
     set(); let n = 0, at = ''; return { update() { const l = api.loc(), k = l.lat + ',' + l.lon; if (++n % 60 === 0 || k !== at) { at = k; set(); } } };
   } },
 
   // ——— Deney ———
   '10.09': { full: true, mount(el, api) { // Game of Life, live
-    const cv = canvasIn(el); const N = 26; let a = new Uint8Array(N * N), b = new Uint8Array(N * N), gen = 0;
+    const sz = sizeOf(api), NX = sz === 'w' ? 52 : 26, NY = sz === 't' ? 52 : 26;   // a big cube gets a board as long as itself
+    const cv = canvasIn(el); let a = new Uint8Array(NX * NY), b = new Uint8Array(NX * NY), gen = 0;
     const seed = () => { for (let i = 0; i < a.length; i++) a[i] = Math.random() < .3 ? 1 : 0; gen = 0; };
     seed();
-    const draw = () => { const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h); const s = Math.min(w, h) / N, ox = (w - s * N) / 2, oy = (h - s * N) / 2; g.fillStyle = api.accent(); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (a[y * N + x]) { g.globalAlpha = .9; g.fillRect(ox + x * s + .5, oy + y * s + .5, s - 1, s - 1); } g.globalAlpha = 1; };
-    const step = () => { let alive = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) c += a[((y + dy + N) % N) * N + (x + dx + N) % N]; const v = a[y * N + x]; b[y * N + x] = (c === 3 || (v && c === 2)) ? 1 : 0; alive += b[y * N + x]; } [a, b] = [b, a]; if (++gen > 400 || alive < 12) seed(); };
+    const draw = () => { const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h); const s = Math.min(w / NX, h / NY), ox = (w - s * NX) / 2, oy = (h - s * NY) / 2; g.fillStyle = api.accent(); g.globalAlpha = .9; for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) if (a[y * NX + x]) g.fillRect(ox + x * s + .5, oy + y * s + .5, s - 1, s - 1); g.globalAlpha = 1; };
+    const step = () => { let alive = 0; for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { let c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) c += a[((y + dy + NY) % NY) * NX + (x + dx + NX) % NX]; const v = a[y * NX + x]; b[y * NX + x] = (c === 3 || (v && c === 2)) ? 1 : 0; alive += b[y * NX + x]; } [a, b] = [b, a]; if (++gen > 400 || alive < 12 * NX * NY / 676) seed(); };
     draw(); const stop = animLoop(api, 8, () => { step(); draw(); });
     return { cleanup() { stop(); cv.stop(); } };
   } },
@@ -339,9 +371,10 @@ export const FACES = {
 
   // ——— Üretkenlik ———
   '13.01': { mount(el, api) { // tally
-    const v = dh('cf-huge mono'), s = dh('cf-sub'); el.append(v, s);
+    const v = dh('cf-huge mono'), s = dh('cf-sub'), big = sizeOf(api) !== 's', bar = big ? dh('cf-bar acc', '<i></i>') : null; el.append(v, s); if (bar) el.append(bar);
     const act = actButton(el); act.innerHTML = PLUS; act.setAttribute('aria-label', '1 artır');
-    const set = () => { const S = api.store('13.01'), n = S.get('n', 0), goal = S.get('goal', 0); v.textContent = n.toLocaleString('tr-TR'); s.textContent = goal ? `hedef ${goal.toLocaleString('tr-TR')}` : 'sayım'; };
+    const set = () => { const S = api.store('13.01'), n = S.get('n', 0), goal = S.get('goal', 0); v.textContent = n.toLocaleString('tr-TR'); s.textContent = goal ? (big ? `hedef ${goal.toLocaleString('tr-TR')} · %${Math.min(100, Math.round(n / goal * 100))}` : `hedef ${goal.toLocaleString('tr-TR')}`) : 'sayım';
+      if (bar) { bar.hidden = !goal; bar.firstChild.style.width = (goal ? Math.min(100, n / goal * 100) : 0) + '%'; } };
     set();
     return { update: set, action() {
       const S = api.store('13.01'), n = S.get('n', 0) + 1, goal = S.get('goal', 0); S.set('n', n); set();
@@ -363,9 +396,11 @@ export const FACES = {
 
 const countdownLast = () => store.tool('01.02').get('last', 300);
 function moonFace(el, api) {
-  const box = dh('cf-moonbox'), s = dh('cf-sub'); el.append(box, s);
+  const box = dh('cf-moonbox'), s = dh('cf-sub'), big = sizeOf(api) !== 's', list = big ? dh('cf-pt cf-moonlist') : null; el.append(box, s); if (list) el.append(list);
   const cv = canvasIn(box, () => draw());
-  function draw() { const { g, w, h } = cv; if (!w) return; const m = moonIllumination(new Date()), r = Math.min(w, h) * .42; g.clearRect(0, 0, w, h); drawMoon(g, w / 2, h / 2, r, m.fraction, m.waxing, api.loc().lat < 0); s.textContent = `%${Math.round(m.fraction * 100)} · ${phaseName(m.elongation)}`; }
+  const day = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+  function draw() { const { g, w, h } = cv; if (!w) return; const now = new Date(), m = moonIllumination(now), r = Math.min(w, h) * .42; g.clearRect(0, 0, w, h); drawMoon(g, w / 2, h / 2, r, m.fraction, m.waxing, api.loc().lat < 0); s.textContent = `%${Math.round(m.fraction * 100)} · ${phaseName(m.elongation)}`;
+    if (list) setRows(list, moonPhases(now, 4).map(p => [PHASE_NAMES[p.type], day(p.date)])); }
   let n = 0; return { update() { if (++n % 600 === 0) draw(); }, cleanup: cv.stop };
 }
 

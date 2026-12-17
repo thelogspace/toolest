@@ -12,13 +12,22 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.28';
+export const APP_VERSION = '1.0.29';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.29', date: '2026-12-18', title: 'Profesyonel su terazisi, akışkan kum saati', notes: [
+    'Su terazisi baştan yazıldı: telefon yatayken yüzey (iki eksen, boğa gözü), kenarı üstündeyken kenar terazisi; uzun ya da kısa kenar, sağ/sol uç yüksekliği ve öne/arkaya yatıklık ayrı ayrı gösterilir. Birim: derece, % eğim ya da mm/m.',
+    'Su terazisinde Tut (değeri dondur), Referans al (bu açıyı sıfır say) ve iki adımlı Kalibre et: telefonu çevirerek iki ölçüm alır, telefonun kendi hatasını yüzeyin eğiminden ayırır. Terazi sayılma payı ayarlanır, terazideyken titreşim isteğe bağlı.',
+    'Kum saati daha akışkan: daha ince ve çok kum, daha az sürtünme, boğazdan kesintisiz akan ince bir ip, düşen tanelerde hareket izi.',
+    'Daha çok küp yatay ve dikey olabiliyor: kronometre (turlar), geri sayım, odak zamanlayıcı, paletli saat, zaman damgası, çoklu zamanlayıcı, zar (iki zar), batarya, cihaz bilgileri, bağlantı, gün ışığı, tık sayacı, ay evreleri, güneş, Game of Life, pusula, rastgele renk.',
+    'Yeni kurulumda ilk sayfada bir yatay ve bir dikey küp var; ipucu da küplerin büyüyebildiğini söylüyor.',
+    'Daha hızlı açılış ve daha az pil: araçlar ilk kullanımda yüklenir, ana ekranda yalnız görünen sayfanın küpleri güncellenir, canlı küpler ve araçlar boştayken çizim yapmaz, yüksek yenilemeli ekranlarda 60 kareyle sınırlıdır.',
+    'Düzeltmeler: meteor yağmuru takviminde kalan gün bir fazla çıkıyordu; Ay’da ağırlık (1,62 m/s²); veri yokken eğimölçer ve akort ibresi sıfırda durur; GPS ekranında saat taşmıyor; gökyüzü zaman makinesi küçük alanda hata vermiyor.',
+  ] },
   { v: '1.0.28', date: '2026-12-18', title: 'Büyük küpler', notes: [
     'Ana ekranda yatay (2×1) ve dikey (1×2) küpler: düzenle modunda küpe dokun › Küp boyutu. Canlı küplü araçlarda araç içinden de seçilir (üstteki “Küplerde” düğmesi).',
     'Büyük küp daha çok gösterir: analog saatte dijital saat ve tarih, dünya saatinde altı şehir, namaz vakitlerinde günün bütün vakitleri, takvimde ayın tamamı, cihaz durumunda altı ölçüm, kontrol listesinde maddeler.',

@@ -351,7 +351,8 @@ export function gauge(o) {
   function set(v) {
     const ok = Number.isFinite(v), f = ok ? Math.min(1, Math.max(0, (v - opt.min) / (opt.max - opt.min))) : 0;
     s.classList.toggle('idle', !ok);
-    const ang = (a0 + sw * f) * 180 / Math.PI + 90;
+    // with nothing measured the needle rests at zero when the scale runs through it (−90…90), else at the start
+    const rest = opt.min < 0 && opt.max > 0 ? -opt.min / (opt.max - opt.min) : 0, ang = (a0 + sw * (ok ? f : rest)) * 180 / Math.PI + 90;
     needle.style.transform = `rotate(${ang}deg)`; fill.setAttribute('d', arcPath(100, 0, Math.max(.001, f)));
     setText(vt, Number.isFinite(v) ? opt.format(v) : '—');
   }

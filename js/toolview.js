@@ -17,6 +17,8 @@ const div = (cls, html) => { const e = document.createElement('div'); e.classNam
 export class ToolView {
   constructor(el, cb) {
     this.el = el; this.cb = cb; this.open_ = false; this.src = null;
+    // the window's size, read when first needed after a resize: reading it in every animation frame can force a layout
+    this._w = 0; addEventListener('resize', () => { this._w = 0; });
     this.morph = div('tv-morph'); this.glyph = div('tv-glyph');
     this.clip = div('tv-clip'); this.card = div('tv-card'); this.cube = div('tv-cube');
     this.bar = div('tv-bar');
@@ -41,7 +43,9 @@ export class ToolView {
     this.gestures();
   }
   get isOpen() { return this.open_; }
-  full() { return [0, 0, innerWidth, innerHeight, 0]; }
+  get W() { if (!this._w) { this._w = innerWidth; this._h = innerHeight; } return this._w; }
+  get H() { return this.W && this._h; }
+  full() { return [0, 0, this.W, this.H, 0]; }
 
   // Builds a fresh page (scroll container with large title + body) for a tool.
   page(t, color) {
@@ -95,7 +99,7 @@ export class ToolView {
   dropSnap() { if (this.snap) { this.snap.remove(); this.snap = null; } this.morph.style.background = ''; this.el.classList.remove('has-snap'); }
 
   apply([x, y, w, h, r]) {
-    const W = innerWidth, H = innerHeight, src = this.src;
+    const W = this.W, H = this.H, src = this.src;
     const sx = Math.max(.01, w / W), sy = Math.max(.01, h / H);
     this.clip.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${sx.toFixed(5)}, ${sy.toFixed(5)})`;
     this.clip.style.borderRadius = `${(r / sx).toFixed(1)}px / ${(r / sy).toFixed(1)}px`;
@@ -161,7 +165,7 @@ export class ToolView {
     if (opt && opt.slide) {
       const [x, y, w, h, r] = this.rect.value;
       this.slide = true; fb.close();
-      await this.rect.to([innerWidth + 24, y, w, h, r], { kind: 'ui', v: [Math.max(0, opt.v ? opt.v[0] : 0), 0, 0, 0, 0] });
+      await this.rect.to([this.W + 24, y, w, h, r], { kind: 'ui', v: [Math.max(0, opt.v ? opt.v[0] : 0), 0, 0, 0, 0] });
       if (this.open_) return;
       this.slide = false; this.el.hidden = true; this.cube.replaceChildren(); this.dropSnap();
       unmount && unmount(); this.cb.onClosed && this.cb.onClosed();
@@ -172,7 +176,7 @@ export class ToolView {
     const dst = target && target();
     if (dst) this.src = { ...this.src, rect: dst.rect };
     this.snapFace(dst && dst.face);
-    const W = innerWidth, H = innerHeight;
+    const W = this.W, H = this.H;
     const to = dst ? [dst.rect.left, dst.rect.top, dst.rect.width, dst.rect.height, dst.radius] : [W * .35, H * .4, W * .3, W * .3, 28];
     if (!dst) this.src = { ...this.src, rect: { width: W * .3 } };
     // keep only the part of the throw that points where the tool is going: no swinging out and back
@@ -192,7 +196,7 @@ export class ToolView {
     unmountOld && unmountOld();
     mount(pg.body);
     if (reduced()) { this.cube.replaceChildren(pg.scroll); return; }
-    const W = innerWidth;
+    const W = this.W;
     old.scroll.style.transform = `translateZ(${W / 2}px)`;
     pg.scroll.style.transform = `rotateY(${90 * dir}deg) translateZ(${W / 2}px)`;
     this.cube.append(pg.scroll); this.cube.classList.add('turning');
@@ -241,7 +245,7 @@ export class ToolView {
         if (g && g.on) { this.el.classList.remove('settled'); this.el.classList.add('dragging'); }
       }
       if (g.kind === 'scroll') { this.cur.scroll.scrollTop = g.scroll0 - dy; return; }
-      const W = innerWidth, H = innerHeight;
+      const W = this.W, H = this.H;
       const side = g.kind === 'edge' || g.kind === 'swipe';
       const q = Math.max(0, side ? dx / (W * .8) : dy / (H * .7));
       if (side) {             // the page rides the finger 1:1 and only settles back a touch (iOS-like back)
@@ -252,7 +256,7 @@ export class ToolView {
         const s = 1 - Math.min(.5, q * .5), w = W * s, h = H * s;
         this.rect.set([(W - w) / 2 + dx * .72, (H - h) / 2 + Math.max(dy, 0) * .72, w, h, 14 + 40 * Math.min(1, q * 1.4)]);
       }
-      const pq = Math.min(1, side ? Math.max(0, dx) / innerWidth / .28 : q / .25);
+      const pq = Math.min(1, side ? Math.max(0, dx) / this.W / .28 : q / .25);
       if (pq >= 1 && !g.armed) { g.armed = true; fb.tick(true); } else if (pq < 1 && g.armed) { g.armed = false; fb.tick(); }
     });
     const end = e => {
@@ -260,7 +264,7 @@ export class ToolView {
       const was = g; g = null; this.el.classList.remove('dragging');
       if (!was.on) return;
       this.blockClick = performance.now();   // the finger lifted over tool content: don't let it click
-      const [vx, vy] = vel.get(), [x, y, w, h] = this.rect.value, W = innerWidth;
+      const [vx, vy] = vel.get(), [x, y, w, h] = this.rect.value, W = this.W;
       const side = was.kind !== 'head';
       const q = side ? x / W : 1 - w / W;
       if (side ? (vx > 400 || (q > .28 && vx > -200)) : (was.armed || q > .14 || vy > 700)) {

@@ -210,7 +210,7 @@ export default {
     const cv = canvasBox(ctx, 1), out = readout('—', '', 'mid'); let ang = 0, spinning = false, opts = [];
     const cols = i => `hsl(${(i * 360 / Math.max(1, opts.length) + 10) % 360} 70% 58%)`;
     function draw() {
-      opts = lines(ta.value); const g = cv.g, W = cv.w, H = cv.h, R = Math.min(W, H) / 2 - 14, cx = W / 2, cy = H / 2; g.clearRect(0, 0, W, H); if (!opts.length) return;
+      opts = lines(ta.value); const g = cv.g, W = cv.w, H = cv.h, R = Math.min(W, H) / 2 - 14, cx = W / 2, cy = H / 2; g.clearRect(0, 0, W, H); if (!opts.length || R < 10) return;
       const seg = Math.PI * 2 / opts.length;
       opts.forEach((o, i) => { g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, ang + i * seg, ang + (i + 1) * seg); g.closePath(); g.fillStyle = cols(i); g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.stroke();
         g.save(); g.translate(cx, cy); g.rotate(ang + (i + .5) * seg); g.fillStyle = '#0b1020'; g.font = `700 ${Math.max(11, Math.min(18, 220 / opts.length))}px system-ui`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(o.slice(0, 18), R - 14, 0); g.restore(); });

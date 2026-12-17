@@ -1,5 +1,5 @@
 // 02 Metric — sensors. Every reading shows its uncertainty / source; permission denial keeps the tool alive.
-import { h, card, row, grid, btn, readout, stat, segmented, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast, setText } from '../ui.js';
 import { lineChart } from '../lib/chart.js';
 import { haversine } from '../lib/astro.js';
 import { headingFrom } from '../lib/heading.js';
@@ -41,14 +41,6 @@ export function geoWatch(ctx, onPos, onErr) {
 const normAngle = a => { while (a > 90) a -= 180; while (a < -90) a += 180; return a; };
 
 css('metric', `
-.vial{position:relative;width:min(78vw,300px);aspect-ratio:1;margin:8px auto;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(180,255,170,.18),rgba(40,90,50,.35) 60%,rgba(10,25,15,.8));border:2px solid rgba(255,255,255,.12);box-shadow:inset 0 0 40px rgba(0,0,0,.6),0 20px 40px -20px #000}
-.vial::before,.vial::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.35);border-radius:50%}
-.vial::before{width:18%;height:18%}.vial::after{width:56%;height:56%;border-style:dashed;opacity:.4}
-.bubble{position:absolute;left:50%;top:50%;width:16%;height:16%;margin:-8% 0 0 -8%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d9ffcf 40%,rgba(200,255,190,.4));box-shadow:0 0 18px rgba(210,255,200,.8);transition:transform .08s linear}
-.vial.level{box-shadow:inset 0 0 40px rgba(0,0,0,.6),0 0 40px -6px #86efac}
-.tube{position:relative;height:34px;border-radius:17px;background:linear-gradient(180deg,rgba(40,90,50,.5),rgba(10,25,15,.8));border:1px solid rgba(255,255,255,.12);margin:12px 0;overflow:hidden}
-.tube i{position:absolute;top:5px;left:50%;width:44px;height:22px;margin-left:-22px;border-radius:11px;background:radial-gradient(circle at 35% 30%,#fff,#d9ffcf 50%,rgba(200,255,190,.4));transition:transform .08s linear}
-.tube::before,.tube::after{content:'';position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.4);left:calc(50% - 26px)}.tube::after{left:calc(50% + 26px)}
 .rose{position:relative;width:min(82vw,320px);aspect-ratio:1;margin:6px auto}
 .rose svg{width:100%;height:100%;transition:transform .12s linear}
 .rose .lubber{position:absolute;left:50%;top:-9px;width:4px;height:22px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
@@ -110,20 +102,165 @@ export default {
     ctx.el.append(card(cv.wrap, h('div.spacer'), out.el, note('Kolların uçlarını sürükle. Nesneyi ekranın üzerine koyup kolları kenarlarına hizala.')));
   } },
 
-  '02.03': { mount(ctx) { // Su terazisi
-    const S = ctx.store; let off = S.get('off', { b: 0, g: 0 }), cur = { b: 0, g: 0 }, wasLevel = false;
-    const bub = h('i.bubble'), vial = h('div.vial', bub), tx = h('i'), tube = h('div.tube', tx);
-    const sx = stat('Sağ–sol'), sy = stat('Ön–arka');
+  '02.03': { mount(ctx) { // Su terazisi: yüzeyde dairesel kabarcık, kenarında tüp; açı, % eğim ya da mm/m; 180° kalibrasyon, referans, tut
+    const S = ctx.store, R2D = 180 / Math.PI;
+    css('level', `
+.lv-kind{align-self:center;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-text,var(--accent));text-align:center}
+.lv-inst{width:min(84vw,340px);aspect-ratio:1;margin:2px auto 4px;transition:transform .4s var(--ease)}
+.lv-inst svg{width:100%;height:100%;overflow:visible;color:var(--ink)}
+.lv-glass{fill:color-mix(in srgb,#30D158 9%,transparent);stroke:color-mix(in srgb,currentColor 28%,transparent);stroke-width:1.6;transition:fill .25s,stroke .25s}
+.lv-ring{fill:none;stroke:currentColor;opacity:.26;stroke-width:1}.lv-ring.one{stroke:#30D158;opacity:.75;stroke-width:1.6}
+.lv-tl{font:600 10px var(--font);fill:currentColor;opacity:.5}
+.lv-cross{stroke:currentColor;opacity:.14;stroke-width:1}
+.lv-b{fill:color-mix(in srgb,#d8ffd0 62%,transparent);stroke:rgba(255,255,255,.9);stroke-width:1.4}
+html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);stroke:#2f7a3a}
+.lv-hi{fill:rgba(255,255,255,.75)}
+.lv-edge{display:none}.lv-inst svg.edge .lv-flat{display:none}.lv-inst svg.edge .lv-edge{display:inline}
+.lv-hz{stroke:var(--accent);stroke-width:1.6;stroke-dasharray:7 6;opacity:.75}
+.lv-tk{stroke:currentColor;opacity:.4;stroke-width:1.3}.lv-tk.one{stroke:#30D158;opacity:.85;stroke-width:1.8}
+.lv-big{font:700 36px var(--mono);text-anchor:middle;fill:currentColor;letter-spacing:-.02em}
+.lv-cap{font:600 12.5px var(--font);text-anchor:middle;fill:currentColor;opacity:.62}
+.lv-inst svg.level .lv-glass{fill:color-mix(in srgb,#30D158 22%,transparent);stroke:#30D158}
+.lv-inst svg.level .lv-big{fill:var(--good-text,#30D158)}
+.lv-cal{border-radius:14px;background:var(--fill2);padding:12px 14px;margin:6px 0}.lv-calt{margin:0 0 10px;font-weight:600}
+.btn.on{background:var(--accent);color:var(--accent-ink,#fff)}
+`);
+    let cal = { fx: 0, fy: 0, e: 0, ...S.get('cal', {}) }, ref = null, held = false;
+    const pref = { unit: S.get('unit', 'deg'), tol: S.get('tol', .25), mode: S.get('mode', 'auto'), buzz: S.get('buzz', true) };
+    // ——— the instrument (one SVG: the round vial lying flat, the tube standing on an edge) ———
+    const ticks = [1, 2, 5, 10], rOf = a => 112 * Math.tanh(a / 8), xOf = a => 118 * Math.tanh(a / 8);
+    const svg = h('div.lv-inst', { html: `<svg viewBox="-150 -150 300 300" aria-hidden="true">
+      <g class="lv-flat" transform="translate(0 -26) scale(.8)">
+        <circle r="142" class="lv-glass"/>
+        ${ticks.map(t => `<circle r="${rOf(t).toFixed(1)}" class="lv-ring${t === 1 ? ' one' : ''}"/><text x="${(rOf(t) * .707 + 3).toFixed(1)}" y="${(-rOf(t) * .707 - 3).toFixed(1)}" class="lv-tl">${t}°</text>`).join('')}
+        <line x1="-142" x2="142" class="lv-cross"/><line y1="-142" y2="142" class="lv-cross"/>
+        <g class="lv-bub"><circle r="17" class="lv-b"/><circle r="6" cx="-6" cy="-7" class="lv-hi"/></g>
+      </g>
+      <g class="lv-edge" transform="translate(0 -22)">
+        <line x1="-150" x2="150" class="lv-hz"/>
+        <rect x="-138" y="-24" width="276" height="48" rx="24" class="lv-glass"/>
+        ${[-10, -5, -2, -1, 1, 2, 5, 10].map(t => `<line x1="${xOf(t).toFixed(1)}" x2="${xOf(t).toFixed(1)}" y1="-24" y2="${Math.abs(t) === 1 ? 24 : -13}" class="lv-tk${Math.abs(t) === 1 ? ' one' : ''}"/>`).join('')}
+        <g class="lv-bub"><rect x="-26" y="-15" width="52" height="30" rx="15" class="lv-b"/><rect x="-18" y="-10" width="20" height="7" rx="3.5" class="lv-hi"/></g>
+      </g>
+      <text y="124" class="lv-big">—</text><text y="146" class="lv-cap"></text>
+    </svg>` });
+    const S_ = svg.firstElementChild, [bubF, bubE] = S_.querySelectorAll('.lv-bub'), hz = S_.querySelector('.lv-hz'), big = S_.querySelector('.lv-big'), cap = S_.querySelector('.lv-cap');
+    const kind = h('div.lv-kind'), sa = stat('Sağ–sol'), sb = stat('Ön–arka'), sc = stat('Durum');
+    // ——— the numbers ———
+    // a stat whose label says which side is high, and the number
+    const side = (st, a, still, hi) => { setText(st.el.firstChild, Math.abs(a) < .05 ? still : hi); st.set(fmtA(a)); };
+    const z = v => Math.abs(v) < .005 ? 0 : v;
+    const fmtA = a => {
+      const t = Math.tan(Math.abs(a) / R2D);
+      return pref.unit === 'pct' ? fmtFixed(t * 100, 1) + ' %' : pref.unit === 'mm' ? Math.round(t * 1000).toLocaleString('tr-TR') + ' mm/m' : fmtFixed(Math.abs(a), 1) + '°';
+    };
+    // gravity on the screen: x right, y down the screen, z out of it (lying face up: z ≈ −1)
+    let raw = null, sm = null, fresh = false, view = 'flat', wasLevel = false;
     const sens = sensors(ctx, { deviceorientation: e => {
-      if (e.beta == null) return; cur = { b: e.beta, g: e.gamma };
-      const b = e.beta - off.b, gm = e.gamma - off.g, k = 3.2;
-      const x = Math.max(-42, Math.min(42, -gm * k)), y = Math.max(-42, Math.min(42, -b * k));
-      bub.style.transform = `translate(${x * 2.4}%, ${y * 2.4}%)`; tx.style.transform = `translateX(${Math.max(-120, Math.min(120, -gm * 8))}px)`;
-      sx.set(fmtFixed(gm, 1) + '°'); sy.set(fmtFixed(b, 1) + '°');
-      const lv = Math.abs(b) < .5 && Math.abs(gm) < .5; vial.classList.toggle('level', lv); if (lv && !wasLevel) ctx.fb.tick(true); wasLevel = lv;
+      if (e.beta == null) return;
+      const b = e.beta / R2D, g = (e.gamma || 0) / R2D, o = ((screen.orientation && screen.orientation.angle) || 0) / R2D;
+      const dx = Math.sin(g) * Math.cos(b), dy = Math.sin(b), dz = -Math.cos(g) * Math.cos(b);   // device frame, y pointing down the screen
+      raw = [dx * Math.cos(o) + dy * Math.sin(o), -dx * Math.sin(o) + dy * Math.cos(o), dz]; fresh = true;
     } });
-    ctx.el.append(card(vial, tube, grid(2, sx.el, sy.el), h('div.spacer'), row(btn('Sıfırla (kalibre et)', () => { off = { ...cur }; S.set('off', off); toast('Bu konum sıfır kabul edildi'); }), btn('Fabrika', () => { off = { b: 0, g: 0 }; S.set('off', off); }, 'ghost')), sens),
-      card(note('Telefonu düz bir yüzeye koy. Merkezde ±0,5° içinde yeşil parıltı ve tık hissedilir. Kamera çıkıntısı varsa “Sıfırla” ile bilinen düz bir yüzeyde kalibre et.')));
+    // the uncalibrated angles of the current pose: flat → x (right side higher +), y (top higher +); edge → e (right end higher +), lean
+    function pose(v) {
+      const [x, y, z] = v, n = Math.hypot(x, y, z) || 1, sx = x / n, sy = y / n, sz = z / n, az = Math.abs(sz);
+      if (pref.mode === 'flat') view = 'flat'; else if (pref.mode === 'edge') view = 'edge';
+      else if (view === 'flat' && az < .55) view = 'edge'; else if (view === 'edge' && az > .75) view = 'flat';
+      const phi = Math.atan2(sx, sy) * R2D, k = Math.round(phi / 90);
+      // which edge is down, counted on the device (the screen may have turned with it): a long one or a short one
+      const kd = (k + Math.round(((screen.orientation && screen.orientation.angle) || 0) / 90)) & 1;
+      return { view, x: Math.atan2(-sx, az) * R2D, y: Math.atan2(sy, az) * R2D, e: -(phi - k * 90), k: ((k % 4) + 4) % 4, lean: Math.asin(Math.max(-1, Math.min(1, sz))) * R2D,
+        long: kd ? 'Uzun kenar yatay' : 'Uzun kenar dikey' };
+    }
+    const hist = []; let capture = null;
+    function render() {
+      const p = pose(sm); if (capture) capture.add(p);
+      let main, level, dirTxt;
+      S_.classList.toggle('edge', p.view === 'edge');
+      if (p.view === 'flat') {
+        let x = p.x - cal.fx, y = p.y - cal.fy; if (ref && ref.view === 'flat') { x -= ref.x; y -= ref.y; }
+        const tx = Math.tan(x / R2D), ty = Math.tan(y / R2D), tt = Math.hypot(tx, ty), T = Math.atan(tt) * R2D, rr = rOf(T);
+        bubF.setAttribute('transform', `translate(${(tt ? tx / tt * rr : 0).toFixed(2)} ${(tt ? -ty / tt * rr : 0).toFixed(2)})`);
+        main = T; level = T <= pref.tol;
+        setText(kind, 'Yüzey'); side(sa, x, 'Sağ–sol', x > 0 ? 'Sağ yüksek' : 'Sol yüksek'); side(sb, y, 'Ön–arka', y > 0 ? 'Üst yüksek' : 'Alt yüksek');
+        dirTxt = level ? 'Terazide' : 'Toplam eğim';
+        svg.style.transform = '';
+      } else {
+        let e = p.e - cal.e; if (ref && ref.view === 'edge') e -= ref.e;
+        bubE.setAttribute('transform', `translate(${xOf(e).toFixed(2)} 0)`); hz.setAttribute('transform', `rotate(${e.toFixed(2)})`);   // the true horizontal, seen from the tilted phone
+        main = e; level = Math.abs(e) <= pref.tol;
+        setText(kind, p.long); side(sa, e, 'Kenar', e > 0 ? 'Sağ uç yüksek' : 'Sol uç yüksek');
+        if (Math.abs(p.lean) < .5) { setText(sb.el.firstChild, 'Dikeylik'); sb.set('Dik'); } else { setText(sb.el.firstChild, p.lean < 0 ? 'Arkaya yatık' : 'Öne yatık'); sb.set(fmtFixed(Math.abs(p.lean), 1) + '°'); }
+        dirTxt = level ? 'Terazide' : p.long;
+        svg.style.transform = p.k ? `rotate(${-p.k * 90}deg)` : '';   // the tube lies along whichever edge is down
+      }
+      setText(big, fmtA(main)); setText(cap, ref ? 'Referansa göre' : dirTxt);
+      S_.classList.toggle('level', level); svg.classList.toggle('level', level);
+      if (level && !wasLevel && pref.buzz) ctx.fb.tick(true); wasLevel = level;
+      hist.push(main); if (hist.length > 24) hist.shift();
+      const steady = hist.length > 12 && Math.max(...hist) - Math.min(...hist) < .15;
+      sc.set(held ? 'Tutuldu' : steady ? 'Sabit' : 'Oynuyor');
+    }
+    let calm = true;
+    ctx.loop(dt => {
+      if (!raw) return false;
+      if (!fresh && calm) return false;
+      const a = 1 - Math.exp(-dt / .12);
+      if (!sm) sm = raw.slice(); else for (let i = 0; i < 3; i++) sm[i] += (raw[i] - sm[i]) * a;
+      calm = Math.hypot(raw[0] - sm[0], raw[1] - sm[1], raw[2] - sm[2]) < 2e-5; fresh = false;
+      if (!held) render();
+    });
+    // ——— hold · reference · calibration ———
+    const holdB = btn('Tut', () => { held = !held; holdB.textContent = held ? 'Bırak' : 'Tut'; holdB.classList.toggle('on', held); if (held) sc.set('Tutuldu'); });
+    const refB = btn('Referans al', () => {
+      if (ref) { ref = null; refB.textContent = 'Referans al'; toast('Referans kaldırıldı'); }
+      else if (sm) { const p = pose(sm); ref = { view: p.view, x: p.x - cal.fx, y: p.y - cal.fy, e: p.e - cal.e }; refB.textContent = 'Referansı kaldır'; toast('Bu konum sıfır: ölçüm artık buna göre'); }
+      if (sm && !held) render();
+    });
+    const calTxt = h('p.lv-calt'), calGo = btn('Ölç', () => step(), 'primary'), calX = btn('Vazgeç', () => endCal(), 'ghost');
+    const calBox = h('div.lv-cal', { hidden: true }, calTxt, row(calX, calGo));
+    let calStep = 0, first = null;
+    const calB = btn('Kalibre et', () => { if (!sm) { toast('Sensör verisi yok'); return; } if (held) holdB.click(); calStep = 1; first = null; calBox.hidden = false; calB.disabled = true; showStep(); });
+    function showStep() {
+      const edge = pose(sm).view === 'edge';
+      calTxt.textContent = calStep === 1
+        ? `1/2 · Telefonu ${edge ? 'kenarı üzerinde' : 'düz bir yüzeyde'} hareketsiz bırak, sonra Ölç'e dokun.`
+        : `2/2 · Telefonu aynı yerde 180° çevir (${first.view === 'edge' ? 'uçlarını yer değiştir, aynı kenar altta kalsın' : 'yüzeyde kendi etrafında yarım tur'}), sonra yine Ölç.`;
+    }
+    function measure(done) {
+      const acc = { n: 0, x: 0, y: 0, e: 0, view: null };
+      capture = { add: p => { if (!acc.view) acc.view = p.view; if (p.view !== acc.view) return; acc.n++; acc.x += p.x; acc.y += p.y; acc.e += p.e; } };
+      calGo.disabled = true; calTxt.textContent = 'Ölçülüyor… kıpırdatma';
+      ctx.later(() => { capture = null; calGo.disabled = false; if (acc.n < 5) { toast('Yeterli veri gelmedi, yeniden dene'); showStep(); return; } done({ view: acc.view, x: acc.x / acc.n, y: acc.y / acc.n, e: acc.e / acc.n }); }, 1200);
+      fresh = true;
+    }
+    function step() {
+      measure(m => {
+        if (calStep === 1) { first = m; calStep = 2; ctx.fb.tick(true); showStep(); return; }
+        if (m.view !== first.view) { toast('İki ölçüm aynı duruşta olmalı (ikisi de yüzeyde ya da ikisi de kenarda)'); showStep(); return; }
+        // the phone's own error is the mean of the two readings; half their difference is the surface's slope
+        if (m.view === 'flat') { cal = { ...cal, fx: (first.x + m.x) / 2, fy: (first.y + m.y) / 2 }; toast(`Kalibre edildi · telefon payı ${fmtFixed(z(cal.fx), 2)}° / ${fmtFixed(z(cal.fy), 2)}° · yüzeyin eğimi ${fmtFixed(Math.hypot(first.x - m.x, first.y - m.y) / 2, 2)}°`, 6000); }
+        else { cal = { ...cal, e: (first.e + m.e) / 2 }; toast(`Kalibre edildi · telefon payı ${fmtFixed(z(cal.e), 2)}° · yüzeyin eğimi ${fmtFixed(Math.abs(first.e - m.e) / 2, 2)}°`, 6000); }
+        S.set('cal', cal); ctx.fb.success(); endCal(); calInfo();
+      });
+    }
+    function endCal() { calStep = 0; capture = null; calBox.hidden = true; calB.disabled = false; calGo.disabled = false; }
+    // ——— settings ———
+    const calNote = note(''), calInfo = () => { const on = cal.fx || cal.fy || cal.e; calNote.textContent = on ? `Kalibrasyon: yüzey ${fmtFixed(z(cal.fx), 2)}° / ${fmtFixed(z(cal.fy), 2)}°, kenar ${fmtFixed(z(cal.e), 2)}°` : 'Kalibre edilmedi: sensörün fabrika ayarı kullanılıyor.'; clr.hidden = !on; };
+    const clr = btn('Kalibrasyonu sil', () => { cal = { fx: 0, fy: 0, e: 0 }; S.set('cal', cal); calInfo(); toast('Kalibrasyon silindi'); }, 'ghost');
+    const set = (k, v) => { pref[k] = v; S.set(k, v); hist.length = 0; if (sm && !held) render(); };
+    const unit = segmented([['deg', 'Derece'], ['pct', '% eğim'], ['mm', 'mm/m']], pref.unit, v => set('unit', v));
+    const mode = segmented([['auto', 'Otomatik'], ['flat', 'Yüzey'], ['edge', 'Kenar']], pref.mode, v => set('mode', v));
+    const tol = segmented([['0.1', '0,1°'], ['0.25', '0,25°'], ['0.5', '0,5°'], ['1', '1°']], String(pref.tol), v => set('tol', +v));
+    const buzz = toggle('Terazide titret', pref.buzz, v => set('buzz', v));
+    calInfo();
+    ctx.hero = card(kind, svg, grid(3, sa.el, sb.el, sc.el), calBox, sens);
+    ctx.dock(row(holdB, refB, calB));   // the three actions in the dock; the calibration steps stay in the card
+    ctx.el.append(ctx.hero,
+      h('details.card.fold', h('summary', h('span', 'Ayarlar'), h('small', 'birim · kip · hassasiyet')),
+        label('Birim'), unit.el, label('Kip'), mode.el, label('Terazi sayılma payı'), tol.el, buzz.el, calNote, clr),
+      card(note('Yüzey: telefonu sırtüstü koy; kabarcık yüksek tarafa kaçar, halkalar 1°, 2°, 5° ve 10°. Kenar: telefonu uzun ya da kısa kenarı üzerine dik koy (raf, çerçeve, kapı kasası); tüp alttaki kenarın eğimini, “Dikeylik” ekranın öne/arkaya yatmasını gösterir. Kamera çıkıntısı ve sensör payı için “Kalibre et”: aynı yerde iki ölçüm, arada 180° çevirerek. “Referans al” ölçümü bir yüzeye göre yapar (iki yüzey paralel mi?).')));
   } },
 
   '02.04': { mount(ctx) { // Eğimölçer

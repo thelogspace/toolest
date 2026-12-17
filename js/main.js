@@ -11,23 +11,33 @@ import { icon, glyphMarkup, toolMarkup } from './icons.js';
 import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers } from './timers.js';
 import { warmFonts } from './warm.js';
+import { WHERE, MODULE_OF } from './tools/index.js';
 import { stats } from './stats.js';
 import { openGuide } from './guide.js';
 import { CAPS, CAP_ORDER, support, permission, PERM_TEXT, mainNeed } from './caps.js';
 import { APP_NAME, SLOGAN, APP_VERSION, SITE_URL, LEGAL_CONTACT, aboutPane, notesPane, legalPane } from './about.js';
 import { collect, hasContent, shareCard, renderCard, fileBase, resultText, resultCsv, textFile, shareFile, saveFile, copyText } from './share.js';
 
-const MODULES = ['chronos', 'metric', 'pulse', 'logic', 'optic', 'chaos', 'system', 'script', 'terra', 'lab', 'cosmos', 'stars', 'sense', 'extra', 'orbit', 'voyager', 'forge'];
 const $ = id => document.getElementById(id);
 const IMPL = {};
 let available = new Set();
 const VERSION = APP_VERSION;
 
+// 'id:w' is a wide cube (2×1), 'id:t' a tall one (1×2): the first page shows both, so the big cubes are known
 const DEFAULT_LAYOUT = [
-  ['01.05', '01.07', '07.01', '07.13', '07.03', '04.01', '08.01', '02.06'],   // first page: clock, prayer, battery, device status (CPU), phone
-  ['09.04', '09.05', '01.01', '13.01', '01.02', '03.04', '02.03', '05.06'],
-  ['06.01', '06.03', '10.09', '10.01', '10.05', '10.06', '12.01', '05.04'],
+  ['01.05:w', '01.07:t', '07.01', '07.13', '07.03', '04.01'],   // first page: clock, prayer times, battery, device status (CPU), phone, calculator
+  ['08.01', '02.06', '09.04', '09.05', '01.01', '13.01', '01.02', '03.04'],
+  ['02.03', '05.06', '06.01', '06.03', '10.09', '10.01', '10.06', '12.01'],
 ];
+const idOf = s => s.split(':')[0];
+const entryOf = s => { const [id, size] = s.split(':'); return SIZES[size] ? { id, size } : { id }; };
+// a list of cubes on pages of 8 cells (a big cube takes two)
+function paginate(list) {
+  const pages = []; let pg = [], n = 0;
+  for (const s of list) { const c = SIZES[s.split(':')[1]] ? 2 : 1; if (n + c > 8) { pages.push(pg); pg = []; n = 0; } pg.push(s); n += c; }
+  if (pg.length) pages.push(pg);
+  return pages;
+}
 // Board templates (first run, and Settings › Pano şablonu). Every one keeps the three device cubes; the
 // first page is the template, the rest of the default cubes follow on later pages (Sade has one page only).
 const TEMPLATES = [
@@ -39,12 +49,11 @@ const TEMPLATES = [
 function templateLayout(k) {
   const t = TEMPLATES.find(x => x.k === k) || TEMPLATES[0];
   if (t.only) return [t.ids.slice()];
-  const rest = [...DEFAULT_LAYOUT.slice(1).flat(), ...DEFAULT_LAYOUT[0]].filter((id, i, a) => !t.ids.includes(id) && a.indexOf(id) === i);
-  const pages = [t.ids.slice()]; for (let i = 0; i < rest.length; i += 8) pages.push(rest.slice(i, i + 8));
-  return pages;
+  const mine = t.ids.map(idOf), rest = [...DEFAULT_LAYOUT.slice(1).flat(), ...DEFAULT_LAYOUT[0]].filter((s, i, a) => !mine.includes(idOf(s)) && a.findIndex(x => idOf(x) === idOf(s)) === i);
+  return [t.ids.slice(), ...paginate(rest)];
 }
 function applyLayout(L) { store.layout = sanitize(L); board.page = 0; board.first = true; board.render(); ambient(0, true); cubesChanged(); }
-const applyTemplate = k => applyLayout(templateLayout(k).map(p => p.map(id => ({ id }))));
+const applyTemplate = k => applyLayout(templateLayout(k).map(p => p.map(entryOf)));
 // replace the board with a template; the old layout comes back with Geri al
 function useTemplate(k) {
   const before = JSON.parse(JSON.stringify(store.layout)), t = TEMPLATES.find(x => x.k === k);
@@ -85,12 +94,26 @@ document.addEventListener('click', e => {
   else openTool(id, null);
 });
 
+// ——— tool code: loaded when a tool opens, and module by module in idle time after start-up ———
+const loading = {};
+function loadModule(m) {
+  return loading[m] ||= import(`./tools/${m}.js`).then(x => {
+    for (const [k, v] of Object.entries(x.default || {})) { if (MODULE_OF[k] !== m) console.error(`tools/index.js: ${k} is in ${m}`); IMPL[k] = v; }
+  }).catch(e => { console.error(m, e); delete loading[m]; });
+}
+const loadTool = id => IMPL[id] ? Promise.resolve() : loadModule(MODULE_OF[id]);
+function preloadTools() {
+  // the cubes on the board and the recent tools first, then the rest; one module per idle slot
+  const order = [...new Set([...store.pinned(), ...store.recents].map(id => MODULE_OF[id]).filter(Boolean).concat(Object.keys(WHERE)))];
+  const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 120));
+  const next = () => { const m = order.shift(); if (m) idle(() => loadModule(m).then(next)); };
+  next();
+}
+
 // ——— boot ———
 async function boot() {
   applyTheme();
-  const mods = await Promise.all(MODULES.map(m => import(`./tools/${m}.js`).then(x => x.default).catch(e => { console.error(m, e); return {}; })));
-  mods.forEach(m => Object.assign(IMPL, m));
-  available = new Set(TOOLS.filter(t => IMPL[t.id]).map(t => t.id));
+  available = new Set(TOOLS.filter(t => MODULE_OF[t.id]).map(t => t.id));
   store.layout = sanitize(store.layout);
 
   board = new Board(stage, {
@@ -122,6 +145,7 @@ async function boot() {
   const initial = parseHash(), wantLib = location.hash === '#/lib';
   history.replaceState({ depth: 0 }, '', '#/');
   stats.launch();
+  if (initial) loadTool(initial);   // its code starts loading while the board is built
   board.render();
   if (initial) {
     const t = toolById[initial];
@@ -135,12 +159,13 @@ async function boot() {
   setInterval(() => checkTimers(active && active.id), 1000);
   // pay the one-off font fallback cost while idle, after the cubes have landed
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmFonts(), { timeout: 3000 }), 1600);
+  setTimeout(preloadTools, 900);
   setupParallax();
   addEventListener('pointerdown', () => fb.unlock(), { once: true, capture: true });
   const hint = store.tool('_app');
   // first run: the guide (it replaces the old one-line hint); later launches go straight to the cubes
   // people from before the short guide have seen every gesture already: no hints for them
-  if (hint.get('guided', false) && !hint.get('hintsV', 0)) { hint.set('hintsV', 1); hint.set('hints', HINTS.map(x => x.k)); hint.set('escHint', true); }
+  if (hint.get('guided', false) && !hint.get('hintsV', 0)) { hint.set('hintsV', 1); hint.set('hints', HINTS.map(x => x.k).filter(k => k !== 'big')); hint.set('escHint', true); }
   if (!hint.get('guided', false) && !initial && !wantLib) setTimeout(() => runGuide(true), 500);
   if (wantLib) setTimeout(() => openAppLibrary(), 350);
   // home-screen widget taps arrive from the service worker
@@ -161,7 +186,7 @@ async function boot() {
 }
 
 function sanitize(L) {
-  if (!Array.isArray(L) || !L.length) L = DEFAULT_LAYOUT.map(p => p.map(id => ({ id })));
+  if (!Array.isArray(L) || !L.length) L = DEFAULT_LAYOUT.map(p => p.map(entryOf));
   const out = [];
   for (const p of L) {
     let a = (Array.isArray(p) ? p : []).slice(0, 8).map(s => s && available.has(s.id) ? { id: s.id, ...(s.color ? { color: s.color } : {}), ...(SIZES[s.size] ? { size: s.size } : {}) } : null);
@@ -299,6 +324,7 @@ function coach(on) {
 const HINTS = [
   { k: 'pages', ok: () => board.count > 1, touch: 'Öteki küp sayfaları için sola kaydır\nya da alttaki noktalara dokun', desk: 'Sayfalar arasında ← → tuşlarıyla\nya da alttaki noktalarla geç' },
   { k: 'search', ok: () => true, touch: 'Tüm araçlar için ekranı aşağı çek\nya da büyütece dokun', desk: 'Tüm araçlarda ara: Ctrl+K ya da /' },
+  { k: 'big', ok: () => !(store.layout || []).flat().some(e => e && e.size), touch: 'Yeni: küpler yatay ya da dikey de olabilir\nBasılı tut › küpe dokun › Küp boyutu', desk: 'Yeni: küpler yatay ya da dikey de olabilir\nDüzenle › küpe dokun › Küp boyutu' },
   { k: 'edit', ok: () => true, touch: 'Küpleri taşımak, eklemek, renklendirmek için\nbir küpe basılı tut', desk: 'Küpleri düzenlemek için bir küpe basılı tut\nya da kalem düğmesine bas' },
 ];
 function hintSeen(k) { const hint = store.tool('_app'), s = hint.get('hints', []); if (!s.includes(k)) hint.set('hints', [...s, k]); }
@@ -318,7 +344,7 @@ function swapTool(id) {
 // otherwise it is read from what the tool shows. What was shared or saved is kept, as text, on this device.
 let sharing = false;
 async function shareActive() {
-  if (!active || sharing) return;
+  if (!active || active.pending || sharing) return;
   const t = toolById[active.id], own = active.ctx && typeof active.ctx.share === 'function' ? active.ctx.share() : null;
   const data = own ? { value: '', unit: '', sub: '', rows: [], image: null, ...own } : collect(active.ctx.el);
   if (!hasContent(data)) { fb.select(); openLinkShare(t); return; }
@@ -382,7 +408,7 @@ function cubeSheet(id) {
   const s = sheet({ title: 'Küplerde', detent: 'half' });
   const size = segmented([['s', 'Tek'], ['w', 'Yatay (2×1)'], ['t', 'Dikey (1×2)']], (first.data.size && SIZES[first.data.size]) ? first.data.size : 's', v => {
     const n = spotsOf(id).length;
-    for (let k = 0; k < n; k++) { const sp = spotsOf(id)[k]; if (sp) board.setSize(sp.page, sp.slot, v === 's' ? null : v); }
+    for (let k = 0; k < n; k++) { const sp = spotsOf(id)[k]; if (sp) board.setSize(sp.page, sp.slot, v === 's' ? null : v); } hintSeen('big');
   });
   s.body.append(
     h('p.note', `${t.name} ana ekranda, sayfa ${first.page + 1}.`),
@@ -428,6 +454,11 @@ function removedToast(page, slot, data) {
 }
 
 function mountTool(id, body) {
+  if (!IMPL[id]) {   // its code has not loaded yet (opened right after start-up): mount it as soon as it has
+    const wait = { id, cleanups: [], ctx: null, pending: true }; active = wait;
+    loadTool(id).then(() => { if (active === wait && body.isConnected && IMPL[id]) mountTool(id, body); });
+    return;
+  }
   const t = toolById[id], impl = IMPL[id];
   store.visit(id);
   const cleanups = [];
@@ -435,7 +466,19 @@ function mountTool(id, body) {
     id, tool: t, el: body, color: t.sys.color, fb,
     store: store.tool(id),
     cleanup: fn => cleanups.push(fn),
-    loop(fn) { let on = true, last = performance.now(); const f = now => { if (!on) return; const dt = Math.min(.1, (now - last) / 1000); last = now; if (!document.hidden) fn(dt, now); requestAnimationFrame(f); }; requestAnimationFrame(f); cleanups.push(() => { on = false; }); },
+    // A frame loop. At most 60 frames a second (a 120 Hz screen would draw every picture twice); { fps: 0 } runs at
+    // the screen's own rate. fn(dt, now) returning false means "nothing to draw now": the loop then looks again
+    // every 100 ms instead of waking every frame.
+    loop(fn, opt = {}) {
+      const T = opt.fps === 0 ? 0 : 1000 / (opt.fps || 60);
+      let on = true, last = performance.now(), prev = last, acc = T;
+      const f = now => { if (!on) return;
+        if (T) { acc += now - prev; prev = now; if (acc < T - 1.5) { requestAnimationFrame(f); return; } acc = Math.max(0, Math.min(T, acc - T)); }
+        const dt = Math.min(.1, (now - last) / 1000); last = now;
+        const r = document.hidden ? true : fn(dt, now);
+        if (r === false) setTimeout(() => { if (on) { prev = performance.now(); acc = T; requestAnimationFrame(f); } }, 100); else requestAnimationFrame(f); };
+      requestAnimationFrame(f); cleanups.push(() => { on = false; });
+    },
     every(fn, ms) { const i = setInterval(fn, ms); cleanups.push(() => clearInterval(i)); return i; },
     later(fn, ms) { const i = setTimeout(fn, ms); cleanups.push(() => clearTimeout(i)); return i; },
     listen(target, ev, fn, opt) { target.addEventListener(ev, fn, opt); cleanups.push(() => target.removeEventListener(ev, fn, opt)); },
@@ -529,7 +572,7 @@ function autoDock(body, dock, cleanups) {
 function unmountTool() {
   if (!active) return;
   for (const fn of active.cleanups.reverse()) { try { fn(); } catch (e) { console.error(e); } }
-  stats.close();
+  if (!active.pending) stats.close();
   active = null;
 }
 
@@ -828,7 +871,7 @@ function editSlot({ page, slot, data }) {
   // the cube's size: one cell, wide (two side by side) or tall (two one above the other)
   const cur = () => store.layout[pos.page] && store.layout[pos.page][pos.slot];
   const size = segmented([['s', 'Tek'], ['w', 'Yatay (2×1)'], ['t', 'Dikey (1×2)']], (data.size && SIZES[data.size]) ? data.size : 's', v => {
-    const r = board.setSize(pos.page, pos.slot, v === 's' ? null : v); if (r.slot >= 0) pos.slot = r.slot; upd();
+    hintSeen('big'); const r = board.setSize(pos.page, pos.slot, v === 's' ? null : v); if (r.slot >= 0) pos.slot = r.slot; upd();
   });
   function upd() {
     const L = store.layout, all = places(), i = all.findIndex(([k, j]) => k === pos.page && j === pos.slot);
@@ -941,7 +984,7 @@ function openSettings() {
 
 // the template's first own tool (not a device cube) in its colour; Sade gets a plain cube
 function tplIcon(t) {
-  const tl = t.ids.map(id => toolById[id]).find(x => x && !x.id.startsWith('07.'));
+  const tl = t.ids.map(id => toolById[idOf(id)]).find(x => x && !x.id.startsWith('07.'));
   return tl ? h('span.set-ic', { style: { background: tl.sys.color, color: '#fff' }, html: toolMarkup(tl) }) : h('span.set-ic', icon('cube'));
 }
 // A library tile's cube, with a badge for what the tool needs (internet, camera, microphone…), said before

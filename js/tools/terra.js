@@ -40,7 +40,7 @@ export default {
     const gw = geoWatch(ctx, p => { const k = p.coords; last = k; c.textContent = posStr(k.latitude, k.longitude); dmsEl.textContent = `${fmtLat(k.latitude)}  ·  ${fmtLon(k.longitude)}`;
       s.acc.set(`±${fmt(k.accuracy, 0)} m`); s.alt.set(k.altitude != null ? `${fmt(k.altitude, 1)} m` : '—'); s.aacc.set(k.altitudeAccuracy != null ? `±${fmt(k.altitudeAccuracy, 0)} m` : '—');
       s.hd.set(k.heading != null && !isNaN(k.heading) ? `${fmt(k.heading, 0)}° ${compass(k.heading)}` : '—'); s.sp.set(k.speed != null ? `${fmt(k.speed * 3.6, 1)} km/sa` : '—'); s.t.set(new Date(p.timestamp).toLocaleTimeString('tr-TR')); ctx.fb.tick(); });
-    ctx.el.append(card(c, dmsEl, links, gw), card(grid(3, ...Object.values(s).map(x => x.el))), card(note('Koordinatlar WGS-84 datumundadır. Doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir. Kapalı alanda ve binalar arasında hata büyür.')));
+    ctx.el.append(card(c, dmsEl, links, gw), card(grid(2, ...Object.values(s).map(x => x.el))), card(note('Koordinatlar WGS-84 datumundadır. Doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir. Kapalı alanda ve binalar arasında hata büyür.')));
   } },
 
   '09.02': { mount(ctx) { // Koordinat dönüştürücü

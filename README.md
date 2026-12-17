@@ -4,6 +4,15 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.29: Profesyonel su terazisi, akışkan kum saati
+
+- Su terazisi (02.03): yerçekimi vektörü ekran eksenlerine çevrilir (`screen.orientation.angle`). Yüzey kipinde `x = atan2(-sx, |sz|)`, `y = atan2(sy, |sz|)`; kenar kipinde `phi = atan2(sx, sy)`, en yakın 90°'ye göre kenar açısı ve `asin(sz)` yatıklık. Kip geçişi histerezisli (|sz| < .55 kenar, > .75 yüzey). Üstel yumuşatma (τ = .12 sn), sakinken döngü uyur. İki adımlı kalibrasyon: iki okumanın ortalaması telefon hatası, yarı farkı yüzey eğimi.
+- Kum saati (`lib/sandglass.js`): 2600 tane, daha düşük sürtünme, serbest düşüşte yanal sönüm, boğazdan geçen tane ortalanır; akış ipi yalnız duran tanelerden hesaplanan yığın tepesine kadar çizilir; hızlı tanelerde hareket izi. Kum saati döngüsü sınırsız kare hızında (`{ fps: 0 }`).
+- Büyük yüzler: 01.01, 01.02, 01.03, 01.06, 01.12, 01.14, 02.06, 06.01, 06.05, 07.01, 07.03, 07.04, 09.04, 09.05, 09.09, 10.09, 11.06, 13.01. Dikey küp yatay ekranda kısa kaldığında (`@container (min-aspect-ratio: 1/1.85)`) listeler sıkışır.
+- Varsayılan düzende `01.05:w` ve `01.07:t`; sayfalar hücreye göre bölünür (`paginate`). Yeni `big` ipucu.
+- Performans: araç modülleri `js/tools/index.js` manifestiyle tembel yüklenir, boşta sırayla önceden yüklenir; `ctx.loop` 60 kare sınırı ve `false` dönünce uyku; küp yazı sığdırma ölçümleri toplu (`fitFaces`), değişmeyen yüz ölçülmez; yazı tipi ısıtma parçalara bölündü; araç görünümü pencere boyunu önbellekte tutar. Ölçümler (4× CPU): açılış TBT 850 → 413 ms; ana ekran boşta %8,9 → %5,2, 8 sn'de yerleşim 209 → 111.
+- Denetim düzeltmeleri: 12.09 kalan gün takvim günüyle (`Math.ceil` 23:00 zirvesinde bir fazla sayıyordu); Ay yerçekimi 1,62; `gauge` veri yokken sıfırdan geçen ölçekte ibreyi sıfırda tutar; 09.01 istatistikler iki sütun; 11.10, 06.03 ve analog saatte tuval çok küçükken negatif yarıçap koruması; `Board.pack` ölçülmeden önce 2×4 varsayar; JSON örneğinde araç sayısı 160.
+
 ## 1.0.28: Büyük küpler
 
 - Pano modeli: bir sayfa her zaman 8 hücre tutan sıralı bir giriş listesi; girişin `size`'ı `'w'` (2×1) ya da `'t'` (1×2) olabilir. Konumlar her yönelim için yeniden hesaplanır (`Board.pack`: satır satır ilk boş yer). Sığmayan büyük küp önce döndürülür, sonra tek küp olur. Bloklar girişlere kimlikle bağlanır (`resync`).

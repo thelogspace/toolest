@@ -91,7 +91,7 @@ export function openGuide({ onDone, onPick, count, templates = [], pick = null, 
     h('div.gd-logo', h('img', { src: 'assets/icon.svg', alt: '' })),
     h('div.gd-hand'));
   const picks = h('div.gd-picks', { role: 'radiogroup', 'aria-label': 'Kullanım şekli' }, templates.map(t => h('button.gd-pick', { type: 'button', role: 'radio', 'aria-checked': String(t.k === chosen), 'data-k': t.k, onclick: () => choose(t.k) },
-    h('div.gd-ics', { 'aria-hidden': 'true' }, t.ids.slice(0, 8).map(id => { const tl = toolById[id]; return tl ? h('span', { style: { '--c': tl.sys.color }, html: toolMarkup(tl) }) : null; })),
+    h('div.gd-ics', { 'aria-hidden': 'true' }, t.ids.slice(0, 8).map(id => { const tl = toolById[id.split(':')[0]]; return tl ? h('span', { style: { '--c': tl.sys.color }, html: toolMarkup(tl) }) : null; })),
     h('b', t.name), h('small', t.desc))));
   const copy = h('div.gd-copy');
   const next = h('button.btn.primary.big', { type: 'button' });

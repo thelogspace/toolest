@@ -121,7 +121,7 @@ export default {
   } },
 
   '13.07': { mount(ctx) { // JSON
-    const ta = textarea({ rows: 10, class: 'mono', value: ctx.store.get('j', '{"ad":"Toolest","araç":157,"kategoriler":["Zaman","Ölçüm","Ses"],"çevrimdışı":true,"sürüm":{"büyük":2,"küçük":0}}') }), out = textarea({ rows: 10, class: 'mono', readOnly: true }), err = h('p.note'), tree = h('div.jtree'); let ind = 2;
+    const ta = textarea({ rows: 10, class: 'mono', value: ctx.store.get('j', '{"ad":"Toolest","araç":160,"kategoriler":["Zaman","Ölçüm","Ses"],"çevrimdışı":true,"sürüm":{"büyük":2,"küçük":0}}') }), out = textarea({ rows: 10, class: 'mono', readOnly: true }), err = h('p.note'), tree = h('div.jtree'); let ind = 2;
     const node = (k, v) => { const key = k != null ? h('span.k', JSON.stringify(k) + ': ') : null; if (v && typeof v === 'object') { const arr = Array.isArray(v), ent = Object.entries(v); return h('details', { open: true }, h('summary', key, arr ? `[ ${ent.length} ]` : `{ ${ent.length} }`), ...ent.map(([kk, vv]) => node(arr ? null : kk, vv))); }
       return h('div', key, h('span.' + (typeof v === 'string' ? 's' : typeof v === 'number' ? 'n' : 'b'), JSON.stringify(v))); };
     const run = () => { ctx.store.set('j', ta.value); try { const v = JSON.parse(ta.value); out.value = ind === 0 ? JSON.stringify(v) : JSON.stringify(v, null, ind === 9 ? '\t' : ind); err.textContent = `✓ Geçerli JSON · ${fmt(new TextEncoder().encode(out.value).length, 0)} bayt`; err.style.color = 'var(--good-text)'; tree.replaceChildren(node(null, v)); }

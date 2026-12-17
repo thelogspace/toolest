@@ -1,4 +1,4 @@
-// A physical hourglass: ~1800 sand grains, each a disc moved by gravity, contacts and friction
+// A physical hourglass: ~2600 sand grains, each a disc moved by gravity, contacts and friction
 // (position-based dynamics with static/kinetic friction, so the sand piles at its angle of repose,
 // forms a crater above the neck and slides when the glass turns). The glass is defined in its own
 // frame (bulb length 1, neck at y = 0, bulb A above, bulb B below); gravity comes in that frame, so
@@ -6,10 +6,10 @@
 // Time stays exact: the neck acts as a valve that lets grains through only while the upper bulb holds
 // more grains than the timer says it should; the physics decides how they fall and pile.
 
-const N_DEFAULT = 1500;
+const N_DEFAULT = 2600;
 const RW = .6, NECK = .042, ROWS = 400;                 // max half-width, neck half-width (bulb length = 1)
 const G = 70;                                           // gravity, bulb lengths / s²
-const MU_S = .85, MU_K = .6, MU_W = .3;   // grain friction: static (sets the angle of repose) and kinetic; glass is smoother
+const MU_S = .66, MU_K = .46, MU_W = .26;   // grain friction: static (sets the angle of repose, ~33° like dry sand) and kinetic; glass is smoother
 
 function profile(u) {
   const swell = Math.pow(Math.sin(Math.min(1, u / .6) * Math.PI / 2), 1.1);
@@ -31,6 +31,7 @@ export class SandGlass {
     // sand fills ~62% of a bulb at ~85% packing: the cone it builds below stays clear of the neck
     this.r = Math.sqrt(BULB * .62 * .85 / (n * Math.PI));
     this.x = new Float32Array(n); this.y = new Float32Array(n); this.px = new Float32Array(n); this.py = new Float32Array(n);
+    this.fx = new Float32Array(n); this.fy = new Float32Array(n);   // where each grain was when the frame began (motion streaks)
     this.side = new Int8Array(n); this.shade = new Uint8Array(n); this.calm = new Uint8Array(n); this.awake = n;
     for (let i = 0; i < n; i++) this.shade[i] = Math.random() * 4 | 0;
     const cs = this.r * 2; this.cell = cs; this.gw = Math.ceil(1.4 / cs) + 2; this.gh = Math.ceil(2.1 / cs) + 2;
@@ -51,14 +52,14 @@ export class SandGlass {
     for (let i = 0; i < nUp && i < upPts.length; i++, k++) this.place(k, upPts[i][0], upPts[i][1], upper);
     for (let i = 0; k < n && i < loPts.length; i++, k++) this.place(k, loPts[i][0], loPts[i][1], -upper);
     for (; k < n; k++) this.place(k, 0, -upper * .9, -upper);   // (never happens with these sizes)
-    this.upper = upper; this.recount(); this.calm.fill(0); this.lastG = null;
+    this.upper = upper; this.recount(); this.calm.fill(0); this.lastG = null; this.fx.set(this.x); this.fy.set(this.y);
   }
   place(i, x, y, s) { this.x[i] = this.px[i] = x + (Math.random() - .5) * this.r * .1; this.y[i] = this.py[i] = y; this.side[i] = s; }
   recount() { let c = 0; for (let i = 0; i < this.n; i++) if (this.side[i] === this.upper) c++; this.upperCount = c; return c; }
   // the glass turned 180° and is now drawn upright again: same picture, the bulbs swap names
   mirror() {
     for (let i = 0; i < this.n; i++) { this.x[i] = -this.x[i]; this.y[i] = -this.y[i]; this.px[i] = -this.px[i]; this.py[i] = -this.py[i]; this.side[i] = -this.side[i]; }
-    this.recount(); this.calm.fill(0); this.lastG = null;
+    this.recount(); this.calm.fill(0); this.lastG = null; this.fx.set(this.x); this.fy.set(this.y);
   }
   setUpper(s) { if (s !== this.upper) { this.upper = s; this.recount(); } }
   // signed distance to the glass wall (inside > 0), and the inward normal
@@ -75,6 +76,7 @@ export class SandGlass {
     // a turn of the gravity (the glass turning, the phone tilting) wakes every grain
     const ga = Math.atan2(gx, gy);
     if (this.lastG == null || Math.abs(Math.atan2(Math.sin(ga - this.lastG), Math.cos(ga - this.lastG))) > .02) { this.calm.fill(0); this.lastG = ga; }
+    this.fx.set(this.x); this.fy.set(this.y);
     const sub = Math.min(6, Math.max(3, Math.ceil(dt * 300))), h = Math.min(dt, 1 / 30) / sub;
     for (let s = 0; s < sub; s++) this.substep(h, gx * G, gy * G, target, gx, gy);
   }
@@ -94,6 +96,8 @@ export class SandGlass {
       awake++;
       let vx = (X[i] - PX[i]) * .997, vy = (Y[i] - PY[i]) * .997; PX[i] = X[i]; PY[i] = Y[i];
       vx += ax * h2; vy += ay * h2; const v = Math.hypot(vx, vy); if (v > vmax) { vx *= vmax / v; vy *= vmax / v; }
+      // a grain in free fall (fast, along gravity) loses its sideways kick: the stream stays a thin thread
+      if (v > vmax * .7) { const al = (vx * ux + vy * uy) / (v || 1); if (al > .8) { const sx = vx - al * v * ux, sy = vy - al * v * uy; vx -= sx * .18; vy -= sy * .18; } }
       X[i] += vx; Y[i] += vy;
     }
     this.awake = awake;
@@ -155,7 +159,7 @@ export class SandGlass {
         if (tl > 1e-12) { const k = tl < MU_W * pen ? 1 : Math.min(1, MU_W * .7 * pen / tl); x -= tx * k; y -= ty * k; } }
       const s = this.side[i], ns = y < 0 ? -1 : y > 0 ? 1 : s;
       if (ns !== s) {
-        if (s === up && allow > 0) { allow--; this.upperCount--; this.side[i] = ns; }
+        if (s === up && allow > 0) { allow--; this.upperCount--; this.side[i] = ns; x *= .25; PX[i] = x; }   // through the neck: into the thread, straight down
         else { y = s * 1e-4; if ((PY[i] - y) * s < 0) PY[i] = y; }   // held at the neck
       }
       X[i] = x; Y[i] = y;
@@ -207,17 +211,35 @@ export class SandGlass {
     const disc = (rad, test) => { g.beginPath(); for (let i = 0; i < n; i++) if (test(i)) { g.moveTo(X[i] + rad, Y[i]); g.arc(X[i], Y[i], rad, 0, TAU); } };
     disc(r * 1.7, () => true); g.fillStyle = this.body; g.fill();
     for (let k = 0; k < 4; k++) { disc(r * 1.22, i => SH[i] === k); g.fillStyle = this.cols[k]; g.fill(); }
+    // grains in flight are drawn along the path they took this frame: falling sand reads as a flow, not as dots
+    const FX = this.fx, FY = this.fy, fly = (r * 2.4) ** 2;
+    g.lineCap = 'round'; g.lineWidth = r * 2.2;
+    for (let k = 0; k < 4; k++) {
+      g.beginPath(); let any = false;
+      for (let i = 0; i < n; i++) if (SH[i] === k) { const dx = X[i] - FX[i], dy = Y[i] - FY[i]; if (dx * dx + dy * dy > fly) { g.moveTo(FX[i], FY[i]); g.lineTo(X[i], Y[i]); any = true; } }
+      if (any) { g.globalAlpha = .8; g.strokeStyle = this.cols[k]; g.stroke(); }
+    }
+    g.globalAlpha = 1;
     const ox = lx * r * .45, oy = ly * r * .45, gr = r * .32;
     g.beginPath(); for (let i = 0; i < n; i += 5) if (SH[i] === 3) { g.moveTo(X[i] + ox + gr, Y[i] + oy); g.arc(X[i] + ox, Y[i] + oy, gr, 0, TAU); }
     g.globalAlpha = .5; g.fillStyle = this.glint; g.fill(); g.globalAlpha = 1;
-    // a thread of the finest sand while it runs (the grains themselves fall through it)
+    // a stream of the finest sand while it runs, from the neck down to the top of the pile: a faint core and
+    // grains that shimmer in it from frame to frame (the simulated grains fall through it)
     if (stream) {
       const s = this.upper, gy = stream.gy;
       if (gy * -s > .5) {
-        let end = .98; for (let i = 0; i < n; i++) if (this.side[i] === -s && Math.abs(X[i]) < r * 2) end = Math.min(end, Math.abs(Y[i]));
-        const y0 = s > 0 ? -end : 0, th = g.createLinearGradient(0, 0, 0, s > 0 ? -end : end);
+        // down to the top of the pile: the grains that lie there, not the ones falling past
+        let end = .98; const rest = (r * .6) ** 2; for (let i = 0; i < n; i++) if (this.side[i] === -s && Math.abs(X[i]) < r * 2.5 && (X[i] - FX[i]) ** 2 + (Y[i] - FY[i]) ** 2 < rest) end = Math.min(end, Math.abs(Y[i]));
+        const dir = -s, th = g.createLinearGradient(0, 0, 0, dir * end);
         th.addColorStop(0, c.sand); th.addColorStop(1, this.cols[1]);
-        g.globalAlpha = .75; g.fillStyle = th; g.fillRect(-r * .4, y0, r * .8, end); g.globalAlpha = 1;
+        g.globalAlpha = .45; g.fillStyle = th; g.fillRect(-r * .55, dir > 0 ? 0 : -end, r * 1.1, end);
+        const step = r * .7, t = this.flowT = ((this.flowT || 0) + step * .55) % step;
+        for (let k = 0; k < 4; k++) {
+          g.beginPath();
+          for (let y = t + k * step / 4; y < end; y += step) { const w = r * (.25 + .2 * Math.min(1, y / .25)), x = (Math.random() - .5) * w * 2, rr = r * (.42 + Math.random() * .2); g.moveTo(x + rr, dir * y); g.arc(x, dir * y, rr, 0, TAU); }
+          g.globalAlpha = .9; g.fillStyle = this.cols[k]; g.fill();
+        }
+        g.globalAlpha = 1;
       }
     }
     // the wall's thickness catches a little light all round, inside

@@ -118,7 +118,7 @@ export default {
     let loc = null, t = Date.now(), playing = 0; const cv = canvasBox(ctx, 1), stamp = h('div.readout.mid', { style: { textAlign: 'center' } }), info = h('p.note.center');
     const slider = h('input', { type: 'range', min: -720, max: 720, step: 1, value: 0, oninput: () => { t = Date.now() + +slider.value * 60000 * (scale === 'day' ? 1 : 60 * 24 / 60); draw(); } }); let scale = 'day';
     const seg = segmented([['day', '±12 saat'], ['month', '±12 gün']], scale, v => { scale = v; slider.value = 0; t = Date.now(); draw(); });
-    function draw() { if (!loc) return; const d = new Date(t), g = cv.g, W = cv.w, H = cv.h, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 18;
+    function draw() { if (!loc) return; const d = new Date(t), g = cv.g, W = cv.w, H = cv.h, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 18; if (R < 20) return;
       const s = sunHorizontal(d, loc.lat, loc.lon), sa = s.alt; // sky colour from sun altitude
       const sky = sa > 0 ? ['#3b78d8', '#8cc0ff'] : sa > -6 ? ['#22356f', '#c27a5a'] : sa > -12 ? ['#121c46', '#2a2f63'] : sa > -18 ? ['#0a0f2a', '#141a3d'] : ['#04060f', '#0a0e22'];
       g.clearRect(0, 0, W, H); const grd = g.createRadialGradient(cx, cy, 0, cx, cy, R); grd.addColorStop(0, sky[0]); grd.addColorStop(1, sky[1]); g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();

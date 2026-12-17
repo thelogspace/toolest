@@ -189,7 +189,7 @@ svg { display: block; }
 .cf-act .ico { width: 52%; height: 52%; stroke-width: 2.4; }
 .cf-act .ico.fill { fill: currentColor; stroke: none; }
 .cf-big { font-size: 24cqmin; font-weight: 600; letter-spacing: -.04em; line-height: 1; white-space: nowrap; }
-.cf-big i { font-style: normal; opacity: .45; margin: 0 .02em; }
+.cf-big i { font-style: normal; opacity: .55; margin: 0 .02em; }
 .cf-big small { font-size: .5em; opacity: .6; margin-left: .05em; }
 .cf-count { font-size: 17cqmin; font-weight: 600; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
 .cf-count.l { font-size: 23cqmin; }
@@ -812,7 +812,8 @@ html[data-theme="light"] .sheet { --sc: #fff; }
 .cf.size-w .cf-live.split { flex-direction: row; align-items: flex-end; gap: 9cqmin; }
 .cf.size-w .cf-live.split > * { flex: 1 1 0; min-width: 0; }
 .cf.size-t .cf-live.split { gap: 8cqmin; }
-.cf-pt .cf-row { margin-top: .9cqmin; } .cf-pt .cf-row.on { color: var(--gc); } .cf-pt .cf-row.on span { opacity: 1; }
+.cf.size-w .cf-pray { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6cqmin; align-content: end; flex: 1.4 1 0 !important; }
+.cf-pt .cf-row { margin-top: .9cqmin; } .cf-pray .cf-row span { opacity: .8; } .split:has(> .cf-pray) .cf-sub:not(.up) { opacity: .75; } .cf-pt .cf-row.on { color: var(--gc); } .cf-pt .cf-row.on span { opacity: 1; }
 .cf-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4cqmin 1.4cqmin; text-align: center; font-size: 5.6cqmin; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; align-self: center; }
 .cf-month b { opacity: .5; font-weight: 700; font-size: 4.6cqmin; }
 .cf-month i { font-style: normal; line-height: 1.55; border-radius: 3cqmin; }
@@ -831,6 +832,46 @@ html[data-theme="light"] .sheet { --sc: #fff; }
 .cf.size-t .cf-side { left: 0; right: 0; top: auto; bottom: 25cqmin; transform: none; text-align: center; }
 .cf-side .cf-sub { margin-top: 1.8cqmin; text-transform: capitalize; }
 .cf.full.size-w .cf-foot { left: auto; right: 11cqmin; text-align: right; }
+/* more faces on big cubes */
+.cf-dice { position: absolute; inset: 12cqmin 10cqmin 24cqmin; display: flex; gap: 10cqmin; justify-content: center; align-items: center; }
+.cf.size-t .cf-dice { flex-direction: column; inset: 12cqmin 10cqmin 26cqmin; }
+.cf-dice .cf-die { position: relative; inset: auto; width: 62cqmin; height: 62cqmin; padding: 7cqmin; box-sizing: border-box; border-radius: 12cqmin; background: color-mix(in srgb, currentColor 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent); }
+.cf-dice .cf-die .pip { width: 12cqmin; height: 12cqmin; }
+.cf.size-w .cf-swatch, .cf.size-t .cf-swatch { white-space: pre-line; line-height: 1.45; }
+.cf.size-w .cf-compass, .cf.size-w .cf-moonbox { left: 8cqmin; right: auto; margin: 0; }
+.cf.size-w .cf-compass { top: 7cqmin; bottom: auto; width: 76cqmin; height: 76cqmin; }
+.cf.size-w .cf-compass-msg { left: 8cqmin; right: auto; width: 76cqmin; }
+.cf.size-w .cf-compass-deg { left: auto; right: 11cqmin; top: 50%; transform: translateY(-72%); text-align: right; font-size: 22cqmin; opacity: .95; }
+.cf-compass-word { position: absolute; font-size: 8.4cqmin; font-weight: 650; opacity: .7; }
+.cf.size-w .cf-compass-word { right: 11cqmin; top: 50%; transform: translateY(70%); }
+.cf.size-t .cf-compass { top: 12cqmin; bottom: auto; width: 76cqmin; height: 76cqmin; margin: 0 auto; }
+.cf.size-t .cf-compass-deg { top: auto; bottom: 34cqmin; font-size: 22cqmin; opacity: .95; }
+.cf.size-t .cf-compass-word { left: 0; right: 0; bottom: 26cqmin; text-align: center; }
+.cf.size-w .cf-moonbox { top: 4cqmin; bottom: 22cqmin; width: 84cqmin; }
+.cf.size-w .cf-moonbox + .cf-sub { left: 8cqmin; right: auto; width: 84cqmin; bottom: 13cqmin; }
+.cf-moonlist { position: absolute; }
+.cf.size-w .cf-moonlist { left: 104cqmin; right: 11cqmin; top: 50%; transform: translateY(-60%); }
+.cf.size-t .cf-moonbox { bottom: auto; height: 64cqmin; }
+.cf.size-t .cf-moonbox + .cf-sub { bottom: auto; top: 70cqmin; }
+.cf.size-t .cf-moonlist { left: 12cqmin; right: 12cqmin; top: 82cqmin; }
+.cf-sunx { font-size: 7cqmin; }
+.cf.full .cf-row.two.cf-sunx { top: 7cqmin; bottom: auto; }
+.cf.size-t .cf-sunx { flex-direction: column; align-items: stretch; gap: 1cqmin; } .cf.size-t .cf-sunx > span { display: flex; justify-content: space-between; align-items: baseline; }
+.cf.full.size-t .cf-sunbox { top: 34cqmin; }
+.cf.size-t .cf-swatch { font-size: 7cqmin; }
+.cf.size-t .cf-date { white-space: normal; }
+/* a tall cube in landscape is shorter for its width: lists tighten so they keep clear of the name */
+@container (min-aspect-ratio: 1/1.85) {
+  .cf.size-t .cf-live.split { gap: 3cqmin; }
+  .cf.size-t .cf-pray .cf-row { margin-top: 0; font-size: 6.8cqmin; } .cf.size-t .cf-pray .cf-row b { font-size: 8.2cqmin; }
+  .cf.size-t .split:has(> .cf-pray) .cf-count { font-size: 15cqmin; }
+}
+.cf.full.size-w .cf-sunbox, .cf.full.size-t .cf-sunbox { top: 16cqmin; }
+.cf.size-t .cf-hg { flex-direction: column; justify-content: center; gap: 4cqmin; }
+.cf.size-t .cf-hg-glass { flex: 1 1 auto; width: 70%; max-height: none; min-height: 0; }
+.cf.size-t .cf-hg-info { text-align: center; }
+.cf.size-w .cf-hg { gap: 10cqmin; padding-left: 4cqmin; }
+.cf.size-w .cf-hg-glass { flex-basis: 42cqmin; max-height: 72cqmin; }
 
 /* place button (opens the globe picker) */
 .place-btn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--fill2); font-weight: 600; font-size: 17px; color: var(--ink); transition: transform var(--pop-ms) var(--pop), background .2s; }

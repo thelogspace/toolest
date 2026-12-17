@@ -147,7 +147,7 @@ export default {
     let lastArc = '', lastMain = '', lastT = -1, lastLaps = -1;
     ctx.loop(() => {
       const t = el(), lapT = t - (st.laps[st.laps.length - 1] || 0);
-      if (t === lastT && st.laps.length === lastLaps) return;   // stopped: nothing has moved, nothing to draw
+      if (t === lastT && st.laps.length === lastLaps) return false;   // stopped: nothing has moved, nothing to draw
       lastT = t; lastLaps = st.laps.length;
       const m = hms(Math.floor(t / 1000) * 1000); if (m !== lastMain) { main.textContent = m; lastMain = m; }
       cs.textContent = '.' + pad(Math.floor(t / 10) % 100);
@@ -199,7 +199,7 @@ export default {
     }
     let lastLeft = '';
     ctx.loop(() => {
-      if (!busyNow()) return;
+      if (!busyNow()) return false;
       const r = T.remaining(), whole = Math.floor(r / 1000);
       k.show(r / 1000);
       // floor + centiseconds: 00:04.37 reads as "4.37 s left"; the last moment shows 00:00.00
@@ -238,7 +238,7 @@ export default {
       ctx.el.style.setProperty('--accent', ph.phase === 'focus' ? '' : '#86efac');
       dots.replaceChildren(...Array.from({ length: cfg.every }, (_, i) => h('i' + (i < ph.done % cfg.every || (ph.phase === 'long' && ph.done && i < cfg.every) ? '.on' : ''))));
     }
-    ctx.loop(() => { if (T.st.running || T.st.remaining > 0) { const r = T.remaining(); k.show(Math.min(90, r / 60000)); k.setDisplay(hms(Math.ceil(r / 1000) * 1000)); } });
+    ctx.loop(() => { if (!(T.st.running || T.st.remaining > 0)) return false; const r = T.remaining(); k.show(Math.min(90, r / 60000)); k.setDisplay(hms(Math.ceil(r / 1000) * 1000)); });
     ctx.el.append(card(k.el, dots, row(skip, go), h('div.spacer'), row(reset)), h('details.card.fold', h('summary', h('span', 'Ayarlar'), h('small', `Tamamlanan odak: ${ph.done}`)), grid(3, fs.el, fl.el, fe.el), auto.el, note('Kadran yalnızca odak süresini ayarlar.')));
     sync();
   } },
@@ -287,7 +287,7 @@ export default {
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx + R * .36, cy - R * .07, R * .2, R * .14); g.fillStyle = '#dfe6f6'; g.font = `600 ${R * .09}px ui-monospace,monospace`; g.fillText(day, cx + R * .46, cy);
     };
     ctx.loop(() => {
-      const w = cv.w, hh = cv.h; if (w < 2 || hh < 2) return;
+      const w = cv.w, hh = cv.h; if (w < 24 || hh < 24) return;
       const g = cv.g, R = Math.min(w, hh) / 2 - 10, cx = w / 2, cy = hh / 2, now = new Date();
       // ticking hands move once a second: the frames in between would draw the same picture
       const key = mode.value === 'sweep' ? '' : `${now.getSeconds()} ${w} ${hh} ${ctx.color}`; if (key && key === lastKey) return; lastKey = key;
@@ -548,7 +548,7 @@ export default {
       sim.step(Math.min(dt, 1 / 30), gx, gy, open ? target : null);
       const g = cv.g; g.clearRect(0, 0, cv.w, cv.h);
       sim.draw(g, cv.w, cv.h, turn.value + tilt.value, COLORS, open && HG.top(st, now) > 0 ? { gy } : null);
-    });
+    }, { fps: 0 });   // every frame the screen has: the sand is the point of this tool
     cv.onResize = () => { dirty = true; };
     css('hourglass', `
 .hg-card { position: relative; display: grid; grid-template-rows: minmax(150px, 1fr) auto auto auto auto; gap: 10px; }

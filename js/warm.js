@@ -11,12 +11,13 @@ export function warmFonts() {
   el.setAttribute('aria-hidden', 'true');
   el.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none;white-space:pre;contain:layout paint';
   document.body.append(el);
-  const rows = [];
-  for (const f of ['var(--font)', 'var(--mono)']) for (const w of [400, 600]) rows.push(`font:${w} 17px ${f}`);
-  const text = GLYPHS + ' 0123456789 ÇĞİÖŞÜçğıöşü AaBbCc';
+  // The search for a missing glyph is the slow part, so each row carries only a few glyphs: one long stall of
+  // several hundred ms on a slow phone becomes many short ones that fit in idle time.
+  const chars = [...(GLYPHS + ' 0123456789 ÇĞİÖŞÜçğıöşü AaBbCc')], rows = [];
+  for (const f of ['var(--font)', 'var(--mono)']) for (const w of [400, 600]) for (let i = 0; i < chars.length; i += 8) rows.push([`font:${w} 17px ${f}`, chars.slice(i, i + 8).join('')]);
   const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(() => fn({ timeRemaining: () => 6 }), 50));
   const step = dl => {
-    while (rows.length && dl.timeRemaining() > 5) { const r = document.createElement('div'); r.style.cssText = rows.shift(); r.textContent = text; el.append(r); void r.offsetHeight; r.remove(); }
+    if (rows.length && dl.timeRemaining() > 8) { const [css, text] = rows.shift(), r = document.createElement('div'); r.style.cssText = css; r.textContent = text; el.append(r); void r.offsetHeight; r.remove(); }
     if (rows.length) idle(step); else el.remove();
   };
   idle(step);

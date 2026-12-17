@@ -75,14 +75,21 @@ export function luminance(hex) {
 
 // A live value never breaks over two lines or runs out of its face: one that does not fit is set smaller.
 const FIT = '.cf-mid, .cf-big, .cf-huge, .cf-count';
-function fitFace(b) {
-  if (!b.face) return;
-  for (const el of b.face.querySelectorAll(FIT)) {
-    el.style.fontSize = '';
-    const over = el.scrollWidth - el.clientWidth;
-    if (over > .5 && el.clientWidth > 0) el.style.fontSize = parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth * .97 + 'px';
-  }
+// Big numbers shrink to fit their cube. Only a text or a width that changed is measured again, and all of a
+// page's numbers are measured together: one layout for the lot instead of one per number every second.
+function fitFaces(blocks, force = false) {
+  const els = [];
+  for (const b of blocks) if (b && b.face) for (const el of b.face.querySelectorAll(FIT)) els.push(el);
+  const todo = els.filter(el => { const k = el.textContent + '|' + el.clientWidth; if (!force && el._fit === k) return false; el._fit = k; return true; });
+  if (!todo.length) return;
+  for (const el of todo) el.style.fontSize = '';
+  const m = todo.map(el => [el.scrollWidth, el.clientWidth]);
+  const fs = todo.map((el, i) => m[i][0] - m[i][1] > .5 && m[i][1] > 0 ? parseFloat(getComputedStyle(el).fontSize) : 0);
+  todo.forEach((el, i) => { if (fs[i]) el.style.fontSize = fs[i] * m[i][1] / m[i][0] * .97 + 'px'; });
 }
+const fitFace = b => fitFaces([b], true);
+// a font that arrives late changes every width: measure everything again
+if (document.fonts) document.fonts.addEventListener('loadingdone', () => { for (const el of document.querySelectorAll(FIT)) el._fit = null; });
 export class Board {
   constructor(stage, cb = {}) {
     this.stage = stage; this.cb = cb;
@@ -141,7 +148,7 @@ export class Board {
   // single cube fills a hole a big one left). A big cube that finds no room in this orientation lies the other
   // way, or stands as a single.
   pack(pi = this.page) {
-    const L = this.layout[pi] || [], C = this.cols, R = this.rows, grid = Array(C * R).fill(-1), at = [];
+    const L = this.layout[pi] || [], C = this.cols || 2, R = this.rows || 4, grid = Array(C * R).fill(-1), at = [];
     const free = (c, r, w, h) => { if (c + w > C || r + h > R) return false; for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (grid[y * C + x] >= 0) return false; return true; };
     const put = (i, w, h) => { for (let k = 0; k < C * R; k++) { const c = k % C, r = (k / C) | 0; if (free(c, r, w, h)) { for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) grid[y * C + x] = i; at[i] = { c, r, w, h }; return true; } } return false; };
     // no room for its shape here: turned (a tall cube lies wide), else a single cube
@@ -407,7 +414,9 @@ export class Board {
     if (!this.visible || !store.settings.live || document.hidden) return;
     const p = this.cur(); if (!p) return;
     const now = new Date();
-    for (const b of p.blocks.values()) if (b.inst && b.inst.update) { try { b.inst.update(now); this.placeLine(b); fitFace(b); } catch (e) { console.error(e); } }
+    const live = [];
+    for (const b of p.blocks.values()) if (b.inst && b.inst.update) { try { b.inst.update(now); this.placeLine(b); live.push(b); } catch (e) { console.error(e); } }
+    fitFaces(live);
   }
   // the place under a location cube follows a change made in a tool
   placeLine(b) {
