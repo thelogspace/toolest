@@ -4,6 +4,14 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.34: Yeni görünüm
+
+- **Tema altyapısı:** renkler `html[data-skin="light|obsidian|field"]` üzerindeki değişkenlerden gelir (`--bg`, `--card*`, `--btn-*`, `--well*`, `--accent*`, `--knob-*`, `--track`, `--dial`, `--screen`…). Bileşenler yalnızca bu değişkenleri kullanır; tema değişince şekil ve yerleşim aynı kalır. `data-theme` (light/dark) eski araç CSS'i için hâlâ ayarlanır. Eski `theme`/`style`/`accent` ayarları `store.js` içinde light ya da obsidian'a taşınır.
+- **Küp yüzü:** üstte simge + ad satırı (`.cf-head`), altında canlı içerik. Simgesiz küplerde simge bir kuyu (`.cf-glyph`) içinde. Özel küp rengi yalnızca vurguyu (`--gc`) değiştirir. Uzun adlar en çok %20 küçülür, sonra üç noktayla kesilir.
+- **Oyun küpleri** (`.cf-gbox`) küpün tamamını doldurur; tahta, oyun renginde bir zeminin ortasına çizilir.
+- **Kaydırmasız düzen:** Hızlı not `ctx.fit` ile tek ekranda; notlar ‹ › ile, uzun metinde yazı 18 → 12 px küçülür, ancak bundan da uzun bir not kutunun içinde kayar. Geri sayımın hazır süreleri sarılan bir ızgarada.
+- Ayarlar › Görünüm: önizlemeli tema seçici (`.th-pick`). Döner düğme aynı şekilde kaldı; renkleri temadan gelir.
+
 ## 1.0.33: Üç oyun daha
 
 - **14.04 Işık Topu** (`js/tools/arcade2.js`): 100 birim genişliğinde alan, yüksekliği ekrana göre 110–185. Top alt adımlarla ilerler (en çok 0,7 birim), daire–kutu çarpışması; raketten dönüş açısı vuruş noktasına göre (±60°, tam dik değil). Bölümler tohumlu rastgeleyle üretilir (duvar, piramit, dama, merdiven, elmas, aynalı rastgele); 3. bölümden üst sıralar iki vuruşluk. Kapsüller: Geniş (14 sn), Üç top (en çok 9), Yavaş (10 sn), +1 can (en çok 5). Kombo puanı, bölüm bonusu, 3 can.

@@ -10,7 +10,7 @@ const SETTINGS = {
   feel: 'tok',          // motion preset: soft · tok · snappy
   parallax: true,       // faces slide over their sides with device tilt / pointer
   live: true,           // live cube faces
-  theme: 'dark',        // dark (default) · light · system
+  theme: 'obsidian',    // obsidian (default) · light (Minimal) · field (Saha): the theme changes colours only
 };
 const BACKUP_V = 2;
 const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
@@ -27,6 +27,9 @@ for (const k of ['sound', 'warp', 'quality', 'motion']) delete state.settings[k]
 delete state.discovered; delete state.introSeen;
 // 2.1: new default look (Aura) and parallax on — applied once, later choices are kept
 if (!state.settings.m21) { if (state.settings.style === 'graphite') state.settings.style = 'aura'; state.settings.parallax = true; state.settings.m21 = true; }
+
+// 1.0.34: one look, three colour themes; the old dark/system become Obsidyen, light stays light
+if (!['light', 'obsidian', 'field'].includes(state.settings.theme)) state.settings.theme = state.settings.theme === 'light' ? 'light' : 'obsidian';
 
 let saveTimer = 0;
 function save() {

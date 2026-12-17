@@ -10,7 +10,8 @@ import { fb } from './feedback.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
 import { inkPair, accentText } from './cubes.js';
 // fill, ink and text forms of a tool's colour (see cubes.js), on the element that carries --accent
-const paint = (el, color) => { const k = inkPair(color), st = el.style; st.setProperty('--accent', color); st.setProperty('--accent-ink', k.ink); st.setProperty('--accent-fill', k.fill); st.setProperty('--accent-text', accentText(color, document.documentElement.dataset.theme === 'light')); el.dataset.accent = color; };
+// tools wear the theme's accent (css/app.css); a colour left on the element by an older version is cleared
+const paint = el => { for (const v of ['--accent', '--accent-ink', '--accent-fill', '--accent-text']) el.style.removeProperty(v); };
 
 const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
@@ -57,16 +58,14 @@ export class ToolView {
     // the thumb dock: a tool's main buttons live at the bottom of the screen, within reach of one hand
     const dock = div('tool-dock');
     scroll.append(head, body, dock);
-    scroll.style.setProperty('--accent', color);
     scroll.addEventListener('scroll', () => { const on = scroll.scrollTop > head.offsetHeight - 30; this.bar.classList.toggle('scrolled', scroll.scrollTop > 4); this.barTitle.classList.toggle('show', on); }, { passive: true });
     return { scroll, head, body };
   }
   // the theme changed: the text form of the colour depends on it
-  retheme() { if (this.el.dataset.accent) paint(this.el, this.el.dataset.accent); }
+  retheme() { paint(this.el); }
   theme(info) {
     const st = this.el.style;
     paint(this.el, info.color);
-    st.setProperty('--face', info.base || info.color); st.setProperty('--face-glyph', info.glyph || '#fff');
     this.glyph.innerHTML = toolMarkup(info.tool);
   }
   setInfo(on) { this.infoBtn.hidden = !on; this.bar.classList.toggle('has-info', !!on); }

@@ -31,7 +31,7 @@ css('arcade', `
 .ga-ov .ga-rows b{font-family:var(--mono);color:#fff;text-align:right}
 .ga-ov .btn{min-width:min(220px,70vw)}
 .ga-ov .btn.ghost{color:#fff;background:rgba(255,255,255,.1)}
-.ga-ov .seg{min-width:min(280px,76vw)}
+.ga-ov .seg{min-width:min(280px,76vw);--ink:#fff;--fill2:rgba(255,255,255,.1);--line:rgba(255,255,255,.12);--thumb:rgba(255,255,255,.22);--card-rim:rgba(255,255,255,.25);--soft-sh:rgba(0,0,0,.3)}
 .ga-dock{display:grid;gap:8px;max-width:760px;margin:0 auto}
 .ga-dock .btn{padding:0;display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none}
 .ga-dock .btn svg{width:26px;height:26px;stroke-width:2.3}

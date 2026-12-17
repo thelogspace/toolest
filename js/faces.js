@@ -179,8 +179,8 @@ export const FACES = {
   '01.07': { place: true, src: 'Seçili yöntemle hesaplanır (varsayılan Diyanet).', mount(el, api) { // next prayer
     const N = [['fajr', 'İmsak'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
     const lab = dh('cf-sub up'), t = dh('cf-count mono'), left = dh('cf-sub'), big = sizeOf(api) !== 's';
-    const main = big ? dh('cf-col') : el, list = big ? dh('cf-pt cf-pray') : null;
-    main.append(lab, t, left);
+    const main = big ? dh('cf-col') : el, list = big ? dh('cf-pt cf-pray') : null, well = dh('cf-well cf-pwell');
+    well.append(t); main.append(lab, well, left);
     if (big) { el.classList.add('split'); el.append(main, list); }
     let day = '', times = null, tomorrow = null;
     const set = () => {
@@ -294,7 +294,7 @@ export const FACES = {
 
   // ——— Metin ———
   '08.01': { mount(el, api) { // note preview
-    const p = dh('cf-note'); el.append(p);
+    const p = dh('cf-note cf-well'); el.append(p);
     const set = () => { const S = api.store('08.01'), notes = S.get('notes', []), cur = S.get('cur', null), n = notes.find(x => x.id === cur) || notes[0]; const t = n && n.text.trim(); p.textContent = t || 'Boş not — yazmak için dokun'; p.classList.toggle('empty', !t); };
     set(); return { update: set };
   } },
@@ -391,7 +391,7 @@ export const FACES = {
   '13.04': { mount(el, api) { // checklist progress (big: the items too)
     const ring = svgEl('<svg viewBox="0 0 40 40" class="cf-ring"><circle cx="20" cy="20" r="16" class="tr"/><circle cx="20" cy="20" r="16" class="fg" pathLength="100"/></svg>'), v = dh('cf-mid mono'), size = sizeOf(api);
     const main = size !== 's' ? dh('cf-col') : el, items = size !== 's' ? dh('cf-items') : null;
-    main.append(ring, v);
+    const rb = dh('cf-ringbox'); rb.append(ring, v); main.append(rb);
     if (items) { el.classList.add('split'); el.append(main, items); }
     const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const set = () => { const L = api.store('13.04').get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : 'Boş'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`;
@@ -418,8 +418,8 @@ export const FACES = {
     };
     function draw() {
       const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h);
-      const side = sz === 'w' ? 6.5 : 0, s = Math.min(w / (C + side), h / R), bw = s * C, bh = s * R, ox = (w - bw - s * side) / 2, oy = (h - bh) / 2;
-      rrect(g, ox - 2, oy - 2, bw + 4, bh + 4, s * .45); g.fillStyle = 'rgba(14,16,38,.86)'; g.fill();
+      const side = sz === 'w' ? 6.5 : 0, top = Math.min(h * .2, w * .2), s = Math.min(w * .9 / (C + side), (h - top - h * .04) / R), bw = s * C, bh = s * R, ox = (w - bw - s * side) / 2, oy = top + (h - top - bh) / 2;
+      g.fillStyle = '#0e1026'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(ox, oy, bw, bh);
       for (let y = 0; y < R; y++) {
         const fl = clear && clear.includes(y);
         for (let x = 0; x < C; x++) { const v = B[y * C + x]; if (v) g.drawImage(block(PAL[v - 1], s), ox + x * s, oy + y * s, s, s); }
@@ -427,7 +427,7 @@ export const FACES = {
       }
       if (p) { const im = block(PAL[k], s); for (const [cx, cy] of ROT[k][p.r]) if (p.y + cy >= 0) g.drawImage(im, ox + (p.x + cx) * s, oy + (p.y + cy) * s, s, s); }
       if (sz === 'w') {
-        const px = ox + bw + s * .9, cw = s * 5.6, ink = api.ink(), best = api.store('14.01').get('best', 0), lf = Math.max(7, h * .085);
+        const px = ox + bw + s * .9, cw = s * 5.6, ink = '#fff', best = api.store('14.01').get('best', 0), lf = Math.max(7, h * .085);
         g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.globalAlpha = .65; g.font = `700 ${lf}px ${FONT()}`; g.fillText('Sıradaki', px + cw / 2, oy + lf);
         let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, y] of ROT[nk][0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
         const q = s * .85, qx = px + cw / 2 - (x1 - x0 + 1) * q / 2 - x0 * q, qy = oy + lf * 1.5 + s * 1.2 - (y1 - y0 + 1) * q / 2 - y0 * q;
@@ -456,7 +456,7 @@ export const FACES = {
     function draw() {
       const { g, w, h } = cv; if (!w || !body) return; g.clearRect(0, 0, w, h);
       const s = Math.min(w / C, h / R), ox = (w - s * C) / 2, oy = (h - s * R) / 2, a = Math.min(1, acc), X = x => ox + (x + .5) * s, Y = y => oy + (y + .5) * s;
-      rrect(g, ox - 2, oy - 2, s * C + 4, s * R + 4, s * .5); g.fillStyle = 'rgba(7,30,25,.88)'; g.fill();
+      g.fillStyle = '#071e19'; g.fillRect(0, 0, w, h);
       berry(g, X(food[0]), Y(food[1]), s * .36 * (1 + .07 * Math.sin(t * 6)));
       const n = body.length, P = [];
       for (let i = 0; i < n; i++) { const b = body[i], q = prev[i] || b; P.push([q[0] + (b[0] - q[0]) * a, q[1] + (b[1] - q[1]) * a, i / Math.max(1, n - 1)]); if (i < n - 1) P.push([body[i + 1][0], body[i + 1][1], (i + .5) / Math.max(1, n - 1)]); }

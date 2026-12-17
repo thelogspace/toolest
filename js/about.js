@@ -12,13 +12,21 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.33';
+export const APP_VERSION = '1.0.34';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.34', date: '2026-12-18', title: 'Yeni görünüm', notes: [
+    'Tema altyapısı baştan yazıldı. Üç tema var: Minimal (açık), Obsidyen (koyu) ve Saha (zeytin yeşili). Temalar yalnızca renkleri değiştirir; yerleşim, şekiller ve gölgeler hepsinde aynıdır.',
+    'Her küpün sol üstünde artık aracın simgesi ve adı var. Küpler, düğmeler, kartlar ve giriş kutuları yumuşak kabartmalı yeni malzemeyle çiziliyor.',
+    'Oyun küpleri kendi içinde küçük bir pencere yerine küpün tamamını dolduruyor.',
+    'Hızlı not tek ekrana sığıyor: notlar arasında ‹ › ile geçilir, uzun notta yazı küçülerek kutuya sığar.',
+    'Geri sayımdaki hazır süreler yana kaymak yerine iki satıra diziliyor.',
+    'Ayarlar › Görünüm’de temalar küçük önizlemeleriyle seçilir. Eski renk ve stil ayarları kendiliğinden yeni temalardan birine geçer.',
+  ] },
   { v: '1.0.33', date: '2026-12-18', title: 'Üç oyun daha', notes: [
     'Işık Topu: raketi sürükle, topu düşürme, cam karoların hepsini kır. Bazı karolar iki vuruşta kırılır. Düşen kapsüller raketi genişletir, topu üçe böler, yavaşlatır ya da can verir. Bölümler gittikçe zorlaşır.',
     'Kat Kat: tek dokunuşla kayan katı kulenin üstüne bırak. Taşan kısım kesilip düşer. Tam isabet katı korur, üst üste üç tam isabet katı büyütür. Kule yükseldikçe gökyüzü gündüzden geceye döner.',

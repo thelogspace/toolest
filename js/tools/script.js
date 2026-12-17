@@ -3,12 +3,14 @@ import { h, card, row, grid, btn, stat, field, segmented, note, label, css, fmt,
 
 css('script', `
 .area.tall{min-height:42vh;font-size:16px;line-height:1.55}
-.diff{font:13px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto;border-radius:12px;background:rgba(0,0,0,.25);padding:10px}
+.qn{display:flex;flex-direction:column;gap:10px}.qn-bar{display:flex;align-items:center;gap:8px}.qn-bar .btn{flex:none;width:44px;min-height:44px;padding:0;font-size:22px}.qn-bar .btn:disabled{opacity:.35}.qn-t{flex:1;min-width:0;text-align:center;line-height:1.25}.qn-t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}.qn-t small{color:var(--dim);font-size:12px}
+.qn .qn-area{flex:1 1 auto;min-height:0;resize:none;font-size:18px;line-height:1.5}.qn .qn-info{margin:0}.qn .row{flex-wrap:nowrap}.qn .row .btn{min-width:0;padding-left:6px;padding-right:6px}
+.diff{font:13px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto;border-radius:12px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line);padding:10px}
 .diff .add{background:rgba(74,222,128,.16);color:#bbf7d0}html[data-theme="light"] .diff .add{color:#0b5223}html[data-theme="light"] .diff .del{color:#7f1219}.diff .del{background:rgba(248,113,113,.16);color:#fecaca;text-decoration:line-through;text-decoration-color:rgba(248,113,113,.6)}
 .diff div{padding:0 6px;border-radius:4px}.diff div.add::before{content:'+ ';opacity:.6}.diff div.del::before{content:'− ';opacity:.6}.diff div.same::before{content:'  '}
 .morse-lamp{width:110px;height:110px;margin:8px auto;border-radius:50%;background:#1b2030;transition:background .03s,box-shadow .03s}.morse-lamp.on{background:#fff7d6;box-shadow:0 0 60px 10px rgba(255,240,180,.7)}
 .chips .chip.on{border-color:var(--accent);box-shadow:0 0 22px -8px var(--accent);color:var(--accent-ink)}
-.chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.chars>div{background:rgba(255,255,255,.04);border-radius:10px;padding:8px;text-align:center}.chars b{display:block;font-size:26px}.chars small{font-family:var(--mono);color:var(--dim)}`);
+.chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.chars>div{background:var(--fill2);border-radius:10px;padding:8px;text-align:center}.chars b{display:block;font-size:26px}.chars small{font-family:var(--mono);color:var(--dim)}`);
 
 const TR = 'tr-TR';
 const persistArea = (ctx, key, def, attrs = {}) => { const t = textarea({ value: ctx.store.get(key, def), ...attrs }); t.addEventListener('input', () => ctx.store.set(key, t.value)); return t; };
@@ -36,18 +38,26 @@ const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiu
 const TRDOLGU = 'bir zamanlar uzak bir kıyı kasabasında sabah rüzgarı denizden gelirdi insanlar limanda toplanır balıkçılar ağlarını onarır çocuklar taşların üzerinde koşardı gün ilerledikçe gökyüzü maviden altına dönerdi akşam olunca fenerler yanar sokaklar sessizleşirdi herkes kendi hikayesini anlatır yıldızlar birer birer belirirdi'.split(' ');
 
 export default {
-  '08.01': { mount(ctx) { // Hızlı not
+  '08.01': { mount(ctx) { // Hızlı not: one screen, no scrolling. Notes page with ‹ ›; long text shrinks the type to fit
+    ctx.fit = true;
     const S = ctx.store, notes = S.get('notes', [{ id: 1, text: '', t: Date.now() }]); let cur = S.get('cur', notes[0].id);
-    const ta = textarea({ class: 'tall', placeholder: 'Yazmaya başla… Her şey otomatik kaydedilir.' }), info = note(''), tabs = h('div.chips');
+    const ta = textarea({ class: 'qn-area', placeholder: 'Yazmaya başla… Her şey otomatik kaydedilir.' }), info = h('p.note.qn-info.keep');
+    const ttl = h('b'), pos = h('small'), prev = btn('‹', () => go(-1)), next = btn('›', () => go(1)), add = btn('+', () => { const n = { id: Date.now(), text: '', t: Date.now() }; notes.unshift(n); cur = n.id; ta.value = ''; save(); ta.focus(); });
+    [[prev, 'Önceki not'], [next, 'Sonraki not'], [add, 'Yeni not']].forEach(([b, l]) => b.setAttribute('aria-label', l));
     const get = () => notes.find(n => n.id === cur) || notes[0];
-    const save = () => { const n = get(); n.text = ta.value; n.t = Date.now(); S.set('notes', notes); S.set('cur', cur); info.textContent = `${words(ta.value).length} kelime · ${ta.value.length} karakter · kaydedildi ${new Date(n.t).toLocaleTimeString(TR, { hour: '2-digit', minute: '2-digit' })}`; renderTabs(); };
-    const title = n => (n.text.trim().split('\n')[0] || 'Boş not').slice(0, 22);
-    function renderTabs() { tabs.replaceChildren(...notes.map(n => h('button.chip' + (n.id === cur ? '.on' : ''), { onclick: () => { cur = n.id; ta.value = n.text; save(); ctx.fb.tick(); } }, title(n))), h('button.chip', { onclick: () => { const n = { id: Date.now(), text: '', t: Date.now() }; notes.unshift(n); cur = n.id; ta.value = ''; save(); ta.focus(); } }, '+ Yeni')); }
-    let tm = 0; ta.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(save, 300); }); ctx.cleanup(() => { clearTimeout(tm); if (ta.value !== get().text) save(); });
+    const title = n => (n.text.trim().split('\n')[0] || 'Boş not').slice(0, 40);
+    // the type steps down (18 → 12 px) until the note fits the box; only a note longer than that scrolls inside the box
+    const fitType = () => { if (!ta.clientHeight) return; let f = 18; ta.style.fontSize = f + 'px'; while (f > 12 && ta.scrollHeight > ta.clientHeight + 1) ta.style.fontSize = --f + 'px'; };
+    const bar = () => { const i = notes.indexOf(get()); ttl.textContent = title(get()); pos.textContent = notes.length > 1 ? `${i + 1} / ${notes.length}` : 'Tek not'; prev.disabled = i <= 0; next.disabled = i >= notes.length - 1; };
+    const save = () => { const n = get(); n.text = ta.value; n.t = Date.now(); S.set('notes', notes); S.set('cur', cur); info.textContent = `${words(ta.value).length} kelime · ${ta.value.length} karakter · ${new Date(n.t).toLocaleTimeString(TR, { hour: '2-digit', minute: '2-digit' })}`; bar(); fitType(); };
+    const go = d => { const i = notes.indexOf(get()) + d; if (i < 0 || i >= notes.length) return; ta.value === get().text || save(); cur = notes[i].id; ta.value = notes[i].text; save(); ctx.fb.tick(); };
+    let tm = 0; ta.addEventListener('input', () => { fitType(); clearTimeout(tm); tm = setTimeout(save, 300); }); ctx.cleanup(() => { clearTimeout(tm); if (ta.value !== get().text) save(); });
+    const ro = new ResizeObserver(fitType); ro.observe(ta); ctx.cleanup(() => ro.disconnect());
+    const del = btn('Sil', () => { if (!confirm('Bu not silinsin mi?')) return; const i = notes.findIndex(n => n.id === cur); notes.splice(i, 1); if (!notes.length) notes.push({ id: Date.now(), text: '', t: Date.now() }); cur = notes[Math.min(i, notes.length - 1)].id; ta.value = get().text; save(); }, 'ghost danger');
     ta.value = get().text; save();
-    const del = btn('Sil', () => { if (!confirm('Bu not silinsin mi?')) return; const i = notes.findIndex(n => n.id === cur); notes.splice(i, 1); if (!notes.length) notes.push({ id: Date.now(), text: '', t: Date.now() }); cur = notes[0].id; ta.value = notes[0].text; save(); }, 'ghost danger');
-    ctx.el.append(card(tabs), card(ta, info, row(btn('Kopyala', () => copy(ta.value)), btn('.txt indir', () => download(ta.value, `not-${new Date().toISOString().slice(0, 10)}.txt`)), navigator.share ? btn('Paylaş', () => navigator.share({ text: ta.value }).catch(() => {})) : null, del)), card(note('Notlar yalnızca bu cihazda, tarayıcının yerel deposunda saklanır.')));
-    ctx.hero = ta.parentNode; ctx.hero.classList.add('hero-area');   // the page is the note: it takes the free height
+    ctx.el.append(h('section.card.grow.qn', h('div.qn-bar', prev, h('div.qn-t', ttl, pos), next, add), ta, info,
+      row(btn('Kopyala', () => copy(ta.value)), btn('İndir', () => download(ta.value, `not-${new Date().toISOString().slice(0, 10)}.txt`)), navigator.share ? btn('Paylaş', () => navigator.share({ text: ta.value }).catch(() => {})) : null, del)),
+      card(note('Notlar yalnızca bu cihazda, tarayıcının yerel deposunda saklanır. ‹ › ile notlar arasında geçersin, + yeni not açar. Uzun bir notta yazı küçülerek kutuya sığar.')));
   } },
 
   '08.02': { mount(ctx) { // Kelime sayacı

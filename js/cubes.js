@@ -43,6 +43,8 @@ function placeOf() {
   const l = store.tool('_global').get('loc', null), p = l || DEFAULT_LOC, name = p.name || `${ns(p.lat, 'K', 'G')} ${ns(p.lon, 'D', 'B')}`;
   return { short: l ? name : `${name} · varsayılan`, long: l ? name : `${name} (varsayılan konum; Ayarlar › Konum'dan değiştir)` };
 }
+// a CSS colour (a variable, color-mix…) as the plain rgb() a canvas understands, resolved where it is used
+function cssColor(el, v) { const e = document.createElement('i'); e.style.cssText = `display:none;color:${v}`; el.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }
 const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 80));
 
 // Text on a colour fill: black on light colours; white on darker ones, with the fill darkened just enough
@@ -74,7 +76,7 @@ export function luminance(hex) {
 }
 
 // A live value never breaks over two lines or runs out of its face: one that does not fit is set smaller.
-const FIT = '.cf-mid, .cf-big, .cf-huge, .cf-count';
+const FIT = '.cf-mid, .cf-big, .cf-huge, .cf-count, .cf-name';
 // Big numbers shrink to fit their cube. Only a text or a width that changed is measured again, and all of a
 // page's numbers are measured together: one layout for the lot instead of one per number every second.
 function fitFaces(blocks, force = false) {
@@ -85,7 +87,8 @@ function fitFaces(blocks, force = false) {
   for (const el of todo) el.style.fontSize = '';
   const m = todo.map(el => [el.scrollWidth, el.clientWidth]);
   const fs = todo.map((el, i) => m[i][0] - m[i][1] > .5 && m[i][1] > 0 ? parseFloat(getComputedStyle(el).fontSize) : 0);
-  todo.forEach((el, i) => { if (fs[i]) el.style.fontSize = fs[i] * m[i][1] / m[i][0] * .97 + 'px'; });
+  // a cube's name gives up at most a fifth of its size, then ends in an ellipsis: a tiny title reads worse than a cut one
+  todo.forEach((el, i) => { if (fs[i]) el.style.fontSize = fs[i] * Math.max(el.classList.contains('cf-name') ? .8 : 0, m[i][1] / m[i][0] * .97) + 'px'; });
 }
 const fitFace = b => fitFaces([b], true);
 // a font that arrives late changes every width: measure everything again
@@ -362,25 +365,22 @@ export class Board {
     for (const b of p.blocks.values()) if (!b.sp.moving) this.applyBlock(b);
   }
   colorOf(data, t = toolById[data.id]) { return data.color || t.sys.color; }
+  // Every cube is the theme's card. A colour chosen for one cube is only its accent (glyph wells, bars, hands).
   styleBlock(b, data) {
-    const t = toolById[data.id], c = this.colorOf(data, t), style = store.settings.style;
-    const tinted = !!data.color || style === 'color';
-    // a colour cube under white text is darkened just enough to read at 4.5:1 (iOS blue → #0975E3)
-    b.el.style.setProperty('--c', tinted ? inkPair(c).fill : c);
-    b.el.classList.toggle('tinted', tinted);
-    b.el.classList.toggle('ink-dark', (tinted && luminance(c) > .3) || (!tinted && style === 'porcelain'));
+    if (data.color) b.el.style.setProperty('--c', data.color); else b.el.style.removeProperty('--c');
+    b.el.classList.toggle('tinted', !!data.color);
   }
   mountFace(b, data) {
     const t = toolById[data.id], F = FACES[data.id], live = store.settings.live && F, faceEl = b.face;
     faceEl.replaceChildren();
-    const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : '') + ' size-' + (b.size || 's'));
-    const head = div('cf-head', glyphMarkup(t.sys.key)), body = div('cf-live'), foot = div('cf-foot');
+    const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : '') + (live && data.id.startsWith('14.') ? ' game' : '') + ' size-' + (b.size || 's'));
+    const head = div('cf-head', toolMarkup(t)), body = div('cf-live'), foot = div('cf-foot');
+    head.append(div('cf-name', esc(t.name)));
     const plc = live && F.place ? placeOf() : null;
-    if (plc) cf.classList.add('placed');
-    foot.append(div('cf-name', esc(t.name)), plc ? div('cf-cat place', esc(plc.short)) : div('cf-cat', esc(t.sys.name)));
+    if (plc) { cf.classList.add('placed'); foot.append(div('cf-cat place', esc(plc.short))); }
+    else if (!live) { body.append(div('cf-glyph', toolMarkup(t))); foot.append(div('cf-cat', esc(t.sys.name))); }
     if (plc) { faceEl.setAttribute('aria-label', `${t.name}, ${plc.long}. ${F.src || ''}`.trim()); faceEl.title = `${plc.long}\n${F.src || ''}`.trim(); }
     else { faceEl.setAttribute('aria-label', t.name); faceEl.removeAttribute('title'); }
-    if (!live) cf.append(div('cf-mark', toolMarkup(t)));
     cf.append(head, body, foot);
     cf.append(div('rm', '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M7 12h10"/></svg>'));   // pointer shortcut; keyboard and screen readers remove from the cube's own sheet
     faceEl.append(cf);
@@ -388,7 +388,7 @@ export class Board {
     if (live) {
       const api = {
         ink: () => (b.ink ||= getComputedStyle(faceEl).color),
-        accent: () => (b.acc ||= getComputedStyle(head).color),
+        accent: () => (b.acc ||= cssColor(faceEl, 'var(--gc)')),
         active: () => this.visible && b.page.index === this.page && !this.angle.moving && !(this.g && this.g.mode === 'page'),
         store: id => store.tool(id),
         loc: () => store.tool('_global').get('loc', null) || DEFAULT_LOC,

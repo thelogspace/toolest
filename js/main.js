@@ -240,19 +240,8 @@ function renderDots(i, n) {
 
 // Ambient light: a soft glow in the colours of the cubes on the page. Cross-faded (opacity only).
 let ambKey = '', ambOn = 0;
-function ambient(page, force = false) {
-  const cols = [...new Set(board.colors(page))].slice(0, 3), key = cols.join() + store.settings.style + document.documentElement.dataset.theme + (force ? Math.random() : '');
-  if (key === ambKey) return; ambKey = key;
-  const L = $('ambient').children, next = L[1 - ambOn], c = i => cols[i % Math.max(1, cols.length)] || '#0A84FF';
-  const a = store.settings.style === 'porcelain' ? 12 : 20;
-  // [width, height, x, y] of each glow inside the layer, which overhangs the screen by 10% on every side
-  const G = [[55, 40, 12, 18, c(0), a], [50, 38, 92, 52, c(1), a * .8], [60, 40, 30, 104, c(2), a * .9]];
-  const grad = (k, o) => G.map(([w, h, x, y, col, al]) => `radial-gradient(${+(w * k).toFixed(1)}% ${+(h * k).toFixed(1)}% at ${+(x * k + o).toFixed(1)}% ${+(y * k + o).toFixed(1)}%, color-mix(in srgb, ${col} ${al}%, transparent), transparent 72%)`).join(',');
-  next.style.background = grad(1, 0);
-  // the same glow on the page itself: iOS can leave a strip at the top or bottom that the fixed home screen
-  // does not reach, and that strip shows the page, so it should look like the home screen and not plain black
-  document.documentElement.style.setProperty('--amb', grad(1.2, -10));
-  next.classList.add('on'); L[ambOn].classList.remove('on'); ambOn = 1 - ambOn;
+function ambient() {   // the themes paint their own quiet ground (css/app.css .home); no glow in the cubes' colours
+  if (ambKey) return; ambKey = 'off'; document.documentElement.style.setProperty('--amb', 'none');
 }
 
 // ——— tools ———
@@ -904,16 +893,12 @@ function miniCube(t, color) {
   const e = Math.round(Math.min(cw, ch) * (.035 + S.depth * .09)), sw = Math.max(2, Math.round(e * .42)), tw = Math.max(2, Math.round(sw * .7));
   const ro = Math.round(Math.min(cw, ch - e) * .21), r = Math.max(4, ro - Math.round(sw * .8));
   const vars = { cw, ch, fw: cw - 2 * sw, fh: ch - e - tw, e, sw, tw, r, ro };
-  const face = h('div.cb-face', { html: `<div class="cf"><span class="cf-mark">${toolMarkup(t)}</span><div class="cf-head">${glyphMarkup(t.sys.key)}</div><div class="cf-live"></div><div class="cf-foot"><div class="cf-name"></div><div class="cf-cat"></div></div></div>` });
+  const face = h('div.cb-face', { html: `<div class="cf"><div class="cf-head">${toolMarkup(t)}<div class="cf-name"></div></div><div class="cf-live"><div class="cf-glyph">${toolMarkup(t)}</div></div><div class="cf-foot"><div class="cf-cat"></div></div></div>` });
   face.querySelector('.cf-name').textContent = t.name; face.querySelector('.cf-cat').textContent = t.sys.name;
   const block = h('div.block.mc-block', h('div.cb-bob', h('div.cb-shadow'), h('div.cb-skirt'), face));
-  const wrap = h('div.mc-stage.stage.style-' + S.style, block);
+  const wrap = h('div.mc-stage.stage', block);
   for (const [k, v] of Object.entries(vars)) wrap.style.setProperty('--' + k, v + 'px');
-  const setC = c => {
-    const col = c || t.sys.color, tinted = !!c || S.style === 'color';
-    block.style.setProperty('--c', col); block.classList.toggle('tinted', tinted);
-    block.classList.toggle('ink-dark', (tinted && luminance(col) > .3) || (!tinted && S.style === 'porcelain'));
-  };
+  const setC = c => { if (c) block.style.setProperty('--c', c); else block.style.removeProperty('--c'); block.classList.toggle('tinted', !!c); };
   setC(color);
   // [tilt x, tilt y, press 0…1]
   const sp = new Spring([0, 0, 0], { kind: 'pop', precision: .02, onUpdate: ([x, y, z]) => {
@@ -934,6 +919,16 @@ function miniCube(t, color) {
 }
 
 // ——— settings: every control works with a single finger ———
+// The three themes, each shown as a small screen in its own colours: two cards and a wide one with the accent
+function themePicker(cur, onPick) {
+  const btns = Object.entries(SKINS).map(([k, v]) => {
+    const b = h('button.th-opt', { type: 'button', role: 'radio', 'aria-checked': String(k === cur), style: { '--tb': v.bg, '--tc': v.card, '--ta': v.acc } },
+      h('span.th-prev', { 'aria-hidden': 'true' }, h('i'), h('i'), h('b')), h('span.th-name', v.name));
+    b.onclick = () => { if (b.getAttribute('aria-checked') === 'true') return; btns.forEach(x => x.setAttribute('aria-checked', String(x === b))); fb.select(); onPick(k); };
+    return b;
+  });
+  return h('div.th-pick', { role: 'radiogroup', 'aria-label': 'Tema' }, ...btns);
+}
 function openSettings() {
   const s = sheet({ title: 'Ayarlar', detent: 'tall', cls: 'settings' });
   const S = store.settings, set = (k, v) => store.setSetting(k, v);
@@ -945,10 +940,7 @@ function openSettings() {
   const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast('Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · varsayılan`; forgetB.remove(); });
   s.body.append(
     group('Görünüm',
-      segmented([['dark', 'Koyu'], ['light', 'Açık'], ['system', 'Sisteme uy']], S.theme || 'dark', v => { set('theme', v); applyTheme(); board.refreshFaces(); ambient(board.page, true); }).el,
-      h('div.sub-l', 'Küp stili'),
-      segmented([['aura', 'Aura'], ['graphite', 'Grafit'], ['color', 'Renkli'], ['porcelain', 'Porselen']], S.style, v => { set('style', v); applyTheme(); board.refreshFaces(); ambient(board.page, true); }).el,
-      h('div.sub-l', 'Vurgu rengi'), swatches(ACCENTS, S.accent, c => { set('accent', c || ACCENTS[0]); applyTheme(); }).el,
+      themePicker(S.theme, v => { set('theme', v); applyTheme(); board.refreshFaces(); }),
       scrubber({ label: 'Küp derinliği', value: S.depth, onInput: v => { set('depth', v); board.relayout(); } }).el),
     group('His',
       segmented([['soft', 'Yumuşak'], ['tok', 'Tok'], ['snappy', 'Çevik']], S.feel, v => { set('feel', v); applyEasingVars(); fb.thock(); }).el,
@@ -1211,20 +1203,15 @@ function openStats() {
 
 // ——— theme & parallax ———
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
-darkMQ.addEventListener && darkMQ.addEventListener('change', () => { if (store.settings.theme === 'system') { applyTheme(); board && (board.refreshFaces(), ambient(board.page, true)); } });
+// A theme is a set of colours (css/app.css, html[data-skin]); data-theme says only whether it is light or dark.
+const SKINS = { light: { name: 'Minimal', bg: '#ebebed', card: '#f6f6f7', acc: '#3B82F6', dark: false }, obsidian: { name: 'Obsidyen', bg: '#0b0c0f', card: '#1b1d22', acc: '#22C3EE', dark: true }, field: { name: 'Saha', bg: '#33362a', card: '#4a4e3a', acc: '#F2A93B', dark: true } };
 function applyTheme() {
-  const S = store.settings, root = document.documentElement;
-  const theme = S.theme === 'light' || (S.theme === 'system' && !darkMQ.matches) ? 'light' : 'dark';
-  if (root.dataset.theme !== theme) {
-    root.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'light' ? '#f2f2f7' : '#000000');
-    document.querySelector('meta[name="color-scheme"]').setAttribute('content', theme);
-  }
-  root.style.setProperty('--accent', S.accent);
-  { const k = inkPair(S.accent); root.style.setProperty('--accent-ink', k.ink); root.style.setProperty('--accent-fill', k.fill); root.style.setProperty('--accent-text', accentText(S.accent, theme === 'light')); }
+  const S = store.settings, root = document.documentElement, skin = SKINS[S.theme] ? S.theme : 'obsidian', k = SKINS[skin], theme = k.dark ? 'dark' : 'light';
+  root.dataset.skin = skin; root.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', k.bg);
+  document.querySelector('meta[name="color-scheme"]').setAttribute('content', theme);
+  for (const v of ['--accent', '--accent-ink', '--accent-fill', '--accent-text']) root.style.removeProperty(v);
   tv && tv.retheme && tv.retheme();
-  stage.classList.remove('style-aura', 'style-graphite', 'style-color', 'style-porcelain');
-  stage.classList.add('style-' + S.style);
   applyEasingVars();
 }
 let orientOff = null;
