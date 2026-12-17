@@ -99,7 +99,7 @@ function breaker(ctx) {
     }
     stuck = true; combo = 0; park(); pops.push({ text: lives === 1 ? 'Son top!' : `${lives} can kaldı`, x: 50, y: HH * .6, t: 0, big: true });
   }
-  const pause = () => { if (state !== 'play' && state !== 'clear') return; state = 'pause'; drag = null; keyDir = 0; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Bölüm', String(lvl)], ['Can', String(lives)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start)); };
+  const pause = () => { if (state !== 'play' && state !== 'clear') return; state = 'pause'; drag = null; keyDir = 0; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Bölüm', String(lvl)], ['Can', String(lives)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start), ghostBtn('Ana menü', ready)); };
   const resume = () => { if (state !== 'pause') return; state = bricks.length ? 'play' : 'clear'; sh.hide(); ctx.fb.tick(); };
   function ready() {
     state = 'ready'; lvl = 1; build();
@@ -309,7 +309,7 @@ function stacker(ctx) {
     ctx.later(() => { if (state === 'dying') { state = 'over'; over(rec); } }, 1300);
   }
   function start() { reset(); state = 'play'; ms = 0; sh.hide(); sh.pauseB.disabled = false; tone(523, .07, .1); tone(784, .09, .1, .06); ctx.fb.tick(true); }
-  const pause = () => { if (state !== 'play') return; state = 'pause'; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Kat', String(floors())]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start)); };
+  const pause = () => { if (state !== 'play') return; state = 'pause'; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Kat', String(floors())]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start), ghostBtn('Ana menü', ready)); };
   const resume = () => { if (state !== 'pause') return; state = 'play'; sh.hide(); ctx.fb.tick(); };
   function ready() {
     state = 'ready'; reset();
@@ -455,7 +455,7 @@ function memory(ctx) {
         rows([['Hamle', String(moves)], ['Süre', mmss(ms)], ['En kısa süre', mmss(S.get('bestT_' + size, ms))]]), playBtn('Yeniden oyna', start), ghostBtn('Boyut seç', ready)); }, 900);
   }
   function start() { deal(); state = 'play'; sh.hide(); sh.pauseB.disabled = false; ctx.fb.tick(true); tone(523, .07, .1); tone(784, .09, .1, .06); }
-  const pause = () => { if (state !== 'play') return; state = 'pause'; sh.show('', h('h2', 'Duraklatıldı'), rows([['Hamle', String(moves)], ['Çift', `${found}/${pairs()}`], ['Süre', mmss(ms)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start)); };
+  const pause = () => { if (state !== 'play') return; state = 'pause'; sh.show('', h('h2', 'Duraklatıldı'), rows([['Hamle', String(moves)], ['Çift', `${found}/${pairs()}`], ['Süre', mmss(ms)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start), ghostBtn('Ana menü', ready)); };
   const resume = () => { if (state !== 'pause') return; state = 'play'; sh.hide(); ctx.fb.tick(); };
   function ready() {
     state = 'ready'; deal();

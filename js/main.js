@@ -9,7 +9,7 @@ import { store } from './store.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
 import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
-import { checkTimers } from './timers.js';
+import { checkTimers, parkStray } from './timers.js';
 import { warmFonts } from './warm.js';
 import { WHERE, MODULE_OF } from './tools/index.js';
 import { stats } from './stats.js';
@@ -156,7 +156,8 @@ async function boot() {
     syncPin();
   }
   updateDate(); setInterval(updateDate, 30000);
-  setInterval(() => checkTimers(active && active.id), 1000);
+  const onHome = id => spotsOf(id).length > 0;
+  setInterval(() => { parkStray(active && active.id, onHome); checkTimers(active && active.id); }, 1000);
   // pay the one-off font fallback cost while idle, after the cubes have landed
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmFonts(), { timeout: 3000 }), 1600);
   setTimeout(preloadTools, 900);

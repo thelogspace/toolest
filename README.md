@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.35: Oyun ve zamanlayıcı düzeltmeleri
+
+- Oyunların duraklatma ekranına `ghostBtn('Ana menü', ready)` eklendi (altı oyunun hepsi).
+- Yılancık: ağız (`mouth` 0…1) baş meyveye bitişikken tam, iki kare önündeyken yarı açılır ve meyveye doğru bakar; yiyince hızla kapanır.
+- Blok Yağmuru: basılı aşağı tuşunda adım süresi `max(.028, .16 / (1 + 6·t))` sn; saniyede ~6 satırdan 0,8 sn'de ~35 satıra çıkar.
+- `timers.js` `parkStray()`: her saniye, açık olmayan ve hiçbir ana sayfada küpü bulunmayan zamanlayıcıları (01.01, 01.02, 01.03, 01.13, 01.14) duraklatır; kalan süre saklanır, alarm çalmaz.
+
 ## 1.0.34: Yeni görünüm
 
 - **Tema altyapısı:** renkler `html[data-skin="light|obsidian|field"]` üzerindeki değişkenlerden gelir (`--bg`, `--card*`, `--btn-*`, `--well*`, `--accent*`, `--knob-*`, `--track`, `--dial`, `--screen`…). Bileşenler yalnızca bu değişkenleri kullanır; tema değişince şekil ve yerleşim aynı kalır. `data-theme` (light/dark) eski araç CSS'i için hâlâ ayarlanır. Eski `theme`/`style`/`accent` ayarları `store.js` içinde light ya da obsidian'a taşınır.

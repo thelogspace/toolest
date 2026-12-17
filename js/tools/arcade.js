@@ -137,7 +137,7 @@ function blocks(ctx) {
   const { cv, S, tone } = sh, B = new Uint8Array(C1 * R1);
   let next = bag(), queue = [], cur = null, holdK = -1, canHold = true;
   let score = 0, lines = 0, level = 1, startLv = S.get('start', 1), chain = -1, b2b = false, best = S.get('best', 0);
-  let state = 'ready', fall = 0, lock = 0, lockN = 0, soft = false, slam = null, slide = 0, clearing = null, parts = [], pops = [], streaks = [], glow = null, shake = 0, ms = 0, L = null, bg = null, t = 0;
+  let state = 'ready', fall = 0, lock = 0, lockN = 0, soft = false, softT = 0, slam = null, slide = 0, clearing = null, parts = [], pops = [], streaks = [], glow = null, shake = 0, ms = 0, L = null, bg = null, t = 0;
   const cells = p => ROT[p.k][p.r];
   const live = () => state === 'play' && cur && !clearing && !slam;
   const grounded = () => !fits(B, C1, R1, cells(cur), cur.x, cur.y + 1);
@@ -208,7 +208,7 @@ function blocks(ctx) {
     parts = []; pops = []; streaks = []; glow = null; ms = 0; soft = false; slam = null; slide = 0; state = 'play'; sh.hide(); sh.pauseB.disabled = false; spawn();
     tone(523, .08, .1); tone(784, .1, .1, .07); ctx.fb.tick(true);
   }
-  const pause = () => { if (state !== 'play') return; state = 'pause'; soft = false; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Seviye', String(level)], ['Satır', String(lines)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start)); };
+  const pause = () => { if (state !== 'play') return; state = 'pause'; soft = false; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Seviye', String(level)], ['Satır', String(lines)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start), ghostBtn('Ana menü', ready)); };
   const resume = () => { if (state !== 'pause') return; state = 'play'; sh.hide(); ctx.fb.tick(); };
   function ready() {
     state = 'ready';
@@ -310,7 +310,8 @@ function blocks(ctx) {
       }
       else if (cur) {
         if (grounded()) { lock += dt; slide = 0; if (lock >= .5) lockPiece(); }
-        else { const ft = soft ? Math.min(fallTime(level), .05) : fallTime(level); fall += dt; while (cur && fall >= ft && !grounded()) { fall -= ft; cur.y++; if (soft) score++; } if (cur && grounded()) fall = 0; slide = cur && !grounded() ? Math.min(.999, fall / ft) : 0; }
+        // held soft drop speeds up step by step: about 6 rows/s at first, ~35 rows/s after 0.8 s
+        else { softT = soft ? softT + dt : 0; const ft = soft ? Math.min(fallTime(level), Math.max(.028, .16 / (1 + softT * 6))) : fallTime(level); fall += dt; while (cur && fall >= ft && !grounded()) { fall -= ft; cur.y++; if (soft) score++; } if (cur && grounded()) fall = 0; slide = cur && !grounded() ? Math.min(.999, fall / ft) : 0; }
       }
     }
     for (const p of parts) { p.t += dt; if (p.t > 0) { p.vy += 26 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.a != null) p.a += p.va * dt; } }
@@ -372,7 +373,7 @@ function snake(ctx) {
   const { cv, S, tone } = sh;
   let mode = S.get('mode', 'wall'), pace = S.get('pace', 'n'), bestOf = () => S.get('best_' + mode, 0);
   let C = 15, R = 19, body = [], prev = [], dir = [1, 0], q = [], food = [0, 0], gold = null, grow = 0, acc = 0, rate = 7, score = 0, eaten = 0;
-  let state = 'ready', dying = 0, parts = [], pops = [], t = 0, ms = 0, blink = 3, L = null, bg = null, gridKey = '';
+  let state = 'ready', dying = 0, parts = [], pops = [], t = 0, ms = 0, blink = 3, mouth = 0, mAng = 0, L = null, bg = null, gridKey = '';
   const ew = () => sideKeys() ? Math.max(cv.w * .5, cv.w - 160) : cv.w;   // the width left between the side keys
   const pickGrid = () => { const base = Math.min(ew(), cv.h) / 15.5; C = clamp(Math.floor(ew() / base), 11, 30); R = clamp(Math.floor(cv.h / base), 11, 36); };
   const free = () => { const occ = new Set(body.map(([x, y]) => y * C + x)); if (gold) occ.add(gold.y * C + gold.x); const f = []; for (let i = 0; i < C * R; i++) if (!occ.has(i) && i !== food[1] * C + food[0]) f.push(i); return f; };
@@ -420,7 +421,7 @@ function snake(ctx) {
   }
   function win() { state = 'over'; S.set('best_' + mode, Math.max(bestOf(), score)); S.set('best', Math.max(S.get('best', 0), score)); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .14, .14, i * .1)); sh.show('', h('h2', 'Kusursuz!'), h('div.ga-big', n0(score)), h('p', 'Bütün alanı doldurdun.'), playBtn('Yeniden oyna', start)); }
   function start() { pickGrid(); fitGrid(); reset(); state = 'play'; ms = 0; parts = []; pops = []; sh.hide(); tone(523, .07, .1); tone(784, .09, .1, .06); ctx.fb.tick(true); }
-  const pause = () => { if (state !== 'play') return; state = 'pause'; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Boy', String(body.length)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start)); };
+  const pause = () => { if (state !== 'play') return; state = 'pause'; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Boy', String(body.length)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start), ghostBtn('Ana menü', ready)); };
   const resume = () => { if (state !== 'pause') return; state = 'play'; sh.hide(); ctx.fb.tick(); };
   function ready() {
     state = 'ready'; pickGrid(); fitGrid(); reset();
@@ -481,8 +482,12 @@ function snake(ctx) {
     g.fillStyle = 'rgba(0,40,40,.22)'; for (let i = 2; i < P.length; i += 4) { const [x, y] = P[i]; g.beginPath(); g.arc(X(x), Y(y), s * .12, 0, 7); g.fill(); }
     // the head: eyes that watch the berry, now and then a blink and a flick of the tongue
     const [hx, hy] = P[0], cx = X(hx), cy = Y(hy), [dx, dy] = dir;
-    g.fillStyle = flash ? '#fff' : dead ? '#8a9a96' : SNAKE[0]; g.beginPath(); g.arc(cx, cy, s * .46, 0, 7); g.fill();
-    if (!dead && (t % 2.6) < .22) { g.strokeStyle = '#ff4d6d'; g.lineWidth = Math.max(1.2, s * .07); g.beginPath(); const tx = cx + dx * s * .78, ty = cy + dy * s * .78; g.moveTo(cx + dx * s * .4, cy + dy * s * .4); g.lineTo(tx, ty); g.lineTo(tx + (dx * .18 - dy * .14) * s, ty + (dy * .18 + dx * .14) * s); g.moveTo(tx, ty); g.lineTo(tx + (dx * .18 + dy * .14) * s, ty + (dy * .18 - dx * .14) * s); g.stroke(); }
+    const ma = mAng, mo = dead ? 0 : mouth * .78;
+    g.fillStyle = flash ? '#fff' : dead ? '#8a9a96' : SNAKE[0]; g.beginPath();
+    if (mo > .03) { g.moveTo(cx, cy); g.arc(cx, cy, s * .46, ma + mo, ma - mo + Math.PI * 2); g.closePath(); } else g.arc(cx, cy, s * .46, 0, 7);
+    g.fill();
+    if (mo > .03) { g.fillStyle = '#5b1022'; g.beginPath(); g.moveTo(cx + dx * s * .06, cy + dy * s * .06); g.arc(cx, cy, s * .4, ma - mo * .92, ma + mo * .92); g.closePath(); g.fill(); }
+    if (!dead && mo <= .03 && (t % 2.6) < .22) { g.strokeStyle = '#ff4d6d'; g.lineWidth = Math.max(1.2, s * .07); g.beginPath(); const tx = cx + dx * s * .78, ty = cy + dy * s * .78; g.moveTo(cx + dx * s * .4, cy + dy * s * .4); g.lineTo(tx, ty); g.lineTo(tx + (dx * .18 - dy * .14) * s, ty + (dy * .18 + dx * .14) * s); g.moveTo(tx, ty); g.lineTo(tx + (dx * .18 + dy * .14) * s, ty + (dy * .18 - dx * .14) * s); g.stroke(); }
     const fx = X(food[0]) - cx, fy = Y(food[1]) - cy, fl = Math.hypot(fx, fy) || 1, shut = dead || blink < .12;
     for (const sd of [-1, 1]) {
       const ex = cx + dx * s * .14 - dy * s * .22 * sd, ey = cy + dy * s * .14 + dx * s * .22 * sd;
@@ -499,6 +504,15 @@ function snake(ctx) {
     if (!cv.w) return;
     if (!L || gridKey.split('|')[0] !== `${cv.w}x${cv.h}`) fitGrid();
     t += dt; blink -= dt; if (blink < -.05) blink = 2 + Math.random() * 3;
+    // the mouth opens as the head comes up to a berry and snaps shut on it
+    if (body.length) {
+      const d = q.length && state === 'play' ? q[0] : dir, live = state !== 'over' && state !== 'dying';
+      const at = k => { const ax = (body[0][0] + d[0] * k + C) % C, ay = (body[0][1] + d[1] * k + R) % R; return ax === food[0] && ay === food[1] || !!gold && ax === gold.x && ay === gold.y; };
+      // a berry right next to the head (it may be about to turn onto it) opens the mouth wide, two ahead opens it a little
+      const tgt = [[food[0], food[1]], gold ? [gold.x, gold.y] : null].filter(Boolean).find(([x, y]) => Math.abs(x - body[0][0]) + Math.abs(y - body[0][1]) === 1);
+      if (tgt) mAng = Math.atan2(tgt[1] - body[0][1], tgt[0] - body[0][0]); else if (at(2)) mAng = Math.atan2(d[1], d[0]);
+      const want = !live ? 0 : tgt ? 1 : at(2) ? .55 : 0;
+      mouth += (want - mouth) * Math.min(1, dt * (want > mouth ? 16 : 24)); }
     if (state === 'play' || state === 'ready') {
       if (state === 'play') { ms += dt * 1000; if (gold && (gold.t -= dt) <= 0) gold = null; }
       acc += dt * (state === 'ready' ? 8 : rate);
@@ -573,7 +587,7 @@ function flyer(ctx) {
     S.set('games', S.get('games', 0) + 1); S.set('sparks', S.get('sparks', 0) + sparks);
     ctx.later(() => { if (state === 'dead') { state = 'over'; over(rec); } }, 900);
   }
-  const pause = () => { if (state !== 'play') return; state = 'pause'; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', () => { reset(); ready(); })); };
+  const pause = () => { if (state !== 'play') return; state = 'pause'; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start), ghostBtn('Ana menü', ready)); };
   const resume = () => { if (state !== 'pause') return; state = 'play'; sh.hide(); vy = Math.min(vy, 0); ctx.fb.tick(); };
   function ready() {
     state = 'ready'; reset();

@@ -136,3 +136,13 @@ export function checkTimers(openId) {
     }
   }
 }
+
+// A timer runs on after its tool closes only while it has a cube on a home page (where it can be seen and
+// stopped). One that has none is paused as soon as its tool is not open: it keeps its time, rings nothing.
+export function parkStray(openId, onHome) {
+  const off = id => openId !== id && !onHome(id);
+  if (off('01.01') && stopwatch.st().running) stopwatch.toggle();
+  for (const id of ['01.02', '01.03']) { const st = rec(id); if (off(id) && st.running) pause(id, st); }
+  if (off('01.13') && HG().running) hourglass.pause();
+  if (off('01.14') && MT().some(t => t.running)) multi.save(MT().map(t => t.running ? { ...t, running: false, remaining: Math.max(0, t.deadline - Date.now()) } : t));
+}

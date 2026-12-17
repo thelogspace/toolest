@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.34';
+export const APP_VERSION = '1.0.35';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.35', date: '2026-12-18', title: 'Oyun ve zamanlayıcı düzeltmeleri', notes: [
+    'Bütün oyunların duraklatma ekranında artık Ana menü düğmesi var.',
+    'Yılancık meyveye yaklaşınca ağzını açıyor, yerken kapatıyor.',
+    'Blok Yağmuru: aşağı tuşu basılı tutuldukça blok yavaş yavaş hızlanarak iner.',
+    'Ana ekranda küpü olmayan bir zamanlayıcı (kronometre, geri sayım, odak, kum saati, çoklu zamanlayıcı) aracı kapatınca duraklar. Süresi korunur, arka planda alarm çalmaz.',
+  ] },
   { v: '1.0.34', date: '2026-12-18', title: 'Yeni görünüm', notes: [
     'Tema altyapısı baştan yazıldı. Üç tema var: Minimal (açık), Obsidyen (koyu) ve Saha (zeytin yeşili). Temalar yalnızca renkleri değiştirir; yerleşim, şekiller ve gölgeler hepsinde aynıdır.',
     'Her küpün sol üstünde artık aracın simgesi ve adı var. Küpler, düğmeler, kartlar ve giriş kutuları yumuşak kabartmalı yeni malzemeyle çiziliyor.',
