@@ -93,6 +93,8 @@ function fitFaces(blocks, force = false) {
 const fitFace = b => fitFaces([b], true);
 // a font that arrives late changes every width: measure everything again
 if (document.fonts) document.fonts.addEventListener('loadingdone', () => { for (const el of document.querySelectorAll(FIT)) el._fit = null; });
+// Keycap walls: a thin, fixed rim (front a little deeper than the sides and back), the same in every theme.
+export const walls = (cw, ch) => { const e = Math.max(4, Math.round(Math.min(cw, ch) * .05)), sw = Math.max(2, Math.round(e * .32)); return { e, sw, tw: Math.max(1, Math.round(sw * .7)) }; };
 export class Board {
   constructor(stage, cb = {}) {
     this.stage = stage; this.cb = cb;
@@ -134,8 +136,7 @@ export class Board {
     if (cw / ch > 1.3) cw = ch * 1.3; else if (cw / ch < .8) ch = cw / .8;
     cw = Math.floor(cw); ch = Math.floor(ch);
     // Keycap: the top face sits inside its base, so a wall shows on every side, deepest at the front.
-    const e = Math.round(Math.min(cw, ch) * (.035 + set.depth * .09));    // front wall
-    const sw = Math.max(2, Math.round(e * .42)), tw = Math.max(2, Math.round(sw * .7));   // side / back wall
+    const { e, sw, tw } = walls(cw, ch);
     const ro = Math.round(Math.min(cw, ch - e) * RADIUS);                 // base radius
     const fw = cw - 2 * sw, fh = ch - e - tw, r = Math.max(4, ro - Math.round(sw * .8));   // face, concentric with the base
     const bw = cols * cw + (cols - 1) * G, bh = rows * ch + (rows - 1) * G;

@@ -65,6 +65,14 @@ export function btn(text, onClick, variant = '') {
   return h('button.btn' + (variant ? '.' + variant.split(' ').join('.') : ''), { type: 'button', onclick: e => { fb.select(); onClick && onClick(e); } }, text);
 }
 // Write text only when it changes: an identical write still dirties layout on every animation frame.
+// A merged tool remembers its tab under `key`. The app may leave a one-shot 'tab' hint (an old tool's link, a
+// search word like "kdv"); it wins once, is saved as the tool's tab and is cleared.
+export function startTab(S, key, def, allowed) {
+  const t = S.get('tab', null); if (t != null) S.set('tab', null);
+  const ok = v => v != null && (!allowed || allowed.includes(v));
+  if (ok(t)) { S.set(key, t); return t; }
+  const v = S.get(key, def); return ok(v) ? v : def;
+}
 export const setText = (node, t) => { t = String(t); if (node.textContent !== t) node.textContent = t; };
 
 // Rolling digits. set(text) slides each changed character in (down when the value grows, up when it

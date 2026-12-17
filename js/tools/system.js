@@ -6,11 +6,6 @@ css('system', `
 .fs{position:fixed;inset:0;z-index:90;touch-action:none;user-select:none;-webkit-user-select:none}
 .fs .fs-hint{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:rgba(0,0,0,.55);color:#fff;font:600 13px var(--font);backdrop-filter:blur(10px);transition:opacity .4s;pointer-events:none;text-align:center;max-width:90vw}
 .fs.quiet .fs-hint{opacity:0}
-.batt{position:relative;width:min(70vw,260px);height:120px;margin:16px auto;border:4px solid rgba(255,255,255,.75);border-radius:22px;padding:8px}
-.batt::after{content:'';position:absolute;right:-16px;top:38px;width:10px;height:36px;border-radius:0 6px 6px 0;background:rgba(255,255,255,.75)}
-.batt i{display:block;height:100%;border-radius:12px;transition:width .8s var(--ease),background .8s}
-.batt.charging i{background-image:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%)!important;background-size:200% 100%;animation:battFlow 1.6s linear infinite}
-@keyframes battFlow{to{background-position:-200% 0}}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}.kv dt{color:var(--dim)}.kv dd{margin:0;text-align:right;font-family:var(--mono);word-break:break-all}`);
 
 // ——— helpers ———
@@ -25,7 +20,6 @@ function fullscreen(ctx, hint, onTap) {
 }
 const kv = pairs => h('dl.kv', pairs.flatMap(([k, v]) => [h('dt', k), h('dd', v ?? '—')]));
 const bytes = n => !Number.isFinite(n) ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${fmt(n / 1024, 1)} KB` : n < 1073741824 ? `${fmt(n / 1048576, 1)} MB` : `${fmt(n / 1073741824, 2)} GB`;
-const mq = q => matchMedia(q).matches;
 async function timed(url, opt = {}) { const t0 = performance.now(); const r = await fetch(url, { cache: 'no-store', ...opt }); if (opt.mode !== 'no-cors') await r.arrayBuffer(); return { ms: performance.now() - t0, r }; }
 // Toolest's own server (wherever the app is served from): a 1-byte file for latency, 4 MB of random bytes for speed
 const OWN = { ping: new URL('../../net/ping.txt', import.meta.url).href, blob: new URL('../../net/blob.bin', import.meta.url).href };
@@ -44,53 +38,6 @@ function punyDecode(input) {
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 export default {
-  '07.01': { mount(ctx) { // Batarya
-    if (!navigator.getBattery) { ctx.el.append(card(h('h3', 'Desteklenmiyor'), note('Bu tarayıcı pil bilgisini web uygulamalarına açmıyor (Safari/iOS ve Firefox bu API’yi gizlilik nedeniyle kaldırdı). Android’de Chrome veya Edge ile çalışır.'))); return; }
-    const fill = h('i'), b = h('div.batt', fill), pct = readout('—', '%', 'big'), st = stat('Durum'), t1 = stat('Dolmasına'), t2 = stat('Bitmesine');
-    navigator.getBattery().then(bt => {
-      const up = () => { const p = bt.level * 100; pct.set(fmt(p, 0)); fill.style.width = p + '%'; fill.style.background = p < 20 ? '#f87171' : p < 50 ? '#fbbf24' : '#4ade80'; b.classList.toggle('charging', bt.charging);
-        st.set(bt.charging ? 'Şarjda' : 'Pilde'); const f = s => Number.isFinite(s) && s > 0 ? `${Math.floor(s / 3600)} sa ${Math.round(s / 60) % 60} dk` : '?';
-        t1.set(bt.charging ? f(bt.chargingTime) : '—'); t2.set(!bt.charging ? f(bt.dischargingTime) : '—'); };
-      ['levelchange', 'chargingchange', 'chargingtimechange', 'dischargingtimechange'].forEach(e => ctx.listen(bt, e, () => { up(); ctx.fb.tick(); })); up();
-    }).catch(e => ctx.el.append(card(note(errorText(e)))));
-    ctx.el.append(card(b, pct.el, grid(3, st.el, t1.el, t2.el)), card(note('Süre tahminlerini işletim sistemi sağlar; tarayıcı bunları gizlilik için yuvarlayabilir veya hiç vermeyebilir (“?”). Pil sağlığı ve sıcaklığı web’e açık değildir.')));
-  } },
-
-  '07.02': { mount(ctx) { // Depolama
-    const used = stat('Bu uygulamanın kullandığı'), quota = stat('Tarayıcının ayırdığı kota'), pers = stat('Kalıcı depolama'), ls = stat('Ayarlar ve notlar'), g = gauge({ min: 0, max: 100, label: 'KOTA KULLANIMI', unit: '%', format: v => fmt(v, 2) });
-    const refresh = async () => {
-      let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += (k.length + (localStorage.getItem(k) || '').length) * 2; } ls.set(bytes(n));
-      if (navigator.storage?.estimate) { const e = await navigator.storage.estimate(); used.set(bytes(e.usage)); quota.set(bytes(e.quota)); g.set(e.quota ? e.usage / e.quota * 100 : 0); } else { used.set('desteklenmiyor'); quota.set('desteklenmiyor'); }
-      pers.set(navigator.storage?.persisted ? (await navigator.storage.persisted() ? 'Evet' : 'Hayır') : '—');
-    };
-    refresh();
-    const ask = btn('Kalıcı depolama iste', async () => { if (!navigator.storage?.persist) return toast('Desteklenmiyor'); const ok = await navigator.storage.persist(); toast(ok ? 'Veriler kalıcı olarak işaretlendi' : 'Tarayıcı reddetti'); refresh(); });
-    ctx.el.append(card(g.el, grid(2, used.el, quota.el, ls.el, pers.el), row(btn('Yenile', refresh), ask)), card(note('Web uygulamaları cihazın toplam disk alanını göremez; burada gösterilen kota, tarayıcının bu siteye ayırdığı üst sınırdır ve genelde boş alanın bir kısmından hesaplanır. Kalıcı depolama, tarayıcının yer açmak için verileri silmesini engeller.')));
-  } },
-
-  '07.03': { mount(ctx) { // Cihaz bilgileri
-    const n = navigator, s = screen, ua = n.userAgentData;
-    const base = [
-      ['Platform', ua?.platform || n.platform], ['Mobil', ua ? (ua.mobile ? 'Evet' : 'Hayır') : (/Mobi|Android|iPhone/.test(n.userAgent) ? 'Evet' : 'Hayır')],
-      ['Tarayıcı', ua?.brands?.filter(b => !/Not.?A.?Brand/i.test(b.brand)).map(b => `${b.brand} ${b.version}`).join(', ') || n.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)?.[0]],
-      ['İşlemci çekirdeği', n.hardwareConcurrency], ['Bellek (yaklaşık)', n.deviceMemory ? `≥ ${n.deviceMemory} GB` : 'gizli'], ['Dokunma noktası', n.maxTouchPoints],
-      ['Dil', n.language], ['Saat dilimi', Intl.DateTimeFormat().resolvedOptions().timeZone], ['Çevrimiçi', n.onLine ? 'Evet' : 'Hayır'],
-      ['Uygulama modu', mq('(display-mode: standalone)') || n.standalone ? 'Yüklü (PWA)' : 'Tarayıcı sekmesi'],
-    ];
-    const disp = () => [
-      ['Ekran (CSS px)', `${s.width} × ${s.height}`], ['Piksel oranı', fmt(devicePixelRatio, 3)], ['Fiziksel çözünürlük', `${Math.round(s.width * devicePixelRatio)} × ${Math.round(s.height * devicePixelRatio)}`],
-      ['Pencere', `${innerWidth} × ${innerHeight}`], ['Yönelim', s.orientation?.type || (innerWidth > innerHeight ? 'yatay' : 'dikey')], ['Renk derinliği', `${s.colorDepth} bit`],
-      ['Renk gamı', mq('(color-gamut: rec2020)') ? 'Rec.2020' : mq('(color-gamut: p3)') ? 'Display P3' : 'sRGB'], ['HDR', mq('(dynamic-range: high)') ? 'Evet' : 'Hayır'],
-      ['Tema', mq('(prefers-color-scheme: dark)') ? 'Koyu' : 'Açık'], ['Hareket azaltma', mq('(prefers-reduced-motion: reduce)') ? 'Açık' : 'Kapalı'], ['Yenileme hızı', '—'],
-    ];
-    const dCard = card(label('EKRAN'), kv(disp())), gpu = (() => { try { const gl = document.createElement('canvas').getContext('webgl'); const ext = gl?.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl ? 'WebGL (model gizli)' : 'WebGL yok'; } catch { return '—'; } })();
-    // refresh-rate estimate: median frame interval over 90 frames
-    let ts = [], last = 0; const measure = now => { if (last) ts.push(now - last); last = now; if (ts.length < 90) requestAnimationFrame(measure); else { const d = disp(); d[d.length - 1][1] = `≈ ${Math.round(1000 / median(ts))} Hz`; dCard.replaceChildren(label('EKRAN'), kv(d)); } }; requestAnimationFrame(measure);
-    ctx.listen(window, 'resize', () => { const d = disp(); dCard.replaceChildren(label('EKRAN'), kv(d)); });
-    const all = () => [...base, ...disp(), ['GPU', gpu]].map(([k, v]) => `${k}: ${v}`).join('\n');
-    ctx.el.append(card(label('CİHAZ'), kv(base)), dCard, card(label('GRAFİK'), kv([['GPU', gpu]])), card(row(btn('Tümünü kopyala', () => copy(all()))), note('Tarayıcılar parmak izi önlemek için bazı bilgileri (model, tam bellek, GPU) gizleyebilir veya yuvarlayabilir.')));
-  } },
-
   '07.04': { mount(ctx) { // Bağlantı durumu — what the browser knows about the connection; nothing is asked of any outside service
     const c = navigator.connection, on = stat('Bağlantı'), ty = stat('Tür'), dl = stat('Tahmini hız'), rtt = stat('Tahmini gecikme'), sv = stat('Veri tasarrufu'), off = stat('Çevrimdışı kullanım');
     const up = () => { on.set(navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'); if (c) { ty.set((c.type ? c.type + ' · ' : '') + (c.effectiveType || '—').toUpperCase()); dl.set(c.downlink ? `${fmt(c.downlink)} Mbps` : '—'); rtt.set(c.rtt != null ? `${c.rtt} ms` : '—'); sv.set(c.saveData ? 'Açık' : 'Kapalı'); } else [ty, dl, rtt, sv].forEach(s => s.set('—')); };

@@ -1,5 +1,6 @@
-// Toolest — Tool registry. 13 categories × 12 tools = 156 fixed IDs from the spec, plus additions (01.13 Kum saati, 01.14 Çoklu zamanlayıcı, 07.13 Cihaz durumu, 10.13 Üç cisim)
+// Toolest — Tool registry. 13 categories × 12 tools = 156 fixed IDs from the spec, plus additions (01.13 Kum saati, 01.14 Çoklu zamanlayıcı, 07.13 Cihaz merkezi, 10.13 Üç cisim)
 // and a 14th category, Oyun: three games of Toolest's own (14.01 Blok Yağmuru, 14.02 Yılancık, 14.03 Ateşböceği).
+// Some tools were merged into others in 1.0.36: their ids are retired and MERGED (below) sends them to the new home.
 // Only tools with a real implementation are shown (spec: "Henüz bitmeyen araç yayın ekranında gösterilmez").
 
 export const SYSTEMS = [
@@ -30,22 +31,22 @@ const RAW = [
   ['01.13','Kum saati','Hourglass','kum saati sand timer yumurta'], ['01.14','Çoklu zamanlayıcı','Multi timer','birden çok zamanlayıcı mutfak çay yumurta'],
 
   ['02.01','Cetvel','Ruler','mm cm inç'], ['02.02','Açıölçer','Protractor','açı angle'],
-  ['02.03','Su terazisi','Bubble level','level düz'], ['02.04','Eğimölçer','Inclinometer','eğim slope tilt'],
+  ['02.03','Su terazisi','Bubble level','level düz eğimölçer eğim inclinometer slope tilt açıölçer'],
   ['02.05','AR mesafe ölçümü','AR measure','ar'], ['02.06','Pusula','Compass','kuzey north'],
-  ['02.07','Rakımölçer','Altimeter','yükseklik altitude'], ['02.08','Basınç-yükseklik','Pressure altitude','barometre barometer basınç pressure hpa rakım irtifa kaynama noktası'],
+  ['02.08','İrtifa ve basınç','Altitude & pressure','rakımölçer rakım irtifa altimeter altitude gps yükseklik basınç-yükseklik barometre barometer basınç pressure hpa rakım irtifa kaynama noktası'],
   ['02.09','GPS hızölçer','GPS speedometer','hız speed'], ['02.10','İvmeölçer','Accelerometer','ivme g'],
   ['02.11','Jiroskop','Gyroscope','dönüş rotation'], ['02.12','Manyetik alan ölçümü','Magnetometer','manyetik tesla'],
 
   ['03.01','Desibel tahmini','Decibel meter','db ses seviyesi gürültü'], ['03.02','Frekans analizörü','Frequency analyzer','fft hz'],
   ['03.03','Ton üreteci','Tone generator','sinüs frekans'], ['03.04','Metronom','Metronome','bpm tempo'],
   ['03.05','Enstrüman akort cihazı','Tuner','akort gitar nota'], ['03.06','Ses kaydedici','Voice recorder','kayıt record'],
-  ['03.07','Osiloskop görselleştiricisi','Oscilloscope','dalga wave'], ['03.08','Beyaz gürültü','White noise','uyku sleep'],
-  ['03.09','Pembe gürültü','Pink noise','kahverengi brown'], ['03.10','Stereo testi','Stereo test','sol sağ kulaklık'],
+  ['03.07','Osiloskop görselleştiricisi','Oscilloscope','dalga wave'], ['03.08','Gürültü üreteci','Noise generator','beyaz gürültü white noise pembe pink kahverengi brown mavi blue mor violet'],
+  ['03.10','Stereo testi','Stereo test','sol sağ kulaklık'],
   ['03.11','BPM ölçer','BPM tapper','tap tempo'], ['03.12','Ses spektrumu','Spectrogram','spektrogram'],
 
-  ['04.01','Hesap makinesi','Calculator','hesap'], ['04.02','Bilimsel hesap makinesi','Scientific calculator','sin cos log'],
-  ['04.03','Yüzde','Percentage','oran yüzde'], ['04.04','İndirim','Discount','sale fiyat'],
-  ['04.05','KDV','VAT','vergi tax'], ['04.06','Birim dönüştürücü','Unit converter','çevir convert'],
+  ['04.01','Hesap makinesi','Calculator','hesap bilimsel scientific sin cos tan log karekök üs'],
+  ['04.03','Ticari hesaplayıcı','Business calculator','yüzde oran percentage değişim artış azalış indirim discount sale kdv vat vergi tax kâr kar marj profit margin'],
+  ['04.06','Birim dönüştürücü','Unit converter','çevir convert'],
   ['04.07','Oran-orantı','Proportion','ratio içler dışlar'], ['04.08','Kesir','Fraction','pay payda'],
   ['04.09','Sayı tabanı dönüştürücü','Base converter','binary hex ikilik'], ['04.10','Geometri','Geometry','üçgen triangle'],
   ['04.11','Alan ve hacim','Area & volume','alan hacim'], ['04.12','Denklem çözücü','Equation solver','denklem ikinci derece'],
@@ -64,13 +65,12 @@ const RAW = [
   ['06.09','Rastgele parola','Password generator','şifre password'], ['06.10','Rastgele koordinat','Random coordinate','konum'],
   ['06.11','Taş-kâğıt-makas','Rock paper scissors','oyun'], ['06.12','Seçenek karıştırıcı','Shuffler','karıştır shuffle'],
 
-  ['07.01','Batarya durumu','Battery status','pil şarj'], ['07.02','Depolama bilgileri','Storage info','depolama'],
-  ['07.03','Cihaz bilgileri','Device info','cihaz ekran'], ['07.04','Bağlantı durumu','Connection status','ağ adresi network info internet çevrimiçi gecikme wifi'],
+  ['07.04','Bağlantı durumu','Connection status','ağ adresi network info internet çevrimiçi gecikme wifi'],
   ['07.05','İnternet hız testi','Speed test','hız'], ['07.06','Ping testi','Latency test','ping gecikme'],
   ['07.07','URL çözümleyici','URL inspector','url bağlantı link adres alan adı punycode utm izleme temizle'], ['07.08','BLE cihaz tarayıcı','BLE scanner','bluetooth'],
   ['07.09','Dokunmatik test','Touch test','çoklu dokunma'], ['07.10','Ekran renk testi','Screen color test','renk ekran'],
   ['07.11','Piksel testi','Dead pixel test','ölü piksel'], ['07.12','Sensör paneli','Sensor panel','sensör'],
-  ['07.13','Cihaz durumu','Device status','ram işlemci cpu pil batarya şarj hızı bellek'],
+  ['07.13','Cihaz merkezi','Device centre','cihaz durumu batarya pil şarj donanım cihaz bilgileri ekran depolama bellek ram performans işlemci cpu'],
 
   ['08.01','Hızlı not','Quick note','not'], ['08.02','Kelime sayacı','Word counter','kelime'],
   ['08.03','Karakter sayacı','Character counter','karakter'], ['08.04','Büyük-küçük harf dönüştürücü','Case converter','harf'],
@@ -128,9 +128,9 @@ const RAW = [
 export const NEEDS = {
   cam: { need: ['05.05', '05.06', '05.12'], opt: ['05.01', '05.03'] },
   mic: { need: ['03.01', '03.02', '03.05', '03.06', '03.07', '03.12'], opt: [] },
-  gps: { need: ['02.07', '02.09', '09.01', '09.12'], opt: ['02.08', '09.02', '09.03', '09.10', '11.02'] },
-  motion: { need: ['02.03', '02.04', '02.06', '02.10', '02.11', '07.12'], opt: ['01.13', '10.07', '09.06', '11.02'] },
-  battery: { need: ['07.01'], opt: [] },
+  gps: { need: ['02.09', '09.01', '09.12'], opt: ['02.08', '09.02', '09.03', '09.10', '11.02'] },
+  motion: { need: ['02.03', '02.06', '02.10', '02.11', '07.12'], opt: ['01.13', '10.07', '09.06', '11.02'] },
+  battery: { need: [], opt: ['07.13'] },
 };
 const needsOf = id => Object.entries(NEEDS).flatMap(([k, v]) => v.need.includes(id) ? [{ cap: k, need: true }] : v.opt.includes(id) ? [{ cap: k, need: false }] : []);
 export const NEEDS_NET = { '07.05': 'İnternet gerekli', '07.06': 'İnternet gerekli', '07.04': 'Gecikme ölçümü için internet' };
@@ -139,12 +139,12 @@ export const NEEDS_NET = { '07.05': 'İnternet gerekli', '07.06': 'İnternet ger
 const USE = {
   '01.01': 'koşu yarış antrenman', '01.02': 'mutfak alarm hatırlatıcı', '01.03': 'pomodoro verimlilik', '01.11': 'spor koşu',
   '01.13': 'mutfak çay', '01.14': 'mutfak yemek alarm', '01.07': 'namaz ezan vakit', '01.08': 'kaç gün takvim',
-  '02.01': 'uzunluk boy ölçü', '02.03': 'raf tablo düzlük', '02.04': 'rampa yokuş açı', '02.05': 'kamera uzunluk metre',
-  '02.06': 'yön harita', '02.09': 'yol araba bisiklet koşu km', '02.07': 'dağ yükseklik',
+  '02.01': 'uzunluk boy ölçü', '02.03': 'raf tablo düzlük rampa yokuş açı', '02.05': 'kamera uzunluk metre',
+  '02.06': 'yön harita', '02.09': 'yol araba bisiklet koşu km', '02.08': 'dağ yükseklik hava',
   '03.01': 'mikrofon gürültü', '03.02': 'mikrofon', '03.05': 'mikrofon müzik keman ukulele', '03.06': 'mikrofon ses kaydı',
   '03.07': 'mikrofon', '03.12': 'mikrofon', '03.04': 'müzik ritim', '03.11': 'müzik ritim', '03.03': 'müzik test',
-  '03.08': 'uyku bebek odak', '03.09': 'uyku bebek odak',
-  '04.06': 'uzunluk ağırlık kilo sıcaklık metrekare hız', '04.11': 'metrekare arsa oda', '04.04': 'para fiyat alışveriş', '04.05': 'para fiyat fatura', '04.03': 'para',
+  '03.08': 'uyku bebek odak',
+  '04.06': 'uzunluk ağırlık kilo sıcaklık metrekare hız', '04.11': 'metrekare arsa oda', '04.03': 'para fiyat alışveriş fatura',
   '05.03': 'kamera tara okut', '05.05': 'kamera küçük yazı', '05.12': 'kamera makyaj', '05.06': 'ışık karanlık', '05.07': 'ışık karanlık',
   '05.08': 'fotoğraf küçült', '05.09': 'fotoğraf boyutlandır',
   '06.11': 'oyun', '06.01': 'oyun', '06.02': 'oyun karar', '06.03': 'karar seçim', '06.07': 'çekiliş', '06.09': 'güvenlik',
@@ -159,6 +159,26 @@ export const TOOLS = RAW.map(([id, tr, en, kw]) => {
   const sys = SYSTEMS[parseInt(id.slice(0, 2), 10) - 1];
   return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, net: NEEDS_NET[id] || null, needs: needsOf(id), keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
 });
+
+// Retired ids (merged in 1.0.36) → [the tool that took them over, the tab it opens on]. Old layouts, recents and links follow it.
+export const MERGED = {
+  '07.01': ['07.13', 'bat'], '07.02': ['07.13', 'store'], '07.03': ['07.13', 'hw'], '02.04': ['02.03', null], '02.07': ['02.08', 'gps'],
+  '03.09': ['03.08', 'pink'], '04.02': ['04.01', 'sci'], '04.04': ['04.03', 'disc'], '04.05': ['04.03', 'kdv'],
+};
+// A merged tool opened from a search opens on the tab the words asked for ("kdv" → Ticari hesaplayıcı › KDV).
+const TAB_WORDS = {
+  '04.03': [['kdv vat vergi tax', 'kdv'], ['indirim discount sale', 'disc'], ['kar marj profit margin', 'profit'], ['degisim artis azalis', 'chg'], ['yuzde percent oran', 'pct']],
+  '03.08': [['pembe pink', 'pink'], ['kahverengi brown', 'brown'], ['mavi blue', 'blue'], ['mor violet', 'violet'], ['beyaz white', 'white']],
+  '07.13': [['batarya pil sarj battery', 'bat'], ['depolama storage', 'store'], ['bellek ram memory', 'mem'], ['islemci cpu performans', 'perf'], ['donanim bilgi ekran gpu', 'hw']],
+  '02.08': [['gps rakimolcer', 'gps']],
+  '04.01': [['bilimsel scientific sin cos log', 'sci']],
+};
+export function tabFor(id, q) {
+  const rows = TAB_WORDS[id]; if (!rows || !q) return null;
+  const ws = fold(q).split(/[^a-z0-9]+/).filter(w => w.length >= 2);
+  for (const [keys, tab] of rows) if (ws.some(w => keys.split(' ').some(k => (k.startsWith(w) && w.length >= Math.min(3, k.length)) || (w.startsWith(k) && k.length >= 3)))) return tab;
+  return null;
+}
 
 export const toolById = Object.fromEntries(TOOLS.map(t => [t.id, t]));
 

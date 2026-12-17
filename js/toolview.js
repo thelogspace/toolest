@@ -1,8 +1,6 @@
-// ToolView — the face of a cube grows into the full screen and becomes the tool.
-// One rect spring [x, y, w, h, radius] drives everything: clip, content scale, the face "morph"
-// fading into the tool, and the home screen receding. Dismiss is interactive (swipe right from
-// anywhere on the tool, edge swipe, or pull the header): the tool follows the finger and flies back
-// into its cube with your velocity.
+// ToolView — a tool opens as a page over the home screen: it fades in growing a touch, and closes the
+// same way in reverse (fade()), while the home screen recedes and comes back. A back swipe slides the
+// page away to the right; pulling the header shrinks it with the finger (the rect spring below).
 // Compositor only: the clip is a wrapper scaled (non-uniformly) to the rect, the content inside is
 // counter-scaled so it stays uniform. Nothing is re-painted while it moves.
 import { Spring, Velocity, smooth, clamp01, reduced } from './motion.js';
@@ -136,14 +134,35 @@ export class ToolView {
     if (!this.snap && info.bg) this.morph.style.background = info.bg;     // e.g. a library tile
     this.el.hidden = false;
     mount(pg.body);
-    const r = info.rect;
-    this.rect.set([r.left, r.top, r.width, r.height, info.radius || 24]);
+    this.dropSnap(); this.rect.set(this.full());       // a plain page: it fades in, growing a touch, over the home screen
+    this.fadeSet(0);
     fb.open();
     void this.card.offsetHeight;                       // lay the tool out now, not inside the first frame
     await new Promise(requestAnimationFrame);
     if (!this.open_) return;
-    const ok = await this.rect.to(this.full(), { kind: 'ui' });
+    const ok = await this.fade(0, 1, 240);
     if (ok && this.open_) this.settle();
+  }
+  // The open / close transition: opacity and a small scale on the whole view, and the home screen recedes with it.
+  fadeSet(p, top = 1) {        // top: where a close started (a pull may have taken the home screen part of the way)
+    const q = top > 0 ? p / top : 0;
+    this.el.style.opacity = q < 1 ? q.toFixed(3) : '';
+    this.el.style.transform = q < 1 ? `scale(${(.955 + .045 * q).toFixed(4)})` : '';
+    this.p = p; this.cb.onProgress && this.cb.onProgress(p);
+  }
+  fade(from, to, ms) {
+    const id = this.fadeId = (this.fadeId || 0) + 1;
+    if (reduced()) { this.fadeSet(to); return Promise.resolve(true); }
+    return new Promise(res => {
+      const t0 = performance.now();
+      const step = now => {
+        if (this.fadeId !== id) return res(false);
+        const k = Math.min(1, (now - t0) / ms), e = 1 - (1 - k) ** 3;
+        this.fadeSet(from + (to - from) * e, Math.max(from, to));
+        if (k < 1) requestAnimationFrame(step); else res(true);
+      };
+      requestAnimationFrame(step);
+    });
   }
   settle() { this.slide = false; this.dropSnap(); this.clip.style.transform = 'none'; this.clip.style.borderRadius = '0'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
   // Jump straight in (deep link / reload).
@@ -154,7 +173,7 @@ export class ToolView {
     this.barTitle.textContent = t.name;
     this.theme(info);
     this.el.hidden = false; mount(pg.body);
-    this.rect.set(this.full()); this.settle();
+    this.fadeId = (this.fadeId || 0) + 1; this.rect.set(this.full()); this.fadeSet(1); this.settle();
   }
   // target(): { rect, radius } of where to land (or null → shrink to centre).
   // opt: { v, slide }. slide: a back swipe — the page keeps going the way the finger threw it.
@@ -171,19 +190,11 @@ export class ToolView {
       return;
     }
     this.slide = false;
-    let v = opt && opt.v;
-    const dst = target && target();
-    if (dst) this.src = { ...this.src, rect: dst.rect };
-    this.snapFace(dst && dst.face);
-    const W = this.W, H = this.H;
-    const to = dst ? [dst.rect.left, dst.rect.top, dst.rect.width, dst.rect.height, dst.radius] : [W * .35, H * .4, W * .3, W * .3, 28];
-    if (!dst) this.src = { ...this.src, rect: { width: W * .3 } };
-    // keep only the part of the throw that points where the tool is going: no swinging out and back
-    if (v) { const cur = this.rect.value; v = v.map((c, i) => (to[i] - cur[i]) * c > 0 ? c : 0); }
     fb.close();
-    await this.rect.to(to, { kind: 'ui', v: v || undefined });
-    if (this.open_) return; // reopened meanwhile
-    this.el.hidden = true; this.cube.replaceChildren(); this.dropSnap();
+    // a plain close: the page fades out shrinking a little, from wherever a pull left it; the home screen comes forward
+    const ok = await this.fade(this.p == null ? 1 : Math.min(1, this.p), 0, 200);
+    if (this.open_ || !ok) return; // reopened meanwhile
+    this.el.hidden = true; this.cube.replaceChildren(); this.dropSnap(); this.fadeSet(1); this.cb.onProgress && this.cb.onProgress(0);
     unmount && unmount();
     this.cb.onClosed && this.cb.onClosed();
   }

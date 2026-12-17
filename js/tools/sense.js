@@ -1,6 +1,7 @@
 // 02 Measure, the harder three: AR distance (WebXR), pressure ↔ altitude (standard atmosphere, offline),
 // magnetic field (WMM2025 model + the live sensor where the browser exposes one).
-import { h, card, row, btn, readout, stat, segmented, note, css, fmt, canvasBox, gate, errorText, requestMotion, toast, num, getPosition, field, grid } from '../ui.js';
+import { h, card, row, btn, readout, stat, segmented, note, css, fmt, canvasBox, gate, errorText, requestMotion, toast, num, getPosition, field, grid, startTab } from '../ui.js';
+import { geoWatch } from './metric.js';
 import { placeChip } from './stars.js';
 import { magField, decimalYear } from '../lib/wmm.js';
 
@@ -8,7 +9,7 @@ css('sense', `
 .baro-card{display:flex;flex-direction:column;gap:10px}
 .baro-card .cv-wrap{flex:1 1 auto;min-height:110px;aspect-ratio:auto!important}
 .baro-in{display:flex;gap:10px;align-items:flex-end}.baro-in .field{flex:1}.baro-in .btn{flex:0 0 auto;min-height:50px;font-size:15px;padding:0 14px}
-.baro-out{text-align:center}.baro-out .readout{margin:0}
+.baro-out{text-align:center}.baro-gps{display:flex;flex-direction:column;gap:10px;text-align:center}.baro-gps[hidden]{display:none}.baro-out .readout{margin:0}
 .baro-card .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.baro-card .stat{padding:6px 10px}.baro-card .stat-v{font-size:15px}
 @media (max-height:700px){.baro-card .cv-wrap{display:none}.baro-card:has(~ details[open]) .stat-grid{display:none}.baro-card .readout.big .ro-v{font-size:44px}}
 @media (max-height:900px){.baro-card:has(~ details[open]) .cv-wrap{display:none}}
@@ -40,9 +41,10 @@ const density = (p, tC) => p * 100 / (287.058 * (tC + 273.15));
 const PEAKS = [['Ankara', 938], ['Erzurum', 1758], ['Uludağ', 2543], ['Erciyes', 3917], ['Ağrı Dağı', 5137], ['Everest', 8849]];
 
 export default {
-  '02.08': { mount(ctx) { // Basınç-yükseklik
+  '02.08': { mount(ctx) { // İrtifa ve basınç: the GPS altitude (measured by satellites) and the altitude worked out
+    // from air pressure (an estimate from the standard atmosphere) are separate tabs and never mixed.
     ctx.fit = true;
-    const S = ctx.store; let unit = S.get('unit', 'hPa'), mode = S.get('mode', 'p2h');
+    const S = ctx.store; let unit = S.get('unit', 'hPa'), mode = startTab(S, 'mode', 'p2h', ['gps', 'p2h', 'h2p']);
     const toU = v => v * UNITS[unit][0], fromU = v => v / UNITS[unit][0], fu = v => fmt(toU(v), UNITS[unit][1]);
     const inp = (lab, key, def, suf) => { const f = field(lab, { value: S.get(key, def) }, suf); f.input.addEventListener('input', () => { S.set(key, f.input.value); calc(); }); f.input.addEventListener('change', () => { S.set(key, f.input.value); calc(); });
       return { el: f.el, i: f.input, sfx: f.el.querySelector('.field-u') }; };
@@ -51,18 +53,33 @@ export default {
     const s1 = stat('Deniz seviyesine indirgenmiş'), s2 = stat('Suyun kaynama noktası'), s3 = stat('Hava yoğunluğu'), s4 = stat('Oksijen (deniz seviyesine göre)');
     const cv = canvasBox(ctx, .5, '', 2);
     const gps = btn('GPS', async () => { try { const p = await getPosition({ maximumAge: 0 }); if (p.coords.altitude == null) throw new Error('Bu cihaz GPS yüksekliği vermiyor.'); hIn.i.value = Math.round(p.coords.altitude); S.set('h', hIn.i.value); calc(); ctx.fb.success(); toast(`GPS yüksekliği ±${Math.round(p.coords.altitudeAccuracy || 0) || '?'} m`); } catch (e) { toast(errorText(e)); ctx.fb.error(); } }, 'ghost');
-    const seg = segmented([['p2h', 'Basınçtan yükseklik'], ['h2p', 'Yükseklikten basınç']], mode, v => { mode = v; S.set('mode', v); layout(); calc(); });
+    const seg = segmented([['gps', 'GPS rakımı'], ['p2h', 'Basınçtan'], ['h2p', 'Basınç tahmini']], mode, v => { mode = v; S.set('mode', v); layout(); calc(); });
+    // GPS: the satellites' own altitude, started only when this tab is first shown (the browser asks once)
+    const gAlt = readout('—', 'm', 'huge'), gAcc = stat('Dikey doğruluk'), gN = stat('Örnek sayısı'), gLo = stat('En düşük'), gHi = stat('En yüksek');
+    const gBox = h('div.baro-gps', h('div.label.center', 'GPS İLE ÖLÇÜLEN RAKIM'), gAlt.el, h('div.stat-grid', gAcc.el, gN.el, gLo.el, gHi.el),
+      h('p.note.center.keep', 'Uydulardan ölçülür; basınçtan hesaplanmaz. Tipik belirsizlik ±10–30 m.'));
+    let gOn = false, lo = Infinity, hi = -Infinity, n = 0, gLast = null;
+    const gpsStart = () => { if (gOn) return; gOn = true; gBox.append(geoWatch(ctx, p => {
+      const a = p.coords.altitude; if (a == null) { gAlt.set('—'); gAcc.set('Cihaz rakım vermiyor'); return; }
+      n++; lo = Math.min(lo, a); hi = Math.max(hi, a); gLast = a; gAlt.set(fmt(a, 0)); gAcc.set(p.coords.altitudeAccuracy != null ? `±${Math.round(p.coords.altitudeAccuracy)} m` : 'bilinmiyor'); gLo.set(fmt(lo, 0) + ' m'); gHi.set(fmt(hi, 0) + ' m'); gN.set(n);
+    })); };
     const useg = segmented(Object.keys(UNITS).map(k => [k, k]), unit, v => {
       const p = num(pIn.i.value), q = num(qIn.i.value); const P = Number.isFinite(p) ? fromU(p) : null, Q = Number.isFinite(q) ? fromU(q) : null;
       unit = v; S.set('unit', v); if (P != null) pIn.i.value = +toU(P).toFixed(UNITS[unit][1] + 1); if (Q != null) qIn.i.value = +toU(Q).toFixed(UNITS[unit][1] + 1);
       S.set('p', pIn.i.value); S.set('q', qIn.i.value); pIn.sfx.textContent = qIn.sfx.textContent = unit; calc(); });
-    const primary = h('div.baro-in'); const layout = () => { primary.replaceChildren(...(mode === 'p2h' ? [pIn.el] : [hIn.el, gps])); };
+    const primary = h('div.baro-in'), out = h('div.baro-out', cap, big.el), sg = h('div.stat-grid', s1.el, s2.el, s3.el, s4.el);
+    const layout = () => {
+      const g = mode === 'gps'; if (g) gpsStart();
+      gBox.hidden = !g; for (const e of [primary, out, cv.wrap, sg, ctx.el.querySelector('details.fold')]) if (e) e.hidden = g;
+      if (!g) primary.replaceChildren(...(mode === 'p2h' ? [pIn.el] : [hIn.el, gps]));
+    };
     let cur = null;
     function calc() {
       const q = fromU(num(qIn.i.value)), t = num(tIn.i.value);
       if (!(q > 300 && q < 1100) || !Number.isFinite(t)) { big.set('—'); cap.textContent = 'Değerleri kontrol et'; cur = null; draw(); return; }
       let p, hm;
-      if (mode === 'p2h') { p = fromU(num(pIn.i.value)); if (!(p > 100 && p < 1100)) { big.set('—'); cur = null; draw(); return; } hm = altFrom(p, q, t); big.set(fmt(hm, 0), 'm'); cap.textContent = 'YÜKSEKLİK'; }
+      if (mode === 'gps') { cur = null; return; }
+      if (mode === 'p2h') { p = fromU(num(pIn.i.value)); if (!(p > 100 && p < 1100)) { big.set('—'); cur = null; draw(); return; } hm = altFrom(p, q, t); big.set(fmt(hm, 0), 'm'); cap.textContent = 'BASINÇTAN HESAPLANAN TAHMİNİ RAKIM'; }
       else { hm = num(hIn.i.value); if (!(hm > -500 && hm < 11000)) { big.set('—'); cur = null; draw(); return; } p = pressAt(hm, q, t); big.set(fu(p), unit); cap.textContent = 'BEKLENEN BASINÇ'; }
       cur = { p, hm };
       s1.set(`${fu(seaLevel(p, hm, t))} ${unit}`); s2.set(`${fmt(boiling(p), 1)} °C`); s3.set(`${fmt(density(p, t), 3)} kg/m³`); s4.set(`%${fmt(p / 1013.25 * 100, 0)}`);
@@ -81,11 +98,11 @@ export default {
       if (cur) { const px = x(cur.p), py = y(Math.max(0, Math.min(top, cur.hm))); g.fillStyle = acc; g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill(); }
     }
     cv.onResize = draw;
-    const main = card(seg.el, primary, h('div.baro-out', cap, big.el), cv.wrap, h('div.stat-grid', s1.el, s2.el, s3.el, s4.el)); main.classList.add('baro-card', 'grow');
+    const main = card(seg.el, gBox, primary, out, cv.wrap, sg); main.classList.add('baro-card', 'grow');
     ctx.el.append(main, h('details.card.fold', h('summary', h('span', 'Hava koşulları'), h('small', 'deniz seviyesi basıncı, sıcaklık, birim')), grid(2, qIn.el, tIn.el), h('div.spacer'), useg.el),
       card(note('Tarayıcılar telefonun basınç sensörünü web uygulamalarına açmaz; bu yüzden basıncı bir saatten, telefonun kendi uygulamasından ya da bir barometreden okuyup buraya yaz. Hesap Uluslararası Standart Atmosfer modeline (troposfer, 11 km’ye kadar) dayanır: yükseklik, deniz seviyesi basıncı (hava raporlarındaki QNH) ve havanın sıcaklığıyla düzeltilir. Deniz seviyesi basıncını bilmiyorsan 1013,25 hPa bırak; günlük hava değişimi yüksekliği ±100 m kadar etkileyebilir. Kaynama noktası Antoine denklemiyle, hava yoğunluğu kuru hava için hesaplanır. Hiçbir veri cihazdan çıkmaz.')));
     layout(); calc();
-    ctx.share = () => cur && ({ value: big.el.firstChild.textContent, unit: mode === 'p2h' ? 'm' : unit, sub: cap.textContent, rows: [[s1.el.firstChild.textContent, s1.el.lastChild.textContent], [s2.el.firstChild.textContent, s2.el.lastChild.textContent]], image: cv.c });
+    ctx.share = () => mode === 'gps' ? gLast != null && ({ value: fmt(gLast, 0), unit: 'm', sub: 'GPS rakımı', rows: [['Dikey doğruluk', gAcc.el.lastChild.textContent]] }) : cur && ({ value: big.el.firstChild.textContent, unit: mode === 'p2h' ? 'm' : unit, sub: cap.textContent, rows: [[s1.el.firstChild.textContent, s1.el.lastChild.textContent], [s2.el.firstChild.textContent, s2.el.lastChild.textContent]], image: cv.c });
   } },
 
   '02.12': { mount(ctx) { // Manyetik alan ölçümü

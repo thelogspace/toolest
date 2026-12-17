@@ -133,7 +133,7 @@ html[data-skin="light"] .block.shine .cb-face::before { background: linear-gradi
 .stage.editing .block:nth-child(3n) .cb-bob { animation-delay: -.19s; animation-duration: .25s; animation-direction: reverse; }
 .block.dragging .cb-bob, .block.pressed .cb-bob, .stage.editing .block.dragging .cb-bob, .stage.editing .block.pressed .cb-bob { animation: none; }
 .block.dragging { z-index: 3; }
-.block.launched .cf { opacity: 0; transition: opacity .16s; }
+/* the tool no longer grows out of its cube, so the cube keeps its face while the tool is open */
 /* first run: the cube to tap pulses until a tool is opened */
 .block.coach .cb-bob::after { content: ''; position: absolute; left: var(--sw); top: var(--tw); width: var(--fw); height: var(--fh); border-radius: var(--r); pointer-events: none; box-shadow: 0 0 0 2.5px var(--accent); animation: coach 2s ease-out infinite; }
 @keyframes coach { 0% { box-shadow: 0 0 0 2.5px var(--accent), 0 0 0 2.5px color-mix(in srgb, var(--accent) 80%, transparent); } 75%, 100% { box-shadow: 0 0 0 2.5px var(--accent), 0 0 0 18px color-mix(in srgb, var(--accent) 0%, transparent); } }

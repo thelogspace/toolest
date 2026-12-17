@@ -12,13 +12,25 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.35';
+export const APP_VERSION = '1.0.36';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.36', date: '2026-12-18', title: 'Birleşen araçlar, ince küpler', notes: [
+    'Cihaz merkezi: Batarya durumu, Cihaz bilgileri, Depolama bilgileri ve Cihaz durumu tek araçta toplandı. Batarya, Donanım, Depolama, Bellek ve Performans sekmeleri var; ana ekran küpünde hangi bilgilerin görüneceğini kartlara dokunarak seçersin (en fazla 3).',
+    'İrtifa ve basınç: Rakımölçer ile Basınç-yükseklik birleşti. GPS ile ölçülen rakım ve basınçtan hesaplanan tahmini rakım ayrı sekmelerde, açıkça ayrı gösterilir.',
+    'Gürültü üreteci: beyaz, pembe, kahverengi, mavi ve mor gürültü tek araçta.',
+    'Hesap makinesi: Standart ve Bilimsel arasında geçiş yapılabilir; işlem geçmişi ikisinde ortak.',
+    'Ticari hesaplayıcı: Yüzde, İndirim ve KDV tek araçta; Değişim ve Kâr sekmeleri eklendi. Aramada “kdv”, “indirim”, “kâr” yazınca doğrudan ilgili sekme açılır.',
+    'Eğimölçer, Su terazisine katıldı: açı, % eğim ve mm/m zaten oradaydı.',
+    'Eski araçların küpleri, son kullanılanları ve bağlantıları yeni araca taşındı; hesap geçmişi ve KDV oranı korunur.',
+    'Küplerin derinliği kaldırıldı, kenarları inceldi. Araç açılış ve kapanışı artık sade bir solma ve küçülme.',
+    'Metronom: dokunarak tempo ölçme düzeldi. 30 BPM’e kadar (iki dokunuş arası 2 sn) ölçer; birbirine yakın son 3–5 dokunuşun ortalamasını alır.',
+    'Cetvel: ekranın piksel yoğunluğunu cihaz türüne göre tahmin eder (yaklaşık ±%8); kart ile kalibre edersen kesin olur, tahmine dönmek de mümkün.',
+  ] },
   { v: '1.0.35', date: '2026-12-18', title: 'Oyun ve zamanlayıcı düzeltmeleri', notes: [
     'Bütün oyunların duraklatma ekranında artık Ana menü düğmesi var.',
     'Yılancık meyveye yaklaşınca ağzını açıyor, yerken kapatıyor.',

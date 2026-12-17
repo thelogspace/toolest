@@ -252,15 +252,6 @@ export const FACES = {
   } },
 
   // ——— Cihaz ———
-  '07.01': { mount(el, api) { // battery (big: time to full or to empty, when the browser says)
-    const v = dh('cf-big mono', '—'), bar = dh('cf-bar', '<i></i>'), st = dh('cf-sub', 'Pil'), info = bigSplit(el, api, v, bar, st);
-    const hm = s => Number.isFinite(s) && s > 0 ? durTR(s * 1000) : '—';
-    let bat = null; const set = () => { if (!bat) return; v.innerHTML = `${Math.round(bat.level * 100)}<small>%</small>`; bar.firstChild.style.width = bat.level * 100 + '%'; bar.classList.toggle('low', bat.level < .2 && !bat.charging); st.textContent = bat.charging ? 'Şarj oluyor' : 'Pil';
-      setRows(info, [['Durum', bat.charging ? (bat.level >= 1 ? 'Dolu' : 'Şarjda') : 'Pilde', bat.charging], [bat.charging ? 'Dolmasına' : 'Bitmesine', hm(bat.charging ? bat.chargingTime : bat.dischargingTime)], ['Seviye', `%${Math.round(bat.level * 100)}`]]); };
-    if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; set(); ['levelchange', 'chargingchange'].forEach(e => b.addEventListener(e, set)); }).catch(() => { st.textContent = 'Desteklenmiyor'; });
-    else st.textContent = 'Tarayıcı bildirmiyor';
-    return { cleanup() { if (bat) ['levelchange', 'chargingchange'].forEach(e => bat.removeEventListener(e, set)); } };
-  } },
   '07.13': { mount(el, api) { // device status: the 1–3 metrics chosen in the tool
     const box = dh('cf-dv'); el.append(box);
     const big = sizeOf(api) !== 's';
@@ -277,13 +268,6 @@ export const FACES = {
     };
     devBattery().then(set); set();
     return { update: set, cleanup() { if (watching) cpuWatch(false); } };
-  } },
-  '07.03': { mount(el, api) { // screen (big: window, pixels, orientation, colour)
-    const v = dh('cf-mid mono'), s = dh('cf-sub'), info = bigSplit(el, api, v, s);
-    const set = () => { const d = devicePixelRatio || 1; v.textContent = `${screen.width}×${screen.height}`; s.textContent = `@${+d.toFixed(2)}x · ${innerWidth}×${innerHeight}`;
-      const o = screen.orientation && screen.orientation.type || '';
-      setRows(info, [['Piksel', `${Math.round(screen.width * d)}×${Math.round(screen.height * d)}`], ['Pencere', `${innerWidth}×${innerHeight}`], ['Yön', o.startsWith('land') ? 'Yatay' : o.startsWith('port') ? 'Dikey' : '—'], ['Renk', `${screen.colorDepth || 24} bit`]]); };
-    set(); return { update: set };
   } },
   '07.04': { mount(el, api) { // network state (big: type, speed, delay, data saver)
     const v = dh('cf-mid'), s = dh('cf-sub'), info = bigSplit(el, api, v, s);

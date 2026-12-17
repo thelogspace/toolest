@@ -1,5 +1,5 @@
 // 03 Pulse — audio. Web Audio API; mic data never leaves the device and is not stored unless the user records.
-import { h, card, row, grid, btn, readout, stat, segmented, note, label, gate, gauge, knob, canvasBox, css, fmt, fmtFixed, toast, field, num, download, errorText } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, segmented, note, label, gate, gauge, knob, canvasBox, css, fmt, fmtFixed, toast, field, num, download, errorText, startTab } from '../ui.js';
 
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 function noteOf(f, a4 = 440) { if (!(f > 0)) return null; const n = 12 * Math.log2(f / a4) + 69, r = Math.round(n); return { name: NOTES[(r % 12 + 12) % 12], oct: Math.floor(r / 12) - 1, cents: (n - r) * 100, midi: r, target: a4 * Math.pow(2, (r - 69) / 12) }; }
@@ -36,23 +36,37 @@ function pitch(buf, sr) {
 function noiseBuffer(ac, kind) {
   const len = ac.sampleRate * 4, b = ac.createBuffer(2, len, ac.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
-    const d = b.getChannelData(ch); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
+    const d = b.getChannelData(ch); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0, prev = 0;
+    // white: flat. pink: −3 dB/oct (Kellet's filter). brown: −6 dB/oct (leaky integral). blue: +3 dB/oct (the
+    // change of pink). violet: +6 dB/oct (the change of white). Each is then set to the same loudness (RMS).
     for (let i = 0; i < len; i++) {
       const w = Math.random() * 2 - 1;
-      if (kind === 'white') d[i] = w * .5;
-      else if (kind === 'pink') { b0 = .99886 * b0 + w * .0555179; b1 = .99332 * b1 + w * .0750759; b2 = .969 * b2 + w * .153852; b3 = .8665 * b3 + w * .3104856; b4 = .55 * b4 + w * .5329522; b5 = -.7616 * b5 - w * .016898; d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * .5362) * .11; b6 = w * .115926; }
-      else { last = (last + .02 * w) / 1.02; d[i] = last * 3.2; }
+      if (kind === 'white') d[i] = w;
+      else if (kind === 'pink' || kind === 'blue') { b0 = .99886 * b0 + w * .0555179; b1 = .99332 * b1 + w * .0750759; b2 = .969 * b2 + w * .153852; b3 = .8665 * b3 + w * .3104856; b4 = .55 * b4 + w * .5329522; b5 = -.7616 * b5 - w * .016898; const pk = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * .5362) * .11; b6 = w * .115926; d[i] = kind === 'pink' ? pk : pk - prev; prev = pk; }
+      else if (kind === 'violet') { d[i] = w - prev; prev = w; }
+      else { last = (last + .02 * w) / 1.02; d[i] = last; }
     }
+    let ss = 0; for (let i = 0; i < len; i++) ss += d[i] * d[i];
+    const k = .16 / Math.sqrt(ss / len || 1); for (let i = 0; i < len; i++) d[i] = Math.max(-1, Math.min(1, d[i] * k));
     // crossfade loop seam
     const f = 2048; for (let i = 0; i < f; i++) { const t = i / f; d[len - f + i] = d[len - f + i] * (1 - t) + d[i] * t; }
   }
   return b;
 }
+const NOISE_ABOUT = {
+  white: 'Bütün frekanslar eşit: keskin bir hışırtı. Dikkat dağıtan sesleri örter.',
+  pink: 'Pese doğru yumuşar: yağmur ya da rüzgâr gibi. Uyku için en çok seçilen.',
+  brown: 'Derin ve boğuk: uzaktan gelen şelale ya da gök gürültüsü.',
+  blue: 'Tize doğru parlar: ince bir su püskürtmesi gibi. Kulak çınlamasını örtmekte kullanılır.',
+  violet: 'En tiz olanı: çok ince bir tıslama. Kısa süre ve düşük seste dinle.',
+};
 function noiseTool(ctx, kinds) {
   const S = ctx.store; let kind = S.get('kind', kinds[0][0]), node = null, gainN = null, timerEnd = 0;
   const ac = () => ctx.fb.ctx;
   const vol = h('input', { type: 'range', min: 0, max: 1, step: .01, value: S.get('vol', .35), oninput: () => { S.set('vol', +vol.value); if (gainN) gainN.gain.setTargetAtTime(+vol.value * .6, ac().currentTime, .05); } });
-  const seg = segmented(kinds, kind, v => { kind = v; S.set('kind', v); if (node) { stop(); start(); } });
+  if (!kinds.some(x => x[0] === kind)) kind = kinds[0][0];
+  const about = h('p.note.center.keep.nz-about'), tell = () => { about.textContent = NOISE_ABOUT[kind] || ''; };
+  const seg = segmented(kinds, kind, v => { kind = v; S.set('kind', v); tell(); if (node) { stop(); start(); } }); seg.el.classList.add('nz-seg'); tell();
   const play = btn('Çal', () => node ? stop() : start(), 'primary big'), tLeft = note('');
   const cv = canvasBox(ctx, .35);
   let an = null;
@@ -73,10 +87,11 @@ function noiseTool(ctx, kinds) {
     for (let x = 0; x < W; x += 3) { const f = 20 * Math.pow(1000, x / W), i = Math.min(d.length - 1, Math.round(f / (sr / 2) * d.length)), v = d[i] / 255 * H; g.fillRect(x, H - v, 2, v); }
     g.globalAlpha = 1;
   });
-  return [card(seg.el, cv.wrap, h('div.spacer'), label('SES SEVİYESİ'), vol, h('div.spacer'), row(play), tLeft), card(label('UYKU ZAMANLAYICISI'), timers, note('Ses seviyesini düşük tut. Uzun süreli yüksek ses işitmeye zarar verir. Gürültü cihazda üretilir, internet gerekmez.'))];
+  return [card(seg.el, about, cv.wrap, h('div.spacer'), label('SES SEVİYESİ'), vol, h('div.spacer'), row(play), tLeft), card(label('UYKU ZAMANLAYICISI'), timers, note('Ses seviyesini düşük tut. Uzun süreli yüksek ses işitmeye zarar verir. Gürültü cihazda üretilir, internet gerekmez.'))];
 }
 
 css('pulse', `.beatdots{display:flex;justify-content:center;gap:12px;margin:8px 0 16px}.beatdots i{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.1);transition:background .05s,box-shadow .05s,transform .08s}.beatdots i.on{background:var(--accent);box-shadow:0 0 18px var(--accent);transform:scale(1.25)}.beatdots i.acc.on{background:#fff}
+.nz-seg button{padding:0 4px;font-size:13px}.nz-about{min-height:2.6em;margin:0 0 6px}
 .tapbig{width:min(70vw,260px);aspect-ratio:1;border-radius:50%;margin:10px auto;display:grid;place-items:center;font:700 18px var(--font);letter-spacing:.2em;color:#f5f5f7;border:1px solid var(--line2);background:radial-gradient(circle at 40% 35%,#2a3348,#0e1320);box-shadow:0 20px 40px -18px #000,inset 0 2px 1px rgba(255,255,255,.12);transition:transform .08s}.tapbig:active,.tapbig.hit{transform:scale(.95);box-shadow:0 0 40px -8px var(--accent)}
 .spk{display:grid;grid-template-columns:1fr 1fr;gap:12px}.spk button{min-height:110px;border-radius:22px;font-size:18px}`);
 
@@ -153,7 +168,21 @@ export default {
     }
     const go = btn('Başlat', () => { if (running) { running = false; clearInterval(timer); go.textContent = 'Başlat'; [...dots.children].forEach(d => d.classList.remove('on')); } else { const c = ac(); if (!c) return; running = true; beat = 0; next = c.currentTime + .06; timer = setInterval(sched, 25); sched(); go.textContent = 'Durdur'; } }, 'primary big');
     ctx.cleanup(() => { running = false; clearInterval(timer); });
-    let taps = []; const tap = btn('Tap tempo', () => { const t = performance.now(); taps = taps.filter(x => t - x < 2500); taps.push(t); if (taps.length > 2) { const iv = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); k.set(Math.round(60000 / iv)); S.set('bpm', k.value); } });
+    // Tap tempo. Timed on the press (not the release). A pause over 3 s starts again, so 30 BPM (2 s apart) still
+    // counts. Two taps give a first guess; after that the tempo is the mean of the last 2–4 gaps that agree with
+    // the newest one (±18 %): a steady hand averages 3–5 taps, a change of tempo is followed at once.
+    let taps = []; const tap = h('button.btn', { type: 'button' }, 'Tap tempo');
+    const tapAt = t => {
+      if (taps.length && t - taps[taps.length - 1] > 3000) taps = [];
+      taps.push(t); if (taps.length > 5) taps.shift(); if (taps.length < 2) return;
+      const iv = taps.slice(1).map((x, i) => x - taps[i]), last = iv[iv.length - 1], use = [];
+      for (let i = iv.length - 1; i >= 0 && Math.abs(iv[i] - last) <= last * .18; i--) use.push(iv[i]);
+      if (use.length < iv.length) taps = taps.slice(-(use.length + 1));     // tempo changed: forget the older taps
+      const m = use.reduce((a, b) => a + b, 0) / use.length;
+      k.set(Math.max(30, Math.min(260, Math.round(60000 / m)))); S.set('bpm', k.value);
+    };
+    tap.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); ctx.fb.tick(); tapAt(performance.now()); });
+    tap.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) tapAt(performance.now()); } });
     mkDots();
     ctx.el.append(card(dots, k.el, row(tap, go)), card(seg.el, note('Zamanlama Web Audio saatiyle önceden planlanır (look-ahead), bu yüzden ekran takılsa bile vuruşlar kaymaz.')));
   } },
@@ -227,8 +256,9 @@ export default {
     ctx.el.append(card(cv.wrap, h('div.spacer'), label('ZAMAN TABANI'), sl, tb, row(tg)), g, card(note('Dalga formu otomatik kazançla ölçeklenir; sıfır geçişinde tetiklenir. Islık çal veya bir nota söyle.')));
   } },
 
-  '03.08': { mount(ctx) { ctx.el.append(...noiseTool(ctx, [['white', 'Beyaz']])); } },
-  '03.09': { mount(ctx) { ctx.el.append(...noiseTool(ctx, [['pink', 'Pembe'], ['brown', 'Kahverengi']])); } },
+  '03.08': { mount(ctx) { // Gürültü üreteci (beyaz ve pembe gürültü bir araçta, kahverengi, mavi ve mor da)
+    ctx.store.set('kind', startTab(ctx.store, 'kind', 'white', ['white', 'pink', 'brown', 'blue', 'violet']));
+    ctx.el.append(...noiseTool(ctx, [['white', 'Beyaz'], ['pink', 'Pembe'], ['brown', 'Kahverengi'], ['blue', 'Mavi'], ['violet', 'Mor']])); } },
 
   '03.10': { mount(ctx) { // Stereo testi
     const ac = () => ctx.fb.ctx;
@@ -251,10 +281,10 @@ export default {
   } },
 
   '03.11': { mount(ctx) { // BPM ölçer
-    let taps = []; const out = readout('—', 'BPM', 'huge'), info = note('En az 3 kez dokun. 2,5 sn ara verirsen yeniden başlar.'), st = stat('Kararlılık');
+    let taps = []; const out = readout('—', 'BPM', 'huge'), info = note('En az 3 kez dokun. 3 sn ara verirsen yeniden başlar.'), st = stat('Kararlılık');
     const pad = h('button.tapbig', { type: 'button' }, 'TAP');
     const tap = () => {
-      const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2500) taps = []; taps.push(t); if (taps.length > 16) taps.shift();
+      const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 3000) taps = []; taps.push(t); if (taps.length > 16) taps.shift();
       ctx.fb.tick(true); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 90);
       if (taps.length >= 3) { const iv = taps.slice(1).map((x, i) => x - taps[i]), m = iv.reduce((a, b) => a + b) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - m) ** 2, 0) / iv.length); out.set(fmtFixed(60000 / m, 1)); st.set(`±${fmtFixed(sd, 0)} ms`); info.textContent = `${taps.length} vuruş`; }
     };

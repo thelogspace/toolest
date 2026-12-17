@@ -1,11 +1,11 @@
 // Local-only persistence. No account, no server.
+import { MERGED } from './registry.js';
 const KEY = 'uselessless.v1';
 const SETTINGS = {
   volume: 0.7,          // 0 = sound off
   haptic: 2,            // 0 off · 1 light · 2 medium · 3 strong
   style: 'aura',        // cube material: aura · graphite · color · porcelain
   accent: '#0A84FF',
-  depth: 0.5,           // cube depth as a fraction of its width
   persp: 0.5,           // perspective strength
   feel: 'tok',          // motion preset: soft · tok · snappy
   parallax: true,       // faces slide over their sides with device tilt / pointer
@@ -30,6 +30,27 @@ if (!state.settings.m21) { if (state.settings.style === 'graphite') state.settin
 
 // 1.0.34: one look, three colour themes; the old dark/system become Obsidyen, light stays light
 if (!['light', 'obsidian', 'field'].includes(state.settings.theme)) state.settings.theme = state.settings.theme === 'light' ? 'light' : 'obsidian';
+
+// 1.0.36: some tools merged into others. A retired id's cube becomes the new tool's cube (or goes, when that
+// tool is already on the board); recents follow; the old calculators' history and VAT rate come along.
+function follow(layout) {
+  if (!Array.isArray(layout)) return layout;
+  const seen = new Set(layout.flat().filter(s => s && !MERGED[s.id]).map(s => s.id));
+  return layout.map(pg => Array.isArray(pg) ? pg.map(s => { if (!s || !MERGED[s.id]) return s; const to = MERGED[s.id][0]; if (seen.has(to)) return null; seen.add(to); return { ...s, id: to }; }) : pg);
+}
+state.layout = follow(state.layout);
+state.recents = [...new Set((state.recents || []).map(id => MERGED[id] ? MERGED[id][0] : id))];
+{
+  const T = state.tools || (state.tools = {}), to = id => (T[id] ||= {});
+  const sci = T['04.02'];
+  if (sci) { const a = to('04.01'); a.hist = [...(a.hist || []), ...(sci.hist || [])].slice(0, 12); if (!('deg' in a) && 'deg' in sci) a.deg = sci.deg; }
+  const vat = T['04.05'];
+  if (vat) { const b = to('04.03'); if (!('rate' in b) && 'rate' in vat) b.rate = vat.rate; if (!('vat' in b) && vat.mode) b.vat = vat.mode; }
+  const pink = T['03.09'];
+  if (pink && !T['03.08'] && pink.vol != null) to('03.08').vol = pink.vol;
+  for (const id of Object.keys(MERGED)) delete T[id];
+}
+delete state.settings.depth;
 
 let saveTimer = 0;
 function save() {
@@ -69,9 +90,9 @@ export const store = {
     const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
     if (!isObj(o) || o.kind !== 'layout-backup' || !Array.isArray(o.layout)) throw new Error('Bu bir Toolest düzen yedeği değil.');
     if (o.v != null && !(typeof o.v === 'number' && o.v <= BACKUP_V)) throw new Error('Bu yedek daha yeni bir Toolest sürümüyle alınmış. Önce uygulamayı güncelle.');
-    const layout = o.layout.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
+    let layout = o.layout.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
       ? { id: s.id, ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}), ...(s.size === 'w' || s.size === 't' ? { size: s.size } : {}) } : null) : []);
-    const cubes = layout.flat().filter(Boolean).length;
+    const cubes = (layout = follow(layout)).flat().filter(Boolean).length;
     if (!cubes) throw new Error('Yedekte hiç küp yok.');
     const settings = {};
     if (isObj(o.settings)) for (const [k, v] of Object.entries(o.settings)) if (k in SETTINGS && typeof v === typeof SETTINGS[k] && (typeof v !== 'string' || v.length < 40)) settings[k] = v;

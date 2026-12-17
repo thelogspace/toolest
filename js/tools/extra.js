@@ -1,5 +1,5 @@
-// 01.14 Multi timer and 07.13 Device status.
-import { h, card, btn, note, css, roller, toast } from '../ui.js';
+// 01.14 Multi timer and 07.13 Device centre.
+import { h, card, btn, row, note, css, roller, toast, stat, segmented, fmt, copy, startTab } from '../ui.js';
 import { multi } from '../timers.js';
 import { battery, cpuWatch, readAll, refreshStorage, measureHz, METRIC_KEYS, cpuHistory } from '../lib/device.js';
 
@@ -24,6 +24,11 @@ css('extra', `
 .mt-add button{min-width:0;height:50px;border-radius:16px;border:0;background:var(--surface2);color:var(--ink);font:650 16px var(--font);display:grid;place-items:center;line-height:1.05;padding:0 4px}
 .mt-add button small{display:block;font-size:10.5px;font-weight:500;color:var(--muted)}
 .mt-add button:active{transform:scale(.94)}
+.dc-card{gap:10px}.dc-tabs{margin:0}.dc-tabs button{padding:0 3px;font-size:13px}
+.dc-card .dc-grid{flex:none;overflow:visible}.dc-fill{flex:1 1 0;min-height:0}.dc-chosen{margin:0;text-align:center}
+.dc-extra{display:flex;flex-direction:column;gap:8px}.dc-extra .row{justify-content:center}
+.stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat-row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dc-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:13.5px}.dc-kv dt{color:var(--muted)}.dc-kv dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .dv-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start;overflow:auto}
 .dv{position:relative;border-radius:18px;background:var(--fill2);padding:12px 12px 11px;display:grid;gap:3px;cursor:pointer;user-select:none;border:0;color:var(--ink);text-align:left;font:inherit}
 .dv small{font-size:12.5px;color:var(--muted);font-weight:600}
@@ -90,10 +95,13 @@ export default {
     ctx.share = () => { const l = multi.list(); return l.length && { value: String(l.length), unit: 'zamanlayıcı', rows: l.slice(0, 6).map(t => [t.name, t.done ? 'bitti' : clock(multi.rem(t))]) }; };
   } },
 
-  '07.13': { mount(ctx) { // Cihaz durumu
+  '07.13': { mount(ctx) { // Cihaz merkezi: pil, donanım, depolama, bellek ve performans bir arada (eski Batarya durumu,
+    // Cihaz bilgileri, Depolama bilgileri ve Cihaz durumu). Any card can be put on the home cube (up to 3).
     ctx.fit = true;
-    const S = ctx.store; let pick = S.get('face', ['battery', 'rate', 'cpu']);
-    const gridEl = h('div.dv-grid'), cards = {};
+    const S = ctx.store, TABS = [['bat', 'Batarya'], ['hw', 'Donanım'], ['store', 'Depolama'], ['mem', 'Bellek'], ['perf', 'Performans']];
+    const OF = { bat: ['battery', 'rate'], hw: ['cores', 'screen'], store: ['storage'], mem: ['ram', 'heap'], perf: ['cpu', 'net'] };
+    let tab = startTab(S, 'sec', 'bat', TABS.map(t => t[0])), pick = S.get('face', ['battery', 'rate', 'cpu']);
+    const cards = {}, chosen = h('p.note.dc-chosen.keep');
     for (const k of METRIC_KEYS) {
       const el = h('button.dv', { type: 'button', 'aria-pressed': 'false' }, h('small'), h('b'), h('span'));
       if (k === 'cpu') { el.append(h('canvas.dv-spark')); }
@@ -103,8 +111,37 @@ export default {
         if (on) pick = pick.filter(x => x !== k); else { if (pick.length >= 3) pick = pick.slice(1); pick = [...pick, k]; }
         S.set('face', pick); ctx.fb.tick(!on); paint();
       };
-      cards[k] = el; gridEl.append(el);
+      cards[k] = el;
     }
+    const gridEl = h('div.dv-grid.dc-grid'), extra = h('div.dc-extra');
+    // tab details
+    const bst = stat('Durum'), bfull = stat('Dolmasına'), bempty = stat('Bitmesine');
+    const sUsed = stat('Toolest’in kullandığı'), sQuota = stat('Tarayıcının ayırdığı'), sLs = stat('Ayarlar ve notlar'), sPers = stat('Kalıcı depolama');
+    const nav = navigator, uad = nav.userAgentData, mq = q => matchMedia(q).matches;
+    const bytes = n => !Number.isFinite(n) ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${fmt(n / 1024, 1)} KB` : n < 1073741824 ? `${fmt(n / 1048576, 1)} MB` : `${fmt(n / 1073741824, 2)} GB`;
+    const kv = pairs => h('dl.dc-kv', pairs.flatMap(([k, v]) => [h('dt', k), h('dd', v ?? '—')]));
+    const gpu = (() => { try { const gl = document.createElement('canvas').getContext('webgl'); const ext = gl?.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl ? 'WebGL (model gizli)' : 'WebGL yok'; } catch { return '—'; } })();
+    const hwRows = () => [
+      ['Platform', uad?.platform || nav.platform], ['Tarayıcı', uad?.brands?.filter(b => !/Not.?A.?Brand/i.test(b.brand)).map(b => `${b.brand} ${b.version}`).join(', ') || nav.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)?.[0]],
+      ['Ekran (CSS px)', `${screen.width} × ${screen.height} · ${fmt(devicePixelRatio, 2)}x`], ['Renk', `${mq('(color-gamut: p3)') ? 'Display P3' : 'sRGB'}${mq('(dynamic-range: high)') ? ' · HDR' : ''} · ${screen.colorDepth} bit`],
+      ['Dokunma noktası', nav.maxTouchPoints], ['GPU', gpu], ['Dil · saat dilimi', `${nav.language} · ${Intl.DateTimeFormat().resolvedOptions().timeZone}`],
+      ['Uygulama modu', mq('(display-mode: standalone)') || nav.standalone ? 'Yüklü (PWA)' : 'Tarayıcı sekmesi'],
+    ];
+    const refreshStore = async () => {
+      let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += (k.length + (localStorage.getItem(k) || '').length) * 2; } sLs.set(bytes(n));
+      const e = await refreshStorage(); if (e) { sUsed.set(bytes(e.usage)); sQuota.set(bytes(e.quota)); } else { sUsed.set('desteklenmiyor'); sQuota.set('desteklenmiyor'); }
+      sPers.set(nav.storage?.persisted ? (await nav.storage.persisted() ? 'Evet' : 'Hayır') : '—'); paint();
+    };
+    const ask = btn('Kalıcı depolama iste', async () => { if (!nav.storage?.persist) return toast('Desteklenmiyor'); const ok = await nav.storage.persist(); toast(ok ? 'Veriler kalıcı olarak işaretlendi' : 'Tarayıcı reddetti'); refreshStore(); }, 'ghost');
+    const DETAIL = {
+      bat: () => [h('div.stat-row', bst.el, bfull.el, bempty.el)],
+      hw: () => [kv(hwRows()), row(btn('Tümünü kopyala', () => copy(hwRows().map(([k, v]) => `${k}: ${v}`).join('\n')), 'ghost'))],
+      store: () => [h('div.stat-row.two', sUsed.el, sQuota.el, sLs.el, sPers.el), row(btn('Yenile', refreshStore, 'ghost'), ask)],
+      mem: () => [],
+      perf: () => [],
+    };
+    const tabs = segmented(TABS, tab, v => { tab = v; S.set('sec', v); build(); }); tabs.el.classList.add('dc-tabs');
+    function build() { gridEl.replaceChildren(...OF[tab].map(k => cards[k])); extra.replaceChildren(...DETAIL[tab]()); if (tab === 'store') refreshStore(); paint(); }
     const spark = () => {
       const c = cards.cpu.querySelector('canvas'), d = Math.min(2, devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight; if (!W) return;
       if (c.width !== W * d) { c.width = W * d; c.height = H * d; }
@@ -114,6 +151,7 @@ export default {
       g.beginPath(); hs.forEach((v, i) => { const x = i / 59 * W, y = H - 2 - v * (H - 4); i ? g.lineTo(x, y) : g.moveTo(x, y); });
       g.strokeStyle = acc; g.lineWidth = 1.6; g.stroke();
     };
+    let bt = null;
     function paint() {
       const m = readAll();
       for (const k of METRIC_KEYS) {
@@ -122,15 +160,18 @@ export default {
         const bar = el.querySelector('em'); if (bar) bar.style.width = Math.round((v.pct || 0) * 100) + '%';
         el.classList.toggle('off', !v.ok); el.classList.toggle('pick', pick.includes(k)); el.setAttribute('aria-pressed', pick.includes(k));
       }
-      spark();
+      chosen.textContent = pick.length ? `Küpte: ${pick.map(k => (m[k] && (m[k].tag || m[k].label)) || k).join(' · ')} · bir karta dokun: ekle ya da çıkar (en fazla 3)` : 'Ana ekran küpünde göstermek için bir karta dokun (en fazla 3).';
+      if (bt) { const f = s => Number.isFinite(s) && s > 0 ? `${Math.floor(s / 3600)} sa ${Math.round(s / 60) % 60} dk` : '?'; bst.set(bt.charging ? 'Şarjda' : 'Pilde'); bfull.set(bt.charging ? f(bt.chargingTime) : '—'); bempty.set(!bt.charging ? f(bt.dischargingTime) : '—'); }
+      else { bst.set(navigator.getBattery ? '…' : 'Bilgi yok'); }
+      if (tab === 'perf') spark();
     }
     cpuWatch(true); ctx.cleanup(() => cpuWatch(false));
-    battery().then(paint); refreshStorage().then(paint); measureHz().then(paint);
+    battery().then(b => { bt = b || null; paint(); }); refreshStorage().then(paint); measureHz().then(paint);
     ctx.every(paint, 1000); ctx.every(refreshStorage, 30000);
-    const main = card(gridEl, note('Dokun: küpte göster (en fazla 3). Değerler tarayıcının verdiği kadardır; işlemci yükü, kısa bir ölçüm döngüsünün ne kadar hızlı koştuğundan tahmin edilir. Şarj hızı, pil yüzdesi değiştikçe ölçülür.'));
-    main.classList.add('mt-card', 'grow');
-    ctx.el.append(main);
-    paint();
+    const main = card(tabs.el, gridEl, extra, h('div.dc-fill'), chosen);
+    main.classList.add('mt-card', 'grow', 'dc-card');
+    ctx.el.append(main, card(note('Değerler tarayıcının verdiği kadardır: model, tam bellek ve GPU gizli ya da yuvarlanmış olabilir. İşlemci yükü kısa bir ölçüm döngüsünün ne kadar hızlı koştuğundan tahmin edilir; şarj hızı pil yüzdesi değiştikçe ölçülür. Web uygulamaları diskin toplamını göremez: depolama, tarayıcının Toolest’e ayırdığı kotadır.')));
+    build();
     ctx.share = () => { const m = readAll(); return { value: m.battery.value, unit: '', sub: m.battery.sub, rows: ['rate', 'cpu', 'ram', 'net', 'screen'].map(k => [m[k].label, m[k].value]) }; };
   } },
 };

@@ -1,8 +1,9 @@
 // 04 Logic — pure calculation. Business logic is UI-independent (see lib/expr.js).
-import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, css, num, fmt, copy, toast } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, css, num, fmt, copy, toast, startTab } from '../ui.js';
 import { compile, clean, fmtNum, factorial } from '../lib/expr.js';
 
-css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(clamp(66px,15svh,150px),1fr) auto auto;row-gap:8px;padding-bottom:14px}
+css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(clamp(54px,12svh,150px),1fr) auto auto;row-gap:8px;padding-bottom:14px}
+.calc-card .calc-mode{margin:0}.calc-card .calc-mode button{min-height:32px}
 .calc-hist{min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:14px var(--mono);color:var(--muted);-webkit-mask:linear-gradient(to bottom,transparent,#000 46px);mask:linear-gradient(to bottom,transparent,#000 46px)}
 .calc-hist button{all:unset;cursor:pointer;text-align:right;padding:3px 8px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px}.calc-hist button:hover,.calc-hist button:focus-visible{color:var(--ink);background:rgba(255,255,255,.06)}
 .calc-hist .empty{text-align:right;padding:3px 8px;opacity:.78;font-family:var(--font);font-size:13px}
@@ -12,9 +13,10 @@ css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-t
 .calc-card .kbd{min-height:0;grid-auto-rows:minmax(34px,min(72px,7.4svh))}.calc-card .kbd button{min-height:0}
 .calc-card .kbd.k5{grid-auto-rows:minmax(28px,min(56px,5.6svh));gap:7px}
 @media (max-height:700px){.calc-card .kbd{gap:8px}.calc-card .screen{--res-fs:clamp(34px,10vw,52px)}}
-@media (orientation:landscape) and (max-height:560px){.calc-card{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) auto;column-gap:18px}
-.calc-card .calc-hist{grid-area:1/1}.calc-card .screen{grid-area:2/1}.calc-card .kbd{grid-area:1/2/3/3;grid-auto-rows:minmax(22px,1fr);gap:7px}
+@media (orientation:landscape) and (max-height:560px){.calc-card{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:18px}
+.calc-card .calc-mode{grid-area:1/1}.calc-card .calc-hist{grid-area:2/1}.calc-card .screen{grid-area:3/1}.calc-card .kbd{grid-area:1/2/4/3;grid-auto-rows:minmax(22px,1fr);gap:7px}
 .calc-card .kbd.k5{gap:5px}.calc-card .kbd button{font-size:22px}.calc-card .kbd.k5 button{font-size:15px}.calc-card .screen{--res-fs:clamp(32px,7vh,56px)}}
+.biz-tabs{margin:0}.biz-tabs button{padding:0 4px;font-size:13.5px}
 .frac{display:inline-grid;text-align:center;font:600 26px var(--mono);vertical-align:middle}.frac i{display:block;border-top:2px solid var(--ink);font-style:normal}`);
 
 // Turkish possessive after a written number, by how its last word is read: %42'si (iki), %40'ı (kırk), %100'ü (yüz)
@@ -28,8 +30,12 @@ function possessive(text) {
   if (z === 2) return 'ü';                           // yüz
   return z < 6 ? 'i' : z < 9 ? 'u' : 'ı';           // bin · milyon · milyar
 }
-function calculator(ctx, layout, cols, sci) {
-  const S = ctx.store; let expr = '', ans = S.get('ans', 0), deg = S.get('deg', true), hist = S.get('hist', []), justEval = false;
+const KEYS_STD = ['AC', '⌫', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '±', '0', ',', '='];
+const KEYS_SCI = ['DEG', '(', ')', 'AC', '⌫', 'sin', 'cos', 'tan', 'ln', 'log', 'sin⁻¹', 'cos⁻¹', 'tan⁻¹', 'eˣ', '√', 'x²', 'xʸ', 'n!', 'π', 'e', '7', '8', '9', '÷', '1/x', '4', '5', '6', '×', 'Ans', '1', '2', '3', '−', 'EE', '0', ',', '%', '+', '='];
+// One calculator, two key sets (Standart / Bilimsel). The expression, the answer and the history carry over a switch.
+function calculator(ctx) {
+  const S = ctx.store; let sci = startTab(S, 'mode', 'std', ['std', 'sci']) === 'sci';
+  let expr = '', ans = S.get('ans', 0), deg = S.get('deg', true), hist = S.get('hist', []), justEval = false;
   const exprEl = h('div.expr'), resEl = h('div.res', '0'), histEl = h('div.calc-hist');
   const prep = s => s.replace(/(\d+(?:\.\d+)?|\))%/g, '($1/100)').replace(/ans/gi, `(${ans})`);
   const pretty = s => s.replace(/\./g, ',').replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
@@ -73,11 +79,18 @@ function calculator(ctx, layout, cols, sci) {
     justEval = false; expr += t; show();
   }
   let degBtn = null;
-  const keys = h('div.kbd' + (cols === 5 ? '.k5' : ''), layout.map(k => {
-    const cls = ['=', '+', '−', '×', '÷'].includes(k) ? (k === '=' ? 'eq' : 'op') : ['AC', '⌫', '±', '%', 'DEG', '(', ')'].includes(k) || k.length > 1 && !/^\d$/.test(k) ? 'fn' : '';
-    const b = h('button' + (cls ? '.' + cls : ''), { type: 'button', onclick: () => press(k) }, k === 'DEG' ? (deg ? 'DEG' : 'RAD') : k);
-    if (k === 'DEG') degBtn = b; return b;
-  }));
+  const keys = h('div.kbd');
+  const buildKeys = () => {
+    degBtn = null; keys.classList.toggle('k5', sci);
+    keys.replaceChildren(...(sci ? KEYS_SCI : KEYS_STD).map(k => {
+      const cls = ['=', '+', '−', '×', '÷'].includes(k) ? (k === '=' ? 'eq' : 'op') : ['AC', '⌫', '±', '%', 'DEG', '(', ')'].includes(k) || k.length > 1 && !/^\d$/.test(k) ? 'fn' : '';
+      const b = h('button' + (cls ? '.' + cls : ''), { type: 'button', onclick: () => press(k) }, k === 'DEG' ? (deg ? 'DEG' : 'RAD') : k);
+      if (k === 'DEG') degBtn = b; return b;
+    }));
+  };
+  buildKeys();
+  const modeSeg = segmented([['std', 'Standart'], ['sci', 'Bilimsel']], sci ? 'sci' : 'std', v => { sci = v === 'sci'; S.set('mode', v); buildKeys(); renderHist(); show(); });
+  modeSeg.el.classList.add('calc-mode');
   ctx.listen(window, 'keydown', e => {
     if (e.target.closest('input,textarea')) return;
     const m = { Enter: '=', '=': '=', Backspace: '⌫', Escape: 'AC', '*': '×', '/': '÷', '-': '−', '+': '+', '.': ',', ',': ',', '(': '(', ')': ')', '^': 'xʸ', '%': '%' };
@@ -89,7 +102,7 @@ function calculator(ctx, layout, cols, sci) {
   screen.addEventListener('click', () => copy(resEl.textContent));
   ctx.fit = true;
   ctx.share = () => ({ value: resEl.textContent, sub: exprEl.textContent.trim(), rows: hist.slice(0, 4).map(([e, r]) => [pretty(e), r]) });
-  const c = card(histEl, screen, keys); c.classList.add('calc-card', 'grow');
+  const c = card(modeSeg.el, histEl, screen, keys); c.classList.add('calc-card', 'grow');
   return [c];
 }
 
@@ -116,39 +129,73 @@ function liveForm(ctx, fields, compute, outEl) {
 }
 
 export default {
-  '04.01': { mount(ctx) { ctx.el.append(...calculator(ctx, ['AC', '⌫', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '±', '0', ',', '='], 4, false)); } },
-  '04.02': { mount(ctx) { ctx.el.append(...calculator(ctx, ['DEG', '(', ')', 'AC', '⌫', 'sin', 'cos', 'tan', 'ln', 'log', 'sin⁻¹', 'cos⁻¹', 'tan⁻¹', 'eˣ', '√', 'x²', 'xʸ', 'n!', 'π', 'e', '7', '8', '9', '÷', '1/x', '4', '5', '6', '×', 'Ans', '1', '2', '3', '−', 'EE', '0', ',', '%', '+', '='], 5, true)); } },
+  '04.01': { mount(ctx) { ctx.el.append(...calculator(ctx)); } },   // Hesap makinesi (standart + bilimsel)
 
-  '04.03': { mount(ctx) { // Yüzde
-    let mode = 'of'; const a = field('A', { value: 20 }), b = field('B', { value: 250 }), out = readout('—', '', 'mid'), ex = note('');
-    const labels = { of: ['Yüzde (%)', 'Sayı'], what: ['Parça', 'Bütün'], chg: ['Eski değer', 'Yeni değer'], add: ['Sayı', 'Yüzde (%)'] };
-    const seg = segmented([['of', "A'nın %'si"], ['what', 'Yüzde kaçı'], ['chg', 'Değişim'], ['add', '± Yüzde']], mode, v => { mode = v; relabel(); run(); });
-    const relabel = () => { a.el.querySelector('.field-l').textContent = labels[mode][0]; b.el.querySelector('.field-l').textContent = labels[mode][1]; };
-    const run = liveForm(ctx, [a, b], () => {
-      const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B)) { out.set('—'); return; }
-      if (mode === 'of') { out.set(fmtNum(A / 100 * B)); ex.textContent = `${fmt(B)} sayısının %${fmt(A)}'${possessive(fmt(A))}`; }
-      if (mode === 'what') { out.set('%' + fmtNum(A / B * 100)); ex.textContent = `${fmt(A)}, ${fmt(B)} sayısının yüzde kaçı`; }
-      if (mode === 'chg') { const c = (B - A) / Math.abs(A) * 100; out.set((c > 0 ? '+' : '') + fmtNum(c) + ' %'); ex.textContent = c >= 0 ? 'artış' : 'azalış'; }
-      if (mode === 'add') { out.set(`${fmtNum(A * (1 + B / 100))}  /  ${fmtNum(A * (1 - B / 100))}`); ex.textContent = `${fmt(A)} + %${fmt(B)}  /  ${fmt(A)} − %${fmt(B)}`; }
-    }, out.el);
-    relabel(); ctx.el.append(card(seg.el, grid(2, a.el, b.el)), card(out.el, ex));
-  } },
+  '04.03': { mount(ctx) { // Ticari hesaplayıcı: yüzde, yüzde değişim, indirim, KDV ve kâr marjı bir arada.
+    // Search words ("kdv", "indirim", "kâr"…) and the old tools' links open it at the matching tab (startTab).
+    const S = ctx.store, TABS = [['pct', 'Yüzde'], ['chg', 'Değişim'], ['disc', 'İndirim'], ['kdv', 'KDV'], ['profit', 'Kâr']];
+    let sec = startTab(S, 'sec', 'pct', TABS.map(t => t[0]));
+    const panes = {};
+    const tabs = segmented(TABS, sec, v => { sec = v; S.set('sec', v); showPane(); ctx.fb.tick(); }); tabs.el.classList.add('biz-tabs');
+    const showPane = () => { for (const [k, els] of Object.entries(panes)) for (const e of els) e.hidden = k !== sec; };
+    const keep = (f, key) => { const v = S.get(key, null); if (v != null) f.value = v; f.input.addEventListener('input', () => S.set(key, f.value)); return f; };
 
-  '04.04': { mount(ctx) { // İndirim
-    const p = field('Etiket fiyatı', { value: 1500 }, '₺'), d = field('İndirim', { value: 30 }, '%'), d2 = field('Ek indirim', { value: 0 }, '%');
-    const fin = readout('—', '₺', 'mid'), save = stat('Kazanç'), eff = stat('Toplam indirim');
-    liveForm(ctx, [p, d, d2], () => { const P = num(p.value), D = num(d.value) || 0, D2 = num(d2.value) || 0; const f = P * (1 - D / 100) * (1 - D2 / 100); fin.set(fmtNum(f, 2)); save.set(fmtNum(P - f, 2) + ' ₺'); eff.set('%' + fmtNum((1 - f / P) * 100, 2)); }, fin.el);
-    ctx.el.append(card(p.el, h('div.spacer'), grid(2, d.el, d2.el)), card(label('ÖDENECEK'), fin.el, h('div.spacer'), grid(2, save.el, eff.el), note('Ek indirim, ilk indirimden sonra kalan tutara uygulanır (zincirleme).')));
-  } },
-
-  '04.05': { mount(ctx) { // KDV
-    const S = ctx.store; let mode = S.get('mode', 'add');
-    const amt = field('Tutar', { value: 1000 }, '₺'), rate = field('KDV oranı', { value: S.get('rate', 20) }, '%');
-    const seg = segmented([['add', 'KDV hariç → dahil'], ['rem', 'KDV dahil → hariç']], mode, v => { mode = v; S.set('mode', v); run(); });
-    const net = stat('Net (KDV hariç)'), vat = stat('KDV tutarı'), gross = readout('—', '₺', 'mid');
-    const run = liveForm(ctx, [amt, rate], () => { const A = num(amt.value), R = num(rate.value) / 100; if (!(A >= 0) || !(R >= 0)) return; S.set('rate', num(rate.value)); const n = mode === 'add' ? A : A / (1 + R), g = n * (1 + R); net.set(fmtNum(n, 2) + ' ₺'); vat.set(fmtNum(g - n, 2) + ' ₺'); gross.set(fmtNum(g, 2)); }, gross.el);
-    const chips = row(...[1, 10, 20].map(r => btn('%' + r, () => { rate.value = r; run(); }, 'ghost')));
-    ctx.el.append(card(seg.el, grid(2, amt.el, rate.el), h('div.spacer'), chips), card(label('KDV DAHİL TOPLAM'), gross.el, h('div.spacer'), grid(2, net.el, vat.el), note('Oran kullanıcı girişidir; güncel yasal oranı kendin doğrula. Kısayollar yalnızca kolaylık içindir.')));
+    { // Yüzde
+      let mode = S.get('pmode', 'of'); const a = keep(field('A', { value: 20 }), 'pa'), b = keep(field('B', { value: 250 }), 'pb'), out = readout('—', '', 'mid'), ex = note('');
+      const labels = { of: ['Yüzde (%)', 'Sayı'], what: ['Parça', 'Bütün'], add: ['Sayı', 'Yüzde (%)'] };
+      const seg = segmented([['of', "Sayının %'si"], ['what', 'Yüzde kaçı'], ['add', '± Yüzde']], mode, v => { mode = v; S.set('pmode', v); relabel(); run(); });
+      const relabel = () => { a.el.querySelector('.field-l').textContent = labels[mode][0]; b.el.querySelector('.field-l').textContent = labels[mode][1]; };
+      const run = liveForm(ctx, [a, b], () => {
+        const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B)) { out.set('—'); return; }
+        if (mode === 'of') { out.set(fmtNum(A / 100 * B)); ex.textContent = `${fmt(B)} sayısının %${fmt(A)}'${possessive(fmt(A))}`; }
+        if (mode === 'what') { out.set('%' + fmtNum(A / B * 100)); ex.textContent = `${fmt(A)}, ${fmt(B)} sayısının yüzde kaçı`; }
+        if (mode === 'add') { out.set(`${fmtNum(A * (1 + B / 100))}  /  ${fmtNum(A * (1 - B / 100))}`); ex.textContent = `${fmt(A)} + %${fmt(B)}  /  ${fmt(A)} − %${fmt(B)}`; }
+      }, out.el);
+      relabel(); panes.pct = [card(seg.el, grid(2, a.el, b.el)), card(out.el, ex)];
+    }
+    { // Yüzde değişim
+      const a = keep(field('Eski değer', { value: 80 }), 'ca'), b = keep(field('Yeni değer', { value: 100 }), 'cb'), out = readout('—', '', 'mid'), diff = stat('Fark'), back = stat('Eskiye dönmek için'), ex = note('');
+      liveForm(ctx, [a, b], () => {
+        const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B) || !A) { out.set('—'); return; }
+        const c = (B - A) / Math.abs(A) * 100; out.set((c > 0 ? '+' : '') + fmtNum(c) + ' %'); diff.set((B - A > 0 ? '+' : '') + fmtNum(B - A));
+        back.set(B ? `${(A - B) / B > 0 ? '+' : ''}${fmtNum((A - B) / Math.abs(B) * 100)} %` : '—'); ex.textContent = c > 0 ? 'artış' : c < 0 ? 'azalış' : 'değişim yok';
+      }, out.el);
+      panes.chg = [card(grid(2, a.el, b.el)), card(label('YÜZDE DEĞİŞİM'), out.el, ex, h('div.spacer'), grid(2, diff.el, back.el), note('%20 artan bir fiyat, eskiye dönmek için %20 değil %16,7 düşmelidir.'))];
+    }
+    { // İndirim
+      const p = keep(field('Etiket fiyatı', { value: 1500 }, '₺'), 'dp'), d = keep(field('İndirim', { value: 30 }, '%'), 'dd'), d2 = keep(field('Ek indirim', { value: 0 }, '%'), 'dd2');
+      const fin = readout('—', '₺', 'mid'), save = stat('Kazanç'), eff = stat('Toplam indirim');
+      liveForm(ctx, [p, d, d2], () => { const P = num(p.value), D = num(d.value) || 0, D2 = num(d2.value) || 0; const f = P * (1 - D / 100) * (1 - D2 / 100); fin.set(fmtNum(f, 2)); save.set(fmtNum(P - f, 2) + ' ₺'); eff.set('%' + fmtNum((1 - f / P) * 100, 2)); }, fin.el);
+      panes.disc = [card(p.el, h('div.spacer'), grid(2, d.el, d2.el)), card(label('ÖDENECEK'), fin.el, h('div.spacer'), grid(2, save.el, eff.el), note('Ek indirim, ilk indirimden sonra kalan tutara uygulanır (zincirleme).'))];
+    }
+    { // KDV
+      let mode = S.get('vat', 'add');
+      const amt = keep(field('Tutar', { value: 1000 }, '₺'), 'va'), rate = field('KDV oranı', { value: S.get('rate', 20) }, '%');
+      const seg = segmented([['add', 'Hariç → dahil'], ['rem', 'Dahil → hariç']], mode, v => { mode = v; S.set('vat', v); run(); });
+      const net = stat('Net (KDV hariç)'), vat = stat('KDV tutarı'), gross = readout('—', '₺', 'mid');
+      const run = liveForm(ctx, [amt, rate], () => { const A = num(amt.value), R = num(rate.value) / 100; if (!(A >= 0) || !(R >= 0)) return; S.set('rate', num(rate.value)); const n = mode === 'add' ? A : A / (1 + R), g = n * (1 + R); net.set(fmtNum(n, 2) + ' ₺'); vat.set(fmtNum(g - n, 2) + ' ₺'); gross.set(fmtNum(g, 2)); }, gross.el);
+      const chips = row(...[1, 10, 20].map(r => btn('%' + r, () => { rate.value = r; run(); }, 'ghost'))); chips.classList.add('chips-row');
+      panes.kdv = [card(seg.el, grid(2, amt.el, rate.el), h('div.spacer'), chips), card(label('KDV DAHİL TOPLAM'), gross.el, h('div.spacer'), grid(2, net.el, vat.el), note('Oran kullanıcı girişidir; güncel yasal oranı kendin doğrula. Kısayollar yalnızca kolaylık içindir.'))];
+    }
+    { // Kâr: from a price, or the price that gives a wanted margin
+      let mode = S.get('kmode', 'price');
+      const cost = keep(field('Maliyet', { value: 800 }, '₺'), 'kc'), price = keep(field('Satış fiyatı', { value: 1000 }, '₺'), 'kp'), want = keep(field('İstenen kâr marjı', { value: 25 }, '%'), 'kw');
+      const big = readout('—', '', 'mid'), cap = h('div.label'), s1 = stat('Kâr'), s2 = stat('Kâr marjı'), s3 = stat('Kâr oranı (maliyete)');
+      const seg = segmented([['price', 'Fiyattan'], ['target', 'Hedef marjdan']], mode, v => { mode = v; S.set('kmode', v); lay(); run(); });
+      const second = h('div'); const lay = () => second.replaceChildren(mode === 'price' ? price.el : want.el);
+      const run = liveForm(ctx, [cost, price, want], () => {
+        const C = num(cost.value); let P;
+        if (mode === 'price') P = num(price.value); else { const m = num(want.value) / 100; P = m < 1 ? C / (1 - m) : NaN; }
+        if (!Number.isFinite(C) || !Number.isFinite(P) || !P) { big.set('—'); return; }
+        const k = P - C; cap.textContent = mode === 'price' ? 'KÂR MARJI' : 'SATIŞ FİYATI';
+        if (mode === 'price') big.set('%' + fmtNum(k / P * 100)); else big.set(fmtNum(P, 2), '₺');
+        s1.set(fmtNum(k, 2) + ' ₺'); s2.set('%' + fmtNum(k / P * 100)); s3.set(C ? '%' + fmtNum(k / C * 100) : '—');
+      }, big.el);
+      lay(); panes.profit = [card(seg.el, grid(2, cost.el, second)), card(cap, big.el, h('div.spacer'), grid(3, s1.el, s2.el, s3.el), note('Kâr marjı kârın satış fiyatına, kâr oranı (markup) maliyete oranıdır: 800 ₺ maliyet, 1000 ₺ fiyat → marj %20, oran %25.'))];
+    }
+    ctx.el.append(card(tabs.el), ...Object.values(panes).flat());
+    ctx.hero = h('i');      // no card grows: the panes change under the tabs
+    showPane();
   } },
 
   '04.06': { mount(ctx) { // Birim dönüştürücü

@@ -49,9 +49,26 @@ css('metric', `
 .cube b{position:absolute;inset:0;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);display:grid;place-items:center;font:700 12px var(--mono);color:var(--ink);backface-visibility:visible}
 `);
 
+// CSS px per mm from the platform's density rule (see 02.01). why: a short Turkish label of the guess.
+function estPxmm() {
+  const ua = navigator.userAgent, dpr = devicePixelRatio || 1, sw = Math.min(screen.width, screen.height), touch = navigator.maxTouchPoints > 1;
+  const ios = /iPhone|iPod/.test(ua), ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch), android = /Android/.test(ua);
+  let ppi = 96, why = 'masaüstü';
+  if (ios) { ppi = dpr >= 3 ? 153 : 163; why = 'iPhone'; }
+  else if (ipad) { ppi = sw <= 744 ? 163 : 132; why = 'iPad'; }
+  else if (android) { ppi = 160; why = sw >= 600 ? 'Android tablet' : 'Android'; }
+  else if (/Macintosh/.test(ua)) { ppi = dpr >= 2 ? 113 : 96; why = 'Mac'; }
+  return { v: ppi / 25.4, why };
+}
+
 export default {
   '02.01': { mount(ctx) { // Cetvel
-    const S = ctx.store; let pxmm = S.get('pxmm', 96 / 25.4), unit = S.get('unit', 'cm'), mark = null;
+    // A page never learns the screen's real size, so the starting scale is the platform's own density rule:
+    // iPhones draw 163 CSS px per inch at 2× and ~153 at 3× (460 ppi ÷ 3), iPads 132 (mini 163), Android uses
+    // 160 dp per inch (real panels land within about ±8 %), desktops 96 (Mac 113). A card calibration overrides it.
+    const S = ctx.store, est = estPxmm(), old = S.get('pxmm', null);
+    if (old && Math.abs(old - 96 / 25.4) > .01 && S.get('pxmmCal', null) == null) S.set('pxmmCal', old);   // a card calibration from before
+    let pxmm = S.get('pxmmCal', null) || est.v, unit = S.get('unit', 'cm'), mark = null;
     const cv = canvasBox(ctx, 1.55), info = readout('—', '', 'mid');
     const u = segmented([['cm', 'cm / mm'], ['in', 'inç']], unit, v => { unit = v; S.set('unit', v); draw(); });
     function draw() {
@@ -75,10 +92,12 @@ export default {
     cv.c.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') { const r = cv.c.getBoundingClientRect(); const m = e.clientY - r.top; if (Math.round(m / pxmm) !== Math.round((mark || 0) / pxmm)) ctx.fb.tick(); mark = m; draw(); } });
     // calibration with an ID-1 card (85.60 mm)
     const cardBox = h('div', { style: { height: '54px', border: '2px dashed var(--accent)', borderRadius: '8px', margin: '10px 0', display: 'grid', placeItems: 'center', fontSize: '12px', color: 'var(--muted)' } }, 'Banka kartını buraya koy');
-    const sl = h('input', { type: 'range', min: 2, max: 9, step: .005, value: pxmm, oninput: () => { pxmm = +sl.value; cardBox.style.width = (85.6 * pxmm) + 'px'; S.set('pxmm', pxmm); draw(); } });
-    cardBox.style.width = (85.6 * pxmm) + 'px';
-    ctx.el.append(card(u.el, cv.wrap, h('div.spacer'), info.el, note('Cetvelin üzerine dokunup sürükleyerek ölç. 0 noktası kutunun üst kenarıdır.')),
-      card(label('KALİBRASYON'), cardBox, sl, note('Ekran fiziksel boyutunu tarayıcıya bildirmez. Kesikli kutunun genişliğini standart bir banka kartıyla (85,60 mm) eşitle; ayar bu cihaz için saklanır.')));
+    const src = h('p.note.keep'), showSrc = () => { const cal = S.get('pxmmCal', null); src.textContent = cal ? `Kalibre edildi · ${fmtFixed(pxmm * 25.4, 0)} px/inç` : `Tahmini ölçek (${est.why}) · ${fmtFixed(est.v * 25.4, 0)} px/inç`; };
+    const sl = h('input', { type: 'range', min: Math.min(2, est.v * .7), max: Math.max(9, est.v * 1.3), step: .005, value: pxmm, oninput: () => { pxmm = +sl.value; cardBox.style.width = (85.6 * pxmm) + 'px'; S.set('pxmmCal', pxmm); showSrc(); draw(); } });
+    const back = btn('Tahmine dön', () => { S.set('pxmmCal', null); pxmm = est.v; sl.value = pxmm; cardBox.style.width = (85.6 * pxmm) + 'px'; showSrc(); draw(); }, 'ghost');
+    cardBox.style.width = (85.6 * pxmm) + 'px'; showSrc();
+    ctx.el.append(card(u.el, cv.wrap, h('div.spacer'), info.el, src, note('Cetvelin üzerine dokunup sürükleyerek ölç. 0 noktası kutunun üst kenarıdır.')),
+      card(label('KALİBRASYON'), cardBox, sl, back, note('Tarayıcı ekranın gerçek boyutunu bildirmez; ölçek cihaz türüne göre tahmin edilir (±%8). Tam doğruluk için kesikli kutuyu bir banka kartıyla (85,60 mm) eşitle; ayar bu cihazda saklanır.')));
   } },
 
   '02.02': { mount(ctx) { // Açıölçer
@@ -263,22 +282,6 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
       card(note('Yüzey: telefonu sırtüstü koy; kabarcık yüksek tarafa kaçar, halkalar 1°, 2°, 5° ve 10°. Kenar: telefonu uzun ya da kısa kenarı üzerine dik koy (raf, çerçeve, kapı kasası); tüp alttaki kenarın eğimini, “Dikeylik” ekranın öne/arkaya yatmasını gösterir. Kamera çıkıntısı ve sensör payı için “Kalibre et”: aynı yerde iki ölçüm, arada 180° çevirerek. “Referans al” ölçümü bir yüzeye göre yapar (iki yüzey paralel mi?).')));
   } },
 
-  '02.04': { mount(ctx) { // Eğimölçer
-    let mode = 'edge';
-    const gg = gauge({ min: -90, max: 90, unit: 'DERECE', ticks: 6, format: v => fmtFixed(v, 1) });
-    const pct = stat('Eğim (%)'), ratio = stat('Oran');
-    const seg = segmented([['edge', 'Kenar üstünde'], ['flat', 'Yüzeyde']], mode, v => { mode = v; });
-    const sens = sensors(ctx, { devicemotion: e => {
-      const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
-      let deg;
-      if (mode === 'edge') deg = normAngle(Math.atan2(a.x, a.y) * 180 / Math.PI);
-      else { const m = Math.hypot(a.x, a.y, a.z) || 9.81; deg = Math.acos(Math.min(1, Math.abs(a.z) / m)) * 180 / Math.PI; }
-      gg.set(deg); const t = Math.tan(Math.abs(deg) * Math.PI / 180);
-      pct.set(Math.abs(deg) > 89 ? '∞' : fmtFixed(t * 100, 1) + ' %'); ratio.set(t < 1e-3 ? 'düz' : `1 : ${fmtFixed(1 / t, 1)}`);
-    } });
-    ctx.el.append(card(seg.el, gg.el, grid(2, pct.el, ratio.el), sens), card(note('“Kenar üstünde”: telefonu uzun kenarı üzerine dik koy, eğimi ölç. “Yüzeyde”: telefonu eğimli yüzeye yatır. İvmeölçer yer çekimi vektöründen hesaplanır; titreşim ölçümü etkiler.')));
-  } },
-
   '02.06': { mount(ctx) { // Pusula
     const ticks = [];
     for (let d = 0; d < 360; d += 5) { const big = d % 30 === 0, a = d * Math.PI / 180; ticks.push(`<line x1="${100 + Math.sin(a) * 92}" y1="${100 - Math.cos(a) * 92}" x2="${100 + Math.sin(a) * (big ? 80 : 86)}" y2="${100 - Math.cos(a) * (big ? 80 : 86)}" stroke="${d === 0 ? '#ff6b6b' : 'rgba(220,230,250,' + (big ? .8 : .35) + ')'}" stroke-width="${big ? 2 : 1}"/>`); if (big && d % 90) ticks.push(`<text x="${100 + Math.sin(a) * 70}" y="${100 - Math.cos(a) * 70 + 3}" fill="#8e9ab6" font-size="8" text-anchor="middle" font-family="monospace">${d}</text>`); }
@@ -304,16 +307,6 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
       deviceorientationabsolute: e => { const hd = headingFrom(e); if (hd != null) { src.textContent = 'Kaynak: mutlak yönelim sensörü (manyetik kuzey), eğime göre düzeltilmiş.'; apply(hd); } },
     });
     ctx.el.append(card(rose, deg.el, dir, src, sens), card(note('Gösterilen yön manyetik kuzeydir; coğrafi kuzeyle farkı (sapma) Türkiye’de yaklaşık 5–6° doğudur. Metal nesneler ve mıknatıslar ölçümü bozar. Kalibrasyon için telefonu havada “8” çiz.')));
-  } },
-
-  '02.07': { mount(ctx) { // Rakımölçer
-    const alt = readout('—', 'm', 'huge'), acc = stat('Dikey doğruluk'), mn = stat('En düşük'), mx = stat('En yüksek'), sp = stat('Örnek sayısı');
-    let lo = Infinity, hi = -Infinity, n = 0;
-    const g = geoWatch(ctx, p => {
-      const a = p.coords.altitude; if (a == null) { alt.set('—'); acc.set('Cihaz rakım vermiyor'); return; }
-      n++; lo = Math.min(lo, a); hi = Math.max(hi, a); alt.set(fmt(a, 0)); acc.set(p.coords.altitudeAccuracy != null ? `±${Math.round(p.coords.altitudeAccuracy)} m` : 'bilinmiyor'); mn.set(fmt(lo, 0) + ' m'); mx.set(fmt(hi, 0) + ' m'); sp.set(n);
-    });
-    ctx.el.append(card(alt.el, grid(2, acc.el, sp.el, mn.el, mx.el), g), card(note('GPS rakımı yataydaki konumdan daha belirsizdir (tipik ±10–30 m). Standarda göre değer WGS84 elipsoidine göredir; bazı cihazlar deniz seviyesine çevrilmiş değer verir. Barometrik sensöre web üzerinden erişilemez.')));
   } },
 
   '02.09': { mount(ctx) { // GPS hızölçer

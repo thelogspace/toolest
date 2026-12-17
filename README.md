@@ -1,8 +1,19 @@
 # Toolest
 
-**The Best Toolset.** Gerçekten çalışan 160 araç ve altı oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
+**The Best Toolset.** Gerçekten çalışan 151 araç ve altı oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
+
+## 1.0.36: Birleşen araçlar, ince küpler
+
+- Dokuz araç birleşti, sayı 166'dan 157'ye indi (151 araç + 6 oyun). `registry.js` `MERGED`: eski id → [yeni id, sekme]. `07.01/07.02/07.03 → 07.13` Cihaz merkezi, `02.04 → 02.03` Su terazisi, `02.07 → 02.08` İrtifa ve basınç, `03.09 → 03.08` Gürültü üreteci, `04.02 → 04.01` Hesap makinesi, `04.04/04.05 → 04.03` Ticari hesaplayıcı.
+- `store.js` yüklenirken eski küpleri yeni araca çevirir (yeni araç zaten panodaysa eski küp kalkar), son kullanılanları eşler, 04.02 geçmişini 04.01'e, 04.05 oranını 04.03'e taşır. Yedekten geri yüklemede de aynısı yapılır. `#/t/<eski id>` bağlantıları yeni araca ve ilgili sekmeye gider.
+- `ui.js` `startTab(S, key, def, allowed)`: birleşik araç sekmesini kendi anahtarında saklar; uygulamanın bıraktığı tek seferlik `tab` ipucu (eski bağlantı, arama sözcüğü) bir kez kazanır. `registry.js` `tabFor(id, q)`: "kdv", "indirim", "pembe", "batarya", "bilimsel" gibi sözcükleri sekmeye çevirir; kitaplıktan açarken uygulanır.
+- Cihaz merkezi (`extra.js` 07.13): beş sekme, `lib/device.js` ölçümlerinin kartları ve sekmeye özgü ayrıntılar (pil durumu, donanım listesi, depolama kotası ve kalıcı depolama isteği). Küp yüzü `face` seçimini (en fazla 3) okur.
+- Gürültü üreteci: mavi (pembenin farkı) ve mor (beyazın farkı) gürültü; beşi de RMS .16'ya eşitlenir.
+- Küpler: `cubes.js` `walls(cw, ch)` sabit ince kenar (`e = 5%`, en az 4 px); Ayarlar'daki Küp derinliği kaldırıldı. `toolview.js` açılış/kapanış: `fade()` ile opaklık ve `scale(.955 → 1)`, 240/200 ms; küp açıkken yüzünü korur.
+- Metronom `tapAt()`: 3 sn'den uzun aralık sıfırlar, en fazla 5 dokunuş tutar, son aralığa ±%18 yakın olanların ortalamasını alır, 30–260 BPM.
+- Cetvel `estPxmm()`: iPhone 153/163 ppi, iPad 132 (mini 163), Android 160, Mac 113/96, masaüstü 96; kart kalibrasyonu `pxmmCal` olarak ayrı saklanır.
 
 ## 1.0.35: Oyun ve zamanlayıcı düzeltmeleri
 
@@ -139,7 +150,7 @@
 - **Geri (D07):** kitaplıktan açılan araç kapanınca kitaplık aynı sorgu, kategori, kaydırma ve "son açılanlar" sırasıyla, animasyonsuz geri gelir; araç kendi karosuna iner. `popstate` artık yalnızca Geri'ye basıldığında açık olan katmanları kapatır.
 - **Küp düzenleme (D09, E05):** düzenleme sayfasında önceki/sonraki yer, sayfa seçimi ve "Yeni sayfa" (`Board.moveTo`); ekleme/kaldırmada "Geri al" düğmeli bildirim (`toast(msg, ms, action)`); kaldırmanın veriyi silmediği yazılı. Kitaplıkta arama sonuçlarında ＋/✓ doğrudan.
 - **Son açılanlar (E01):** kitaplığın başında, en çok 8, yalnızca bu cihazda; "Temizle" ve geri al.
-- **İkonlar (D10):** `js/toolicons.js` içinde 160 aracın her biri için Toolest'e ait 24×24 çizgi glif; kitaplık karoları, canlı olmayan küp yüzleri, açılma animasyonu ve paylaşım kartı bunu kullanır.
+- **İkonlar (D10):** `js/toolicons.js` içinde her araç için Toolest'e ait 24×24 çizgi glif; kitaplık karoları, canlı olmayan küp yüzleri, açılma animasyonu ve paylaşım kartı bunu kullanır.
 - **Dil (Ç03):** araç başlığındaki İngilizce alt ad kaldırıldı, İngilizce ad yalnızca arama sözcüğü. Desibel ölçümünde Min/Max → En düşük/En yüksek.
 - Rehber ve Ç01 (ilk sayfadaki cihaz küpleri) bu sürümde değişmedi: cihaz küpleri kullanıcı kararıyla yerinde.
 
@@ -270,7 +281,7 @@ Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hız�
 |---|---|
 | Küpe dokun | Küp tepsiye gömülür, sonra araç küpün içinden büyüyerek açılır |
 | Sola / sağa kaydır | Bütün ekran büyük bir küp gibi bir sonraki yüzüne döner |
-| Aşağı çek | Kitaplık açılır: arama, kategoriler, 160 aracın tamamı |
+| Aşağı çek | Kitaplık açılır: arama, kategoriler, 151 aracın ve 6 oyunun tamamı |
 | Küpe basılı tut | Düzenleme modu açılır |
 | Düzenlemede sürükle | Küpün yerini değiştirir. Ekranın kenarına götürürsen sayfa da değişir |
 | Düzenlemede dokun | Renk seçilir, modül değiştirilir ya da küp kaldırılır |
@@ -348,7 +359,7 @@ Safari → Paylaş → **Ana Ekrana Ekle**. iOS'ta hareket sensörleri için uyg
 | Manyetik alan (WMM2025) | NOAA resmî 100 test noktası | sapma/eğim ≤ 0,005°, şiddet birebir |
 | Yıldız konumları | Meeus ekvator→ufuk (astro.js) | farklar yalnızca presesyon kadar (~0,3°) |
 
-Astronomi testleri İstanbul, Tromsø ve Sydney için yapıldı. Ek olarak `tests/smoke_tools.py` her aracı gerçek Chrome'da açar. Son çalıştırmada 160 aracın tamamı konsol hatası olmadan açıldı.
+Astronomi testleri İstanbul, Tromsø ve Sydney için yapıldı. Ek olarak `tests/smoke_tools.py` her aracı gerçek Chrome'da açar. Son çalıştırmada (1.0.36) 157 aracın ve oyunun tamamı konsol hatası olmadan açıldı.
 
 ```bash
 node tests/check_hash.mjs

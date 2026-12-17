@@ -1,6 +1,6 @@
 // Toolest — app shell: cube screen, tool view, sheets, history (Android back), settings.
-import { SYSTEMS, TOOLS, toolById, search, clearWinner, NEEDS } from './registry.js';
-import { Board, emptyPage, luminance, inkPair, accentText, SIZES, pageCells } from './cubes.js';
+import { SYSTEMS, TOOLS, toolById, search, clearWinner, NEEDS, MERGED, tabFor } from './registry.js';
+import { Board, emptyPage, luminance, inkPair, accentText, SIZES, pageCells, walls } from './cubes.js';
 import { FACES } from './faces.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
@@ -25,7 +25,7 @@ const VERSION = APP_VERSION;
 
 // 'id:w' is a wide cube (2×1), 'id:t' a tall one (1×2): the first page shows both, so the big cubes are known
 const DEFAULT_LAYOUT = [
-  ['01.05:w', '01.07:t', '07.01', '07.13', '07.03', '04.01'],   // first page: clock, prayer times, battery, device status (CPU), phone, calculator
+  ['01.05:w', '01.07:t', '07.13:w', '04.01', '13.04'],   // first page: clock, prayer times, device centre (battery, CPU…), calculator, checklist
   ['01.01', '01.02', '02.06', '08.01', '14.01:t', '05.06', '13.01'],          // a tall game cube among the everyday tools
   ['14.02', '05.03', '06.01', '06.03', '14.03', '02.03', '04.06', '09.04'],   // the other two games, spread out
 ];
@@ -38,13 +38,13 @@ function paginate(list) {
   if (pg.length) pages.push(pg);
   return pages;
 }
-// Board templates (first run, and Settings › Pano şablonu). Every one keeps the three device cubes; the
+// Board templates (first run, and Settings › Pano şablonu). Every one keeps the device centre cube; the
 // first page is the template, the rest of the default cubes follow on later pages (Sade has one page only).
 const TEMPLATES = [
   { k: 'daily', name: 'Günlük', desc: 'Saat, vakitler, hesap, not', ids: DEFAULT_LAYOUT[0] },
-  { k: 'tech', name: 'Teknik', desc: 'Ölçüm, birim, konum', ids: ['02.06', '02.03', '07.01', '07.13', '07.03', '02.01', '04.06', '09.01'] },
-  { k: 'make', name: 'Yaratıcı', desc: 'Renk, ses, ritim, fraktal', ids: ['05.01', '05.10', '07.01', '07.13', '07.03', '03.03', '03.04', '10.08'] },
-  { k: 'bare', name: 'Sade', desc: 'Yalnızca cihaz küpleri', ids: ['07.01', '07.13', '07.03'], only: true },
+  { k: 'tech', name: 'Teknik', desc: 'Ölçüm, birim, konum', ids: ['02.06', '02.03', '07.13:w', '02.01', '04.06', '09.01', '02.08'] },
+  { k: 'make', name: 'Yaratıcı', desc: 'Renk, ses, ritim, fraktal', ids: ['05.01', '05.10', '07.13:w', '03.03', '03.04', '10.08', '03.08'] },
+  { k: 'bare', name: 'Sade', desc: 'Saat ve cihaz merkezi', ids: ['01.05:w', '07.13:w'], only: true },
 ];
 function templateLayout(k) {
   const t = TEMPLATES.find(x => x.k === k) || TEMPLATES[0];
@@ -85,11 +85,18 @@ addEventListener('popstate', e => {
   if (want && active && tv.isOpen && want !== active.id && top() && top().kind === 'tool') swapTool(want);
   afterPop.splice(0).forEach(fn => fn());
 });
-function parseHash() { const m = location.hash.match(/^#\/t\/([\d.]+)$/); return m && available.has(m[1]) ? m[1] : null; }
+function parseHash() { const m = location.hash.match(/^#\/t\/([\d.]+)$/); return m ? follow(m[1]) : null; }
+// a retired id (merged into another tool) → the tool that took it over, set to open on the matching tab
+function follow(id) {
+  const to = MERGED[id]; if (to) { if (to[1]) store.tool(to[0]).set('tab', to[1]); id = to[0]; }
+  return available.has(id) ? id : null;
+}
+// opened from a search: a merged tool opens on the tab the words asked for ("kdv" → Ticari hesaplayıcı › KDV)
+const searchTab = (id, q) => { const tab = tabFor(id, q); if (tab) store.tool(id).set('tab', tab); };
 // in-tool links (#/t/ID) turn to the next tool like a cube face instead of a page load
 document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('a[href^="#/t/"]'); if (!a) return;
-  e.preventDefault(); const id = a.getAttribute('href').slice(4); if (!available.has(id)) return;
+  e.preventDefault(); const id = follow(a.getAttribute('href').slice(4)); if (!id) return;
   if (tv.isOpen && active) { history.pushState({ depth: layers.length }, '', `#/t/${id}`); swapTool(id); }
   else openTool(id, null);
 });
@@ -683,6 +690,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   function choose(id, el) {
     fb.select();
     if (pick) { backThen(() => pick(id)); return; }
+    searchTab(id, input.value);
     const t = toolById[id], r = el ? el.querySelector('.tile-cube').getBoundingClientRect() : centerRect();
     const tc = el && el.querySelector('.tile-cube'), cs = tc && getComputedStyle(tc);
     openTool(id, { tool: t, color: t.sys.color, rect: r, radius: r.width * .26, base: t.sys.color, glyph: cs ? cs.color : '#fff', bg: cs ? cs.backgroundImage : null });
@@ -770,7 +778,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   });
   function use(id, tEl) {
     fb.select();
-    libBack = { q: input.value, cat, scroll: scroll.scrollTop, recents: store.recents.slice() };
+    libBack = { q: input.value, cat, scroll: scroll.scrollTop, recents: store.recents.slice() }; searchTab(id, input.value);
     const t = toolById[id], tc = tEl && tEl.querySelector('.tile-cube'), r = tc ? tc.getBoundingClientRect() : centerRect(), cs = tc && getComputedStyle(tc);
     openTool(id, { tool: t, color: t.sys.color, rect: r, radius: r.width * .26, base: t.sys.color, glyph: cs ? cs.color : '#fff', bg: cs ? cs.backgroundImage : null });
   }
@@ -891,7 +899,7 @@ function editSlot({ page, slot, data }) {
 // The cube as it stands on the board (same keycap, same style), big. Tilt it with a finger; tap to press it.
 function miniCube(t, color) {
   const S = store.settings, cw = 150, ch = 158;
-  const e = Math.round(Math.min(cw, ch) * (.035 + S.depth * .09)), sw = Math.max(2, Math.round(e * .42)), tw = Math.max(2, Math.round(sw * .7));
+  const { e, sw, tw } = walls(cw, ch);
   const ro = Math.round(Math.min(cw, ch - e) * .21), r = Math.max(4, ro - Math.round(sw * .8));
   const vars = { cw, ch, fw: cw - 2 * sw, fh: ch - e - tw, e, sw, tw, r, ro };
   const face = h('div.cb-face', { html: `<div class="cf"><div class="cf-head">${toolMarkup(t)}<div class="cf-name"></div></div><div class="cf-live"><div class="cf-glyph">${toolMarkup(t)}</div></div><div class="cf-foot"><div class="cf-cat"></div></div></div>` });
@@ -941,8 +949,7 @@ function openSettings() {
   const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast('Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · varsayılan`; forgetB.remove(); });
   s.body.append(
     group('Görünüm',
-      themePicker(S.theme, v => { set('theme', v); applyTheme(); board.refreshFaces(); }),
-      scrubber({ label: 'Küp derinliği', value: S.depth, onInput: v => { set('depth', v); board.relayout(); } }).el),
+      themePicker(S.theme, v => { set('theme', v); applyTheme(); board.refreshFaces(); })),
     group('His',
       segmented([['soft', 'Yumuşak'], ['tok', 'Tok'], ['snappy', 'Çevik']], S.feel, v => { set('feel', v); applyEasingVars(); fb.thock(); }).el,
       scrubber({ label: 'Ses', value: S.volume, format: v => v <= 0 ? 'Kapalı' : Math.round(v * 100) + '%', onInput: v => set('volume', v), onChange: () => { fb.unlock(); fb.thock(); } }).el,
@@ -975,7 +982,7 @@ function openSettings() {
   );
 }
 
-// the template's first own tool (not a device cube) in its colour; Sade gets a plain cube
+// the template's first own tool (not a device cube) in its colour
 function tplIcon(t) {
   const tl = t.ids.map(id => toolById[idOf(id)]).find(x => x && !x.id.startsWith('07.'));
   return tl ? h('span.set-ic', { style: { background: tl.sys.color, color: '#fff' }, html: toolMarkup(tl) }) : h('span.set-ic', icon('cube'));
