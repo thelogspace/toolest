@@ -9,7 +9,7 @@ import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
 import { headingTracker } from './lib/heading.js';
 import { store } from './store.js';
-import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, brick, skyAt, slab, theme } from './lib/arcade.js';
+import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, brick, slab, theme } from './lib/arcade.js';
 import { TOOL_ICONS } from './toolicons.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -402,7 +402,7 @@ export const FACES = {
     function draw() {
       const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h);
       const side = sz === 'w' ? 6.5 : 0, top = Math.min(h * .2, w * .2), s = Math.min(w * .9 / (C + side), (h - top - h * .04) / R), bw = s * C, bh = s * R, ox = (w - bw - s * side) / 2, oy = top + (h - top - bh) / 2;
-      const T = theme(); g.fillStyle = mix(T.bg, '#3a44a8', T.light ? .08 : .16); g.fillRect(0, 0, w, h); g.fillStyle = T.ink(.035); g.fillRect(ox, oy, bw, bh);
+      const T = theme(); g.fillStyle = T.ink(.035); g.fillRect(ox, oy, bw, bh);   // no background: the cube's own card shows, like every other cube
       for (let y = 0; y < R; y++) {
         const fl = clear && clear.includes(y);
         for (let x = 0; x < C; x++) { const v = B[y * C + x]; if (v) g.drawImage(block(PAL[v - 1], s), ox + x * s, oy + y * s, s, s); }
@@ -439,7 +439,7 @@ export const FACES = {
     function draw() {
       const { g, w, h } = cv; if (!w || !body) return; g.clearRect(0, 0, w, h);
       const s = Math.min(w / C, h / R), ox = (w - s * C) / 2, oy = (h - s * R) / 2, a = Math.min(1, acc), X = x => ox + (x + .5) * s, Y = y => oy + (y + .5) * s;
-      const T = theme(); g.fillStyle = mix(T.bg, '#1f7a5a', T.light ? .1 : .16); g.fillRect(0, 0, w, h);
+      const T = theme();
       berry(g, X(food[0]), Y(food[1]), s * .36 * (1 + .07 * Math.sin(t * 6)));
       const n = body.length, P = [];
       for (let i = 0; i < n; i++) { const b = body[i], q = prev[i] || b; P.push([q[0] + (b[0] - q[0]) * a, q[1] + (b[1] - q[1]) * a, i / Math.max(1, n - 1)]); if (i < n - 1) P.push([body[i + 1][0], body[i + 1][1], (i + .5) / Math.max(1, n - 1)]); }
@@ -466,12 +466,12 @@ export const FACES = {
     function draw() {
       const { g, w, h } = cv; if (!w) return; const u = h / 100, fx = Math.min(Wu * .3, 40), floor = 89 * u;
       const T = theme();
-      if (!sky || sky.w !== w || sky.h !== h || sky.k !== T.key) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, mix(T.bg, '#0a0f2c', T.light ? .08 : .3)); gr.addColorStop(.7, mix(T.glow, '#211a4c', T.light ? .1 : .3)); gr.addColorStop(1, mix(T.glow, '#3b2a5c', T.light ? .16 : .38)); sky = { w, h, gr, k: T.key }; if (Wu !== w / u) { Wu = w / u; reset(); } }
-      g.fillStyle = sky.gr; g.fillRect(0, 0, w, h);
+      if (!sky || sky.w !== w || sky.h !== h) { sky = { w, h }; if (Wu !== w / u) { Wu = w / u; reset(); } }
+      g.clearRect(0, 0, w, h);   // no sky: the cube's own card shows
       if (!T.light) for (const [sx, sy, ph] of stars) { g.fillStyle = `rgba(235,235,255,${.35 + .3 * Math.sin(t * 2 + ph)})`; g.fillRect(sx * w, sy * h, 1.2, 1.2); }
       const mr = Math.max(5, Math.min(w, h) * .075); g.fillStyle = 'rgba(255,240,210,.12)'; g.beginPath(); g.arc(w * .8, h * .2, mr * 2.2, 0, 7); g.fill(); g.fillStyle = '#f6ecd4'; g.beginPath(); g.arc(w * .8, h * .2, mr, 0, 7); g.fill();
       for (const o of obs) reeds(g, o.x * u, OW * u, (o.gc - GAP / 2) * u, (o.gc + GAP / 2) * u, floor, t, o.k);
-      g.fillStyle = '#10301f'; g.fillRect(0, floor, w, h - floor);
+      g.fillStyle = mix(T.card, '#2f7a45', .35); g.fillRect(0, floor, w, h - floor);
       firefly(g, fx * u, y * u, Math.max(4.5, 6 * u), t, Math.max(-.45, Math.min(.8, vy / 140)), .9 + .1 * Math.sin(t * 5));
       const best = api.store('14.03').get('best', 0);
       if (best && sz !== 's') { g.fillStyle = T.ink(.85); g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, u * 4, u * 4); }
@@ -492,8 +492,8 @@ export const FACES = {
   } },
   '14.04': { full: true, mount(el, api) { // Işık Topu: the paddle follows the ball by itself; a new wall when the old one is gone
     const sz = sizeOf(api), cv = canvasIn(gameBox(el, true), () => draw()), C = sz === 'w' ? 12 : 7, R = sz === 't' ? 7 : 4;
-    let tiles = [], b = { x: 50, y: 60, dx: .5, dy: -.866 }, px = 50, aim = 0, Hh = 100, wait = 0, tr = [];
-    const geo = () => { const tw = (100 - 8 - 1.4 * (C - 1)) / C, th = Math.min(tw * .45, Hh * .075); return { tw, th, top: Hh * .09 }; };
+    let tiles = [], b = { x: 50, y: 60, dx: .5, dy: -.866 }, px = 50, aim = 0, Hh = 100, hdr = 9, wait = 0, tr = [];
+    const geo = () => { const tw = (100 - 8 - 1.4 * (C - 1)) / C, th = Math.min(tw * .45, Hh * .075); return { tw, th, top: Math.max(Hh * .09, hdr) }; };   // the wall starts under the cube's name
     const wall = () => { tiles = []; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) tiles.push({ c, r }); };
     const step = d => {
       const { tw, th, top } = geo(), py = Hh - 7, br = 2;
@@ -505,8 +505,8 @@ export const FACES = {
         if (b.x > x && b.x < x + tw) b.dy = -b.dy; else b.dx = -b.dx; tiles.splice(i, 1); break; }
     };
     function draw() {
-      const { g, w, h } = cv; if (!w) return; const u = w / 100; Hh = h / u; const { tw, th, top } = geo(), py = Hh - 7;
-      const T = theme(); g.fillStyle = mix(T.bg, '#3550b0', T.light ? .08 : .16); g.fillRect(0, 0, w, h);
+      const { g, w, h } = cv; if (!w) return; const u = w / 100; Hh = h / u; hdr = Math.min(w, h) * .27 / u; const { tw, th, top } = geo(), py = Hh - 7;
+      const T = theme(); g.clearRect(0, 0, w, h);   // no background: the cube's own card shows
       for (const q of tiles) g.drawImage(brick(PAL[q.r % PAL.length], tw * u, th * u), (4 + q.c * (tw + 1.4)) * u, (top + q.r * (th + 1.4)) * u, tw * u, th * u);
       tr.forEach(([x, y], i) => { g.fillStyle = `rgba(150,235,255,${i / tr.length * .35})`; g.beginPath(); g.arc(x * u, y * u, 2 * u * (.4 + .6 * i / tr.length), 0, 7); g.fill(); });
       const pw = 24 * u, pg = g.createLinearGradient(0, py * u, 0, (py + 2.6) * u); pg.addColorStop(0, '#fff'); pg.addColorStop(1, '#5fc9e0');
@@ -539,13 +539,13 @@ export const FACES = {
     };
     function draw() {
       const { g, w, h } = cv; if (!w || !tower) return; const u = Math.min(w / 100, h / 60), gy = h - 6 * u, SX = x => w / 2 + (x - 50) * u, SY = y => gy - (y - cam) * u;
-      const [a, b] = skyAt(cam * 1.2), gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      const g0 = SY(0); if (g0 < h) { g.fillStyle = '#4aa957'; g.fillRect(0, g0, w, h - g0); }
+      const T = theme(); g.clearRect(0, 0, w, h);   // no sky: the cube's own card shows
+      const g0 = SY(0); if (g0 < h) { g.fillStyle = mix(T.card, '#4aa957', .42); g.fillRect(0, g0, w, h - g0); }
       for (let i = 0; i < tower.length; i++) { const f = tower[i], y = SY((i + 1) * SH); if (y > h || y + SH * u < 0) continue; slab(g, SX(f.x), y, f.w * u, SH * u + .5, (hue0 + i * 9) % 360); }
       if (mv) slab(g, SX(mv.x), SY((tower.length + 1) * SH), mv.w * u, SH * u, (hue0 + tower.length * 9) % 360);
       for (const d of deb) { g.save(); g.translate(SX(d.x + d.w / 2), SY(d.y + SH / 2)); g.rotate(d.a); slab(g, -d.w * u / 2, -SH * u / 2, d.w * u, SH * u, d.h); g.restore(); }
       const best = api.store('14.05').get('best', 0);
-      if (best && sz !== 's') { g.fillStyle = theme().light ? 'rgba(28,32,48,.9)' : 'rgba(255,255,255,.9)'; g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, 4 * u, 4 * u); }
+      if (best && sz !== 's') { g.fillStyle = T.ink(.85); g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, 4 * u, 4 * u); }
     }
     reset();
     const stop = animLoop(api, 60, dt => {

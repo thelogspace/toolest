@@ -71,7 +71,7 @@ export const mmss = ms => { const s = Math.floor(ms / 1000); return `${Math.floo
 
 // The frame every game shares: a row of scores, the play field, an overlay for start / pause / end, sound on or off.
 // field: a ready-made element to play in (a game drawn in HTML); without it, a canvas. bg: the field's CSS background,
-// fieldBg(tint) for the theme's own colours.
+// fieldBg() for the theme's own colours (the same as every tool's page).
 export function shell(ctx, stats, bg, field = null) {
   ctx.fit = true;
   const S = ctx.store, cv = field ? null : canvasBox(ctx, 1, '', 2), wrap = field || cv.wrap, st = {}, hud = h('div.ga-hud');

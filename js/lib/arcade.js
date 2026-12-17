@@ -80,11 +80,12 @@ export function theme() {
   if (!onTheme.mo) onTheme(() => {});
   if (themeNow) return themeNow;
   const r = document.documentElement, cs = getComputedStyle(r), v = (k, d) => { const x = cs.getPropertyValue(k).trim(); return /^#[0-9a-f]{6}$/i.test(x) ? x : d; };
-  const bg = v('--bg', '#16181e'), glow = v('--bg-glow', '#212732'), light = r.dataset.theme === 'light';
-  return (themeNow = { bg, glow, light, key: bg + glow, ink: a => light ? `rgba(28,32,48,${Math.min(1, a * 1.8).toFixed(3)})` : `rgba(255,255,255,${a})` });
+  const bg = v('--bg', '#16181e'), glow = v('--bg-glow', '#212732'), card = v('--card', '#1b1d22'), light = r.dataset.theme === 'light';
+  return (themeNow = { bg, glow, card, light, key: bg + glow + card, ink: a => light ? `rgba(28,32,48,${Math.min(1, a * 1.8).toFixed(3)})` : `rgba(255,255,255,${a})` });
 }
-// a play field's CSS background: the theme's glow at the top fading into its base, tinted a little with the game's own colour
-export const fieldBg = tint => `radial-gradient(120% 90% at 50% 0%,color-mix(in oklab,var(--bg-glow) 84%,${tint}),var(--bg) 74%)`;
+// a play field's CSS background: the theme's own glow at the top fading into its base, the same as every tool's page
+// (tint, the game's colour, is no longer mixed in: a game looks like the rest of the app)
+export const fieldBg = () => `radial-gradient(120% 90% at 50% 0%,var(--bg-glow),var(--bg) 74%)`;
 export const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; };
 export function rrect(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 // A block is drawn once per colour and size, then stamped: a soft gem with a lit top edge and a glint

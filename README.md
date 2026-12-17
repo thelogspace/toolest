@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.44: Uyumlu oyun küpleri
+
+- Oyun küpü önizlemeleri (`faces.js` 14.01–14.06) arka plan boyamıyor: tuval temizlenir, küpün kart rengi görünür. Ateşböceği ve Kat Kat zemini `mix(T.card, yeşil)`; `theme()` artık `card` da veriyor.
+- `.cf.game .cf-head` özel stilleri kalktı; oyunların adı da `.cf.full .cf-head` gibi kart rengi gölgeyle yazılır.
+- Işık Topu duvarı küp adının altından başlar (`hdr`), Eşini Bul ızgarası `inset: 27cqmin 9cqmin 9cqmin`; kart arkaları `--accent` + `--card` karışımı.
+- `fieldBg()` oyunun rengini karıştırmıyor: oyun alanı araç sayfalarıyla aynı parıltı → zemin geçişi.
+
 ## 1.0.43: Obsidyen biraz koyulaştı
 
 - Obsidyen `--bg` #21242c → #16181e, `--bg-glow` #2b3342 → #212732 (1.0.41'deki +10 parlaklık +5'e indi). `SKINS.obsidian.bg` ve `lib/arcade.js` yedek değerleri aynı.

@@ -12,13 +12,18 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.43';
+export const APP_VERSION = '1.0.44';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.44', date: '2026-12-18', title: 'Uyumlu oyun küpleri', notes: [
+    'Oyun küplerinin kendi renkli arka planı kalktı: altı oyun da diğer küplerle aynı kart renginin üstünde oynuyor, adları da diğer küpler gibi yazılıyor.',
+    'Işık Topu\'nun tuğlaları ve Eşini Bul\'un kartları artık küpün adının altında başlıyor; Eşini Bul kartları tema renginden.',
+    'Oyun alanlarının arka planı da araç sayfalarıyla aynı tema tonunda (oyunun kendi rengi karışmıyor).',
+  ] },
   { v: '1.0.43', date: '2026-12-18', title: 'Obsidyen biraz koyulaştı', notes: [
     'Obsidyen arka planı 5 puan koyulaştı: ilk halinden 10 değil 5 puan açık.',
   ] },
