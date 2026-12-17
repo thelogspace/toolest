@@ -3,7 +3,7 @@
 // Each keeps its best score in its own store ('best'); the home-screen cubes play themselves (js/faces.js).
 // Touch, on-screen keys and a keyboard all work; the game pauses itself when the page is hidden.
 import { h, card, css, canvasBox, segmented, setText, fmt, clamp } from '../ui.js';
-import { PAL, BOX, ROT, fits, landY, bag, fullRows, collapse, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto } from '../lib/arcade.js';
+import { PAL, BOX, ROT, fits, landY, bag, fullRows, collapse, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, theme, onTheme, fieldBg } from '../lib/arcade.js';
 
 css('arcade', `
 .ga-card{display:flex;flex-direction:column;gap:8px;padding:10px}
@@ -70,7 +70,8 @@ export const n0 = v => fmt(v, 0);
 export const mmss = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // The frame every game shares: a row of scores, the play field, an overlay for start / pause / end, sound on or off.
-// field: a ready-made element to play in (a game drawn in HTML); without it, a canvas.
+// field: a ready-made element to play in (a game drawn in HTML); without it, a canvas. bg: the field's CSS background,
+// fieldBg(tint) for the theme's own colours.
 export function shell(ctx, stats, bg, field = null) {
   ctx.fit = true;
   const S = ctx.store, cv = field ? null : canvasBox(ctx, 1, '', 2), wrap = field || cv.wrap, st = {}, hud = h('div.ga-hud');
@@ -92,6 +93,8 @@ export function shell(ctx, stats, bg, field = null) {
     hide() { ov.hidden = true; ov.replaceChildren(); },
     // the game stops by itself when the app or the tab is left
     autoPause(fn) { ctx.listen(document, 'visibilitychange', () => { if (document.hidden) fn(); }); ctx.listen(window, 'blur', fn); },
+    // the parts drawn once (well, grid, sky) are drawn again when the theme changes
+    onTheme(fn) { ctx.cleanup(onTheme(fn)); },
   };
 }
 export const playBtn = (text, fn) => h('button.btn.primary.big', { type: 'button', onclick: e => { e.stopPropagation(); fn(); } }, text);
@@ -133,7 +136,7 @@ const fallTime = lv => Math.max(.04, .85 * Math.pow(.82, lv - 1));   // seconds 
 const CLEAR = [0, 100, 250, 450, 800], CLEAR_NAME = ['', '', 'İkili', 'Üçlü', 'Dörtlü!'];
 
 function blocks(ctx) {
-  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['lvl', 'Seviye'], ['lines', 'Satır']], 'radial-gradient(120% 90% at 50% 0%,#1d2146,#0a0b19 72%)');
+  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['lvl', 'Seviye'], ['lines', 'Satır']], fieldBg('#3a44a8'));
   const { cv, S, tone } = sh, B = new Uint8Array(C1 * R1);
   let next = bag(), queue = [], cur = null, holdK = -1, canHold = true;
   let score = 0, lines = 0, level = 1, startLv = S.get('start', 1), chain = -1, b2b = false, best = S.get('best', 0);
@@ -236,15 +239,16 @@ function blocks(ctx) {
     // the parts that never move are drawn once
     const d = cv.dpr, c = document.createElement('canvas'); c.width = Math.round(W * d); c.height = Math.round(H * d);
     const g = c.getContext('2d'); g.scale(d, d);
-    rrect(g, bx - 4, by - 4, bw + 8, bh + 8, s * .45); g.fillStyle = 'rgba(255,255,255,.045)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1; g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.09)';
+    const T = theme();
+    rrect(g, bx - 4, by - 4, bw + 8, bh + 8, s * .45); g.fillStyle = T.ink(.045); g.fill(); g.strokeStyle = T.ink(.1); g.lineWidth = 1; g.stroke();
+    g.fillStyle = T.ink(.09);
     for (let y = 1; y < R1; y++) for (let x = 1; x < C1; x++) g.fillRect(bx + x * s - .75, by + y * s - .75, 1.5, 1.5);
-    const box = (x, y, hh, label) => { rrect(g, x, y, L.pw, hh, s * .4); g.fillStyle = 'rgba(255,255,255,.04)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.08)'; g.stroke();
-      g.fillStyle = 'rgba(220,225,255,.55)'; g.font = `700 ${Math.max(8, s * .36)}px ${sh.font}`; g.textAlign = 'center'; g.fillText(label, x + L.pw / 2, y + s * .78); };
+    const box = (x, y, hh, label) => { rrect(g, x, y, L.pw, hh, s * .4); g.fillStyle = T.ink(.04); g.fill(); g.strokeStyle = T.ink(.08); g.stroke();
+      g.fillStyle = T.light ? 'rgba(28,32,48,.62)' : 'rgba(220,225,255,.55)'; g.font = `700 ${Math.max(8, s * .36)}px ${sh.font}`; g.textAlign = 'center'; g.fillText(label, x + L.pw / 2, y + s * .78); };
     box(nx, by, s * 6.8, 'SIRADAKİ'); box(hx, hy, s * 3.2, 'SAKLI');
     bg = c;
   }
-  cv.onResize = layout;
+  cv.onResize = layout; sh.onTheme(() => { if (L) { layout(); draw(); } });
 
   const piece = (g, k, r, x, y, s, a = 1) => { g.globalAlpha = a; const im = block(PAL[k], s); for (const [cx, cy] of ROT[k][r]) g.drawImage(im, x + cx * s, y + cy * s, s, s); g.globalAlpha = 1; };
   const preview = (g, k, cx, cy, s, a = 1) => {
@@ -271,7 +275,7 @@ function blocks(ctx) {
       const ly = landY(B, C1, R1, cells(cur), cur.x, cur.y);
       if (ly > cur.y) {   // where it will land: a faint beam and the landing cells' corners
         const xs = cells(cur).map(([cx]) => cur.x + cx), x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, yb = by + (Math.max(...cells(cur).map(([, cy]) => cur.y + cy)) + 1) * s, ye = by + (ly + Math.min(...cells(cur).map(([, cy]) => cy))) * s;
-        if (ye > yb) { const gr = g.createLinearGradient(0, yb, 0, ye); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,.07)'); g.fillStyle = gr; g.fillRect(bx + x0 * s, yb, (x1 - x0) * s, ye - yb); }
+        if (ye > yb) { const gr = g.createLinearGradient(0, yb, 0, ye); gr.addColorStop(0, theme().ink(0)); gr.addColorStop(1, theme().ink(.07)); g.fillStyle = gr; g.fillRect(bx + x0 * s, yb, (x1 - x0) * s, ye - yb); }
         g.strokeStyle = PAL[cur.k]; g.fillStyle = PAL[cur.k]; g.lineWidth = Math.max(1.2, s * .08);
         for (const [cx, cy] of cells(cur)) { if (ly + cy < 0) continue; const x = bx + (cur.x + cx) * s, y = by + (ly + cy) * s, m = s * .16, e = s * .24;
           g.globalAlpha = .13; rrect(g, x + 2, y + 2, s - 4, s - 4, s * .22); g.fill(); g.globalAlpha = .7;
@@ -369,7 +373,7 @@ function blocks(ctx) {
 // ————————————————————————————— 14.02 Yılancık —————————————————————————————
 const PACE = { r: 5.2, n: 7, f: 9.5 };
 function snake(ctx) {
-  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['len', 'Boy']], 'radial-gradient(120% 90% at 50% 0%,#12302a,#06130f 75%)');
+  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['len', 'Boy']], fieldBg('#1f7a5a'));
   const { cv, S, tone } = sh;
   let mode = S.get('mode', 'wall'), pace = S.get('pace', 'n'), bestOf = () => S.get('best_' + mode, 0);
   let C = 15, R = 19, body = [], prev = [], dir = [1, 0], q = [], food = [0, 0], gold = null, grow = 0, acc = 0, rate = 7, score = 0, eaten = 0;
@@ -444,12 +448,13 @@ function snake(ctx) {
     const s = Math.floor(Math.min(ew() / C, cv.h / R)), ox = Math.round((cv.w - s * C) / 2), oy = Math.round((cv.h - s * R) / 2);
     L = { s, ox, oy };
     const d = cv.dpr, c = document.createElement('canvas'); c.width = Math.round(cv.w * d); c.height = Math.round(cv.h * d); const g = c.getContext('2d'); g.scale(d, d);
-    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) { g.fillStyle = (x + y) % 2 ? 'rgba(255,255,255,.028)' : 'rgba(255,255,255,.055)'; g.fillRect(ox + x * s, oy + y * s, s, s); }
+    const T = theme(), edge = T.light ? 'rgba(20,130,90,' : 'rgba(120,255,200,';
+    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) { g.fillStyle = T.ink((x + y) % 2 ? .028 : .055); g.fillRect(ox + x * s, oy + y * s, s, s); }
     rrect(g, ox - 2, oy - 2, s * C + 4, s * R + 4, 6); g.lineWidth = 2;
-    if (mode === 'wall') { g.strokeStyle = 'rgba(120,255,200,.35)'; g.stroke(); } else { g.setLineDash([6, 6]); g.strokeStyle = 'rgba(120,255,200,.22)'; g.stroke(); g.setLineDash([]); }
+    if (mode === 'wall') { g.strokeStyle = edge + '.45)'; g.stroke(); } else { g.setLineDash([6, 6]); g.strokeStyle = edge + '.3)'; g.stroke(); g.setLineDash([]); }
     bg = c; gridKey = `${cv.w}x${cv.h}|${C}x${R}|${mode}`;
   }
-  cv.onResize = () => { if (state === 'ready') { pickGrid(); reset(); } fitGrid(); };
+  cv.onResize = () => { if (state === 'ready') { pickGrid(); reset(); } fitGrid(); }; sh.onTheme(() => { if (L) { fitGrid(); draw(0); } });
 
   function draw(a) {
     const g = cv.g, { s, ox, oy } = L; g.clearRect(0, 0, cv.w, cv.h); g.drawImage(bg, 0, 0, cv.w, cv.h);
@@ -540,15 +545,16 @@ function snake(ctx) {
 // The world is 100 units tall whatever the screen; its width follows the screen.
 const GRAV = 255, FLAP = -76, VMAX = 118, GROUND = 11, OW = 12, HIT = 2.35, BODY = 2.9;
 function flyer(ctx) {
-  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['spark', 'Parıltı']], 'linear-gradient(#0a0f2c,#221a4d 70%,#3b2a5c)');
+  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['spark', 'Parıltı']], 'var(--bg)');
   const { cv, S, tone } = sh;
   let best = S.get('best', 0), state = 'ready', t = 0, y = 45, vy = 0, obs = [], dist = 0, score = 0, sparks = 0, deadT = 0, flashT = 0, boost = 0, trail = [], parts = [], u = 1, Wu = 100, fx = 30, sky = null, hills = null, bugs = [], ms = 0;
   const speed = () => 33 + Math.min(14, score * .33), gapOf = () => 31 - Math.min(8.5, score * .2);
   function scene() {   // the sky, moon, stars and two rows of hills are drawn once per size
     const W = cv.w, H = cv.h, d = cv.dpr; u = H / 100; Wu = W / u; fx = Math.max(20, Math.min(Wu * .3, 46));
     const c = document.createElement('canvas'); c.width = Math.round(W * d); c.height = Math.round(H * d); const g = c.getContext('2d'); g.scale(d, d);
-    const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, '#080c26'); sg.addColorStop(.6, '#1d1747'); sg.addColorStop(1, '#3a2858'); g.fillStyle = sg; g.fillRect(0, 0, W, H);
-    for (let i = 0, n = Math.round(W * H / 1800); i < n; i++) { const r = Math.random() * 1.2 + .2; g.fillStyle = `rgba(235,235,255,${Math.random() * .6 + .1})`; g.fillRect(Math.random() * W, Math.random() * H * .7, r, r); }
+    // the night sky takes the theme's colours, a little of the dusk's violet low down
+    const T = theme(), sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, mix(T.bg, '#080c26', T.light ? .08 : .3)); sg.addColorStop(.6, mix(T.glow, '#1d1747', T.light ? .1 : .3)); sg.addColorStop(1, mix(T.glow, '#3a2858', T.light ? .16 : .38)); g.fillStyle = sg; g.fillRect(0, 0, W, H);
+    if (!T.light) for (let i = 0, n = Math.round(W * H / 1800); i < n; i++) { const r = Math.random() * 1.2 + .2; g.fillStyle = `rgba(235,235,255,${Math.random() * .6 + .1})`; g.fillRect(Math.random() * W, Math.random() * H * .7, r, r); }
     const mx = W * .78, my = H * .17, mr = Math.max(14, u * 6.5), mg = g.createRadialGradient(mx, my, mr * .8, mx, my, mr * 4); mg.addColorStop(0, 'rgba(255,240,210,.22)'); mg.addColorStop(1, 'rgba(255,240,210,0)');
     g.fillStyle = mg; g.fillRect(mx - mr * 4, my - mr * 4, mr * 8, mr * 8);
     g.fillStyle = '#f6ecd4'; g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill();
@@ -564,10 +570,11 @@ function flyer(ctx) {
         q.fillRect(x - u * .35, gy - th, u * .7, th); q.beginPath(); q.ellipse(x, gy - th, u * (2.2 + Math.random() * 1.5), u * (2.6 + Math.random() * 2), 0, 0, 7); q.fill(); }
       return { c: cc, w: TW };
     };
-    hills = [strip('#191c45', .78, .07, 1.3, false), strip('#10132f', .86, .05, 4.1, true)];
+    hills = T.light ? [strip(mix(T.bg, '#3a3f6a', .3), .78, .07, 1.3, false), strip(mix(T.bg, '#22264a', .48), .86, .05, 4.1, true)]
+      : [strip(mix(T.glow, '#191c45', .45), .78, .07, 1.3, false), strip(mix(T.bg, '#10132f', .5), .86, .05, 4.1, true)];
     bugs = Array.from({ length: 7 }, () => ({ x: Math.random() * W, y: H * (.35 + Math.random() * .4), p: Math.random() * 7, s: .4 + Math.random() * .5 }));
   }
-  cv.onResize = scene;
+  cv.onResize = scene; sh.onTheme(() => { if (sky) scene(); });
   const addObs = x => { const prev = obs.length ? obs[obs.length - 1].gc : 45, gap = gapOf(), lo = gap / 2 + 9, hi = 100 - GROUND - gap / 2 - 7;
     const gc = clamp(prev + (Math.random() - .5) * 56, lo, hi), o = { x, gc, gap, passed: false, k: Math.random() * 9 };
     if (Math.random() < .32) o.spark = { y: gc + (Math.random() - .5) * gap * .4, taken: false };

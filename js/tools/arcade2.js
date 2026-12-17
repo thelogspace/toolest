@@ -4,7 +4,7 @@
 import { h, css, segmented, clamp } from '../ui.js';
 import { TOOLS } from '../registry.js';
 import { TOOL_ICONS } from '../toolicons.js';
-import { PAL, rrect, mix, brick, skyAt, slab } from '../lib/arcade.js';
+import { PAL, rrect, mix, brick, skyAt, slab, theme, fieldBg } from '../lib/arcade.js';
 import { shell, playBtn, ghostBtn, rows, keyboard, n0, mmss } from './arcade.js';
 
 css('arcade2', `
@@ -61,7 +61,7 @@ function makeLevel(n) {
 }
 
 function breaker(ctx) {
-  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['lvl', 'Bölüm'], ['lives', 'Can']], 'radial-gradient(120% 90% at 50% 0%,#1b2350,#080a1c 75%)');
+  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['lvl', 'Bölüm'], ['lives', 'Can']], fieldBg('#3550b0'));
   const { cv, S, tone } = sh;
   let best = S.get('best', 0), state = 'ready', t = 0, ms = 0, HH = 130, u = 1, ox = 0, oy = 0, bg = null;
   let lvl = 1, score = 0, lives = 3, broken = 0, combo = 0, hits = 0, bricks = [], balls = [], caps = [], parts = [], pops = [], rings = [];
@@ -72,15 +72,16 @@ function breaker(ctx) {
   function layout() {
     const W = cv.w, H = cv.h; HH = clamp(100 * H / W, 110, 185); u = Math.min(W / 100, H / HH); ox = (W - 100 * u) / 2; oy = (H - HH * u) / 2;
     const d = cv.dpr, c = document.createElement('canvas'); c.width = Math.round(W * d); c.height = Math.round(H * d); const g = c.getContext('2d'); g.scale(d, d);
-    rrect(g, ox, oy, 100 * u, HH * u, 3 * u); g.fillStyle = 'rgba(255,255,255,.035)'; g.fill();
-    g.save(); g.clip(); g.fillStyle = 'rgba(160,190,255,.07)';
+    const T = theme();
+    rrect(g, ox, oy, 100 * u, HH * u, 3 * u); g.fillStyle = T.ink(.035); g.fill();
+    g.save(); g.clip(); g.fillStyle = T.light ? 'rgba(40,60,120,.1)' : 'rgba(160,190,255,.07)';
     for (let y = 4; y < HH; y += 6) for (let x = 3 + (y / 6 % 2) * 3; x < 100; x += 6) { g.beginPath(); g.arc(ox + x * u, oy + y * u, Math.max(.6, u * .22), 0, 7); g.fill(); }
     g.restore();
-    const side = (x0, x1) => { const gr = g.createLinearGradient(ox + x0 * u, 0, ox + x1 * u, 0); gr.addColorStop(0, 'rgba(120,170,255,.22)'); gr.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = gr; g.fillRect(Math.min(ox + x0 * u, ox + x1 * u), oy, Math.abs(x1 - x0) * u, HH * u); };
+    const side = (x0, x1) => { const gr = g.createLinearGradient(ox + x0 * u, 0, ox + x1 * u, 0); gr.addColorStop(0, T.light ? 'rgba(40,90,200,.2)' : 'rgba(120,170,255,.22)'); gr.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = gr; g.fillRect(Math.min(ox + x0 * u, ox + x1 * u), oy, Math.abs(x1 - x0) * u, HH * u); };
     side(0, 2.5); side(100, 97.5);
     bg = c; px = clamp(px, pw / 2, 100 - pw / 2); if (stuck) park(); draw();
   }
-  cv.onResize = layout;
+  cv.onResize = layout; sh.onTheme(() => { if (bg) layout(); });
   const park = () => { balls = [{ x: px, y: PY() - BR - .2, dx: 0, dy: -1, tr: [] }]; };
   function build() { bricks = makeLevel(lvl); caps = []; stuck = true; hits = 0; combo = 0; wideT = slowT = 0; park(); }
   function launch() {
@@ -208,15 +209,15 @@ function breaker(ctx) {
     // the paddle: a lit bar with a soft glow under it; it turns blue while it is wide
     const py = PY(), x0 = X(px - pw / 2), w = pw * u, y0 = Y(py), hh = PH * u, col = wideT > 0 ? '#7cc0ff' : '#9ef0ff';
     const glow = g.createRadialGradient(X(px), y0 + hh / 2, 0, X(px), y0 + hh / 2, w * .7); glow.addColorStop(0, 'rgba(140,230,255,.22)'); glow.addColorStop(1, 'rgba(140,230,255,0)'); g.fillStyle = glow; g.fillRect(x0 - w * .2, y0 - w * .5, w * 1.4, w);
-    rrect(g, x0, y0, w, hh, hh / 2); const pg = g.createLinearGradient(0, y0, 0, y0 + hh); pg.addColorStop(0, '#ffffff'); pg.addColorStop(.5, col); pg.addColorStop(1, mix(col, '#000000', .35)); g.fillStyle = pg; g.fill();
+    rrect(g, x0, y0, w, hh, hh / 2); const pg = g.createLinearGradient(0, y0, 0, y0 + hh); pg.addColorStop(0, '#ffffff'); pg.addColorStop(.5, col); pg.addColorStop(1, mix(col, '#000000', .35)); g.fillStyle = pg; g.fill(); if (theme().light) { g.strokeStyle = mix(col, '#000000', .45); g.lineWidth = 1; g.stroke(); }
     if (wideT > 0 && wideT < 3 && Math.sin(t * 20) > 0) { g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5; g.stroke(); }
     // balls with their trails
     for (const b of balls) {
       for (let i = 0; i < b.tr.length; i += 2) { const k = i / b.tr.length; g.fillStyle = `rgba(150,235,255,${k * .35})`; g.beginPath(); g.arc(X(b.tr[i]), Y(b.tr[i + 1]), BR * u * (.4 + k * .6), 0, 7); g.fill(); }
       const bx = X(b.x), by = Y(b.y), r = BR * u, bgr = g.createRadialGradient(bx, by, 0, bx, by, r * 3); bgr.addColorStop(0, slowT > 0 ? 'rgba(120,255,220,.5)' : 'rgba(150,230,255,.5)'); bgr.addColorStop(1, 'rgba(150,230,255,0)');
-      g.fillStyle = bgr; g.beginPath(); g.arc(bx, by, r * 3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill();
+      g.fillStyle = bgr; g.beginPath(); g.arc(bx, by, r * 3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill(); if (theme().light) { g.strokeStyle = '#2a7fa8'; g.lineWidth = Math.max(1, r * .3); g.stroke(); }
     }
-    if (state === 'play' && stuck && Math.sin(t * 5) > -.3) { g.font = `700 ${Math.max(12, u * 3.4)}px ${sh.font}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText('Dokun: topu at', X(px), Y(py) - u * 4); }
+    if (state === 'play' && stuck && Math.sin(t * 5) > -.3) { g.font = `700 ${Math.max(12, u * 3.4)}px ${sh.font}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = theme().ink(.7); g.fillText('Dokun: topu at', X(px), Y(py) - u * 4); }
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const p of pops) { const a = p.t < .12 ? p.t / .12 : Math.max(0, 1 - (p.t - .8) / .5), z = Math.max(12, u * (p.big ? 5.2 : 3.6)); g.globalAlpha = a; g.font = `800 ${z}px ${sh.font}`; g.lineWidth = z * .2; g.strokeStyle = 'rgba(8,10,30,.8)';
       const y = Y(p.y) - p.t * u * 6; g.strokeText(p.text, clamp(X(p.x), ox + z * 3, ox + 100 * u - z * 3), y); g.fillStyle = p.c || (p.big ? '#ffe27a' : '#fff'); g.fillText(p.text, clamp(X(p.x), ox + z * 3, ox + 100 * u - z * 3), y); }
@@ -269,7 +270,7 @@ function breaker(ctx) {
 // The field is 100 units wide; a floor is 6 tall. A drop within about 4% of the floor below is exact and snaps in.
 const SH = 6, W0 = 56;
 function stacker(ctx) {
-  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['floors', 'Kat']], '#7cc4f5');
+  const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['floors', 'Kat']], 'var(--bg)');
   const { cv, S, tone } = sh;
   let best = S.get('best', 0), state = 'ready', t = 0, ms = 0, u = 1, cam = 0, zoom = 1, lift = 0, overT = 0;
   let tower = [], mv = null, debris = [], rings = [], pops = [], score = 0, perfN = 0, perfects = 0, streakMax = 0, hue0 = 0;
@@ -355,7 +356,7 @@ function stacker(ctx) {
     for (const p of pops) { const a = p.t < .1 ? p.t / .1 : Math.max(0, 1 - (p.t - .6) / .4), z = Math.max(14, u * (p.big ? 6 : 4.6)); g.globalAlpha = a; g.font = `800 ${z}px ${sh.font}`; g.lineWidth = z * .2; g.strokeStyle = 'rgba(10,12,30,.55)';
       const y = SY(p.y) - p.t * u * 8; g.strokeText(p.text, W / 2, y); g.fillStyle = p.big ? '#ffe27a' : '#fff'; g.fillText(p.text, W / 2, y); }
     g.globalAlpha = 1;
-    if (state === 'play' || state === 'dying') { const z = Math.max(30, u * 13); g.font = `800 ${z}px ${sh.font}`; g.textBaseline = 'top'; g.lineWidth = z * .1; g.strokeStyle = 'rgba(10,12,30,.35)'; g.strokeText(String(score), W / 2, u * 5); g.fillStyle = '#fff'; g.fillText(String(score), W / 2, u * 5); }
+    if (state === 'play' || state === 'dying') { const z = Math.max(30, u * 13); g.font = `800 ${z}px ${sh.font}`; g.textBaseline = 'top'; g.lineWidth = z * .1; g.strokeStyle = 'rgba(10,12,30,.35)'; g.strokeText(String(score), W / 2, u * 5); g.fillStyle = theme().light && cam < 300 ? '#1c2030' : '#fff'; g.fillText(String(score), W / 2, u * 5); }
   }
   ctx.loop(dt => {
     if (!cv.w) return;
@@ -398,7 +399,7 @@ export function pickIcons(n) {
 
 function memory(ctx) {
   const grid = h('div.mm-grid'), field = h('div.cv-wrap.mm-field', grid);
-  const sh = shell(ctx, [['moves', 'Hamle'], ['time', 'Süre'], ['pairs', 'Çift']], 'radial-gradient(120% 90% at 50% 0%,#1f2450,#0a0b1c 75%)', field);
+  const sh = shell(ctx, [['moves', 'Hamle'], ['time', 'Süre'], ['pairs', 'Çift']], fieldBg('#4a3fb0'), field);
   const { S, tone } = sh;
   let size = S.get('size', 'm'), state = 'ready', cards = [], open = [], moves = 0, found = 0, ms = 0, started = false, streak = 0, closeTm = 0;
   const pairs = () => SIZES[size][0] * SIZES[size][1] / 2;

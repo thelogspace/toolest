@@ -9,7 +9,7 @@ import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
 import { headingFrom } from './lib/heading.js';
 import { store } from './store.js';
-import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, brick, skyAt, slab } from './lib/arcade.js';
+import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, brick, skyAt, slab, theme } from './lib/arcade.js';
 import { TOOL_ICONS } from './toolicons.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -403,7 +403,7 @@ export const FACES = {
     function draw() {
       const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h);
       const side = sz === 'w' ? 6.5 : 0, top = Math.min(h * .2, w * .2), s = Math.min(w * .9 / (C + side), (h - top - h * .04) / R), bw = s * C, bh = s * R, ox = (w - bw - s * side) / 2, oy = top + (h - top - bh) / 2;
-      g.fillStyle = '#0e1026'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(ox, oy, bw, bh);
+      const T = theme(); g.fillStyle = mix(T.bg, '#3a44a8', T.light ? .08 : .16); g.fillRect(0, 0, w, h); g.fillStyle = T.ink(.035); g.fillRect(ox, oy, bw, bh);
       for (let y = 0; y < R; y++) {
         const fl = clear && clear.includes(y);
         for (let x = 0; x < C; x++) { const v = B[y * C + x]; if (v) g.drawImage(block(PAL[v - 1], s), ox + x * s, oy + y * s, s, s); }
@@ -411,7 +411,7 @@ export const FACES = {
       }
       if (p) { const im = block(PAL[k], s); for (const [cx, cy] of ROT[k][p.r]) if (p.y + cy >= 0) g.drawImage(im, ox + (p.x + cx) * s, oy + (p.y + cy) * s, s, s); }
       if (sz === 'w') {
-        const px = ox + bw + s * .9, cw = s * 5.6, ink = '#fff', best = api.store('14.01').get('best', 0), lf = Math.max(7, h * .085);
+        const px = ox + bw + s * .9, cw = s * 5.6, ink = T.light ? '#1c2030' : '#fff', best = api.store('14.01').get('best', 0), lf = Math.max(7, h * .085);
         g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.globalAlpha = .65; g.font = `700 ${lf}px ${FONT()}`; g.fillText('Sıradaki', px + cw / 2, oy + lf);
         let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, y] of ROT[nk][0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
         const q = s * .85, qx = px + cw / 2 - (x1 - x0 + 1) * q / 2 - x0 * q, qy = oy + lf * 1.5 + s * 1.2 - (y1 - y0 + 1) * q / 2 - y0 * q;
@@ -440,7 +440,7 @@ export const FACES = {
     function draw() {
       const { g, w, h } = cv; if (!w || !body) return; g.clearRect(0, 0, w, h);
       const s = Math.min(w / C, h / R), ox = (w - s * C) / 2, oy = (h - s * R) / 2, a = Math.min(1, acc), X = x => ox + (x + .5) * s, Y = y => oy + (y + .5) * s;
-      g.fillStyle = '#071e19'; g.fillRect(0, 0, w, h);
+      const T = theme(); g.fillStyle = mix(T.bg, '#1f7a5a', T.light ? .1 : .16); g.fillRect(0, 0, w, h);
       berry(g, X(food[0]), Y(food[1]), s * .36 * (1 + .07 * Math.sin(t * 6)));
       const n = body.length, P = [];
       for (let i = 0; i < n; i++) { const b = body[i], q = prev[i] || b; P.push([q[0] + (b[0] - q[0]) * a, q[1] + (b[1] - q[1]) * a, i / Math.max(1, n - 1)]); if (i < n - 1) P.push([body[i + 1][0], body[i + 1][1], (i + .5) / Math.max(1, n - 1)]); }
@@ -452,7 +452,7 @@ export const FACES = {
       g.fillStyle = SNAKE[0]; g.beginPath(); g.arc(cx, cy, s * .46, 0, 7); g.fill();
       for (const sd of [-1, 1]) { const ex = cx + dx * s * .14 - dy * s * .22 * sd, ey = cy + dy * s * .14 + dx * s * .22 * sd; g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, s * .14, 0, 7); g.fill(); g.fillStyle = '#0b1a1a'; g.beginPath(); g.arc(ex + dx * s * .05, ey + dy * s * .05, s * .075, 0, 7); g.fill(); }
       const best = api.store('14.02').get('best', 0);
-      if (best && sz !== 's') { g.fillStyle = '#fff'; g.globalAlpha = .8; g.textAlign = 'right'; g.textBaseline = 'top'; g.font = `700 ${s * .8}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, ox + s * C - s * .4, oy + s * .3); g.globalAlpha = 1; }
+      if (best && sz !== 's') { g.fillStyle = T.light ? '#1c2030' : '#fff'; g.globalAlpha = .8; g.textAlign = 'right'; g.textBaseline = 'top'; g.font = `700 ${s * .8}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, ox + s * C - s * .4, oy + s * .3); g.globalAlpha = 1; }
     }
     reset();
     const stop = animLoop(api, 30, dt => { t += dt; acc += dt * 7; while (acc >= 1) { acc -= 1; step(); } draw(); });
@@ -466,15 +466,16 @@ export const FACES = {
     const reset = () => { obs = []; y = 45; vy = 0; for (let x = Wu * .75; x < Wu * 2.2; x += 50) add(x); };
     function draw() {
       const { g, w, h } = cv; if (!w) return; const u = h / 100, fx = Math.min(Wu * .3, 40), floor = 89 * u;
-      if (!sky || sky.w !== w || sky.h !== h) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0a0f2c'); gr.addColorStop(.7, '#211a4c'); gr.addColorStop(1, '#3b2a5c'); sky = { w, h, gr }; if (Wu !== w / u) { Wu = w / u; reset(); } }
+      const T = theme();
+      if (!sky || sky.w !== w || sky.h !== h || sky.k !== T.key) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, mix(T.bg, '#0a0f2c', T.light ? .08 : .3)); gr.addColorStop(.7, mix(T.glow, '#211a4c', T.light ? .1 : .3)); gr.addColorStop(1, mix(T.glow, '#3b2a5c', T.light ? .16 : .38)); sky = { w, h, gr, k: T.key }; if (Wu !== w / u) { Wu = w / u; reset(); } }
       g.fillStyle = sky.gr; g.fillRect(0, 0, w, h);
-      for (const [sx, sy, ph] of stars) { g.fillStyle = `rgba(235,235,255,${.35 + .3 * Math.sin(t * 2 + ph)})`; g.fillRect(sx * w, sy * h, 1.2, 1.2); }
+      if (!T.light) for (const [sx, sy, ph] of stars) { g.fillStyle = `rgba(235,235,255,${.35 + .3 * Math.sin(t * 2 + ph)})`; g.fillRect(sx * w, sy * h, 1.2, 1.2); }
       const mr = Math.max(5, Math.min(w, h) * .075); g.fillStyle = 'rgba(255,240,210,.12)'; g.beginPath(); g.arc(w * .8, h * .2, mr * 2.2, 0, 7); g.fill(); g.fillStyle = '#f6ecd4'; g.beginPath(); g.arc(w * .8, h * .2, mr, 0, 7); g.fill();
       for (const o of obs) reeds(g, o.x * u, OW * u, (o.gc - GAP / 2) * u, (o.gc + GAP / 2) * u, floor, t, o.k);
       g.fillStyle = '#10301f'; g.fillRect(0, floor, w, h - floor);
       firefly(g, fx * u, y * u, Math.max(4.5, 6 * u), t, Math.max(-.45, Math.min(.8, vy / 140)), .9 + .1 * Math.sin(t * 5));
       const best = api.store('14.03').get('best', 0);
-      if (best && sz !== 's') { g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, u * 4, u * 4); }
+      if (best && sz !== 's') { g.fillStyle = T.ink(.85); g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, u * 4, u * 4); }
     }
     const stop = animLoop(api, 60, dt => {
       t += dt; const sp = 28, fx = Math.min(Wu * .3, 40);
@@ -506,15 +507,15 @@ export const FACES = {
     };
     function draw() {
       const { g, w, h } = cv; if (!w) return; const u = w / 100; Hh = h / u; const { tw, th, top } = geo(), py = Hh - 7;
-      g.fillStyle = 'rgba(12,14,40,.92)'; g.fillRect(0, 0, w, h);
+      const T = theme(); g.fillStyle = mix(T.bg, '#3550b0', T.light ? .08 : .16); g.fillRect(0, 0, w, h);
       for (const q of tiles) g.drawImage(brick(PAL[q.r % PAL.length], tw * u, th * u), (4 + q.c * (tw + 1.4)) * u, (top + q.r * (th + 1.4)) * u, tw * u, th * u);
       tr.forEach(([x, y], i) => { g.fillStyle = `rgba(150,235,255,${i / tr.length * .35})`; g.beginPath(); g.arc(x * u, y * u, 2 * u * (.4 + .6 * i / tr.length), 0, 7); g.fill(); });
       const pw = 24 * u, pg = g.createLinearGradient(0, py * u, 0, (py + 2.6) * u); pg.addColorStop(0, '#fff'); pg.addColorStop(1, '#5fc9e0');
       rrect(g, px * u - pw / 2, py * u, pw, 2.6 * u, 1.3 * u); g.fillStyle = pg; g.fill();
       const r = Math.max(2.2, 2 * u), gl = g.createRadialGradient(b.x * u, b.y * u, 0, b.x * u, b.y * u, r * 3); gl.addColorStop(0, 'rgba(150,230,255,.5)'); gl.addColorStop(1, 'rgba(150,230,255,0)');
-      g.fillStyle = gl; g.beginPath(); g.arc(b.x * u, b.y * u, r * 3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(b.x * u, b.y * u, r, 0, 7); g.fill();
+      g.fillStyle = gl; g.beginPath(); g.arc(b.x * u, b.y * u, r * 3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(b.x * u, b.y * u, r, 0, 7); g.fill(); if (T.light) { g.strokeStyle = '#2a7fa8'; g.lineWidth = 1; g.stroke(); }
       const best = api.store('14.04').get('best', 0);
-      if (best && sz !== 's') { g.fillStyle = 'rgba(255,255,255,.8)'; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, w - 4 * u, (py - 3) * u); }
+      if (best && sz !== 's') { g.fillStyle = T.ink(.8); g.textAlign = 'right'; g.textBaseline = 'bottom'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, w - 4 * u, (py - 3) * u); }
     }
     wall();
     const stop = animLoop(api, 60, dt => {
@@ -545,7 +546,7 @@ export const FACES = {
       if (mv) slab(g, SX(mv.x), SY((tower.length + 1) * SH), mv.w * u, SH * u, (hue0 + tower.length * 9) % 360);
       for (const d of deb) { g.save(); g.translate(SX(d.x + d.w / 2), SY(d.y + SH / 2)); g.rotate(d.a); slab(g, -d.w * u / 2, -SH * u / 2, d.w * u, SH * u, d.h); g.restore(); }
       const best = api.store('14.05').get('best', 0);
-      if (best && sz !== 's') { g.fillStyle = 'rgba(255,255,255,.9)'; g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, 4 * u, 4 * u); }
+      if (best && sz !== 's') { g.fillStyle = theme().light ? 'rgba(28,32,48,.9)' : 'rgba(255,255,255,.9)'; g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${Math.max(9, Math.min(w, h) * .085)}px ${FONT()}`; g.fillText(`Rekor ${best.toLocaleString('tr-TR')}`, 4 * u, 4 * u); }
     }
     reset();
     const stop = animLoop(api, 60, dt => {

@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.37: Temaya uyan oyunlar
+
+- `lib/arcade.js` `theme()`: `--bg`, `--bg-glow` ve açık/koyu bilgisini bir kez okur, `data-skin` değişene kadar saklar; `ink(a)` koyu temada beyaz, açıkta koyu yarı saydam çizgi rengi verir. `onTheme(fn)` tema değişince çağrılır (oyun kabuğunda `sh.onTheme`, araç kapanınca bırakılır).
+- `fieldBg(tint)`: oyun alanının CSS arka planı, temanın parıltısından tabanına radyal geçiş, oyunun kendi renginden %16 ton.
+- Blok Yağmuru, Yılancık, Işık Topu, Eşini Bul alanları `fieldBg`; önceden bir kez çizilen kuyu, ızgara ve kenarlar `ink` ile. Ateşböceği göğü ve tepeleri, Kat Kat'ın `skyAt()` aşamaları tema renkleriyle karıştırılır.
+- `faces.js` oyun önizlemeleri aynı renkleri kullanır; açık temada oyun küpü başlığı koyu yazılır.
+
 ## 1.0.36: Birleşen araçlar, ince küpler
 
 - Dokuz araç birleşti, sayı 166'dan 157'ye indi (151 araç + 6 oyun). `registry.js` `MERGED`: eski id → [yeni id, sekme]. `07.01/07.02/07.03 → 07.13` Cihaz merkezi, `02.04 → 02.03` Su terazisi, `02.07 → 02.08` İrtifa ve basınç, `03.09 → 03.08` Gürültü üreteci, `04.02 → 04.01` Hesap makinesi, `04.04/04.05 → 04.03` Ticari hesaplayıcı.

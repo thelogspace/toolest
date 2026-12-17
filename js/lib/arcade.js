@@ -67,7 +67,24 @@ export function bestMove(B, C, R, k) {
   return best;
 }
 
-const hex = c => { const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const hex = c => { if (c[0] !== '#') return c.match(/[\d.]+/g).slice(0, 3).map(Number); const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+// ——— the theme: every game's background takes its colours from the app theme (html[data-skin], css/app.css) ———
+// bg / glow: the theme's base and its lighter glow; light: a light theme, where lines and faint fills turn dark.
+// Read once and kept until the theme changes (onTheme callbacks run then).
+let themeNow = null; const themeFns = new Set();
+export function onTheme(fn) {
+  if (!themeFns.size && !onTheme.mo) { onTheme.mo = new MutationObserver(() => { themeNow = null; themeFns.forEach(f => f()); }); onTheme.mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin', 'data-theme'] }); }
+  themeFns.add(fn); return () => themeFns.delete(fn);
+}
+export function theme() {
+  if (!onTheme.mo) onTheme(() => {});
+  if (themeNow) return themeNow;
+  const r = document.documentElement, cs = getComputedStyle(r), v = (k, d) => { const x = cs.getPropertyValue(k).trim(); return /^#[0-9a-f]{6}$/i.test(x) ? x : d; };
+  const bg = v('--bg', '#0b0c0f'), glow = v('--bg-glow', '#171b23'), light = r.dataset.theme === 'light';
+  return (themeNow = { bg, glow, light, key: bg + glow, ink: a => light ? `rgba(28,32,48,${Math.min(1, a * 1.8).toFixed(3)})` : `rgba(255,255,255,${a})` });
+}
+// a play field's CSS background: the theme's glow at the top fading into its base, tinted a little with the game's own colour
+export const fieldBg = tint => `radial-gradient(120% 90% at 50% 0%,color-mix(in oklab,var(--bg-glow) 84%,${tint}),var(--bg) 74%)`;
 export const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; };
 export function rrect(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 // A block is drawn once per colour and size, then stamped: a soft gem with a lit top edge and a glint
@@ -202,8 +219,11 @@ export function brick(color, w, h, hp = 1, max = 1) {
 
 // ——— Kat Kat (14.05) ———
 // The sky by height (world units): day, sunset, night, space
-const SKY = [[0, '#7cc4f5', '#d9f1ff'], [140, '#ff8d6a', '#ffd79c'], [300, '#1c2052', '#4c3a7a'], [480, '#05060f', '#16132e'], [1e9, '#05060f', '#16132e']];
-export function skyAt(a) {
+// Kat Kat's sky by height (day, sunset, night, space), each stage tinted from the theme's background
+const SKY0 = [[0, '#7cc4f5', '#d9f1ff', .3, .22], [140, '#ff8d6a', '#ffd79c', .36, .3], [300, '#1c2052', '#4c3a7a', .5, .38], [480, '#05060f', '#16132e', .7, .55], [1e9, '#05060f', '#16132e', .7, .55]];
+let SKY = null, skyKey = '';
+export function skyAt(a, T = theme()) {
+  if (T.key !== skyKey) { skyKey = T.key; SKY = SKY0.map(([h, top, bot, k1, k2]) => [h, mix(T.bg, top, k1), mix(T.glow, bot, k2)]); }
   let i = 0; while (a >= SKY[i + 1][0]) i++;
   const [a0, t0, b0] = SKY[i], [a1, t1, b1] = SKY[i + 1], f = Math.min(1, (a - a0) / Math.max(1, a1 - a0));
   return [mix(t0, t1, f), mix(b0, b1, f)];

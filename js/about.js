@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.36';
+export const APP_VERSION = '1.0.37';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.37', date: '2026-12-18', title: 'Temaya uyan oyunlar', notes: [
+    'Oyunların arka planı artık seçili temanın renginden geliyor: Obsidyen’de koyu, Minimal’de açık, Saha’da zeytin yeşili. Her oyun kendi rengini hafif bir ton olarak korur.',
+    'Ateşböceği’nin gece göğü ve tepeleri, Kat Kat’ın yükseldikçe değişen gökyüzü de temanın renklerinden türetiliyor.',
+    'Açık temada ızgara çizgileri, yazılar, top ve raket koyulaşıyor; ana ekrandaki oyun küplerinin önizlemeleri de temaya uyuyor.',
+    'Oyun açıkken tema değişirse oyun alanı hemen yeniden çiziliyor.',
+  ] },
   { v: '1.0.36', date: '2026-12-18', title: 'Birleşen araçlar, ince küpler', notes: [
     'Cihaz merkezi: Batarya durumu, Cihaz bilgileri, Depolama bilgileri ve Cihaz durumu tek araçta toplandı. Batarya, Donanım, Depolama, Bellek ve Performans sekmeleri var; ana ekran küpünde hangi bilgilerin görüneceğini kartlara dokunarak seçersin (en fazla 3).',
     'İrtifa ve basınç: Rakımölçer ile Basınç-yükseklik birleşti. GPS ile ölçülen rakım ve basınçtan hesaplanan tahmini rakım ayrı sekmelerde, açıkça ayrı gösterilir.',
