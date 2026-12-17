@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.40: Eşit küp aralıkları
+
+- Paralaks tümüyle kaldırıldı (`setupParallax`, `Board.setParallax`, `tilt` yayı, `settings.parallax`; eski kayıtlardan silinir). iOS hareket iznini ilk dokunuşta verdiği için gölgeler o andan sonra tutuluş açısına göre kayıyor, aralıklar düzensiz görünüyordu.
+- `.cb-shadow` küple aynı boyutta (`inset: 0`), `0 1px 3px` + `0 5px 12px -7px`: aralığa taşmaz. Gölge yalnızca basma ve kaldırmada (düzenleme, sürükleme) değişir; durağanken dönüşümü boştur.
+
 ## 1.0.39: Düz küpler
 
 - `cubes.js`: küp iki katman (gölge, yüz). `walls()` artık yalnızca gölge birimi `e`'yi verir (`sw = tw = 0`); yüz hücreyi doldurur (`fw = cw`, `fh = ch`, `r = ro`). Taban (`.cb-skirt`) kaldırıldı.

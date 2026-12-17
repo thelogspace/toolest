@@ -7,7 +7,8 @@
 // transforms, never a tree of 3D planes. That keeps every frame on the GPU (no re-paint, no 3D
 // plane sorting, nothing intersecting), and makes every cube identical and mirror-symmetric.
 // The face is the whole cube: a flat tile with no rim. It never moves inside its cell (a pressed cube
-// shrinks and leans, a lifted one grows its shadow); device tilt (parallax) moves only the shadow.
+// shrinks and leans, a lifted one grows its shadow). Nothing follows the device's tilt: a shadow that
+// slid with the tilt filled some gaps and not others, so the spacing looked uneven.
 // Pages are the faces of one big cube: a single flat layer per page turns in 3D while swiping.
 import { Spring, Velocity, rubber, reduced } from './motion.js';
 import { fb } from './feedback.js';
@@ -104,9 +105,8 @@ export class Board {
     stage.append(this.world, this.float, this.beyond);
     this.pages = new Map();           // absolute index → { index, k, el, blocks: Map(slot→block), wells: [] }
     this.page = 0; this.edit = false; this.visible = true; this.g = null; this.first = true;
-    this.pullY = 0; this.par = [0, 0]; this.e = 10; this.cw = this.ch = 100; this.r = 20;
+    this.pullY = 0; this.e = 10; this.cw = this.ch = 100; this.r = 20;
     this.angle = new Spring(0, { onUpdate: () => this.applyWorld(), precision: .02, kind: 'page' });
-    this.tilt = new Spring([0, 0], { onUpdate: () => this.applyTilt(), precision: .002 });
     this.pullS = new Spring(0, { onUpdate: v => { this.pullY = v; this.applyWorld(); }, precision: .2 });
     this.byEl = new WeakMap();
     stage.addEventListener('pointerdown', e => this.down(e));
@@ -222,7 +222,7 @@ export class Board {
       this.updateWells(p);
       for (const b of p.blocks.values()) { b.dim = null; this.sizeBlock(b); const [x, y] = this.pos(b.slot, p.index); b.sp.set([x, y, null, null, null, null]); }
     }
-    this.applyTilt(); this.applyWorld();
+    this.applyWorld();
   }
 
   // ——— pages ———
@@ -321,7 +321,7 @@ export class Board {
     for (const [i, p] of [...this.pages]) if (Math.abs(i - target) > 1 || i >= this.count) { this.destroyPage(p); this.pages.delete(i); }
     for (const p of this.pages.values()) p.k = p.index - target;
     this.angle.set(0);
-    this.applyTilt();
+    for (const b of this.cur().blocks.values()) if (!b.sp.moving) this.applyBlock(b);
     if (sound) fb.thock(.45);
     this.cb.onPage && this.cb.onPage(this.page, this.count);
     this.tickFaces();
@@ -350,19 +350,11 @@ export class Board {
     const [x, y, z, rx, ry, s] = b.sp.x, e = this.e;
     const tilt = (Math.abs(rx) > .01 || Math.abs(ry) > .01) ? ` perspective(${Math.round(this.cw * 4)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)` : '';
     b.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)${tilt} scale(${s.toFixed(4)})`;
-    // the face stays in its cell (only a flip turns it); the shadow tells press, lift and tilt:
-    // pressed → it tucks in, lifted → it falls further and softens, tilted → it slides a little away from the light
+    // the face stays in its cell (only a flip turns it); the shadow tells press and lift:
+    // pressed → it tucks in, lifted (edit, drag) → it falls further and softens
     if (b.faceT !== b.flipT) { b.faceT = b.flipT; b.face.style.transform = b.flipT || ''; }
-    const [px, py] = b.page.index === this.page ? this.par : [0, 0];
-    const lz = Math.max(0, z), pz = Math.max(0, -z), sz = Math.round(z * 100) + ':' + Math.round(px * 2) + ':' + Math.round(py * 2);
-    if (sz !== b.sz) { b.sz = sz; b.shadow.style.transform = `translate3d(${px.toFixed(1)}px, ${(lz * e * 1.4 - pz * e * .5 + py).toFixed(1)}px, 0) scale(${(1 + lz * .05 - pz * .04).toFixed(3)})`; b.shadow.style.opacity = (1 - lz * .25 - pz * .3).toFixed(3); }
-  }
-  // Parallax: the shadows slide a little against the tilt, as if the light stayed put; the cubes never move.
-  applyTilt() {
-    const [ux, uy] = this.tilt.value;
-    this.par = [-ux * this.e * .6, -uy * this.e * .5];
-    const p = this.cur(); if (!p) return;
-    for (const b of p.blocks.values()) if (!b.sp.moving) this.applyBlock(b);
+    const sz = Math.round(z * 100), lz = Math.max(0, sz / 100), pz = Math.max(0, -sz / 100);
+    if (sz !== b.sz) { b.sz = sz; b.shadow.style.transform = lz || pz ? `translate3d(0, ${(lz * e * 1.4).toFixed(1)}px, 0) scale(${(1 + lz * .05 - pz * .04).toFixed(3)})` : ''; b.shadow.style.opacity = lz || pz ? (1 - lz * .25 - pz * .3).toFixed(3) : ''; }
   }
   colorOf(data, t = toolById[data.id]) { return data.color || t.sys.color; }
   // Every cube is the theme's card. A colour chosen for one cube is only its accent (glyph wells, bars, hands).
@@ -782,7 +774,6 @@ export class Board {
     this.unmountFace(b); this.mountFace(b, b.data);
   }
   // ux, uy: −1 … 1 (left/right, towards/away)
-  setParallax(ux, uy) { this.tilt.to([clamp(ux, -1, 1), clamp(uy, -1, 1)], { kind: 'ui' }); }
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }

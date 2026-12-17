@@ -8,7 +8,7 @@ import { fb } from './feedback.js';
 import { store } from './store.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
-import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, requestMotion, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
+import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers, parkStray } from './timers.js';
 import { warmFonts } from './warm.js';
 import { WHERE, MODULE_OF } from './tools/index.js';
@@ -168,7 +168,6 @@ async function boot() {
   // pay the one-off font fallback cost while idle, after the cubes have landed
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmFonts(), { timeout: 3000 }), 1600);
   setTimeout(preloadTools, 900);
-  setupParallax();
   addEventListener('pointerdown', () => fb.unlock(), { once: true, capture: true });
   const hint = store.tool('_app');
   // first run: the guide (it replaces the old one-line hint); later launches go straight to the cubes
@@ -956,8 +955,7 @@ function openSettings() {
       segmented([[0, 'Kapalı'], [1, 'Hafif'], [2, 'Orta'], [3, 'Güçlü']], S.haptic, v => { set('haptic', +v); fb.thock(); }).el),
     group('Canlılık',
       toggle('Canlı küpler', S.live, v => { set('live', v); board.refreshFaces(); }).el,
-      toggle('Paralaks', S.parallax, async v => { if (v) { try { await requestMotion(); } catch { toast('Hareket izni verilmedi'); } } set('parallax', v); setupParallax(); }).el,
-      h('p.note', 'Canlı küpler saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir. Paralaks, telefonu eğdikçe küplerin gölgesini hafifçe kaydırır; küpler yerinde durur.')),
+      h('p.note', 'Canlı küpler saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir.')),
     group('Konum',
       locLink, sharedLoc() ? forgetB : null,
       h('p.note', 'Namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile küpleri aynı konumu kullanır; birinde değiştirirsen hepsi izler. Konum yalnızca bu cihazda saklanır.')),
@@ -1131,7 +1129,7 @@ function openBackup() {
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Toolest düzen yedeği' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const a = h('a', { href: URL.createObjectURL(f), download: name }); document.body.append(a); a.click(); a.remove(); toast('Yedek indirildi');
   };
-  const reload = () => { store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); setupParallax(); cubesChanged(); };
+  const reload = () => { store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); cubesChanged(); };
   const undoTo = snap => { store.restore(snap); reload(); fb.drop(); toast('İçe aktarma geri alındı'); };
   const day = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
   // reading a file only shows what it holds; nothing changes until the user picks how to bring it in
@@ -1208,7 +1206,7 @@ function openStats() {
   render();
 }
 
-// ——— theme & parallax ———
+// ——— theme ———
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 // A theme is a set of colours (css/app.css, html[data-skin]); data-theme says only whether it is light or dark.
 const SKINS = { light: { name: 'Minimal', bg: '#ebebed', card: '#f6f6f7', acc: '#3B82F6', dark: false }, obsidian: { name: 'Obsidyen', bg: '#0b0c0f', card: '#1b1d22', acc: '#22C3EE', dark: true }, field: { name: 'Saha', bg: '#33362a', card: '#4a4e3a', acc: '#F2A93B', dark: true } };
@@ -1221,30 +1219,6 @@ function applyTheme() {
   tv && tv.retheme && tv.retheme();
   applyEasingVars();
 }
-let orientOff = null;
-function setupParallax() {
-  orientOff && orientOff(); orientOff = null;
-  if (!board) return;
-  if (!store.settings.parallax || reduced()) { board.setParallax(0, 0); return; }
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    const mv = e => { if (board.g || !board.visible) return; board.setParallax((e.clientX / innerWidth * 2 - 1) * .9, (e.clientY / innerHeight * 2 - 1) * .9); };
-    const out = () => board.setParallax(0, 0);
-    homeEl.addEventListener('pointermove', mv); homeEl.addEventListener('pointerleave', out);
-    orientOff = () => { homeEl.removeEventListener('pointermove', mv); homeEl.removeEventListener('pointerleave', out); };
-  } else {
-    // relative to how you hold the phone: the rest position drifts slowly towards your posture
-    let base = null, last = 0;
-    const on = e => {
-      if (e.beta == null || !board.visible || board.g) return;
-      const now = performance.now(); if (now - last < 30) return; last = now;
-      if (!base) base = [e.beta, e.gamma];
-      base[0] += (e.beta - base[0]) * .015; base[1] += (e.gamma - base[1]) * .015;
-      board.setParallax((e.gamma - base[1]) / 14, (e.beta - base[0]) / 14);
-    };
-    addEventListener('deviceorientation', on); orientOff = () => { removeEventListener('deviceorientation', on); board.setParallax(0, 0); };
-  }
-}
-
 // Play: shake the phone or tap the title, and the cubes hop.
 let lastShake = 0, lastAcc = null;
 addEventListener('devicemotion', e => {
