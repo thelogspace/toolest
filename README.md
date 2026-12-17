@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.46: QR stüdyosu
+
+- Yeni `js/lib/qrstyle.js`: modül şekilleri (`DOTS`), köşe çerçevesi/merkezi (`EYES`), `PRESETS`; tek geometri (SVG yol verisi, modül biriminde) → `qrSvg()` ve `qrCanvas()` (Path2D). Logo için ortada boşluk bırakılır, logo varken hata düzeltme H.
+- 05.04 QR üretici (`optic.js`) sekmeli: İçerik · Hazır · Desen · Renk · Logo. Resim logosu cihazda 256 px'e küçültülüp araç verisinde saklanır. Kontrast ve ters renk uyarısı.
+- Yuvarlak çerçevede kare merkez hafif yuvarlatılır (keskin köşe halkaya çok yaklaşıyor, okuyucular kaçırıyordu). 198 stil/logo birleşimi zxing ile tam ve yarım boyda okundu.
+
 ## 1.0.45: Işık Topu raketi
 
 - `arcade2.js` `stepBall`: raket sekmesini yapan `b.dx = …; b.dy = …; b.y = py - BR;` satırı aynı satırdaki `//` yorumunun içinde kalmıştı (1.0.33'ten beri). Top rakete değince yön değiştirmiyor, içinden geçip düşüyordu. Kod yorumdan çıkarıldı.

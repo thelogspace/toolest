@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.45';
+export const APP_VERSION = '1.0.46';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.46', date: '2026-12-18', title: 'QR stüdyosu', notes: [
+    'QR üretici sekmelere ayrıldı: İçerik, Hazır, Desen, Renk ve Logo. Önizleme üstte, her değişiklikte anında güncellenir.',
+    'Desen: kare, yumuşak, nokta, akışkan, elmas ve çizgi modüller; köşe çerçevesi ve köşe merkezi için kare, yumuşak, yuvarlak ve yaprak; kenar boşluğu ayarı.',
+    'Renk: düz, geçişli ya da dairesel renk, ayrı köşe rengi, zemin rengi ve şeffaf zemin. Okunmayabilecek renklerde uyarı çıkar.',
+    'Logo: ortaya kısa bir metin, emoji ya da cihazdan bir resim; hata düzeltme kendiliğinden H olur. Sekiz hazır stil ve hızlı şablonlar (Wi-Fi, telefon, e-posta, SMS, konum).',
+    'PNG, SVG ve paylaşım aynı resmi verir; hepsi cihazda üretilir.',
+  ] },
   { v: '1.0.45', date: '2026-12-18', title: 'Işık Topu raketi', notes: [
     'Işık Topu\'nda raket topu tutmuyordu: top rakete değince ses çıkıyor ama sekmeden içinden geçip düşüyordu. Artık raketten sekiyor; vurduğun yere göre açıyla geri dönüyor.',
   ] },

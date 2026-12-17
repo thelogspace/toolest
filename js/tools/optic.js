@@ -1,6 +1,7 @@
 // 05 Optic — light, colour, camera. Camera frames are processed locally and never uploaded.
-import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, gate, css, fmt, copy, toast, download, textarea, errorText } from '../ui.js';
-import { encodeQR, qrToCanvas, qrToSvg } from '../lib/qr.js';
+import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, gate, css, fmt, copy, toast, download, textarea, errorText, startTab, swatches, scrubber, toggle } from '../ui.js';
+import { encodeQR } from '../lib/qr.js';
+import { STYLE, PRESETS, DOTS, EYES, dotPaths, eyePaths, qrCanvas, qrSvg } from '../lib/qrstyle.js';
 
 export const hexRgb = hex => { let s = hex.replace('#', '').trim(); if (s.length === 3) s = s.split('').map(c => c + c).join(''); if (!/^[0-9a-f]{6}$/i.test(s)) return null; const n = parseInt(s, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 export const rgbHex = ([r, g, b]) => '#' + [r, g, b].map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -29,6 +30,27 @@ css('optic', `.big-swatch{height:150px;border-radius:20px;border:1px solid var(-
 .lightpanel.hideui .ctrl{opacity:0;pointer-events:none}
 .ring{position:fixed;inset:0;z-index:80;background:#fff;display:grid;place-items:center}.ring video{width:78vw;max-width:520px;border-radius:50%;aspect-ratio:1;object-fit:cover;transform:scaleX(-1)}
 .qr-out{background:#fff;border-radius:18px;padding:12px;display:grid;place-items:center}.qr-out canvas{width:100%;max-width:340px;image-rendering:pixelated;height:auto}
+.qr-prev{display:flex;flex-direction:column}.tv-scroll.fit .tool-body>.card.grow.qr-prev{min-height:auto}.qr-pane .area{min-height:0;height:70px;resize:none}
+.qr-dl{flex-wrap:nowrap;gap:8px}.qr-dl .btn{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
+.qr-stage{position:relative;flex:1 1 auto;min-height:150px}
+.qr-stage canvas{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;border-radius:12px;box-shadow:0 8px 24px -14px rgba(0,0,0,.6)}
+.qr-stage.clear canvas{background:repeating-conic-gradient(#d9dbe0 0 25%,#fff 0 50%) 0 0/14px 14px}
+.qr-info{margin:8px 0 8px;text-align:center;min-height:1.3em}.qr-info.warn{color:var(--warn-text);font-weight:600}
+.qr-pane .seg{margin-bottom:10px}.qr-pane .label{margin:2px 0 6px}
+.qr-chips{margin:8px 0 10px;gap:6px}.qr-chips .chip{min-height:32px;padding:0 11px;font-size:13px}
+.qr-pick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:10px}.qr-pick.e4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.qr-pick button{display:grid;justify-items:center;gap:3px;padding:7px 2px 5px;border:0;border-radius:12px;background:var(--fill2);color:var(--ink);font-size:11px;box-shadow:inset 0 0 0 1px var(--line);min-width:0}
+.qr-pick button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qr-pick button[aria-pressed="true"]{background:color-mix(in oklab,var(--accent) 16%,var(--fill2));box-shadow:inset 0 0 0 2px var(--accent)}
+.qr-pick i{display:block;width:28px;height:28px}.qr-pick svg{width:100%;height:100%;fill:currentColor}
+.qr-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.qr-preset{display:grid;justify-items:center;gap:5px;padding:7px 5px 6px;border:0;border-radius:14px;background:var(--fill2);color:var(--ink);font-size:12px;box-shadow:inset 0 0 0 1px var(--line);min-width:0}
+.qr-preset canvas{width:100%;max-width:76px;height:auto;aspect-ratio:1;border-radius:8px}
+.qr-crow{display:flex;align-items:center;gap:8px}.qr-crow>span{flex:0 0 58px;font-size:13px;color:var(--muted)}
+.qr-crow .swatches{flex:1;min-width:0;flex-wrap:nowrap;gap:7px;padding:5px 2px;overflow:hidden}.qr-crow .sw{width:28px;height:28px;flex:none}
+.qr-crow input.qr-color{flex:none;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);overflow:hidden;cursor:pointer}
+.qr-color::-webkit-color-swatch-wrapper{padding:3px}.qr-color::-webkit-color-swatch{border:0;border-radius:50%}.qr-color::-moz-color-swatch{border:0;border-radius:50%}
+.qr-lrow{margin-bottom:10px}.qr-lrow input.qr-ltext{width:110px;height:44px;text-align:center;font-size:20px;background:var(--fill2);border:0;border-radius:12px;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .preview{max-width:100%;border-radius:14px;display:block;margin:0 auto}`);
 
 async function wakeLock(ctx) { try { const l = await navigator.wakeLock?.request('screen'); if (l) ctx.cleanup(() => l.release().catch(() => {})); } catch {} }
@@ -89,16 +111,110 @@ export default {
     ctx.el.append(g, camBox, out);
   } },
 
-  '05.04': { mount(ctx) { // QR üretici
-    const S = ctx.store; const ta = textarea({ value: S.get('t', 'https://'), rows: 3 }); let ecl = S.get('e', 'M');
-    const seg = segmented([['L', 'L 7%'], ['M', 'M 15%'], ['Q', 'Q 25%'], ['H', 'H 30%']], ecl, v => { ecl = v; S.set('e', v); run(); });
-    const cv = document.createElement('canvas'), info = note(''); let qr = null;
-    function run() { const t = ta.value; S.set('t', t); if (!t) { info.textContent = 'Metin gir.'; return; } try { qr = encodeQR(t, ecl); qrToCanvas(qr, cv, 10, 4); const up = qr.ecl !== ecl ? ` (${ecl} seçildi; aynı boyuta sığdığı için ${qr.ecl}’ye yükseltildi)` : ''; info.textContent = `Sürüm ${qr.version} · ${qr.size}×${qr.size} modül · hata düzeltme ${qr.ecl}${up} · maske ${qr.mask} · ${new TextEncoder().encode(t).length} bayt`; } catch (e) { info.textContent = e.message; } }
-    ta.addEventListener('input', run);
-    const wifi = btn('Wi-Fi şablonu', () => { ta.value = 'WIFI:T:WPA;S:AğAdı;P:şifre;;'; run(); }, 'ghost');
-    run();
-    ctx.el.append(card(ta, h('div.spacer'), seg.el, row(wifi)), card(h('div.qr-out', cv), info, h('div.spacer'), row(btn('PNG indir', () => cv.toBlob(b => download(b, 'toolest-qr.png'))), btn('SVG indir', () => qr && download(qrToSvg(qr), 'toolest-qr.svg', 'image/svg+xml')))),
-      card(note('QR kodlayıcı cihazda çalışır (ISO/IEC 18004, bayt modu, sürüm 1–40). Sığıyorsa hata düzeltme seviyesi otomatik yükseltilir.')));
+  '05.04': { mount(ctx) { // QR üretici: içerik, hazır stiller, desen, renk ve logo. Önizleme, PNG ve SVG aynı resim (lib/qrstyle.js).
+    ctx.fit = true;
+    const S = ctx.store, TABS = [['txt', 'İçerik'], ['pre', 'Hazır'], ['dot', 'Desen'], ['col', 'Renk'], ['logo', 'Logo']];
+    let tab = startTab(S, 'sec', 'txt', TABS.map(t => t[0])), ecl = S.get('e', 'M'), qr = null, img = null;
+    let st = { ...STYLE, ...S.get('st', {}) }, lg = { kind: 'none', text: '★', img: null, size: .22, ...S.get('logo', {}) };
+    const ta = textarea({ value: S.get('t', 'https://'), rows: 2, 'aria-label': 'QR içeriği' });
+    const cv = h('canvas.qr-cv', { role: 'img', 'aria-label': 'QR kod önizlemesi' }), stage = h('div.qr-stage', cv), info = h('p.note.qr-info');
+    const logo = () => lg.kind === 'none' ? null : { size: lg.size, text: lg.kind === 'text' ? lg.text : '', img: lg.kind === 'image' ? lg.img : null };
+    const loadImg = () => { img = null; if (lg.kind === 'image' && lg.img) { const i = new Image(); i.onload = () => { img = i; draw(); }; i.src = lg.img; } };
+    // a warning when a scanner may not read it: little contrast, or light modules on a dark ground
+    const warnText = () => {
+      const bg = hexRgb(st.clear ? '#ffffff' : st.bg), inks = [st.fg, st.grad !== 'none' ? st.fg2 : null, st.eyeC].filter(Boolean).map(hexRgb).filter(Boolean);
+      if (!bg || !inks.length) return '';
+      if (inks.some(c => contrast(c, bg) < 3)) return 'Kontrast düşük: okunmayabilir';
+      if (inks.some(c => lum(c) > lum(bg))) return 'Açık desen koyu zeminde: bazı okuyucular okumaz';
+      return '';
+    };
+    function draw() {
+      const t = ta.value; S.set('t', t);
+      if (!t) { qr = null; info.textContent = 'Metin gir.'; cv.width = cv.height = 0; return; }
+      const L = logo();
+      try { qr = encodeQR(t, L ? 'H' : ecl); } catch (e) { qr = null; info.textContent = e.message; return; }
+      stage.classList.toggle('clear', st.clear);
+      qrCanvas(cv, qr, st, L, 640, img);
+      const w = warnText();
+      info.textContent = w || `Sürüm ${qr.version} · ${qr.size}×${qr.size} modül · hata düzeltme ${qr.ecl}${L ? ' (logo için)' : ''} · ${new TextEncoder().encode(t).length} bayt`;
+      info.classList.toggle('warn', !!w);
+    }
+    const save = () => { S.set('st', st); draw(); };
+    const saveLogo = () => { try { S.set('logo', lg); } catch { toast('Resim kaydedilemedi: depolama dolu'); } draw(); };
+    ta.addEventListener('input', draw);
+
+    // İçerik
+    const TPL = [['Bağlantı', 'https://'], ['Wi-Fi', 'WIFI:T:WPA;S:AğAdı;P:şifre;;'], ['Telefon', 'tel:+90'], ['E-posta', 'mailto:ad@ornek.com?subject=Merhaba'], ['SMS', 'SMSTO:+90:Merhaba'], ['Konum', 'geo:41.0082,28.9784']];
+    const tpl = h('div.chips.qr-chips', TPL.map(([n, v]) => h('button.chip', { type: 'button', onclick: () => { ta.value = v; ta.focus(); draw(); ctx.fb.tick(); } }, n)));
+    const eclSeg = segmented([['L', 'L 7%'], ['M', 'M 15%'], ['Q', 'Q 25%'], ['H', 'H 30%']], ecl, v => { ecl = v; S.set('e', v); draw(); });
+    const pTxt = h('div.qr-pane', ta, tpl, label('Hata düzeltme'), eclSeg.el);
+
+    // Hazır: each preset drawn as a small sample code
+    const sample = encodeQR('Toolest', 'M');
+    const pPre = h('div.qr-pane', h('div.qr-presets', PRESETS.map(([name, p]) => {
+      const c = document.createElement('canvas'); qrCanvas(c, sample, { ...STYLE, ...p, margin: 1 }, null, 120);
+      return h('button.qr-preset', { type: 'button', 'aria-label': name, onclick: () => { st = { ...STYLE, ...p, margin: st.margin }; save(); syncAll(); ctx.fb.tick(); } }, c, h('span', name));
+    })));
+
+    // Desen: module, corner frame and corner centre shapes, each shown by a small drawing
+    const PAT = [[1, 1, 0, 1], [0, 1, 1, 1], [1, 0, 1, 0], [1, 1, 0, 1]], pd = (x, y) => x >= 0 && y >= 0 && x < 4 && y < 4 && !!PAT[y][x];
+    const dotIcon = v => h('i', { html: `<svg viewBox="-.3 -.3 4.6 4.6"><path d="${dotPaths(4, pd, v)}"/></svg>` });
+    const eyeIcon = (fr, pu) => { const e = eyePaths(0, 0, fr, pu); return h('i', { html: `<svg viewBox="-.4 -.4 7.8 7.8"><path d="${e.frame}" fill-rule="evenodd"/><path d="${e.pupil}"/></svg>` }); };
+    const picks = [];
+    const pick = (opts, key, icon, cls = '') => {
+      const btns = opts.map(([v, name]) => h('button', { type: 'button', title: name, onclick: () => { st[key] = v; save(); mark(); ctx.fb.tick(); } }, icon(v), h('span', name)));
+      const mark = () => btns.forEach((b, i) => b.setAttribute('aria-pressed', String(opts[i][0] === st[key])));
+      mark(); picks.push(mark); return h('div.qr-pick' + cls, btns);
+    };
+    const margin = scrubber({ label: 'Kenar boşluğu', min: 0, max: 6, step: 1, ticks: 6, value: st.margin, format: v => v ? `${v} modül` : 'Yok', onInput: v => { st.margin = v; save(); } });
+    const pDot = h('div.qr-pane', label('Modül'), pick(DOTS, 'dots', dotIcon), label('Köşe çerçevesi'), pick(EYES, 'eye', v => eyeIcon(v, 'square'), '.e4'), label('Köşe merkezi'), pick(EYES, 'pupil', v => eyeIcon('square', v), '.e4'), margin.el);
+
+    // Renk
+    const FG = ['#000000', '#1e293b', '#1d4ed8', '#15803d', '#b91c1c', '#6d28d9'], FG2 = ['#1d4ed8', '#0891b2', '#be185d', '#ea580c', '#7c3aed', '#111827'], BG = ['#ffffff', '#f8fafc', '#fff7ed', '#fef9c3', '#ecfeff', '#f0fdf4'];
+    const sync = [];
+    const colorRow = (name, list, key, auto = null) => {
+      const sw = swatches(list, st[key], v => { st[key] = v; inp.value = v || st.fg; save(); }, auto ? { auto } : {});
+      const inp = h('input.qr-color', { type: 'color', value: st[key] || st.fg, 'aria-label': name + ': özel renk', oninput: () => { st[key] = inp.value; sw.set(inp.value); save(); } });
+      sync.push(() => { sw.set(st[key]); inp.value = st[key] || st.fg; });
+      return h('div.qr-crow', h('span', name), sw.el, inp);
+    };
+    const fg2Row = colorRow('2. renk', FG2, 'fg2');
+    const gradSeg = segmented([['none', 'Düz'], ['linear', 'Geçişli'], ['radial', 'Dairesel']], st.grad, v => { st.grad = v; fg2Row.hidden = v === 'none'; save(); });
+    const clear = toggle('Şeffaf arka plan', st.clear, v => { st.clear = v; save(); });
+    const pCol = h('div.qr-pane', gradSeg.el, colorRow('Desen', FG, 'fg'), fg2Row, colorRow('Köşeler', FG.slice(0, 5), 'eyeC', '#888888'), colorRow('Zemin', BG, 'bg'), clear.el);
+    fg2Row.hidden = st.grad === 'none';
+    const syncAll = () => sync.forEach(f => f());   // after a preset: every control shows the new style
+    sync.push(() => { gradSeg.set(st.grad); fg2Row.hidden = st.grad === 'none'; clear.checked = st.clear; margin.set(st.margin); picks.forEach(m => m()); });
+
+    // Logo: a short text or emoji, or a picture from the device (made small and kept on the device)
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => {
+      const fl = file.files && file.files[0]; if (!fl) return;
+      const rd = new FileReader(); rd.onload = () => { const i = new Image(); i.onload = () => {
+        const k = Math.min(1, 256 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+        c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); lg.img = c.toDataURL('image/png'); lg.kind = 'image'; kindSeg.set('image'); showLogo(); loadImg(); saveLogo();
+      }; i.src = rd.result; }; rd.readAsDataURL(fl); file.value = '';
+    } });
+    const txt = h('input.input.qr-ltext', { type: 'text', maxLength: 4, value: lg.text, 'aria-label': 'Logo metni', oninput: () => { lg.text = txt.value; saveLogo(); } });
+    const pickImg = btn('Resim seç', () => file.click(), 'ghost');
+    const size = scrubber({ label: 'Logo boyutu', min: .14, max: .3, step: .02, ticks: 8, value: lg.size, format: v => `%${Math.round(v * 100)}`, onInput: v => { lg.size = v; saveLogo(); } });
+    const kindSeg = segmented([['none', 'Yok'], ['text', 'Metin'], ['image', 'Resim']], lg.kind, v => { lg.kind = v; showLogo(); loadImg(); saveLogo(); if (v === 'image' && !lg.img) file.click(); });
+    const logoNote = note('Logo kodun ortasını kapatır; okunabilmesi için hata düzeltme kendiliğinden H olur.');
+    const showLogo = () => { txt.hidden = lg.kind !== 'text'; pickImg.hidden = lg.kind !== 'image'; size.el.hidden = logoNote.hidden = lg.kind === 'none'; };
+    const pLogo = h('div.qr-pane', kindSeg.el, h('div.row.qr-lrow', txt, pickImg, file), size.el, logoNote);
+    showLogo(); loadImg();
+
+    const panes = { txt: pTxt, pre: pPre, dot: pDot, col: pCol, logo: pLogo };
+    const show = k => { tab = k; S.set('sec', k); for (const [key, el] of Object.entries(panes)) el.hidden = key !== k; };
+    const tabs = segmented(TABS, tab, show);
+    show(tab);
+
+    const png = px => new Promise(res => { const c = document.createElement('canvas'); qrCanvas(c, qr, st, logo(), px, img); c.toBlob(res, 'image/png'); });
+    const dl = h('div.row.qr-dl',
+      btn('PNG indir', async () => { if (qr) download(await png(1024), 'toolest-qr.png'); }),
+      btn('SVG indir', () => qr && download(qrSvg(qr, st, logo()), 'toolest-qr.svg', 'image/svg+xml'), 'ghost'),
+      navigator.share ? btn('Paylaş', async () => { if (!qr) return; const f = new File([await png(1024)], 'toolest-qr.png', { type: 'image/png' }); try { if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else toast('Bu cihaz resim paylaşmayı desteklemiyor'); } catch {} }, 'ghost') : null);
+    ctx.el.append(h('section.card.grow.qr-prev', stage, info, dl), card(tabs.el, ...Object.values(panes)));
+    draw();
   } },
 
   '05.05': { mount(ctx) { // Büyüteç

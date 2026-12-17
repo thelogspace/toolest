@@ -52,7 +52,7 @@ const RAW = [
   ['04.11','Alan ve hacim','Area & volume','alan hacim'], ['04.12','Denklem çözücü','Equation solver','denklem ikinci derece'],
 
   ['05.01','Renk seçici','Color picker','renk'], ['05.02','RGB/HEX dönüştürücü','RGB/HEX converter','hsl renk'],
-  ['05.03','QR okuyucu','QR scanner','qr barkod'], ['05.04','QR üretici','QR generator','qr kod'],
+  ['05.03','QR okuyucu','QR scanner','qr barkod'], ['05.04','QR üretici','QR generator','qr kod desen logo renkli şekil'],
   ['05.05','Büyüteç','Magnifier','zoom'], ['05.06','El feneri','Flashlight','torch ışık'],
   ['05.07','Ekran ışığı','Screen light','lamba'], ['05.08','Görüntü sıkıştırıcı','Image compressor','jpeg fotoğraf'],
   ['05.09','Çözünürlük dönüştürücü','Image resizer','boyut resize'], ['05.10','Renk paleti üretici','Palette generator','palet uyum'],
