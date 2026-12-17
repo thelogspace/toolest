@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.43: Obsidyen biraz koyulaştı
+
+- Obsidyen `--bg` #21242c → #16181e, `--bg-glow` #2b3342 → #212732 (1.0.41'deki +10 parlaklık +5'e indi). `SKINS.obsidian.bg` ve `lib/arcade.js` yedek değerleri aynı.
+
 ## 1.0.42: Düz ana ekran
 
 - Ana ekran tamamen 2B: sayfa dönüşü `rotateY` yerine `translateX` kayması (`Board.slide()`), dünya katmanında `perspective` yok, küpler `translate() scale()` ile çizilir (yaydaki rx/ry eğimi artık çizilmez), düzenleme çevirmesi `scaleY`, önizleme küpü yalnızca ölçeklenir. `.cb-face` artık `will-change` taşımıyor. iOS'ta 3B katmanların küplerin arkasında eski konumda kalması giderildi.
