@@ -92,7 +92,7 @@ svg { display: block; }
 .float-layer { pointer-events: none; z-index: 5; }
 .float-layer .block { pointer-events: none; }
 .page { position: absolute; inset: 0; }
-.page.turning { will-change: transform; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.page.turning { will-change: transform; }
 .well { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); border-radius: var(--ro); display: grid; place-items: center; transition: background .3s, box-shadow .3s; }
 .well span { width: 26%; height: 26%; position: relative; opacity: 0; transform: scale(.6); transition: opacity .3s, transform var(--pop-ms) var(--pop); }
 .well span::before, .well span::after { content: ''; position: absolute; left: 50%; top: 50%; width: 100%; height: 3px; margin: -1.5px 0 0 -50%; border-radius: 2px; background: color-mix(in srgb, var(--ink) 45%, transparent); }
@@ -112,7 +112,7 @@ html[data-skin="field"] .block { --gc: color-mix(in oklab, var(--c) 82%, #fff); 
 .cb-shadow { position: absolute; inset: 0; border-radius: var(--r); pointer-events: none;
   box-shadow: 0 1px 3px var(--soft-sh), 0 5px 12px -7px var(--card-sh); }
 /* a flat tile: no rim and no outline; a soft vertical light, a hairline of light on the top edge only in the dark themes */
-.cb-face { position: absolute; left: 0; top: 0; width: var(--fw); height: var(--fh); border-radius: var(--r); overflow: hidden; will-change: transform; container-type: size; outline: none;
+.cb-face { position: absolute; left: 0; top: 0; width: var(--fw); height: var(--fh); border-radius: var(--r); overflow: hidden; container-type: size; outline: none;
   color: var(--ink); background: var(--face-bg);
   box-shadow: inset 0 1px 0 var(--face-hi, rgba(255, 255, 255, .045)); }
 html[data-skin="light"] .cb-face { box-shadow: none; }

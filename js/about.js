@@ -12,13 +12,16 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.41';
+export const APP_VERSION = '1.0.42';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.42', date: '2026-12-18', title: 'Düz ana ekran', notes: [
+    'Ana ekranda 3B kalmadı: sayfalar artık yana kayarak geçiyor, küpler basınca ve sürüklenince eğilmiyor, yalnızca hafifçe küçülüyor. iPhone\'da küplerin arkasında kalan kaymış kopyalar ve bozulan aralıklar bundan kaynaklanıyordu.',
+  ] },
   { v: '1.0.41', date: '2026-12-18', title: 'Daha açık Obsidyen', notes: [
     'Obsidyen temanın arka planı %10 açıldı (parlaklık +10): ana ekran, araçlar ve oyun alanları bu tondan renk alır.',
   ] },

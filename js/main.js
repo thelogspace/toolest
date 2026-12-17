@@ -910,7 +910,7 @@ function miniCube(t, color) {
   setC(color);
   // [tilt x, tilt y, press 0…1]
   const sp = new Spring([0, 0, 0], { kind: 'pop', precision: .02, onUpdate: ([x, y, z]) => {
-    block.style.transform = `perspective(700px) rotateX(${x.toFixed(2)}deg) rotateY(${y.toFixed(2)}deg) scale(${(1 - z * .03).toFixed(4)})`;
+    block.style.transform = `scale(${(1 - z * .03).toFixed(4)})`;   // flat: no tilt
   } });
   sp.set([0, 0, 0]);
   let g = null;

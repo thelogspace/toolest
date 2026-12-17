@@ -7,9 +7,10 @@
 // transforms, never a tree of 3D planes. That keeps every frame on the GPU (no re-paint, no 3D
 // plane sorting, nothing intersecting), and makes every cube identical and mirror-symmetric.
 // The face is the whole cube: a flat tile with no rim. It never moves inside its cell (a pressed cube
-// shrinks and leans, a lifted one grows its shadow). Nothing follows the device's tilt: a shadow that
+// shrinks, a lifted one grows its shadow). Nothing follows the device's tilt: a shadow that
 // slid with the tilt filled some gaps and not others, so the spacing looked uneven.
-// Pages are the faces of one big cube: a single flat layer per page turns in 3D while swiping.
+// The board is flat, with no 3D at all: pages slide side by side and cubes never lean. On iOS, 3D-turned
+// layers (page turns, leaning cubes) were left behind as stale, shifted copies under the cubes.
 import { Spring, Velocity, rubber, reduced } from './motion.js';
 import { fb } from './feedback.js';
 import { store } from './store.js';
@@ -145,7 +146,6 @@ export class Board {
     for (const [k, v] of Object.entries({ cw, ch, fw, fh, e, sw, tw, r, ro, G })) st.setProperty('--' + k, v + 'px');
     const left = Math.round((W - bw) / 2), top = Math.round((H - bh) / 2);
     for (const el of [this.world, this.float]) Object.assign(el.style, { width: bw + 'px', height: bh + 'px', left: left + 'px', top: top + 'px' });
-    this.world.style.perspective = Math.round(Math.max(W, H) * 1.5) + 'px';
     return true;
   }
   // Where each entry of page pi stands: in order, each in the first free cells it fits (row by row, so a later
@@ -267,15 +267,18 @@ export class Board {
     });
   }
   cur() { return this.pages.get(this.page); }
+  // how far a page slides to leave the screen: from the board's place past the stage's edge
+  slide() { return (this.W + this.bw) / 2 + 12; }
 
   applyWorld() {
     const a = this.angle.value, turning = Math.abs(a) > .01;
-    const t = this.pullY ? `translate3d(0, ${this.pullY.toFixed(2)}px, 0)` : '';
+    const t = this.pullY ? `translate(0, ${this.pullY.toFixed(2)}px)` : '';
     this.world.style.transform = t; this.float.style.transform = t;
     for (const p of this.pages.values()) {
       const ang = a + p.k * 90, show = p.k === 0 || (turning && Math.abs(ang) < 90);
       p.el.style.visibility = show ? '' : 'hidden';
-      if (turning && show) { p.el.classList.add('turning'); p.el.style.transform = `translateZ(${-this.R}px) rotateY(${ang.toFixed(3)}deg) translateZ(${this.R}px)`; }
+      // flat: the pages slide side by side (no 3D: iOS left stale copies of 3D-turned layers on the board)
+      if (turning && show) { p.el.classList.add('turning'); p.el.style.transform = `translateX(${(ang / 90 * this.slide()).toFixed(2)}px)`; }
       else if (p.el.classList.contains('turning')) { p.el.classList.remove('turning'); p.el.style.transform = ''; }
     }
   }
@@ -347,14 +350,14 @@ export class Board {
     return b;
   }
   applyBlock(b) {
-    const [x, y, z, rx, ry, s] = b.sp.x, e = this.e;
-    const tilt = (Math.abs(rx) > .01 || Math.abs(ry) > .01) ? ` perspective(${Math.round(this.cw * 4)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)` : '';
-    b.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)${tilt} scale(${s.toFixed(4)})`;
+    const [x, y, z, , , s] = b.sp.x, e = this.e;
+    // flat: a cube only moves and scales (rx, ry stay in the spring for its feel, they are never drawn)
+    b.el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
     // the face stays in its cell (only a flip turns it); the shadow tells press and lift:
     // pressed → it tucks in, lifted (edit, drag) → it falls further and softens
     if (b.faceT !== b.flipT) { b.faceT = b.flipT; b.face.style.transform = b.flipT || ''; }
     const sz = Math.round(z * 100), lz = Math.max(0, sz / 100), pz = Math.max(0, -sz / 100);
-    if (sz !== b.sz) { b.sz = sz; b.shadow.style.transform = lz || pz ? `translate3d(0, ${(lz * e * 1.4).toFixed(1)}px, 0) scale(${(1 + lz * .05 - pz * .04).toFixed(3)})` : ''; b.shadow.style.opacity = lz || pz ? (1 - lz * .25 - pz * .3).toFixed(3) : ''; }
+    if (sz !== b.sz) { b.sz = sz; b.shadow.style.transform = lz || pz ? `translate(0, ${(lz * e * 1.4).toFixed(1)}px) scale(${(1 + lz * .05 - pz * .04).toFixed(3)})` : ''; b.shadow.style.opacity = lz || pz ? (1 - lz * .25 - pz * .3).toFixed(3) : ''; }
   }
   colorOf(data, t = toolById[data.id]) { return data.color || t.sys.color; }
   // Every cube is the theme's card. A colour chosen for one cube is only its accent (glyph wells, bars, hands).
@@ -713,7 +716,7 @@ export class Board {
   }
   // Module change: the face flips over like a flap and comes back with the new module.
   async rollTo(b, data) {
-    const [x, y] = this.pos(b.slot, b.page.index), persp = Math.round(this.cw * 3.2);
+    const [x, y] = this.pos(b.slot, b.page.index);
     fb.flip();
     b.sp.to([x, y, this.restZ() + .6, 0, 0, 1.02], { kind: 'ui' });
     let swapped = false;
@@ -723,7 +726,7 @@ export class Board {
         this.unmountFace(b); b.data = data; b.tool = toolById[data.id]; b.ink = b.acc = null;
         this.styleBlock(b, data); this.mountFace(b, data);
       }
-      b.flipT = ` perspective(${persp}px) rotateX(${(v <= 90 ? -v : 180 - v).toFixed(2)}deg)`;
+      b.flipT = `scaleY(${Math.max(.002, Math.abs(Math.cos(v * Math.PI / 180))).toFixed(3)})`;   // a flat flip
       this.applyBlock(b);
     } });
     await s.to(180, { kind: 'pop' });
