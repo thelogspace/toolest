@@ -100,7 +100,7 @@ function tableSprite(W, H, dpr) {
 const ADJ = f => [1, 2, 3, 4, 5, 6].filter(x => x !== f && x !== 7 - f);
 
 export default {
-  '06.01': { mount(ctx) { // Zar
+  'x06.01': { mount(ctx) { // Zar (a tab of 06.01 Rastgele seçici)
     ctx.fit = true;
     const S = ctx.store; let n = S.get('n', 2), last = S.get('last', null);
     const cv = canvasBox(ctx, 1, 'dice-cv', 2), blur = document.createElement('canvas'), bg = blur.getContext('2d');
@@ -458,7 +458,7 @@ export default {
     ctx.el.append(card(label('OYUNCULAR'), ta, h('div.spacer'), tn.el, row(btn('Takımları oluştur', go, 'primary'))), out);
   } },
 
-  '06.09': { mount(ctx) { // Rastgele parola
+  'x06.09': { mount(ctx) { // Rastgele parola (a tab of 06.09 Rastgele veri)
     const S = ctx.store; let mode = 'chars';
     const sets = { lower: 'abcdefghijklmnopqrstuvwxyz', upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', digit: '0123456789', sym: '!@#$%^&*()-_=+[]{};:,.?/' };
     const opt = S.get('opt', { lower: true, upper: true, digit: true, sym: true, amb: true });

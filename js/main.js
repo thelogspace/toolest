@@ -8,7 +8,7 @@ import { fb } from './feedback.js';
 import { store } from './store.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
-import { h, toast, segmented, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
+import { h, toast, segmented, startTab, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers, parkStray } from './timers.js';
 import { warmFonts } from './warm.js';
 import { WHERE, MODULE_OF } from './tools/index.js';
@@ -27,7 +27,7 @@ const VERSION = APP_VERSION;
 const DEFAULT_LAYOUT = [
   ['01.05:w', '01.07:t', '07.13:w', '04.01', '13.04'],   // first page: clock, prayer times, device centre (battery, CPU…), calculator, checklist
   ['01.01', '01.02', '02.06', '08.01', '14.01:t', '05.06', '13.01'],          // a tall game cube among the everyday tools
-  ['14.02', '05.03', '06.01', '06.03', '14.03', '02.03', '04.06', '09.04'],   // the other two games, spread out
+  ['14.02', '05.04', '06.01', '06.03', '14.03', '02.03', '04.06', '09.04'],   // the other two games, spread out
 ];
 const idOf = s => s.split(':')[0];
 const entryOf = s => { const [id, size] = s.split(':'); return SIZES[size] ? { id, size } : { id }; };
@@ -194,9 +194,11 @@ async function boot() {
 
 function sanitize(L) {
   if (!Array.isArray(L) || !L.length) L = DEFAULT_LAYOUT.map(p => p.map(entryOf));
-  const out = [];
+  const out = [], seen = new Set();
   for (const p of L) {
-    let a = (Array.isArray(p) ? p : []).slice(0, 8).map(s => s && available.has(s.id) ? { id: s.id, ...(s.color ? { color: s.color } : {}), ...(SIZES[s.size] ? { size: s.size } : {}) } : null);
+    // a cube of a tool that was merged into another stands for that one (once: a second copy leaves its place empty)
+    let a = (Array.isArray(p) ? p : []).slice(0, 8).map(s => { if (!s) return s; const id = MERGED[s.id] ? MERGED[s.id][0] : s.id; if (id !== s.id) s = seen.has(id) ? null : { ...s, id }; if (s) seen.add(s.id); return s; })
+      .map(s => s && available.has(s.id) ? { id: s.id, ...(s.color ? { color: s.color } : {}), ...(SIZES[s.size] ? { size: s.size } : {}) } : null);
     // exactly 8 cells: empty cells give way first, then the last cubes go on to a page of their own right after
     for (;;) {
       const carry = [];
@@ -461,6 +463,35 @@ function mountTool(id, body) {
   const ctx = {
     id, tool: t, el: body, color: t.sys.color, fb,
     store: store.tool(id),
+    ...runners(cleanups),
+    globalLoc: () => store.tool('_global').get('loc', null),
+    setGlobalLoc: v => store.tool('_global').set('loc', v),
+    pickPlace: cur => import('./worldpick.js').then(m => m.pickPlace(sheet, cur)),
+    showPlace: (p, opts = {}) => import('./worldpick.js').then(m => m.pickPlace(sheet, p, { view: true, title: 'Kürede', ...opts })),
+    favorites: () => store.pinned(),
+  };
+  const dock = body.nextElementSibling && body.nextElementSibling.classList.contains('tool-dock') ? body.nextElementSibling : null;
+  let docked = false;
+  ctx.dock = (...els) => { if (!dock) return; docked = true; dock.append(...els); };
+  ctx.hub = (tabs, opt) => { docked = true; return hub(ctx, body, dock, cleanups, tabs, opt); };
+  active = { id, cleanups, ctx };
+  stats.open(id);
+  try { impl.mount(ctx); }
+  catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu araç başlatılamadı'), h('p.note', String(e.message || e)))); }
+  [...body.children].forEach((c, i) => c.style.setProperty('--i', i));
+  if (CV_FIT.has(id) && !ctx.fit) canvasFit(body, ctx);
+  // fit: the tool is laid out to fill exactly one screen (no scrolling); its .grow card takes the free height
+  body.parentElement && body.parentElement.classList.toggle('fit', !!ctx.fit);
+  // every other tool: on a screen taller than its content, the main card (the tool's own pick, or the first card)
+  // takes the free height and centres what it holds, so nothing hangs at the top of a tall phone over an empty half
+  if (!ctx.fit) { const hero = ctx.hero || [...body.children].find(c => c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
+  if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
+  active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
+  tv.setInfo(!!active.help);
+}
+// Timers and listeners that end with the tool (or with a hub's tab): each registers its own undo in cleanups.
+function runners(cleanups) {
+  return {
     cleanup: fn => cleanups.push(fn),
     // A frame loop. At most 60 frames a second (a 120 Hz screen would draw every picture twice); { fps: 0 } runs at
     // the screen's own rate. fn(dt, now) returning false means "nothing to draw now": the loop then looks again
@@ -478,29 +509,44 @@ function mountTool(id, body) {
     every(fn, ms) { const i = setInterval(fn, ms); cleanups.push(() => clearInterval(i)); return i; },
     later(fn, ms) { const i = setTimeout(fn, ms); cleanups.push(() => clearTimeout(i)); return i; },
     listen(target, ev, fn, opt) { target.addEventListener(ev, fn, opt); cleanups.push(() => target.removeEventListener(ev, fn, opt)); },
-    globalLoc: () => store.tool('_global').get('loc', null),
-    setGlobalLoc: v => store.tool('_global').set('loc', v),
-    pickPlace: cur => import('./worldpick.js').then(m => m.pickPlace(sheet, cur)),
-    showPlace: (p, opts = {}) => import('./worldpick.js').then(m => m.pickPlace(sheet, p, { view: true, title: 'Kürede', ...opts })),
-    favorites: () => store.pinned(),
   };
-  const dock = body.nextElementSibling && body.nextElementSibling.classList.contains('tool-dock') ? body.nextElementSibling : null;
-  let docked = false;
-  ctx.dock = (...els) => { if (!dock) return; docked = true; dock.append(...els); };
-  active = { id, cleanups, ctx };
-  stats.open(id);
-  try { impl.mount(ctx); }
-  catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu araç başlatılamadı'), h('p.note', String(e.message || e)))); }
-  [...body.children].forEach((c, i) => c.style.setProperty('--i', i));
-  if (CV_FIT.has(id) && !ctx.fit) canvasFit(body, ctx);
-  // fit: the tool is laid out to fill exactly one screen (no scrolling); its .grow card takes the free height
-  body.parentElement && body.parentElement.classList.toggle('fit', !!ctx.fit);
-  // every other tool: on a screen taller than its content, the main card (the tool's own pick, or the first card)
-  // takes the free height and centres what it holds, so nothing hangs at the top of a tall phone over an empty half
-  if (!ctx.fit) { const hero = ctx.hero || [...body.children].find(c => c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
-  if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
-  active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
-  tv.setInfo(!!active.help);
+}
+// A merged tool: tabs, each running another tool's own code with that tool's own saved data, in this tool's body
+// (so the layout, the dock and the help sheet work for it as for a tool of its own).
+// tabs: [[key, label, implId, storeId = implId]]. A retired tool's id stays its implId and its store.
+function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
+  const S = ctx.store, key = opt.key || 'hub', keys = tabs.map(t => t[0]);
+  let cur = startTab(S, key, opt.def || keys[0], keys), sub = null, token = 0;
+  const bar = h('div.hub-bar' + (tabs.length > 4 ? '.many' : ''));
+  const seg = tabs.length <= 4 ? segmented(tabs.map(t => [t[0], t[1]]), cur, v => show(v)) : null;
+  const chips = seg ? null : h('div.hub-chips', tabs.map(([k, label]) => h('button.hub-chip', { type: 'button', 'data-k': k, onclick: () => show(k) }, label)));
+  const mark = () => { if (seg) seg.set(cur); else chips.querySelectorAll('.hub-chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === cur)); };
+  bar.append(seg ? seg.el : chips); if (opt.extra) bar.append(opt.extra);
+  body.append(bar); mark();
+  function dispose() { if (!sub) return; for (const fn of sub.cl.reverse()) { try { fn(); } catch (e) { console.error(e); } } sub = null; }
+  async function show(k, force) {
+    if (k === cur && sub && !force) return;
+    cur = k; S.set(key, k); mark(); dispose();
+    while (bar.nextSibling) bar.nextSibling.remove();
+    for (const c of body.children) c.classList.remove('hero');
+    if (dock) dock.replaceChildren();
+    const t = tabs.find(x => x[0] === k), my = ++token;
+    await loadTool(t[2]); if (my !== token || !body.isConnected || !IMPL[t[2]]) return;
+    const cl = [], impl = IMPL[t[2]], sid = t[3] || t[2];
+    const s = Object.assign(Object.create(ctx), runners(cl), { id: sid, store: store.tool(sid), fit: false, hero: null, sub: true,
+      dock: (...els) => { if (dock) dock.append(...els); }, hub: undefined });
+    sub = { cl, ctx: s };
+    try { impl.mount(s); } catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu bölüm başlatılamadı'), h('p.note', String(e.message || e)))); }
+    if (CV_FIT.has(t[2]) && !s.fit) canvasFit(body, s);
+    body.parentElement && body.parentElement.classList.toggle('fit', !!s.fit);
+    if (!s.fit) { const hero = s.hero || [...body.children].find(c => c !== bar && c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
+    if (dock && !impl.noDock && !dock.children.length) autoDock(body, dock, cl);
+    if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); tv.setInfo(!!active.help); }
+    opt.onShow && opt.onShow(k, s);
+  }
+  show(cur);
+  cleanups.push(dispose);
+  return { show, get value() { return cur; }, bar };
 }
 // Canvas tools that need no scrolling: the first canvas takes whatever height the screen has left.
 const CV_FIT = new Set(['03.02', '03.07', '03.12', '07.09', '10.01', '10.02', '10.03', '10.07', '10.08', '10.09', '10.11', '13.12']);

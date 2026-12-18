@@ -12,13 +12,23 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.52';
+export const APP_VERSION = '1.0.53';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.53', date: '2026-12-18', title: 'Birleşen araçlar: 1. bölüm', notes: [
+    'Rastgele seçici: zar, yazı tura ve rastgele sayı tek araçta, animasyonlarıyla ayrı sekmelerde.',
+    'Aydınlatma: el feneri, ekran ışığı (beyaz ya da renkli) ve gözlem için kırmızı ekran bir arada.',
+    'Kozmik ölçek: evren ölçeği, uzay mesafeleri, ışık yılı dönüştürücü ve ışık seyahat süresi bir arada.',
+    'QR merkezi: okut, üret ve geçmiş. Wi-Fi ağı, kişi kartı ve konum için hazır formlar; okutulan Wi-Fi şifresi tek dokunuşla kopyalanır, kişi kartı rehbere eklenir.',
+    'Ekran test merkezi: renk ve ton, piksel ve dokunmatik testleri; istersen hepsi sırayla.',
+    'Rastgele veri: parola ve isim üretici bir arada.',
+    'Taş-kâğıt-makas ve Baloncuk patlatma artık Oyun kategorisinde.',
+    'Eski araçlarda kaydettiğin her şey yerinde; ana ekrandaki küpleri yeni araca dönüştü.',
+  ] },
   { v: '1.0.52', date: '2026-12-18', title: 'Yeni liste ile karar çarkı, Astronomi kategorisi', notes: [
     'Karar çarkının renkleri daha tok ve canlı.',
     'Seçenekler ayrı bir listede: “Liste” düğmesine bir dokunuşla açılıyor. Her seçenek bir satır, yerinde düzenleniyor; alttaki boş satıra yazıp Enter’a basınca yeni dilim çarka ekleniyor.',

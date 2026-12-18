@@ -136,7 +136,7 @@ export default {
     ctx.el.append(card(cv.wrap, big), card(out), card(note('Gezegen uzaklıkları bugünün gerçek konumlarından hesaplanır ve gün içinde değişir. Işık hızı 299 792,458 km/sn. Voyager 1 değeri yaklaşık bir tahmindir.')));
   } },
 
-  '12.08': { mount(ctx) { // Uzay mesafe ölçeği
+  'x12.08': { mount(ctx) { // Uzay mesafe ölçeği (a tab of 12.08 Kozmik ölçek)
     const O = [['İnsan', 1.7, '🧍'], ['Everest', 8849, '🏔'], ['Türkiye (doğu-batı)', 1.6e6, '🗺'], ['Dünya çapı', 1.2756e7, '🌍'], ['Ay uzaklığı', 3.844e8, '🌙'], ['Güneş çapı', 1.3927e9, '☀️'], ['1 AB (Dünya–Güneş)', 1.496e11, '🪐'],
       ['Neptün yörüngesi', 4.5e12, '🔵'], ['Voyager 1', 2.5e13, '🛰'], ['1 ışık yılı', 9.461e15, '✨'], ['Proxima Centauri', 4.017e16, '⭐'], ['Samanyolu çapı (≈)', 9.5e20, '🌌'], ['Andromeda', 2.4e22, '🌀'], ['Gözlenebilir evren çapı (≈)', 8.8e26, '🔭']];
     const sl = h('input', { type: 'range', min: 0, max: 26.95, step: .01, value: 7 }), big = h('div', { style: { textAlign: 'center', padding: '12px 0' } }), lst = h('div.list');

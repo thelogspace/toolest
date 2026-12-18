@@ -47,7 +47,8 @@ state.recents = [...new Set((state.recents || []).map(id => MERGED[id] ? MERGED[
   if (vat) { const b = to('04.03'); if (!('rate' in b) && 'rate' in vat) b.rate = vat.rate; if (!('vat' in b) && vat.mode) b.vat = vat.mode; }
   const pink = T['03.09'];
   if (pink && !T['03.08'] && pink.vol != null) to('03.08').vol = pink.vol;
-  for (const id of Object.keys(MERGED)) delete T[id];
+  // the first merges (1.0.36) copied what mattered above; later merges keep each old tool's data (it runs as a tab)
+  for (const id of ['07.01', '07.02', '07.03', '02.04', '02.07', '03.09', '04.02', '04.04', '04.05']) delete T[id];
 }
 delete state.settings.depth; delete state.settings.parallax;   // 1.0.40: no parallax
 

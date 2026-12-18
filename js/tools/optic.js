@@ -37,6 +37,7 @@ css('optic', `.big-swatch{height:150px;border-radius:20px;border:1px solid var(-
 .qr-stage.clear canvas{background:repeating-conic-gradient(#d9dbe0 0 25%,#fff 0 50%) 0 0/14px 14px}
 .qr-info{margin:8px 0 8px;text-align:center;min-height:1.3em}.qr-info.warn{color:var(--warn-text);font-weight:600}
 .qr-pane .seg{margin-bottom:10px}.qr-pane .label{margin:2px 0 6px}
+.qr-form{display:grid;gap:6px;margin:0 0 8px}.qr-form .input{background:var(--fill2);border-radius:12px;padding:10px 12px}.qr-form .seg{margin:0}.qr-form[hidden],.qr-pane textarea[hidden]{display:none}
 .qr-chips{margin:8px 0 10px;gap:6px}.qr-chips .chip{min-height:32px;padding:0 11px;font-size:13px}
 .qr-pick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:10px}.qr-pick.e4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .qr-pick button{display:grid;justify-items:center;gap:3px;padding:7px 2px 5px;border:0;border-radius:12px;background:var(--fill2);color:var(--ink);font-size:11px;box-shadow:inset 0 0 0 1px var(--line);min-width:0}
@@ -55,6 +56,25 @@ css('optic', `.big-swatch{height:150px;border-radius:20px;border:1px solid var(-
 
 async function wakeLock(ctx) { try { const l = await navigator.wakeLock?.request('screen'); if (l) ctx.cleanup(() => l.release().catch(() => {})); } catch {} }
 
+// What a scanned code is, when it is more than text: a Wi-Fi network, a contact card or a place.
+const unesc = x => x.replace(/\\([\;,:"])/g, '$1');
+export function qrKind(v) {
+  if (/^WIFI:/i.test(v)) {
+    const f = k => { const m = v.match(new RegExp(`[:;]${k}:((?:\\\\.|[^;])*)`, 'i')); return m ? unesc(m[1]) : ''; };
+    const ssid = f('S'), pw = f('P'), sec = f('T') || 'nopass';
+    return { title: 'WI-FI AĞI', view: h('dl.kv', h('dt', 'Ağ adı'), h('dd', ssid || '—'), h('dt', 'Şifre'), h('dd.mono', pw || '(şifresiz)'), h('dt', 'Güvenlik'), h('dd', sec === 'nopass' ? 'Açık' : sec)),
+      acts: [pw ? btn('Şifreyi kopyala', () => copy(pw), 'primary') : null, btn('Ağ adını kopyala', () => copy(ssid))].filter(Boolean) };
+  }
+  if (/^BEGIN:VCARD/i.test(v)) {
+    const f = k => { const m = v.match(new RegExp(`^${k}[^:\\n]*:(.*)$`, 'im')); return m ? m[1].trim() : ''; };
+    const name = f('FN') || f('N').split(';').filter(Boolean).reverse().join(' ');
+    return { title: 'KİŞİ KARTI', view: h('dl.kv', h('dt', 'Ad'), h('dd', name || '—'), h('dt', 'Telefon'), h('dd', f('TEL') || '—'), h('dt', 'E-posta'), h('dd', f('EMAIL') || '—'), h('dt', 'Kurum'), h('dd', f('ORG') || '—')),
+      acts: [btn('Rehbere ekle', () => download(new Blob([v], { type: 'text/vcard' }), `${(name || 'kisi').replace(/[^\p{L}\p{N}]+/gu, '_')}.vcf`), 'primary'), btn('Kopyala', () => copy(v))] };
+  }
+  const g = v.match(/^geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i);
+  if (g) return { title: 'KONUM', view: h('div.out.mono', `${g[1]}, ${g[2]}`), acts: [btn('Haritada aç', () => window.open(`geo:${g[1]},${g[2]}`, '_blank'), 'primary'), btn('Kopyala', () => copy(`${g[1]}, ${g[2]}`))] };
+  return null;
+}
 export default {
   '05.01': { mount(ctx) { // Renk seçici
     const S = ctx.store; let rgb = hexRgb(S.get('c', '#6EE7D2'));
@@ -105,13 +125,15 @@ export default {
       }, 220);
     } });
     function show(v) {
+      const H = ctx.store.get('hist', []).filter(x => x.v !== v); H.unshift({ v, t: Date.now() }); ctx.store.set('hist', H.slice(0, 30));
+      const k = qrKind(v); if (k) { out.replaceChildren(card(label(k.title), k.view, h('div.spacer'), row(...k.acts))); return; }
       const isUrl = /^https?:\/\//i.test(v);
       out.replaceChildren(card(label('SONUÇ'), h('div.out', v), h('div.spacer'), row(btn('Kopyala', () => copy(v)), isUrl ? btn('Bağlantıyı aç', () => { if (confirm(`Bu bağlantı açılsın mı?\n\n${v}`)) window.open(v, '_blank', 'noopener'); }, 'primary') : null), isUrl ? note('Bağlantıyı açmadan önce adresi kontrol et.') : null));
     }
     ctx.el.append(g, camBox, out);
   } },
 
-  '05.04': { mount(ctx) { // QR üretici: içerik, hazır stiller, desen, renk ve logo. Önizleme, PNG ve SVG aynı resim (lib/qrstyle.js).
+  'x05.04': { mount(ctx) { // QR üretici (a tab of 05.04 QR merkezi): içerik, hazır stiller, desen, renk ve logo. Önizleme, PNG ve SVG aynı resim (lib/qrstyle.js).
     ctx.fit = true;
     const S = ctx.store, TABS = [['txt', 'İçerik'], ['pre', 'Hazır'], ['dot', 'Desen'], ['col', 'Renk'], ['logo', 'Logo']];
     let tab = startTab(S, 'sec', 'txt', TABS.map(t => t[0])), ecl = S.get('e', 'M'), qr = null, img = null;
@@ -144,10 +166,34 @@ export default {
     ta.addEventListener('input', draw);
 
     // İçerik
-    const TPL = [['Bağlantı', 'https://'], ['Wi-Fi', 'WIFI:T:WPA;S:AğAdı;P:şifre;;'], ['Telefon', 'tel:+90'], ['E-posta', 'mailto:ad@ornek.com?subject=Merhaba'], ['SMS', 'SMSTO:+90:Merhaba'], ['Konum', 'geo:41.0082,28.9784']];
-    const tpl = h('div.chips.qr-chips', TPL.map(([n, v]) => h('button.chip', { type: 'button', onclick: () => { ta.value = v; ta.focus(); draw(); ctx.fb.tick(); } }, n)));
+    const TPL = [['Bağlantı', 'https://'], ['Wi-Fi', 'form:wifi'], ['Kişi kartı', 'form:card'], ['Konum', 'form:geo'], ['Telefon', 'tel:+90'], ['E-posta', 'mailto:ad@ornek.com?subject=Merhaba'], ['SMS', 'SMSTO:+90:Merhaba']];
+    // Wi-Fi, contact card and place are filled in a small form; the code follows every keystroke
+    const form = h('div.qr-form'); form.hidden = true;
+    const esc = x => String(x).replace(/([\;,:"])/g, '\\$1');
+    const inp = (ph, key, type = 'text') => { const i = h('input.input', { type, placeholder: ph, value: S.get(key, ''), 'aria-label': ph }); i.addEventListener('input', () => { S.set(key, i.value); build(); }); return i; };
+    let fk = '', build = () => {};
+    function openForm(k) {
+      fk = k; form.hidden = false; ta.hidden = true;
+      if (k === 'wifi') {
+        const ss = inp('Ağ adı (SSID)', 'fw_s'), pw = inp('Şifre', 'fw_p'); let sec = S.get('fw_t', 'WPA');
+        const sg = segmented([['WPA', 'WPA/WPA2'], ['WEP', 'WEP'], ['nopass', 'Şifresiz']], sec, v => { sec = v; S.set('fw_t', v); build(); });
+        build = () => { ta.value = `WIFI:T:${sec};S:${esc(ss.value)};${sec === 'nopass' ? '' : `P:${esc(pw.value)};`};`; draw(); };
+        form.replaceChildren(ss, pw, sg.el);
+      } else if (k === 'card') {
+        const n = inp('Ad soyad', 'fc_n'), t = inp('Telefon', 'fc_t', 'tel'), m = inp('E-posta', 'fc_m', 'email'), o = inp('Kurum (isteğe bağlı)', 'fc_o');
+        build = () => { const nm = n.value.trim(), parts = nm.split(/\s+/); ta.value = ['BEGIN:VCARD', 'VERSION:3.0', `N:${parts.length > 1 ? parts.pop() : ''};${parts.join(' ')};;;`, `FN:${nm}`, t.value && `TEL:${t.value}`, m.value && `EMAIL:${m.value}`, o.value && `ORG:${o.value}`, 'END:VCARD'].filter(Boolean).join('\n'); draw(); };
+        form.replaceChildren(n, t, m, o);
+      } else {
+        const la = inp('Enlem (ör. 41.0082)', 'fg_a', 'text'), lo = inp('Boylam (ör. 28.9784)', 'fg_o', 'text');
+        build = () => { const a = parseFloat(la.value.replace(',', '.')), b = parseFloat(lo.value.replace(',', '.')); ta.value = Number.isFinite(a) && Number.isFinite(b) ? `geo:${a},${b}` : 'geo:'; draw(); };
+        const me = btn('Konumumu kullan', () => navigator.geolocation?.getCurrentPosition(p => { la.value = p.coords.latitude.toFixed(5); lo.value = p.coords.longitude.toFixed(5); S.set('fg_a', la.value); S.set('fg_o', lo.value); build(); ctx.fb.success(); }, e => toast(errorText(e)), { enableHighAccuracy: true, timeout: 15000 }), 'ghost');
+        form.replaceChildren(la, lo, me);
+      }
+      build();
+    }
+    const tpl = h('div.chips.qr-chips', TPL.map(([n, v]) => h('button.chip', { type: 'button', onclick: () => { if (v.startsWith('form:')) openForm(v.slice(5)); else { form.hidden = true; ta.hidden = false; ta.value = v; ta.focus(); draw(); } ctx.fb.tick(); } }, n)));
     const eclSeg = segmented([['L', 'L 7%'], ['M', 'M 15%'], ['Q', 'Q 25%'], ['H', 'H 30%']], ecl, v => { ecl = v; S.set('e', v); draw(); });
-    const pTxt = h('div.qr-pane', ta, tpl, label('Hata düzeltme'), eclSeg.el);
+    const pTxt = h('div.qr-pane', ta, tpl, form, label('Hata düzeltme'), eclSeg.el);
 
     // Hazır: each preset drawn as a small sample code
     const sample = encodeQR('Toolest', 'M');
@@ -231,7 +277,7 @@ export default {
     ctx.el.append(g, box, ctrls);
   } },
 
-  '05.06': { mount(ctx) { // El feneri
+  'x05.06': { mount(ctx) { // El feneri (a tab of 05.06 Aydınlatma)
     // The web has no torch API of its own: the flash belongs to a camera track. So the torch opens the back
     // camera that actually has a flash, at the lowest resolution, with no preview, and lets go of the camera
     // a few seconds after the light goes off (the camera indicator goes out with it).

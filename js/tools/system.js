@@ -18,6 +18,17 @@ function fullscreen(ctx, hint, onTap) {
   document.body.append(el); document.documentElement.requestFullscreen?.().catch(() => {});
   ctx.cleanup(close); return { el, close, hint: t => { hn.textContent = t; } };
 }
+const SCREEN_T = [['Kırmızı', '#f00'], ['Yeşil', '#0f0'], ['Mavi', '#00f'], ['Beyaz', '#fff'], ['Siyah', '#000'], ['Gri %50', '#808080'],
+      ['Gri geçiş (bantlanma)', 'linear-gradient(90deg,#000,#fff)'], ['Renk geçişi', 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)'], ['Koyu tonlar (siyah ayrıntısı)', 'linear-gradient(90deg,#000 0 10%,#030303 0 20%,#060606 0 30%,#090909 0 40%,#0c0c0c 0 50%,#0f0f0f 0 60%,#121212 0 70%,#151515 0 80%,#181818 0 90%,#1b1b1b 0)'],
+      ['Açık tonlar', 'linear-gradient(90deg,#fff 0 10%,#fcfcfc 0 20%,#f9f9f9 0 30%,#f6f6f6 0 40%,#f3f3f3 0 50%,#f0f0f0 0 60%,#ededed 0 70%,#eaeaea 0 80%,#e7e7e7 0 90%,#e4e4e4 0)'],
+      ['Gama (uzaktan bak)', 'repeating-linear-gradient(0deg,#000 0 1px,#fff 1px 2px)'], ['Netlik ızgarası', 'repeating-linear-gradient(90deg,#fff 0 1px,#000 1px 2px)']];
+// Every colour and tone pattern full screen, one tap each; done() once the last one is passed (not when left early).
+export function runScreenTests(ctx, done) {
+  let i = 0;
+  const f = fullscreen(ctx, '', (e, close) => { i++; if (i >= SCREEN_T.length) { close(); done && done(); return; } show(); ctx.fb.tick(); });
+  const show = () => { f.el.style.background = SCREEN_T[i][1]; f.hint(`${i + 1}/${SCREEN_T.length} · ${SCREEN_T[i][0]} — dokun: sonraki · Esc/geri: çık`); };
+  show();
+}
 const kv = pairs => h('dl.kv', pairs.flatMap(([k, v]) => [h('dt', k), h('dd', v ?? '—')]));
 const bytes = n => !Number.isFinite(n) ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${fmt(n / 1024, 1)} KB` : n < 1073741824 ? `${fmt(n / 1048576, 1)} MB` : `${fmt(n / 1073741824, 2)} GB`;
 async function timed(url, opt = {}) { const t0 = performance.now(); const r = await fetch(url, { cache: 'no-store', ...opt }); if (opt.mode !== 'no-cors') await r.arrayBuffer(); return { ms: performance.now() - t0, r }; }
@@ -174,11 +185,8 @@ export default {
     ctx.el.append(card(cv.wrap, grid(3, cnt.el, mx.el, hz.el), row(btn('Temizle', () => { trails.length = 0; maxN = 0; }))), card(note(`Ekranın her yerine parmaklarınla çiz; kopukluk olan çizgiler ölü bölgeleri gösterir. Cihazın bildirdiği en fazla dokunma noktası: ${navigator.maxTouchPoints || 'bilinmiyor'}.`)));
   } },
 
-  '07.10': { mount(ctx) { // Ekran renk testi
-    const T = [['Kırmızı', '#f00'], ['Yeşil', '#0f0'], ['Mavi', '#00f'], ['Beyaz', '#fff'], ['Siyah', '#000'], ['Gri %50', '#808080'],
-      ['Gri geçiş (bantlanma)', 'linear-gradient(90deg,#000,#fff)'], ['Renk geçişi', 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)'], ['Koyu tonlar (siyah ayrıntısı)', 'linear-gradient(90deg,#000 0 10%,#030303 0 20%,#060606 0 30%,#090909 0 40%,#0c0c0c 0 50%,#0f0f0f 0 60%,#121212 0 70%,#151515 0 80%,#181818 0 90%,#1b1b1b 0)'],
-      ['Açık tonlar', 'linear-gradient(90deg,#fff 0 10%,#fcfcfc 0 20%,#f9f9f9 0 30%,#f6f6f6 0 40%,#f3f3f3 0 50%,#f0f0f0 0 60%,#ededed 0 70%,#eaeaea 0 80%,#e7e7e7 0 90%,#e4e4e4 0)'],
-      ['Gama (uzaktan bak)', 'repeating-linear-gradient(0deg,#000 0 1px,#fff 1px 2px)'], ['Netlik ızgarası', 'repeating-linear-gradient(90deg,#fff 0 1px,#000 1px 2px)']];
+  'x07.10': { mount(ctx) { // Ekran renk testi (a tab of 07.10 Ekran test merkezi)
+    const T = SCREEN_T;
     const start = (i0 = 0) => { let i = i0; const f = fullscreen(ctx, '', (e, close) => { if (e.clientY < 80 && e.clientX > innerWidth - 100) return close(); i++; if (i >= T.length) return close(); show(); ctx.fb.tick(); });
       const show = () => { f.el.style.background = T[i][1]; f.hint(`${i + 1}/${T.length} · ${T[i][0]} — dokun: sonraki · Esc/geri: çık`); }; show(); };
     ctx.el.append(card(h('p', 'Ekranı tam ekran renk ve ton desenleriyle sınar: renk doğruluğu, bantlanma, siyah/beyaz ayrıntısı ve tek renk tekdüzeliği (gölgelenme, ekran yanığı).'), row(btn('Testi başlat', () => start(), 'primary big'))),

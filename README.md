@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.53: Birleşen araçlar, 1. bölüm
+
+- Araç sayısı 157'den 146'ya indi. Yeni birleşik araçlar `js/tools/hubs.js`'te: Rastgele seçici (06.01), Aydınlatma (05.06), Kozmik ölçek (12.08), QR merkezi (05.04), Ekran test merkezi (07.10), Rastgele veri (06.09).
+- Altyapı: `ctx.hub(tabs)` (main.js) her sekmede eski aracın kendi kodunu, kendi kayıtlı verisiyle çalıştırır. Hayatta kalan aracın eski kodu `x` önekli iç kimlikle sekme olur. Eski kimlikler `MERGED`'de; verileri artık silinmiyor.
+- QR: Wi-Fi, kişi kartı (vCard) ve konum formları; okuyucu geçmiş tutar, Wi-Fi/vCard/konum kodlarını tanır.
+- `TOOL_SYS`: Taş-kâğıt-makas (06.11) ve Baloncuk patlatma (10.05) kimlik değiştirmeden Oyun kategorisinde.
+
 ## 1.0.52: Yeni liste ile karar çarkı, Astronomi kategorisi
 
 - Karar çarkı: daha tok renkler; seçenekler tek dokunuşla açılan ayrı bir listede, satır satır düzenleniyor; her yeni satır yeni bir dilim. Liste açıkken çark üstte küçülüp görünür kalıyor. Ana ekranda yalnızca çark kaldığı için çark büyüdü.

@@ -1,0 +1,54 @@
+// Merged tools (1.0.53+). Each is a set of tabs over tools that used to stand alone: every tab runs that
+// tool's own code with that tool's own saved data (main.js hub), so nothing anyone saved is lost.
+// [key, tab label, implementation id, store id (defaults to the implementation id)]
+import { h, card, row, btn, label, note, copy, toast, css, fmt } from '../ui.js';
+import { runScreenTests } from './system.js';
+import { qrKind } from './optic.js';
+
+css('hubs', `.qh-list{display:flex;flex-direction:column}
+.qh-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 7%,transparent)}
+.qh-row>div{flex:1;min-width:0}.qh-row b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qh-row small{color:var(--muted);font-size:12.5px}
+.qh-row button{all:unset;flex:none;padding:8px 10px;border-radius:10px;color:var(--accent-text,var(--accent));font-weight:600;font-size:14px;cursor:pointer}
+.qh-row button:active{background:var(--fill2)}
+.hub-run{min-height:40px}`);
+
+const when = t => { const d = new Date(t), now = new Date(), same = d.toDateString() === now.toDateString(); return same ? d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }); };
+
+export default {
+  '06.01': { mount(ctx) { // Rastgele seçici: zar, yazı tura, sayı
+    ctx.hub([['dice', 'Zar', 'x06.01', '06.01'], ['coin', 'Yazı tura', '06.02'], ['num', 'Sayı', '06.04']]);
+  } },
+  '05.06': { mount(ctx) { // Aydınlatma: fener (flaş), ekran ışığı (beyaz ya da renkli), kırmızı gece ışığı
+    ctx.hub([['torch', 'Fener', 'x05.06', '05.06'], ['screen', 'Ekran ışığı', '05.07'], ['red', 'Kırmızı', '12.11']]);
+  } },
+  '12.08': { mount(ctx) { // Kozmik ölçek: atomdan evrene, uzaklıklar, ışık yılı, ışığın yolculuğu
+    ctx.hub([['scale', 'Ölçek', '10.12'], ['dist', 'Uzaklık', 'x12.08', '12.08'], ['ly', 'Işık yılı', '11.12'], ['light', 'Işık süresi', '12.07']]);
+  } },
+  '05.04': { mount(ctx) { // QR merkezi: okut, üret, geçmiş
+    ctx.hub([['read', 'Okut', '05.03'], ['make', 'Üret', 'x05.04', '05.04'], ['hist', 'Geçmiş', 'qhist', '05.03']], { def: 'make' });
+  } },
+  'qhist': { mount(ctx) { // QR merkezi › Geçmiş: the codes read, newest first
+    const S = ctx.store, box = h('div.qh-list'), out = h('div');
+    function render() {
+      const H = S.get('hist', []);
+      if (!H.length) { box.replaceChildren(h('p.note', 'Okuttuğun kodlar burada listelenir. Geçmiş yalnızca bu cihazda tutulur.')); return; }
+      box.replaceChildren(...H.map((x, i) => h('div.qh-row', h('div', h('b', qrKind(x.v)?.title.toLowerCase().replace(/^./, c => c.toUpperCase()) || x.v), h('small', when(x.t))),
+        h('button', { type: 'button', onclick: () => { const k = qrKind(x.v); out.replaceChildren(card(label(k ? k.title : 'İÇERİK'), k ? k.view : h('div.out', x.v), h('div.spacer'), row(...(k ? k.acts : [btn('Kopyala', () => copy(x.v), 'primary')])))); ctx.fb.tick(); } }, 'Aç'),
+        h('button', { type: 'button', 'aria-label': 'Sil', onclick: () => { const L = S.get('hist', []); L.splice(i, 1); S.set('hist', L); out.replaceChildren(); render(); ctx.fb.tick(); } }, 'Sil'))));
+    }
+    render();
+    const clear = btn('Geçmişi temizle', () => { if (!S.get('hist', []).length) return; S.set('hist', []); out.replaceChildren(); render(); toast('Geçmiş temizlendi'); }, 'ghost');
+    ctx.el.append(card(box, h('div.spacer'), clear), out);
+  } },
+  '07.10': { mount(ctx) { // Ekran test merkezi: one test, or all of them in a row
+    let hub = null;
+    const all = btn('Tüm testler sırayla', () => {
+      toast('1. renk ve ton desenleri: her birinde dokun');
+      runScreenTests(ctx, () => { hub.show('touch'); toast('Son test: dokunmatik. Ekranın her yerine parmağınla çiz; kopukluk ölü bölgeyi gösterir.', 5000); });
+    }, 'ghost hub-run');
+    hub = ctx.hub([['color', 'Renk ve ton', 'x07.10', '07.10'], ['pixel', 'Piksel', '07.11'], ['touch', 'Dokunmatik', '07.09']], { extra: all });
+  } },
+  '06.09': { mount(ctx) { // Rastgele veri: parola, isim
+    ctx.hub([['pw', 'Parola', 'x06.09', '06.09'], ['name', 'İsim', '06.06']]);
+  } },
+};
