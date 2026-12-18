@@ -315,19 +315,6 @@ export default {
       card(label('DESENLER'), row(btn('Planör', () => place('glider'), 'ghost'), btn('Gosper silahı', () => place('gun'), 'ghost'), btn('Pulsar', () => place('pulsar'), 'ghost'), btn('R-pentomino', () => place('rpent'), 'ghost'))), card(note('Conway’in Hayat Oyunu: 2–3 komşusu olan canlı hücre yaşar, tam 3 komşusu olan ölü hücre doğar. Kenarlar birbirine bağlıdır (torus). Dokunarak hücre çiz.')));
   } },
 
-  '10.10': { mount(ctx) { // Sonsuz sayaç
-    const S = ctx.store; let n = BigInt(S.get('n', '0')); const big = h('div.big-count'), words = h('p.note.center'), step = { v: 1n };
-    const ONES = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'], TENS = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'], SC = ['', 'bin', 'milyon', 'milyar', 'trilyon', 'katrilyon', 'kentilyon', 'seksilyon', 'septilyon', 'oktilyon', 'nonilyon', 'desilyon'];
-    const tri = x => { const h_ = Math.floor(x / 100), t = Math.floor(x / 10) % 10, o = x % 10; return [(h_ > 1 ? ONES[h_] : '') + (h_ ? 'yüz' : ''), TENS[t], ONES[o]].filter(Boolean).join(' '); };
-    const say = v => { if (v === 0n) return 'sıfır'; const neg = v < 0n; if (neg) v = -v; const parts = []; let i = 0; while (v > 0n) { const g = Number(v % 1000n); if (g) { if (i >= SC.length) return 'adını koyamadığımız kadar büyük'; parts.unshift((i === 1 && g === 1 ? '' : tri(g) + ' ') + SC[i]); } v /= 1000n; i++; } return (neg ? 'eksi ' : '') + parts.join(' ').replace(/\s+/g, ' ').trim(); };
-    let shown = n; const bigR = roller(big);
-    const show = () => { const s = n.toLocaleString('tr-TR'); bigR.set(s, n < shown ? -1 : 1); shown = n; big.style.fontSize = s.length > 14 ? 'clamp(22px,7vw,44px)' : ''; words.textContent = say(n); S.set('n', n.toString()); big.classList.add('bump'); setTimeout(() => big.classList.remove('bump'), 90); };
-    const k = knob({ min: -1e9, max: 1e9, step: 1, value: 0, perRev: 24, size: 220, label: 'ÇEVİR', format: () => '⟳', onChange: (v, prev) => { n += BigInt(Math.round(v - prev)) * step.v; show(); } });
-    const sseg = segmented([['1', '×1'], ['10', '×10'], ['1000', '×1 000'], ['1000000', '×1 milyon']], '1', v => { step.v = BigInt(v); });
-    show();
-    ctx.el.append(card(big, words), card(k.el, sseg.el, row(btn('+', () => { n += step.v; show(); ctx.fb.tick(); }, 'primary big'), btn('−', () => { n -= step.v; show(); ctx.fb.tick(); }, 'big'), btn('Sıfırla', () => { if (n === 0n || confirm('Sayaç sıfırlansın mı?')) { n = 0n; show(); } }, 'ghost'))), card(note('Keyfi büyüklükte tam sayı (BigInt) kullanır; sayı hiçbir zaman taşmaz veya yuvarlanmaz. Kadranı çevirdikçe her tıkta artar. Türkçe okunuşu desilyona kadar yazılır.')));
-  } },
-
   '10.11': { mount(ctx) { // Dalga simülatörü (2D dalga denklemi)
     const cv = fullCv(ctx, 1), N = 160; let u = new Float32Array(N * N), up = new Float32Array(N * N), src = [], damp = .996, wall = new Uint8Array(N * N), mode = 'drop';
     const seg = segmented([['drop', 'Damla'], ['src', 'Kaynak ekle'], ['slit', 'Çift yarık']], mode, v => { mode = v; if (v === 'slit') { wall.fill(0); src = [[N / 2 | 0, 18]]; const y = N * .42 | 0; for (let x = 0; x < N; x++) if (!(Math.abs(x - N / 2 + 12) < 4 || Math.abs(x - N / 2 - 12) < 4)) { wall[x + y * N] = wall[x + (y + 1) * N] = 1; } } else { wall.fill(0); src = []; } });

@@ -371,6 +371,21 @@ export const FACES = {
       v.animate([{ transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
     } };
   } },
+  '13.13': { mount(el, api) { // zikirmatik: the current zikir, count and target ring; the button counts in place
+    const ring = svgEl('<svg viewBox="0 0 40 40" class="cf-ring"><circle cx="20" cy="20" r="16" class="tr"/><circle cx="20" cy="20" r="16" class="fg" pathLength="100"/></svg>'), v = dh('cf-mid mono'), nm = dh('cf-sub');
+    const rb = dh('cf-ringbox'); rb.append(ring, v); el.append(rb, nm);
+    const act = actButton(el); act.innerHTML = PLUS; act.setAttribute('aria-label', 'Zikir say');
+    const cur = () => { const S = api.store('13.13'), L = S.get('list', null); if (!L || !L.length) return { S, L: null, z: { name: 'Sübhanallah', target: 33, n: 0 } }; return { S, L, z: L.find(x => x.id === S.get('cur', L[0].id)) || L[0] }; };
+    const set = () => { const { z } = cur(); v.textContent = z.n.toLocaleString('tr-TR'); nm.textContent = z.target ? `${z.name} · ${z.target}` : z.name; ring.querySelector('.fg').style.strokeDasharray = `${z.target ? Math.min(100, z.n / z.target * 100) : 0} 100`; };
+    set();
+    return { update: set, action() {
+      let { S, L, z } = cur();
+      if (!L) { L = [{ id: 1, name: 'Sübhanallah', ar: 'سُبْحَانَ اللّٰهِ', target: 33, n: 0 }, { id: 2, name: 'Elhamdülillah', ar: 'الْحَمْدُ لِلّٰهِ', target: 33, n: 0 }, { id: 3, name: 'Allahu ekber', ar: 'اللّٰهُ أَكْبَرُ', target: 33, n: 0 }, { id: 4, name: 'Lâ ilâhe illallah', ar: 'لَا إِلٰهَ إِلَّا اللّٰهُ', target: 100, n: 0 }, { id: 5, name: 'Estağfirullah', ar: 'أَسْتَغْفِرُ اللّٰهَ', target: 100, n: 0 }, { id: 6, name: 'Salavat', ar: 'اللّٰهُمَّ صَلِّ عَلٰى مُحَمَّدٍ', target: 100, n: 0 }]; z = L[0]; S.set('cur', z.id); }
+      z.n++; const d = new Date().toISOString().slice(0, 10), day = S.get('day', { d, n: 0 }); S.set('day', day.d === d ? { d, n: day.n + 1 } : { d, n: 1 }); S.set('total', S.get('total', 0) + 1); S.set('list', L); set();
+      if (z.target && z.n === z.target) { fb.success(); const i = L.indexOf(z); if (S.get('seq', true) && i < L.length - 1) { S.set('cur', L[i + 1].id); setTimeout(set, 900); } } else fb.tick(z.n % 33 === 0);
+      v.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
+    } };
+  } },
   '13.04': { mount(el, api) { // checklist progress (big: the items too)
     const ring = svgEl('<svg viewBox="0 0 40 40" class="cf-ring"><circle cx="20" cy="20" r="16" class="tr"/><circle cx="20" cy="20" r="16" class="fg" pathLength="100"/></svg>'), v = dh('cf-mid mono'), size = sizeOf(api);
     const main = size !== 's' ? dh('cf-col') : el, items = size !== 's' ? dh('cf-items') : null;

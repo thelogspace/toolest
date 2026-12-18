@@ -2,6 +2,24 @@
 import { h, card, row, grid, btn, stat, field, segmented, note, label, css, fmt, toast, copy, download, textarea, toggle, select, list, li } from '../ui.js';
 
 css('script', `
+.cd-fmts,.te-ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cd-card{display:flex;flex-direction:column;gap:6px}.cd-card textarea{flex:1 1 0;min-height:70px;resize:none}
+.cd-l{display:flex;align-items:center;gap:8px;min-height:34px}.cd-l>span{font-weight:700;font-size:14px;letter-spacing:.02em}.cd-l small{flex:1;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cd-l>span+.btn,.cd-l>span+button{margin-left:auto}.cd-l .btn{min-height:32px;padding:0 10px;font-size:13.5px}
+.cd-err:empty{display:none}.cd-err{margin:0}
+.cd-lamp{flex:none;width:16px;height:16px;border-radius:50%;background:var(--fill2);transition:background .03s,box-shadow .03s}.cd-lamp.on{background:#fff2b8;box-shadow:0 0 14px 4px rgba(255,220,120,.7)}.cd-lamp[hidden]{display:none}
+.te-chain{display:flex;flex-wrap:wrap;gap:6px}
+.te-step{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,var(--fill2));font-size:13.5px;font-weight:600}
+.te-step em{font-style:normal;font-size:11px;font-weight:800;color:var(--accent-text,var(--accent))}
+.te-step button{all:unset;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--muted);cursor:pointer;font-size:17px}
+.te-add{all:unset;height:34px;padding:0 12px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--line);font-size:13.5px;font-weight:600;color:var(--accent-text,var(--accent));cursor:pointer}
+.te-pick{display:flex;flex-direction:column;gap:8px;margin-top:10px}.te-pick[hidden]{display:none}.te-g small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.te-st{color:var(--muted);font-size:12.5px;margin-left:auto}
+.te-area{min-height:96px;height:15vh;max-height:240px}
+.ta-in{min-height:96px;height:16vh;max-height:220px}.ta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}.ta-grid .stat{padding:8px 11px}.ta-grid .stat-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ta-grid .stat-v{white-space:nowrap;margin-top:1px}
+.ta-top{display:flex;flex-wrap:wrap;gap:6px}.ta-top small{color:var(--muted)}
+.ta-w{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:99px;background:var(--fill2);font-size:13.5px}.ta-w b{color:var(--accent-text,var(--accent));font-size:12.5px}
+.ta-lim{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:14px}.ta-lim[hidden]{display:none}.ta-lim i{display:block;height:8px;border-radius:5px;background:var(--fill2);overflow:hidden}.ta-lim b{display:block;height:100%;background:var(--accent);border-radius:5px}.ta-lim.over b{background:#f87171}.ta-lim.over span{color:#f87171}
 .area.tall{min-height:42vh;font-size:16px;line-height:1.55}
 .qn{display:flex;flex-direction:column;gap:10px}.qn-bar{display:flex;align-items:center;gap:8px}.qn-bar .btn{flex:none;width:44px;min-height:44px;padding:0;font-size:22px}.qn-bar .btn:disabled{opacity:.35}.qn-t{flex:1;min-width:0;text-align:center;line-height:1.25}.qn-t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}.qn-t small{color:var(--dim);font-size:12px}
 .qn .qn-area{flex:1 1 auto;min-height:0;resize:none;font-size:18px;line-height:1.5}.qn .qn-info{margin:0}.qn .row{flex-wrap:nowrap}.qn .row .btn{min-width:0;padding-left:6px;padding-right:6px}
@@ -60,44 +78,73 @@ export default {
       card(note('Notlar yalnızca bu cihazda, tarayıcının yerel deposunda saklanır. ‹ › ile notlar arasında geçersin, + yeni not açar. Uzun bir notta yazı küçülerek kutuya sığar.')));
   } },
 
-  '08.02': { mount(ctx) { // Kelime sayacı
-    const ta = persistArea(ctx, 'text', '', { class: 'tall', placeholder: 'Metni yapıştır veya yaz…' }), s = { w: stat('Kelime'), u: stat('Farklı kelime'), se: stat('Cümle'), p: stat('Paragraf'), r: stat('Okuma süresi'), sp: stat('Konuşma süresi') }, top = h('div.list');
-    const up = () => { const t = ta.value, w = words(t), wl = w.map(x => x.toLocaleLowerCase(TR)); s.w.set(fmt(w.length)); s.u.set(fmt(new Set(wl).size)); s.se.set(fmt(sentences(t).length)); s.p.set(fmt(t.split(/\n\s*\n/).filter(x => x.trim()).length));
-      const m = x => x < 1 ? `${Math.max(1, Math.round(x * 60))} sn` : `${fmt(x, 1)} dk`; s.r.set(m(w.length / 200)); s.sp.set(m(w.length / 130));
-      const freq = {}; wl.filter(x => x.length > 2).forEach(x => freq[x] = (freq[x] || 0) + 1); top.replaceChildren(...Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => li(k, null, h('b.mono', v)))); };
-    ta.addEventListener('input', up); up();
-    ctx.el.append(card(ta), card(grid(3, ...Object.values(s).map(x => x.el))), card(label('EN SIK KELİMELER'), top), card(note('Okuma hızı dakikada 200, konuşma hızı dakikada 130 kelime varsayılır (Türkçe ortalaması).')));
-    ctx.hero = ta.parentNode; ctx.hero.classList.add('hero-area');
-  } },
-
-  '08.03': { mount(ctx) { // Karakter sayacı
-    const ta = persistArea(ctx, 'text', '', { class: 'tall', placeholder: 'Metni yaz…' }); let limit = ctx.store.get('lim', 280);
-    const big = h('div.readout.big', h('span.ro-v', '0')), bar = h('i', { style: { display: 'block', height: '100%', borderRadius: '6px' } }), s = { a: stat('Boşluklu'), b: stat('Boşluksuz'), g: stat('Grafem (görünen)'), by: stat('UTF-8 bayt'), l: stat('Satır'), sms: stat('SMS parçası') };
-    const seg = segmented([[160, 'SMS 160'], [280, 'X 280'], [2200, 'Instagram 2200'], [0, 'Limitsiz']], limit, v => { limit = +v; ctx.store.set('lim', limit); up(); });
+  '08.02': { mount(ctx) { // Metin analizörü: one text, every count
+    const S = ctx.store; let limit = S.get('lim', 0);
+    const ta = persistArea(ctx, 'text', '', { class: 'ta-in', placeholder: 'Metni yapıştır veya yaz…', 'aria-label': 'Metin' });
     const seg_ = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(TR, { granularity: 'grapheme' }) : null;
+    const K = [['w', 'Kelime'], ['c', 'Karakter'], ['cn', 'Boşluksuz'], ['se', 'Cümle'], ['p', 'Paragraf'], ['l', 'Satır'], ['by', 'Bayt'], ['sms', 'SMS'], ['u', 'Farklı'], ['r', 'Okuma'], ['sp', 'Konuşma'], ['al', 'Ort. harf']];
+    const s = Object.fromEntries(K.map(([k, n]) => [k, stat(n)]));
+    const top = h('div.ta-top'), lim = h('div.ta-lim', h('span'), h('i', h('b')));
+    const limSeg = segmented([[0, 'Sınırsız'], [160, 'SMS'], [280, 'X 280'], [2200, 'Instagram']], limit, v => { limit = +v; S.set('lim', limit); up(); });
     function up() {
-      const t = ta.value, gr = seg_ ? [...seg_.segment(t)].length : [...t].length, gsm = /^[\x20-\x7E\n\r£¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ¡ÄÖÑÜ§¿äöñüà€]*$/.test(t);
-      big.firstChild.textContent = limit ? `${gr} / ${limit}` : String(gr); big.classList.toggle('warn', limit && gr > limit);
-      bar.style.width = limit ? Math.min(100, gr / limit * 100) + '%' : '0'; bar.style.background = limit && gr > limit ? '#f87171' : gr > limit * .9 ? '#fbbf24' : 'var(--accent)';
-      s.a.set(fmt(t.length)); s.b.set(fmt(t.replace(/\s/g, '').length)); s.g.set(fmt(gr)); s.by.set(fmt(new TextEncoder().encode(t).length)); s.l.set(fmt(t ? t.split('\n').length : 0));
-      const per = gsm ? (t.length <= 160 ? 160 : 153) : (t.length <= 70 ? 70 : 67); s.sms.set(t.length ? `${Math.ceil(t.length / per)} (${gsm ? 'GSM-7' : 'UCS-2'})` : '0');
+      const t = ta.value, w = words(t), wl = w.map(x => x.toLocaleLowerCase(TR)), gr = seg_ ? [...seg_.segment(t)].length : [...t].length;
+      const gsm = /^[\x20-\x7E\n\r£¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ¡ÄÖÑÜ§¿äöñüà€]*$/.test(t), per = gsm ? (t.length <= 160 ? 160 : 153) : (t.length <= 70 ? 70 : 67);
+      const m = x => x < 1 ? `${Math.max(w.length ? 1 : 0, Math.round(x * 60))} sn` : `${fmt(x, 1)} dk`;
+      s.w.set(fmt(w.length)); s.c.set(fmt(gr)); s.cn.set(fmt(t.replace(/\s/g, '').length)); s.se.set(fmt(sentences(t).length)); s.p.set(fmt(t.split(/\n\s*\n/).filter(x => x.trim()).length));
+      s.l.set(fmt(t ? t.split('\n').length : 0)); s.by.set(fmt(new TextEncoder().encode(t).length)); s.sms.set(t.length ? `${Math.ceil(t.length / per)}${gsm ? '' : ' U'}` : '0');
+      s.u.set(fmt(new Set(wl).size)); s.r.set(m(w.length / 200)); s.sp.set(m(w.length / 130)); s.al.set(w.length ? fmt(w.reduce((a, x) => a + [...x].length, 0) / w.length, 1) : '—');
+      const freq = {}; wl.filter(x => [...x].length > 2).forEach(x => freq[x] = (freq[x] || 0) + 1);
+      const best = Object.entries(freq).filter(([, v]) => v > 1).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      top.replaceChildren(...(best.length ? best.map(([k, v]) => h('span.ta-w', k, h('b', v))) : [h('small', 'En az iki kez geçen kelimeler burada görünür.')]));
+      lim.hidden = !limit; if (limit) { lim.firstChild.textContent = `${fmt(gr)} / ${fmt(limit)} karakter${gr > limit ? ` · ${fmt(gr - limit)} fazla` : ''}`; const b = lim.querySelector('b'); b.style.width = Math.min(100, gr / limit * 100) + '%'; lim.classList.toggle('over', gr > limit); }
     }
     ta.addEventListener('input', up); up();
-    ctx.el.append(card(seg.el, big, h('div.strength', { style: { height: '8px', borderRadius: '6px', background: 'rgba(255,255,255,.08)', overflow: 'hidden' } }, bar)), card(ta), card(grid(3, ...Object.values(s).map(x => x.el))), card(note('Grafem, ekranda tek karakter olarak görünen birimdir (emoji ve birleşik harfler tek sayılır). Türkçe harfler (ş, ğ, ı) SMS’i UCS-2 kodlamaya geçirir ve parça başına 70 karakter sınırı uygulanır.')));
+    const hero = card(ta);
+    ctx.el.append(hero, card(h('div.ta-grid', ...K.map(([k]) => s[k].el)), limSeg.el, lim), card(label('SIK KULLANILAN KELİMELER'), top),
+      card(note('Okuma hızı dakikada 200, konuşma hızı dakikada 130 kelime varsayılır (Türkçe ortalaması). Karakter, ekranda görünen harf sayısıdır (emoji ve birleşik harfler tek sayılır). SMS: Türkçe karakter ya da emoji varsa mesaj Unicode olur ve parça başına 70 karakter sığar (sayının yanında U görünür). Bayt: UTF-8 boyutu. Ort. harf: kelime başına ortalama harf.')));
+    ctx.hero = hero; hero.classList.add('hero-area');
   } },
 
-  '08.04': { mount(ctx) { // Harf dönüştürücü
-    const ta = persistArea(ctx, 'text', 'istanbul’da ılık bir İLKBAHAR sabahı', { rows: 5 }), out = h('div.list');
+  '08.04': { mount(ctx) { // Metin düzenleyici: a chain of steps (case, form, lines), the result follows each change
+    const S = ctx.store, coll = new Intl.Collator(TR, { numeric: true, sensitivity: 'base' });
     const title = s => s.toLocaleLowerCase(TR).replace(/(^|[\s\-“"'(])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase(TR));
     const sentence = s => s.toLocaleLowerCase(TR).replace(/(^\s*|[.!?…]\s+)(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase(TR));
     const parts = s => s.normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
     const ascii = s => s.replace(/[çÇğĞıİöÖşŞüÜ]/g, c => ({ ç: 'c', Ç: 'C', ğ: 'g', Ğ: 'G', ı: 'i', İ: 'I', ö: 'o', Ö: 'O', ş: 's', Ş: 'S', ü: 'u', Ü: 'U' })[c]);
-    const F = [['BÜYÜK HARF', s => s.toLocaleUpperCase(TR)], ['küçük harf', s => s.toLocaleLowerCase(TR)], ['Başlık Biçimi', title], ['Cümle biçimi', sentence], ['tERS bÜYÜKLÜK', s => [...s].map(c => c === c.toLocaleUpperCase(TR) ? c.toLocaleLowerCase(TR) : c.toLocaleUpperCase(TR)).join('')],
-      ['camelCase', s => parts(ascii(s)).map((w, i) => i ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase()).join('')], ['PascalCase', s => parts(ascii(s)).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join('')],
-      ['snake_case', s => parts(ascii(s)).map(w => w.toLowerCase()).join('_')], ['kebab-case', s => parts(ascii(s)).map(w => w.toLowerCase()).join('-')], ['Türkçe karaktersiz', ascii]];
-    const up = () => out.replaceChildren(...F.map(([n, f]) => { const v = f(ta.value); return h('div.li', { style: { cursor: 'pointer' }, onclick: () => copy(v) }, h('div.grow', h('small', n), h('div', { style: { wordBreak: 'break-word' } }, v))); }));
-    ta.addEventListener('input', up); up();
-    ctx.el.append(card(ta), card(out, note('Dokun: kopyala. Türkçe kurallar uygulanır: i → İ, ı → I (standart JavaScript’te “i”.toUpperCase() yanlışlıkla “I” verir).')));
+    const perLine = f => s => s.split('\n').map(f).join('\n'), lines = f => s => f(s.split('\n')).join('\n');
+    const OPS = {
+      upper: ['BÜYÜK HARF', 'Harf', s => s.toLocaleUpperCase(TR)], lower: ['küçük harf', 'Harf', s => s.toLocaleLowerCase(TR)], title: ['Başlık Biçimi', 'Harf', title],
+      sentence: ['Cümle biçimi', 'Harf', sentence], swap: ['bÜYÜK↔küçük', 'Harf', s => [...s].map(c => c === c.toLocaleUpperCase(TR) ? c.toLocaleLowerCase(TR) : c.toLocaleUpperCase(TR)).join('')],
+      ascii: ['Türkçe karaktersiz', 'Harf', ascii],
+      camel: ['camelCase', 'Biçim', perLine(l => parts(ascii(l)).map((w, i) => i ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase()).join(''))],
+      pascal: ['PascalCase', 'Biçim', perLine(l => parts(ascii(l)).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(''))],
+      snake: ['snake_case', 'Biçim', perLine(l => parts(ascii(l)).map(w => w.toLowerCase()).join('_'))], kebab: ['kebab-case', 'Biçim', perLine(l => parts(ascii(l)).map(w => w.toLowerCase()).join('-'))],
+      squeeze: ['Fazla boşlukları sil', 'Biçim', perLine(l => l.replace(/[ \t]+/g, ' '))],
+      trim: ['Satırları kırp', 'Satır', perLine(l => l.trim())], noempty: ['Boş satırları sil', 'Satır', lines(L => L.filter(l => l.trim()))],
+      dedupe: ['Tekrarları sil', 'Satır', lines(L => { const seen = new Set(); return L.filter(l => { const k = l.trim().toLocaleLowerCase(TR); if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }); })],
+      az: ['Sırala A→Z', 'Satır', lines(L => [...L].sort(coll.compare))], za: ['Sırala Z→A', 'Satır', lines(L => [...L].sort((a, b) => coll.compare(b, a)))],
+      len: ['Uzunluğa göre', 'Satır', lines(L => [...L].sort((a, b) => [...a].length - [...b].length || coll.compare(a, b)))],
+      rev: ['Ters çevir', 'Satır', lines(L => [...L].reverse())], mix: ['Karıştır', 'Satır', lines(L => { const a = [...L]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })],
+      num: ['Numarala', 'Satır', lines(L => L.map((l, i) => `${i + 1}. ${l}`))],
+    };
+    let steps = S.get('steps', ['dedupe', 'az']).filter(k => OPS[k]);
+    const ta = persistArea(ctx, 'text', 'elma\nArmut\nelma\n\nkiraz\nçilek\narmut', { rows: 4, class: 'te-area', 'aria-label': 'Metin' }), out = textarea({ rows: 4, class: 'te-area', readOnly: true, 'aria-label': 'Sonuç' }), st = h('small.te-st');
+    const chain = h('div.te-chain'), pick = h('div.te-pick'); pick.hidden = true;
+    function run() {
+      let v = ta.value; for (const k of steps) v = OPS[k][2](v); out.value = v;
+      const a = ta.value.split('\n').length, b = v.split('\n').length; st.textContent = steps.length ? `${steps.length} işlem · ${a} → ${b} satır` : 'İşlem ekle';
+    }
+    function renderChain() {
+      S.set('steps', steps);
+      chain.replaceChildren(...steps.map((k, i) => h('span.te-step', h('em', i + 1), OPS[k][0], h('button', { type: 'button', 'aria-label': `${OPS[k][0]} kaldır`, onclick: () => { steps.splice(i, 1); renderChain(); run(); ctx.fb.tick(); } }, '×'))),
+        h('button.te-add', { type: 'button', 'aria-expanded': String(!pick.hidden), onclick: () => { pick.hidden = !pick.hidden; renderChain(); ctx.fb.tick(); } }, pick.hidden ? '+ İşlem ekle' : 'Kapat'));
+    }
+    const groups = ['Harf', 'Biçim', 'Satır'];
+    pick.append(...groups.map(g => h('div.te-g', h('small', g), h('div.te-ops', Object.entries(OPS).filter(([, o]) => o[1] === g).map(([k, o]) => h('button.hub-chip', { type: 'button', onclick: () => { if (steps.length >= 12) return toast('En çok 12 işlem'); steps.push(k); renderChain(); run(); ctx.fb.tick(); } }, o[0]))))));
+    ta.addEventListener('input', run); renderChain(); run();
+    ctx.el.append(card(h('div.cd-l', h('span', 'Metin'), btn('Temizle', () => { ta.value = ''; S.set('text', ''); run(); }, 'ghost')), ta),
+      card(h('div.cd-l', h('span', 'İşlemler (sırayla)'), steps.length ? btn('Hepsini kaldır', () => { steps = []; renderChain(); run(); }, 'ghost') : null), chain, pick),
+      card(h('div.cd-l', h('span', 'Sonuç'), st), out, row(btn('Kopyala', () => copy(out.value), 'primary'), btn('Sonucu metne al', () => { ta.value = out.value; S.set('text', ta.value); steps = []; renderChain(); run(); toast('Sonuç metne alındı; yeni işlemler ekleyebilirsin'); }))));
   } },
 
   '08.05': { mount(ctx) { // Metin karşılaştırma
@@ -109,66 +156,40 @@ export default {
     ctx.el.append(card(grid(2, h('div', label('ESKİ'), a), h('div', label('YENİ'), b)), toggle('Büyük-küçük harfi yok say', false, v => { ignCase = v; run(); }).el, toggle('Boşlukları yok say', false, v => { ignWs = v; run(); }).el), card(st, out)); run();
   } },
 
-  '08.06': { mount(ctx) { // Tekrar temizleyici
-    const ta = persistArea(ctx, 'text', 'elma\narmut\nElma\nkiraz\narmut\n\nüzüm', { rows: 8 }), out = textarea({ rows: 8, readOnly: true }), st = note(''); let ci = true, trim = true, empty = true;
-    const run = () => { const seen = new Set(), res = []; let dup = 0; for (let l of ta.value.split('\n')) { if (trim) l = l.trim(); if (empty && !l) continue; const k = ci ? l.toLocaleLowerCase(TR) : l; if (seen.has(k)) { dup++; continue; } seen.add(k); res.push(l); } out.value = res.join('\n'); st.textContent = `${dup} tekrar kaldırıldı · ${res.length} benzersiz satır`; };
-    ta.addEventListener('input', run); run();
-    ctx.el.append(card(ta, toggle('Büyük-küçük harf duyarsız', ci, v => { ci = v; run(); }).el, toggle('Baş/son boşlukları kırp', trim, v => { trim = v; run(); }).el, toggle('Boş satırları kaldır', empty, v => { empty = v; run(); }).el), card(st, out, row(btn('Sonucu kopyala', () => copy(out.value), 'primary'), btn('Girdiye uygula', () => { ta.value = out.value; ctx.store.set('text', ta.value); run(); }))));
-  } },
-
-  '08.07': { mount(ctx) { // Satır sıralayıcı
-    const ta = persistArea(ctx, 'text', 'Şule\nçınar\nZeynep\nIşık\nİpek\nAhmet\nümit\nOğuz\n10. madde\n2. madde', { rows: 9 }), out = textarea({ rows: 9, readOnly: true }); let mode = 'az';
-    const coll = new Intl.Collator(TR, { numeric: true, sensitivity: 'base' });
-    const seg = segmented([['az', 'A→Z'], ['za', 'Z→A'], ['len', 'Uzunluk'], ['rev', 'Ters çevir'], ['rnd', 'Karıştır']], mode, v => { mode = v; run(); });
-    function run() { let L = ta.value.split('\n'); if (mode === 'az') L.sort(coll.compare); else if (mode === 'za') L.sort((x, y) => coll.compare(y, x)); else if (mode === 'len') L.sort((x, y) => [...x].length - [...y].length || coll.compare(x, y)); else if (mode === 'rev') L.reverse(); else { const a = new Uint32Array(L.length); crypto.getRandomValues(a); for (let i = L.length - 1; i > 0; i--) { const j = a[i] % (i + 1); [L[i], L[j]] = [L[j], L[i]]; } } out.value = L.join('\n'); }
-    ta.addEventListener('input', run); run();
-    ctx.el.append(card(ta), card(seg.el, h('div.spacer'), out, row(btn('Kopyala', () => copy(out.value), 'primary'))), card(note('Türkçe alfabe sırası kullanılır (Ç, Ğ, I/İ, Ö, Ş, Ü doğru yerde) ve sayılar doğal sıralanır: 2 < 10.')));
-  } },
-
-  '08.08': { mount(ctx) { // ASCII/Unicode
-    const ta = persistArea(ctx, 'text', 'Şğ €😀', { rows: 3 }), grid_ = h('div.chars'); let fmt_ = 'hex';
-    const seg = segmented([['hex', 'U+ / Hex'], ['dec', 'Ondalık'], ['bin', 'İkili'], ['utf8', 'UTF-8 bayt']], fmt_, v => { fmt_ = v; up(); });
-    const conv = h('div'), enc = h('div.list');
-    function up() {
-      const cps = [...ta.value].slice(0, 400);
-      grid_.replaceChildren(...cps.map(c => { const cp = c.codePointAt(0), u8 = [...new TextEncoder().encode(c)].map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
-        const v = fmt_ === 'hex' ? 'U+' + cp.toString(16).toUpperCase().padStart(4, '0') : fmt_ === 'dec' ? String(cp) : fmt_ === 'bin' ? cp.toString(2).padStart(8, '0') : u8; return h('div', { title: v, onclick: () => copy(v), style: { cursor: 'pointer' } }, h('b', c === ' ' ? '␠' : c === '\n' ? '↵' : c), h('small', v)); }));
-      const all = { 'Ondalık kodlar': cps.map(c => c.codePointAt(0)).join(' '), 'Hex (U+)': cps.map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')).join(' '), 'HTML varlıkları': cps.map(c => `&#${c.codePointAt(0)};`).join(''), 'JS kaçış': cps.map(c => { const p = c.codePointAt(0); return p < 128 ? c : `\\u{${p.toString(16)}}`; }).join(''), 'URL kodlama': encodeURIComponent(ta.value) };
-      enc.replaceChildren(...Object.entries(all).map(([k, v]) => h('div.li', { style: { cursor: 'pointer' }, onclick: () => copy(v) }, h('div.grow', h('small', k), h('div.mono', { style: { wordBreak: 'break-all', fontSize: '13px' } }, v)))));
-    }
-    const back = field('Koddan metne (ondalık, hex veya U+ ile ayrılmış)', { value: '', placeholder: '72 101 U+1F600 0x41', inputmode: 'text' }), backOut = h('div.out');
-    back.input.addEventListener('input', () => { try { backOut.textContent = back.value.trim().split(/[\s,]+/).filter(Boolean).map(t => String.fromCodePoint(/^(u\+|0x)/i.test(t) ? parseInt(t.replace(/^(u\+|0x)/i, ''), 16) : parseInt(t, 10))).join(''); } catch { backOut.textContent = 'Geçersiz kod'; } });
-    ta.addEventListener('input', up); up(); void conv;
-    ctx.el.append(card(ta, h('div.spacer'), seg.el), card(grid_), card(label('KODLAMALAR (DOKUN: KOPYALA)'), enc), card(back.el, backOut));
-  } },
-
-  '08.09': { mount(ctx) { // Mors
-    const ta = persistArea(ctx, 'text', 'SOS MERHABA', { rows: 3 }), mo = textarea({ rows: 3, class: 'mono' }), lamp = h('div.morse-lamp'); let wpm = ctx.store.get('wpm', 15), playing = null;
-    const enc = s => s.toLocaleUpperCase(TR).split(/\s+/).filter(Boolean).map(w => [...w].map(c => MORSE[c] || '').filter(Boolean).join(' ')).join(' / ');
-    const dec = s => s.trim().split(/\s*\/\s*|\s{3,}/).map(w => w.split(/\s+/).map(c => RMORSE[c.replace(/·/g, '.').replace(/[−–—_]/g, '-')] || (c ? '�' : '')).join('')).join(' ');
-    ta.addEventListener('input', () => { mo.value = enc(ta.value); }); mo.addEventListener('input', () => { ta.value = dec(mo.value); ctx.store.set('text', ta.value); }); mo.value = enc(ta.value);
-    const sp = segmented([[10, '10 WPM'], [15, '15'], [20, '20'], [25, '25']], wpm, v => { wpm = +v; ctx.store.set('wpm', wpm); });
-    const play = (light, sound, vib) => {
-      if (playing) { playing.stop = true; playing = null; lamp.classList.remove('on'); return; }
-      const unit = 1.2 / wpm, seq = []; mo.value.trim().split('').forEach(c => { if (c === '.') seq.push([1, 1], [0, 1]); else if (c === '-') seq.push([1, 3], [0, 1]); else if (c === ' ') seq.push([0, 2]); else if (c === '/') seq.push([0, 2]); });
-      const st = { stop: false }; playing = st; const ac = ctx.fb.unlock && ctx.fb.unlock();
-      let t = 0; const t0 = performance.now(); void ac;
-      seq.forEach(([on, d]) => { const at = t; if (on) { const ms = d * unit * 1000; ctx.later(() => { if (st.stop) return; if (light) lamp.classList.add('on'); if (sound) ctx.fb.beep(650, d * unit, .35, 0, 'sine'); if (vib) navigator.vibrate?.(ms); }, at * 1000); ctx.later(() => lamp.classList.remove('on'), (at + d * unit) * 1000); } t += d * unit; });
-      ctx.later(() => { if (playing === st) playing = null; }, t * 1000); void t0;
+  'x08.08': { mount(ctx) { // Kod dönüştürücü › Metin: Unicode, ASCII, ikilik, onaltılık, Mors, Base64; both ways
+    ctx.fit = true;
+    const S = ctx.store, FMT = [['uni', 'Unicode'], ['ascii', 'ASCII'], ['bin', 'İkilik'], ['hex', 'Onaltılık'], ['morse', 'Mors'], ['b64', 'Base64']];
+    let f = S.get('fmt', 'uni'); if (!FMT.some(x => x[0] === f)) f = 'uni';
+    const u8 = s => new TextEncoder().encode(s), dec8 = b => new TextDecoder('utf-8', { fatal: true }).decode(b);
+    const bytesOf = (s, radix) => { const parts = s.trim().split(/[\s,]+/).filter(Boolean); if (radix === 2 && parts.length === 1 && parts[0].length > 8 && parts[0].length % 8 === 0) return Uint8Array.from(parts[0].match(/.{8}/g), x => parseInt(x, 2)); if (radix === 16 && parts.length === 1 && parts[0].length > 2) return Uint8Array.from(parts[0].replace(/^0x/i, '').match(/.{1,2}/g), x => parseInt(x, 16)); return Uint8Array.from(parts, x => { const v = parseInt(x.replace(/^0x/i, ''), radix); if (Number.isNaN(v) || v > 255) throw 0; return v; }); };
+    const C = {
+      uni: { enc: s => [...s].map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')).join(' '), dec: s => s.trim().split(/[\s,]+/).filter(Boolean).map(t => String.fromCodePoint(parseInt(t.replace(/^(u\+|\\u|0x)/i, ''), 16))).join(''), hint: 'Her karakterin kod noktası (U+0041 …)' },
+      ascii: { enc: s => [...s].map(c => c.codePointAt(0)).join(' '), dec: s => s.trim().split(/[\s,]+/).filter(Boolean).map(t => String.fromCodePoint(parseInt(t, 10))).join(''), hint: 'Ondalık karakter kodları; 127’nin üstü ASCII dışıdır (Unicode)' },
+      bin: { enc: s => [...u8(s)].map(b => b.toString(2).padStart(8, '0')).join(' '), dec: s => dec8(bytesOf(s, 2)), hint: 'UTF-8 baytları, 8 bit' },
+      hex: { enc: s => [...u8(s)].map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' '), dec: s => dec8(bytesOf(s, 16)), hint: 'UTF-8 baytları, onaltılık' },
+      morse: { enc: s => s.toLocaleUpperCase(TR).split(/\s+/).filter(Boolean).map(w => [...w].map(c => MORSE[c] || '').filter(Boolean).join(' ')).join(' / '),
+        dec: s => s.trim().split(/\s*\/\s*|\s{3,}/).map(w => w.split(/\s+/).map(c => RMORSE[c.replace(/·/g, '.').replace(/[−–—_]/g, '-')] || (c ? '?' : '')).join('')).join(' '), hint: '· ve − ; harf arası boşluk, kelime arası /' },
+      b64: { enc: s => { const by = u8(s); let bin = ''; for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode(...by.subarray(i, i + 0x8000)); return btoa(bin); },
+        dec: s => { s = s.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return dec8(Uint8Array.from(atob(s), c => c.charCodeAt(0))); }, hint: 'UTF-8 metin; URL güvenli biçimi de çözülür' },
     };
-    ctx.el.append(card(label('METİN'), ta, h('div.spacer'), label('MORS (· − , harf arası boşluk, kelime arası /)'), mo, row(btn('Kopyala', () => copy(mo.value)))),
-      card(lamp, sp.el, h('div.spacer'), row(btn('Ses + ışık', () => play(true, true, false), 'primary'), btn('Sadece ışık', () => play(true, false, false)), 'vibrate' in navigator ? btn('Titreşim', () => play(false, false, true)) : null)),
-      card(note('Uluslararası Mors kodu. Ç, Ğ, Ö, Ş, Ü ve İ için yaygın kullanılan genişletilmiş kodlar uygulanır. Zamanlama PARIS standardına göre: 1 birim = 1,2 / WPM saniye.')));
-  } },
-
-  '08.10': { mount(ctx) { // Base64
-    const a = persistArea(ctx, 'text', 'Merhaba Dünya! 🌍', { rows: 5 }), b = textarea({ rows: 5, class: 'mono' }), err = note(''); let url = false;
-    const toB64 = s => { const by = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode(...by.subarray(i, i + 0x8000)); let r = btoa(bin); if (url) r = r.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return r; };
-    const fromB64 = s => { s = s.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s); return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
-    const enc = () => { b.value = toB64(a.value); err.textContent = ''; }, dec = () => { try { a.value = fromB64(b.value); ctx.store.set('text', a.value); err.textContent = ''; } catch { err.textContent = 'Geçerli bir Base64 metni değil veya UTF-8 olmayan ikili veri içeriyor.'; } };
-    a.addEventListener('input', enc); b.addEventListener('input', dec); enc();
-    const file = h('input', { type: 'file', onchange: () => { const f = file.files[0]; if (!f) return; if (f.size > 5e6) return toast('En fazla 5 MB'); const r = new FileReader(); r.onload = () => { b.value = r.result; err.textContent = `${f.name} → data URL (${fmt(r.result.length / 1024, 0)} KB)`; }; r.readAsDataURL(f); } });
-    ctx.el.append(card(label('METİN (UTF-8)'), a, h('div.spacer'), label('BASE64'), b, err, toggle('URL güvenli (base64url)', false, v => { url = v; enc(); }).el, row(btn('Base64’ü kopyala', () => copy(b.value), 'primary'), btn('Metni kopyala', () => copy(a.value)))), card(label('DOSYAYI DATA URL’YE ÇEVİR'), file));
+    const txt = persistArea(ctx, 'text', 'Merhaba Dünya! 🌍', { rows: 3, 'aria-label': 'Metin' }), code = textarea({ rows: 4, class: 'mono', 'aria-label': 'Kod' });
+    const err = h('p.note.warn.cd-err'), hint = h('small.cd-hint'), lamp = h('i.cd-lamp');
+    const chips = h('div.cd-fmts', FMT.map(([k, n]) => h('button.hub-chip', { type: 'button', 'data-k': k, onclick: () => { f = k; S.set('fmt', k); mark(); enc(); ctx.fb.tick(); } }, n)));
+    const mark = () => { chips.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === f)); hint.textContent = C[f].hint; playB.hidden = f !== 'morse'; lamp.hidden = f !== 'morse'; };
+    function enc() { try { code.value = C[f].enc(txt.value); err.textContent = ''; } catch { err.textContent = 'Bu metin bu biçime çevrilemedi.'; } }
+    function dec() { try { const v = C[f].dec(code.value); if (v.includes('\uFFFD')) throw 0; txt.value = v; S.set('text', v); err.textContent = ''; } catch { err.textContent = 'Kod çözülemedi: biçimi kontrol et.'; } }
+    txt.addEventListener('input', enc); code.addEventListener('input', dec);
+    // Morse out loud and as light (PARIS timing, 15 words a minute)
+    let playing = null;
+    const playB = btn('Çal', () => {
+      if (playing) { playing.stop = true; playing = null; lamp.classList.remove('on'); playB.textContent = 'Çal'; return; }
+      const unit = 1.2 / 15, st = { stop: false }; playing = st; playB.textContent = 'Durdur'; let t = 0;
+      for (const c of code.value.trim()) { const d = c === '.' ? 1 : c === '-' ? 3 : 0; if (d) { const at = t; ctx.later(() => { if (st.stop) return; lamp.classList.add('on'); ctx.fb.beep(650, d * unit, .35, 0, 'sine'); }, at * 1000); ctx.later(() => lamp.classList.remove('on'), (at + d * unit) * 1000); t += (d + 1) * unit; } else t += 2 * unit; }
+      ctx.later(() => { if (playing === st) { playing = null; playB.textContent = 'Çal'; } }, t * 1000);
+    }, 'ghost');
+    mark(); enc();
+    ctx.el.append(card(chips), h('section.card.grow.cd-card', h('div.cd-l', h('span', 'Metin'), btn('Kopyala', () => copy(txt.value), 'ghost')), txt,
+      h('div.cd-l', h('span', 'Kod'), hint, lamp, playB, btn('Kopyala', () => copy(code.value), 'ghost')), code, err));
   } },
 
   '08.11': { mount(ctx) { // TTS

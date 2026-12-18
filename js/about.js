@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.53';
+export const APP_VERSION = '1.0.54';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.54', date: '2026-12-18', title: 'Birleşen araçlar: 2. bölüm, Zikirmatik', notes: [
+    'Yeni: Zikirmatik. Her zikrin kendi hedefi ve sayısı var; tesbih görünümü her sayışta bir boncuk döner. Hedefe ulaşınca sıradaki zikre geçebilir (tesbihat). Bugün ve toplam sayılar tutulur, ana ekran küpünden de sayılır.',
+    'Sayaç: tık sayacı ve sonsuz sayaç birleşti. Artırma, azaltma, adım (×1 … ×1 milyon), hedef, otomatik sayma ve büyük sayıyı yazıyla gösterme.',
+    'Kod dönüştürücü: Unicode, ASCII, ikilik, onaltılık, Mors (sesli çalma) ve Base64 iki yönlü; sayı tabanı ayrı sekmede.',
+    'Metin düzenleyici: büyük-küçük harf, tekrar temizleme ve satır sıralama gibi işlemler zincir olarak sırayla uygulanır.',
+    'Metin analizörü: kelime, karakter, cümle, paragraf, bayt, SMS parçası, okuma ve konuşma süresi, sık kelimeler tek ekranda.',
+  ] },
   { v: '1.0.53', date: '2026-12-18', title: 'Birleşen araçlar: 1. bölüm', notes: [
     'Rastgele seçici: zar, yazı tura ve rastgele sayı tek araçta, animasyonlarıyla ayrı sekmelerde.',
     'Aydınlatma: el feneri, ekran ışığı (beyaz ya da renkli) ve gözlem için kırmızı ekran bir arada.',

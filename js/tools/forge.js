@@ -46,16 +46,6 @@ function parseCSV(text, delim) {
 }
 
 export default {
-  '13.01': { mount(ctx) { // Tally
-    const S = ctx.store; let n = S.get('n', 0), goal = S.get('goal', 0); const big = h('div.tally', String(n)), bigR = roller(big), sub = h('p.note.center'), gf = field('Hedef (isteğe bağlı)', { value: goal || '', inputmode: 'numeric' });
-    const show = (d) => { bigR.set(fmt(n, 0), d < 0 ? -1 : 1); S.set('n', n); sub.textContent = goal ? `Hedef ${fmt(goal, 0)} · kalan ${fmt(Math.max(0, goal - n), 0)}` : 'Sayıya dokun: +1'; if (d) { big.animate([{ transform: `scale(${d > 0 ? 1.08 : .94})` }, { transform: 'scale(1)' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.2,1)' }); } if (goal && n === goal && d > 0) { ctx.fb.success(); toast('Hedefe ulaşıldı!'); } };
-    big.addEventListener('click', () => { n++; ctx.fb.tick(n % 10 === 0); show(1); });
-    ctx.listen(document, 'keydown', e => { if (e.key === ' ' || e.key === 'ArrowUp' || e.key === '+') { e.preventDefault(); n++; ctx.fb.tick(n % 10 === 0); show(1); } if (e.key === 'ArrowDown' || e.key === '-') { n = Math.max(0, n - 1); ctx.fb.tick(); show(-1); } });
-    gf.input.addEventListener('change', () => { goal = Math.max(0, Math.round(num(gf.value)) || 0); S.set('goal', goal); show(); });
-    show();
-    ctx.el.append(card(big, sub, row(btn('−1', () => { n = Math.max(0, n - 1); ctx.fb.tick(); show(-1); }, 'big'), btn('+1', () => { n++; ctx.fb.tick(n % 10 === 0); show(1); }, 'primary big'), btn('Sıfırla', () => { if (!n || confirm('Sayaç sıfırlansın mı?')) { n = 0; show(); } }, 'ghost'))), card(gf.el, note('Klavye: boşluk / ↑ artır, ↓ azalt. Her 10’da güçlü bir tık hissedersin. Sayı otomatik kaydedilir.')));
-  } },
-
   '13.02': { mount(ctx) { // Alışkanlık
     const S = ctx.store; let H = S.get('habits', [{ id: 1, name: 'Su iç (8 bardak)', days: {} }, { id: 2, name: '10 dakika yürüyüş', days: {} }]); const box = h('div'), nf = field('Yeni alışkanlık', { inputmode: 'text', placeholder: 'ör. Kitap oku' });
     const streak = hb => { let s = 0; for (let i = hb.days[todayKey()] ? 0 : 1; ; i++) { if (hb.days[dayKeyOffset(i)]) s++; else break; } return s; };

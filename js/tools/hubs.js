@@ -48,6 +48,9 @@ export default {
     }, 'ghost hub-run');
     hub = ctx.hub([['color', 'Renk ve ton', 'x07.10', '07.10'], ['pixel', 'Piksel', '07.11'], ['touch', 'Dokunmatik', '07.09']], { extra: all });
   } },
+  '08.08': { mount(ctx) { // Kod dönüştürücü: metin kodlamaları (Unicode, ASCII, ikilik, onaltılık, Mors, Base64) ve sayı tabanı
+    ctx.hub([['text', 'Metin', 'x08.08', '08.08'], ['base', 'Sayı tabanı', '04.09']]);
+  } },
   '06.09': { mount(ctx) { // Rastgele veri: parola, isim
     ctx.hub([['pw', 'Parola', 'x06.09', '06.09'], ['name', 'İsim', '06.06']]);
   } },

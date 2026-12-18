@@ -4,6 +4,14 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.54: Birleşen araçlar, 2. bölüm, Zikirmatik
+
+- Araç sayısı 146'dan 140'a indi (yedi araç birleşti, bir yeni araç eklendi).
+- Yeni `js/tools/count.js`: Sayaç (13.01; Tık sayacı + Sonsuz sayaç) ve Zikirmatik (13.13; zikir listesi, hedefler, tesbih SVG'si, tesbihat sırası, küp yüzü).
+- Kod dönüştürücü (08.08) bir hub: `x08.08` metin kodlamaları (ASCII, Mors, Base64'ün yerini aldı), `04.09` sayı tabanı sekmesi.
+- Metin düzenleyici (08.04): büyük-küçük harf, tekrar temizleyici ve satır sıralayıcının yerine işlem zinciri. Metin analizörü (08.02): kelime ve karakter sayacının yerine.
+- Eski kimlikler (08.03, 08.06, 08.07, 08.09, 08.10, 04.09, 10.10) `MERGED` ile yeni araçlara yönlenir.
+
 ## 1.0.53: Birleşen araçlar, 1. bölüm
 
 - Araç sayısı 157'den 146'ya indi. Yeni birleşik araçlar `js/tools/hubs.js`'te: Rastgele seçici (06.01), Aydınlatma (05.06), Kozmik ölçek (12.08), QR merkezi (05.04), Ekran test merkezi (07.10), Rastgele veri (06.09).
