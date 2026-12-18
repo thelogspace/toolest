@@ -84,7 +84,7 @@ function createContext() {
 
 // Effect sounds (taps, pages, open/close, success…) only. Tool sounds that do a job (metronome, tone, alarms,
 // beeps) go through toolBus or straight out and keep their level.
-const EFFECTS = .5;
+const EFFECTS = .25;
 function applyVolume() { if (master) master.gain.value = Math.min(1, store.settings.volume) * .85 * EFFECTS; }
 store.onSetting(k => { if (k === 'volume') applyVolume(); });
 

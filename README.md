@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.51: Efekt sesleri biraz daha kısık
+
+- Efekt kanalı bir kez daha yarıya indi (`EFFECTS = .25`): ilk seviyenin dörtte biri. Araç sesleri değişmedi.
+
 ## 1.0.50: Efekt sesleri yarıya indi
 
 - Arayüz ve oyun efektlerinin geçtiği ses kanalı %50 kısıldı (`js/feedback.js`, `EFFECTS`).
