@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.49: Küpler artık birbirine çarpmıyor
+
+- Ana ekran küpleri hiçbir animasyonda kendi hücresinin dışına taşmıyor. Eskiden sallama, başlığa dokunma ve sayfa geçişi küpleri zıplatıp büyütüyordu; büyük küpler komşularının üstüne 13 px'e kadar biniyordu.
+- Bu dalga artık yerinde, içe doğru bir nefes. Açılışta ve yeni küp eklenince küpler yukarıdan düşmüyor, yerinde beliriyor.
+- Kural kodda da var: basılı tutulup sürüklenen küp dışında hiçbir küp ölçeği 1'i geçemiyor.
+- Yarıda kalan bir hareket bir saniye içinde kendiliğinden düzeliyor. Bir animasyondaki hata artık diğer animasyonları dondurmuyor.
+
 ## 1.0.48: Büyük cetvel, yeni karar çarkı
 
 - Cetvel kartın tamamını kaplıyor (solda cm, sağda inç); tam ekran modunda bütün ekranı kaplar.

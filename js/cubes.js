@@ -307,7 +307,7 @@ export class Board {
     this.turnTo = target;
     const ok = await this.angle.to(-dir * 90, { v, kind: 'page' });
     if (this.turnTo === target) this.turnTo = null;
-    if (ok) { this.settle(target); this.wave(dir > 0 ? 0 : this.bw, this.bh / 2, .32, false); }
+    if (ok) { this.settle(target); this.wave(dir > 0 ? 0 : this.bw, this.bh / 2, .32); }
   }
   // A finger lands while a turn is still running. Past halfway the turn counts as done: commit it and
   // carry the angle over, so the new swipe continues to the following page instead of redoing this one.
@@ -350,7 +350,12 @@ export class Board {
     return b;
   }
   applyBlock(b) {
-    const [x, y, z, , , s] = b.sp.x, e = this.e;
+    const [x, y, z, , , s0] = b.sp.x, e = this.e;
+    // A cube never grows past its own cell: only the one a finger holds (lifted to be dragged) may.
+    // Any springy overshoot above 1 is cut here, so neighbours can never touch.
+    // (b.lifted: set when a long press lifts it; it ends once the cube is back down to its size after the drop)
+    if (b.lifted && s0 <= 1.0005 && !(this.g && this.g.b === b)) b.lifted = false;
+    const s = b.lifted ? s0 : Math.min(1, s0);
     // flat: a cube only moves and scales (rx, ry stay in the spring for its feel, they are never drawn)
     b.el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
     // the face stays in its cell (only a flip turns it); the shadow tells press and lift:
@@ -404,6 +409,14 @@ export class Board {
     if (Math.abs(this.angle.value) > .01) { this.turnTo = null; this.angle.to(0, { kind: 'page' }); }
     else if (Math.abs(this.pullY || 0) > .5) this.pullS.to(0, { kind: 'pop' });
     else for (const p of this.pages.values()) if (p.k !== 0 && p.el.style.visibility !== 'hidden') this.applyWorld();
+    // and every cube stands in its own cell at its own size: one left half-way (a lost frame, an
+    // interrupted gesture) goes back
+    const p = this.cur(); if (!p) return;
+    for (const b of p.blocks.values()) {
+      if (b.sp.moving || b.el.classList.contains('leaving')) continue;
+      const [x, y] = this.pos(b.slot, p.index), [bx, by, bz, , , bs] = b.sp.x;
+      if (Math.abs(bx - x) > .5 || Math.abs(by - y) > .5 || Math.abs(bs - 1) > .002 || Math.abs(bz - this.restZ()) > .02) { b.el.classList.remove('pressed'); b.lifted = false; b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); }
+    }
   }
   tickFaces() {
     if (!this.visible || !store.settings.live || document.hidden) return;
@@ -428,7 +441,7 @@ export class Board {
     const p = this.cur(); if (!p || reduced()) return;
     [...p.blocks.values()].sort((a, b) => a.slot - b.slot).forEach((b, n) => {
       const [x, y] = this.pos(b.slot);
-      b.sp.set([x, y - this.ch * .35, 1.6, -10, 0, 1.08]);
+      b.sp.set([x, y, 1.6, 0, 0, .9]);   // in its own cell: it fades in and grows to size, it never falls past others
       b.el.style.opacity = 0;
       setTimeout(() => {
         b.el.classList.add('fade'); b.el.style.opacity = '';
@@ -440,16 +453,17 @@ export class Board {
   }
 
   // ——— play ———
-  // A wave through the page: every cube hops, later the farther it is from (ox, oy) in board pixels.
-  wave(ox = this.bw / 2, oy = this.bh / 2, power = 1, wobble = true) {
+  // A wave through the page: every cube dips in its own cell (it shrinks and comes back, never moves or
+  // grows), later the farther it is from (ox, oy) in board pixels.
+  wave(ox = this.bw / 2, oy = this.bh / 2, power = 1) {
     const p = this.cur(); if (!p || reduced() || this.edit || !this.visible) return;
-    const span = Math.max(this.cw, this.ch), rnd = () => (Math.random() - .5) * 2;
+    const span = Math.max(this.cw, this.ch);
     for (const b of p.blocks.values()) {
       const [x, y] = this.pos(b.slot), d = Math.hypot(x + this.cw / 2 - ox, y + this.ch / 2 - oy) / span;
       setTimeout(() => {
         if (b.page.index !== this.page || this.edit || (this.g && this.g.b === b)) return;
-        const t = wobble ? 150 * power : 0;
-        b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop', v: [0, -this.ch * 2.2 * power, 30 * power, rnd() * t, rnd() * t, 2.2 * power] });
+        b.sp.set([x, y, null, null, null, null]);
+        b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop', v: [0, 0, -6 * power, 0, 0, -1.4 * power] });
       }, d * 75);
     }
   }
@@ -597,7 +611,7 @@ export class Board {
     if (!this.edit) this.setEdit(true, g.b);
     g.mode = 'armed';
     const [x, y] = this.pos(g.b.slot, g.b.page.index);
-    g.b.el.classList.remove('pressed');
+    g.b.el.classList.remove('pressed'); g.b.lifted = true;
     g.b.sp.to([x, y, 1.2, 0, 0, 1.05], { kind: 'pop' });
   }
 
@@ -627,7 +641,7 @@ export class Board {
 
   // ——— drag & drop ———
   startDrag(g) {
-    const b = g.b; g.mode = 'drag';
+    const b = g.b; g.mode = 'drag'; b.lifted = true;
     b.el.classList.remove('pressed'); b.el.classList.add('dragging');
     g.from = { page: this.page, slot: b.slot }; g.hover = -1;
     const [x, y] = this.pos(b.slot, b.page.index);
@@ -707,7 +721,7 @@ export class Board {
     if (!b && data) {
       const nb = this.makeBlock(p, slot, data); if (!nb) return;
       const [x, y] = this.pos(slot, page);
-      nb.sp.set([x, y - this.ch * .3, 2, -12, 6, 1.1]);
+      nb.sp.set([x, y, 2, 0, 0, .86]);
       nb.el.style.opacity = 0;
       requestAnimationFrame(() => { nb.el.classList.add('fade'); nb.el.style.opacity = ''; nb.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); });
       setTimeout(() => { fb.thock(); nb.el.classList.remove('fade'); }, 190);
@@ -718,7 +732,7 @@ export class Board {
   async rollTo(b, data) {
     const [x, y] = this.pos(b.slot, b.page.index);
     fb.flip();
-    b.sp.to([x, y, this.restZ() + .6, 0, 0, 1.02], { kind: 'ui' });
+    b.sp.to([x, y, this.restZ() + .6, 0, 0, 1], { kind: 'ui' });
     let swapped = false;
     const s = new Spring(0, { precision: .2, onUpdate: v => {
       if (v > 90 && !swapped) {

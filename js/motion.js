@@ -33,9 +33,11 @@ let raf = 0, last = 0;
 function frame(now) {
   const dt = Math.min(1 / 24, Math.max(0, (now - last) / 1000) || 1 / 60); last = now;
   const list = [...active];
-  for (const s of list) s._step(dt);
-  for (const s of list) s._emit();
-  raf = active.size ? requestAnimationFrame(frame) : 0;
+  // one failing update must never stop the loop: every other spring would freeze half-way
+  try {
+    for (const s of list) { try { s._step(dt); } catch (e) { active.delete(s); console.error(e); } }
+    for (const s of list) { try { s._emit(); } catch (e) { console.error(e); } }
+  } finally { raf = active.size ? requestAnimationFrame(frame) : 0; }
 }
 function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 

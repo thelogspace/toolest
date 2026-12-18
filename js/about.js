@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.48';
+export const APP_VERSION = '1.0.49';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.49', date: '2026-12-18', title: 'Küpler artık birbirine çarpmıyor', notes: [
+    'Ana ekrandaki küpler hiçbir animasyonda kendi yerinin dışına taşmıyor; aralarındaki boşluk her an aynı kalıyor.',
+    'Telefonu sallayınca, başlığa dokununca ve sayfa değiştirince küpler artık zıplayıp büyümüyor; yerlerinde hafifçe içe doğru nefes alıyorlar.',
+    'Açılışta ve yeni küp eklenince küpler yukarıdan düşmüyor, kendi yerlerinde beliriyor.',
+    'Yarıda kalan bir hareket olursa küp bir saniye içinde kendiliğinden yerine dönüyor.',
+    'Yalnızca basılı tutup sürüklediğiniz küp diğerlerinin üstüne çıkabiliyor.',
+  ] },
   { v: '1.0.48', date: '2026-12-18', title: 'Büyük cetvel, yeni karar çarkı', notes: [
     'Cetvel artık kartın tamamını kaplıyor: solda santimetre, sağda inç (1/16). Tam ekran düğmesiyle bütün ekranı kaplar ve ekranın boyunu da gösterir.',
     'Cetvel cihazını tanımaya çalışır: iPhone ve iPad ekran boyutundan, Android telefon model adından. Tanınan model ve ekran bilgileri Ayar sekmesinde.',
