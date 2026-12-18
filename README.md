@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.59: Klavye ve kullanım düzeltmeleri
+
+- main.js: bir araçtaki metin alanı klavyeyi aldığında `.tv-scroll`'a `kb` sınıfı eklenir. Başlık gizlenir, dock yapışkan olmaktan çıkar, iOS'ta klavye yüksekliği kadar alt boşluk (`--kb`) verilir ve alan görünür bölgeye kaydırılır.
+- Yeni denetim betiği her araçta ve sekmede hataları, kaydırmayı, yatay taşmayı, küçük ve üst üste binen kontrolleri ölçer. Her alanda klavye taklit edilir: görünüm 520 px'e indirilir. 18 yerdeki klavye sorunu giderildi.
+- 13.12 `fit` oldu (grafik `cv-flex`). 02.12 etiketleri kısaldı. 09.12 biçim seçenekleri kısaldı. 13.06 ve 13.09 dosya düğmesi kullanır. 12.12 noktaları, `.sky-loc`, `.te-step` düğmesi ve 13.01 hız düğmeleri büyüdü.
+
 ## 1.0.58: Elle çevrilen karar çarkı
 
 - Çark (`x06.03`, chaos.js) elle tutulup savrulabilir. Bırakma hızı son 120 ms'deki açısal hızdan ölçülür.

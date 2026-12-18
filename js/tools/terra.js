@@ -261,7 +261,7 @@ export default {
 
   '09.12': { mount(ctx) { // Konum paylaşımı
     let pos = null; const c = h('div.coord', '—'), acc = h('p.note.center'), qr = h('div', { style: { display: 'grid', placeItems: 'center', margin: '10px 0' } }), links = h('div.list'); let fmtSel = 'osm';
-    const seg = segmented([['osm', 'OpenStreetMap'], ['g', 'Google Haritalar'], ['geo', 'geo: URI'], ['txt', 'Düz metin']], fmtSel, v => { fmtSel = v; render(); });
+    const seg = segmented([['osm', 'OSM'], ['g', 'Google'], ['geo', 'geo:'], ['txt', 'Metin']], fmtSel, v => { fmtSel = v; render(); });
     const urlFor = (k, la, lo) => k === 'osm' ? osm(la, lo, 17) : k === 'g' ? `https://www.google.com/maps/search/?api=1&query=${la.toFixed(6)},${lo.toFixed(6)}` : k === 'geo' ? `geo:${la.toFixed(6)},${lo.toFixed(6)}` : posStr(la, lo);
     function render() { if (!pos) return; const { latitude: la, longitude: lo, accuracy } = pos; c.textContent = posStr(la, lo); acc.textContent = `±${fmt(accuracy, 0)} m · ${new Date().toLocaleTimeString('tr-TR')}`;
       const u = urlFor(fmtSel, la, lo); const q = encodeQR(u, 'M'); const cvs = document.createElement('canvas'); qrToCanvas(q, cvs, 6, 4); cvs.style.cssText = 'width:min(62vw,240px);height:auto;border-radius:14px;image-rendering:pixelated'; qr.replaceChildren(cvs);

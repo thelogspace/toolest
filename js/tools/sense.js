@@ -108,7 +108,7 @@ export default {
   '02.12': { mount(ctx) { // Manyetik alan ölçümü
     const place = placeChip(ctx, () => model());
     const F = readout('—', 'µT', 'huge'), sub = h('p.note.center');
-    const decl = stat('Sapma (deklinasyon)'), incl = stat('Eğim (inklinasyon)'), Hh = stat('Yatay bileşen'), Z = stat('Düşey bileşen'), dD = stat('Sapmanın yıllık değişimi'), north = stat('Pusulada gerçek kuzey');
+    const decl = stat('Sapma'), incl = stat('Eğim'), Hh = stat('Yatay'), Z = stat('Düşey'), dD = stat('Yıllık değişim'), north = stat('Gerçek kuzey');
     let exp = null;
     function model() {
       const loc = place.get(), y = decimalYear(new Date()), m = magField(loc.lat, loc.lon, 0, y), m1 = magField(loc.lat, loc.lon, 0, y + 1);
@@ -118,7 +118,8 @@ export default {
       decl.set(`${fmt(Math.abs(m.decl), 1)}° ${m.decl >= 0 ? 'doğu' : 'batı'}`); incl.set(`${fmt(m.incl, 1)}° ${m.incl >= 0 ? 'aşağı' : 'yukarı'}`);
       Hh.set(`${fmt(m.H / 1000, 1)} µT`); Z.set(`${fmt(m.Z / 1000, 1)} µT`);
       const ch = (m1.decl - m.decl) * 60; dD.set(`${ch >= 0 ? '+' : ''}${fmt(ch, 1)}′ / yıl`);
-      north.set(`manyetik kuzeyin ${fmt(Math.abs(m.decl), 1)}° ${m.decl >= 0 ? 'batısı' : 'doğusu'}`);
+      north.set(`${fmt(Math.abs(m.decl), 1)}° ${m.decl >= 0 ? 'solda' : 'sağda'}`);   // on the compass: true north is this far from the needle
+      sub.textContent += ` Pusulada gerçek kuzey, iğnenin ${fmt(Math.abs(m.decl), 1)}° ${m.decl >= 0 ? 'solundadır (doğu sapma)' : 'sağındadır (batı sapma)'}.`;
     }
     // live sensor (Generic Sensor API). Chrome ships it behind a flag, so most browsers will say no, honestly.
     const live = h('div.mag-live'), liveRead = readout('—', 'µT', 'mid'), dev = h('p.note.center');
@@ -136,7 +137,8 @@ export default {
     };
     // starts on arrival: most browsers do not expose the magnetometer, and then they say so here
     const liveMsg = h('p.note'); live.append(liveMsg); startLive().catch(e => { liveMsg.textContent = errorText(e); });
-    ctx.el.append(card(F.el, sub, h('div.stat-grid', decl.el, incl.el, Hh.el, Z.el, dD.el, north.el), h('div.row', place.el)), card(h('div.label', 'CANLI ÖLÇÜM'), live),
+    F.el.style.marginBottom = '14px';
+    ctx.el.append(card(h('div.row', place.el), F.el, sub, h('div.stat-grid', decl.el, incl.el, Hh.el, Z.el, dD.el, north.el)), card(h('div.label', 'CANLI ÖLÇÜM'), live),
       card(note('Model: NOAA/BGS World Magnetic Model 2025 (2025–2030 için geçerli; NOAA test değerleriyle doğrulandı). Yerel kayaçlar, binalar ve elektronik cihazlar gerçek değeri birkaç µT ile onlarca µT arasında saptırabilir.')));
     model();
     ctx.share = () => exp && ({ value: fmt(exp.F / 1000, 1), unit: 'µT', sub: 'Manyetik alan (WMM2025)', rows: [['Sapma', decl.el.lastChild.textContent], ['Eğim', incl.el.lastChild.textContent]] });

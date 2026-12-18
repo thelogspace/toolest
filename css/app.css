@@ -343,6 +343,12 @@ html[data-theme="light"] .empty { opacity: .88; }
   .tv-scroll.fit .tool-dock { padding-top: 10px; padding-bottom: calc(var(--safe-b) + 10px); }
   .tv-scroll.fit .tool-dock .btn { min-height: 48px; }
 }
+/* a field in a tool has the keyboard (main.js): the title steps into the bar, the dock scrolls with the page,
+   and the page gets room under it for a keyboard laid over it (iOS) */
+.tv-scroll.kb .tv-head { display: none; }
+.tool:has(.tv-scroll.kb) .tv-bar-title { opacity: 1; transform: none; }
+.tv-scroll.kb .tool-dock { position: relative; animation: none; }
+.tv-scroll.kb { padding-bottom: calc(var(--kb, 0px) + 16px) !important; }
 /* horizontal moves on tool content belong to the swipe-back gesture; vertical ones scroll */
 .tool-body, .tool-dock { touch-action: pan-y; }
 .tool-dock > .row { max-width: 760px; margin: 0 auto; flex-wrap: nowrap; }

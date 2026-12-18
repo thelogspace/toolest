@@ -645,6 +645,37 @@ function centerChip(strip, b) { strip.scrollTo({ left: b.offsetLeft - (strip.cli
   document.addEventListener('focusout', () => setTimeout(settle, 150));
 })();
 
+// ——— the field being typed in stays in sight ———
+// The tool's page is its own scroll view inside a turning cube, and browsers do not always scroll such a view to
+// the focused field when the keyboard comes up (iOS never resizes the layout at all). So, while a field in a tool
+// has the keyboard: the title steps into the top bar, the dock stops riding on the keyboard, the page gets room
+// under it for the keyboard's height (iOS), and the field is scrolled into the part that is still visible.
+(() => {
+  const vv = window.visualViewport; let H0 = innerHeight, raf = 0;
+  const editable = el => !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || (el.tagName === 'INPUT' && !/^(button|checkbox|radio|range|color|file|submit|reset|image|hidden)$/.test(el.type)));
+  const off = s => { s.classList.remove('kb'); s.style.removeProperty('--kb'); };
+  const fix = () => {
+    raf = 0;
+    const el = document.activeElement, sc = editable(el) ? el.closest('#tool .tv-scroll') : null;
+    for (const s of document.querySelectorAll('.tv-scroll.kb')) if (s !== sc) off(s);
+    if (!sc) return;
+    const over = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;   // a keyboard over the layout (iOS)
+    if (!(over > 80 || innerHeight < H0 - 80)) return off(sc);
+    sc.classList.add('kb'); sc.style.setProperty('--kb', (over > 80 ? over : 0) + 'px');
+    const r = el.getBoundingClientRect(), s = sc.getBoundingClientRect(), bar = document.querySelector('#tool .tv-bar');
+    const top = Math.max(s.top, vv ? vv.offsetTop : 0, bar ? bar.getBoundingClientRect().bottom : 0) + 8;
+    const bottom = Math.min(s.bottom, vv ? vv.offsetTop + vv.height : innerHeight) - 12;
+    const tall = r.height > bottom - top;   // a big text box: its top part
+    const d = tall || r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
+    if (Math.abs(d) > 1) sc.scrollTop += d;
+  };
+  const later = () => { if (!raf) raf = requestAnimationFrame(fix); };
+  addEventListener('resize', () => { if (!editable(document.activeElement)) H0 = innerHeight; later(); });
+  if (vv) vv.addEventListener('resize', later);
+  document.addEventListener('focusin', e => { if (editable(e.target)) { later(); setTimeout(later, 120); setTimeout(later, 400); } });
+  document.addEventListener('focusout', () => setTimeout(later, 150));
+})();
+
 // ——— library search: the whole catalogue unless a category is chosen, and the screen says which ———
 // A category with no match falls back to all tools; a typo still finds the tool ("pusla" → Pusula).
 function resultNodes(q, cat, keep, tile, { clearCat, clearQ, filtered = false }) {

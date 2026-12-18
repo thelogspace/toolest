@@ -11,7 +11,7 @@ css('script', `
 .te-chain{display:flex;flex-wrap:wrap;gap:6px}
 .te-step{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,var(--fill2));font-size:13.5px;font-weight:600}
 .te-step em{font-style:normal;font-size:11px;font-weight:800;color:var(--accent-text,var(--accent))}
-.te-step button{all:unset;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--muted);cursor:pointer;font-size:17px}
+.te-step button{all:unset;width:32px;height:34px;margin-right:-4px;border-radius:99px;display:grid;place-items:center;color:var(--muted);cursor:pointer;font-size:17px}
 .te-add{all:unset;height:34px;padding:0 12px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--line);font-size:13.5px;font-weight:600;color:var(--accent-text,var(--accent));cursor:pointer}
 .te-pick{display:flex;flex-direction:column;gap:8px;margin-top:10px}.te-pick[hidden]{display:none}.te-g small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
 .te-st{color:var(--muted);font-size:12.5px;margin-left:auto}

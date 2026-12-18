@@ -106,7 +106,7 @@ export default {
     const autoT = toggle('Otomatik say', false, v => setAuto(v));
     function setAuto(v) { auto = v; clearInterval(timer); if (v) timer = setInterval(() => add(1), 1000 / rate); autoT.el.querySelector('input').checked = v; show(); }
     ctx.cleanup(() => clearInterval(timer));
-    const rateSeg = segmented([[1, '1/sn'], [2, '2'], [5, '5'], [10, '10']], rate, v => { rate = +v; S.set('rate', rate); if (auto) setAuto(true); });
+    const rateSeg = segmented([[1, '1/sn'], [2, '2'], [5, '5'], [10, '10']], rate, v => { rate = +v; S.set('rate', rate); if (auto) setAuto(true); }); rateSeg.el.querySelectorAll('button').forEach(b => { b.style.minWidth = '38px'; });
     const stepSeg = segmented([[1, '×1'], [10, '×10'], [100, '×100'], [1000, '×1000'], [1000000, '×1 mn']], step, v => { step = +v; S.set('step', step); show(); });
     const goalIn = h('input', { type: 'text', inputmode: 'numeric', value: goal || '', placeholder: 'yok', 'aria-label': 'Hedef' });
     goalIn.addEventListener('change', () => { goal = Math.max(0, Math.round(Number(goalIn.value.replace(/\D/g, ''))) || 0); goalIn.value = goal || ''; S.set('goal', goal); show(); });

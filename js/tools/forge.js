@@ -1,10 +1,13 @@
 // 13 Forge — personal productivity & developer tools. Local-only storage; crypto via Web Crypto.
-import { h, card, row, grid, btn, readout, roller, stat, field, segmented, note, label, css, fmt, toast, copy, download, textarea, toggle, select, canvasBox, num, list, li } from '../ui.js';
+import { h, card, row, grid, btn, readout, roller, stat, field, segmented, note, label, css, fmt, toast, copy, download, textarea, toggle, select, canvasBox, num, list, li, setText } from '../ui.js';
 import { compile } from '../lib/expr.js';
 import { sunTimes, moonIllumination, phaseName, fmtTime } from '../lib/astro.js';
 import { toolById } from '../registry.js';
 
 css('forge', `
+.fp-name{display:block;font-size:12px;font-weight:500;color:var(--muted);max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fp-name:empty{display:none}
+.fp-card{display:flex;flex-direction:column;gap:10px}.fp-card>.row{flex:none;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fp-card>.row .btn{min-height:40px;padding:0 6px}.fp-fs{display:grid;gap:8px}
+.fp-f{grid-template-columns:64px 1fr;align-items:center;gap:8px}.fp-f .field-l{text-transform:none;font:600 14px var(--mono);letter-spacing:0;padding:0}.fp-f .input{font:600 16px var(--mono)}
 .ar-pres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.ar-pres button{all:unset;text-align:center;height:36px;line-height:36px;border-radius:10px;background:var(--fill2);font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
 .gr-ang{display:flex;align-items:center;gap:14px}.gr-ang input{flex:1}.gr-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.gr-hd .label{margin:0}.gr-add{all:unset;cursor:pointer;color:var(--accent-text,var(--accent));font-weight:600;font-size:14.5px;padding:4px 2px}
 .tally{font:800 clamp(72px,28vw,160px)/1 var(--mono);text-align:center;user-select:none;-webkit-user-select:none;cursor:pointer;padding:28px 0;border-radius:24px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%);transition:transform .08s}
@@ -107,9 +110,10 @@ export default {
       info.textContent = `${fmt(body.length, 0)} satır × ${head.length} sütun · ayraç “${data.delim === '\t' ? 'TAB' : data.delim}”${body.length > 1000 ? ' · ilk 1000 satır gösteriliyor' : ''}`;
       stats.replaceChildren(...head.map((c, i) => { const v = body.map(r => num(r[i] ?? '')).filter(Number.isFinite); if (v.length < body.length * .8 || !v.length) return null; const s = v.reduce((a, b) => a + b, 0); return li(c, `min ${fmt(Math.min(...v))} · maks ${fmt(Math.max(...v))}`, h('div.mono', { style: { textAlign: 'right', fontSize: '13px' } }, h('div', `Σ ${fmt(s)}`), h('div', `ort ${fmt(s / v.length)}`))); }).filter(Boolean)); };
     const load = t => { data = parseCSV(t.replace(/^﻿/, '')); sortC = -1; render(); };
-    const file = h('input', { type: 'file', accept: '.csv,.tsv,.txt,text/csv', onchange: async () => { const f = file.files[0]; if (!f) return; if (f.size > 2e7) return toast('Dosya çok büyük (20 MB sınırı)'); ta.value = (await f.text()).slice(0, 2e5); load(await f.text()); } });
+    const file = h('input', { type: 'file', accept: '.csv,.tsv,.txt,text/csv', hidden: true, onchange: async () => { const f = file.files[0]; if (!f) return; setText(fpick.lastChild, f.name); if (f.size > 2e7) return toast('Dosya çok büyük (20 MB sınırı)'); ta.value = (await f.text()).slice(0, 2e5); load(await f.text()); } });
+    const fpick = btn('CSV dosyası aç', () => file.click(), 'ghost'); fpick.append(h('small.fp-name'));
     ta.addEventListener('input', () => load(ta.value)); load(ta.value);
-    ctx.el.append(card(file, h('div.spacer'), ta, toggle('İlk satır başlık', true, v => { hasHeader = v; render(); }).el), card(info, box), card(label('SAYISAL SÜTUNLAR'), stats), card(note('Ayraç (virgül, noktalı virgül, sekme, dikey çizgi) otomatik algılanır; tırnak içindeki ayraçlar ve satır sonları doğru işlenir. Başlığa dokunarak sırala. Dosya cihazdan çıkmaz.')));
+    ctx.el.append(card(file, row(fpick), ta, toggle('İlk satır başlık', true, v => { hasHeader = v; render(); }).el), card(info, box), card(label('SAYISAL SÜTUNLAR'), stats), card(note('Ayraç (virgül, noktalı virgül, sekme, dikey çizgi) otomatik algılanır; tırnak içindeki ayraçlar ve satır sonları doğru işlenir. Başlığa dokunarak sırala. Dosya cihazdan çıkmaz.')));
   } },
 
   '13.07': { mount(ctx) { // JSON
@@ -139,9 +143,10 @@ export default {
       if (crypto.subtle) for (const a of ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512']) { const d = await crypto.subtle.digest(a, b); R.push([a, [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join(''), a === 'SHA-1' ? 'eski, çakışma bulundu' : 'güvenli']); }
       const c = cmp.value.trim().toLowerCase();
       out.replaceChildren(...R.map(([n, v, s]) => h('div.li', { style: { cursor: 'pointer', outline: c && v === c ? '1.5px solid #86efac' : '' }, onclick: () => copy(v) }, h('div.grow', h('small', `${n} · ${s}${c && v === c ? ' · ✓ EŞLEŞTİ' : ''}`), h('div.mono', { style: { wordBreak: 'break-all', fontSize: '12.5px' } }, v))))); };
-    const file = h('input', { type: 'file', onchange: async () => { const f = file.files[0]; if (!f) return; if (f.size > 2e8) return toast('En fazla 200 MB'); info.textContent = 'Okunuyor…'; bytes = new Uint8Array(await f.arrayBuffer()); fname = f.name; run(); } });
-    ta.addEventListener('input', () => { bytes = null; fname = null; run(); }); cmp.input.addEventListener('input', run); run();
-    ctx.el.append(card(ta, h('div.spacer'), label('VEYA DOSYA'), file, info), card(out), card(cmp.el, note('SHA ailesi tarayıcının Web Crypto API’siyle hesaplanır. Dosyalar cihazdan çıkmaz. İndirdiğin bir dosyanın yayımlanan hash’ini yukarıya yapıştırarak doğrulayabilirsin.')));
+    const file = h('input', { type: 'file', hidden: true, onchange: async () => { const f = file.files[0]; if (!f) return; setText(fpick2.lastChild, f.name); if (f.size > 2e8) return toast('En fazla 200 MB'); info.textContent = 'Okunuyor…'; bytes = new Uint8Array(await f.arrayBuffer()); fname = f.name; run(); } });
+    const fpick2 = btn('Dosya seç', () => file.click(), 'ghost'); fpick2.append(h('small.fp-name'));
+    ta.addEventListener('input', () => { bytes = null; fname = null; setText(fpick2.lastChild, ''); run(); }); cmp.input.addEventListener('input', run); run();
+    ctx.el.append(card(ta, h('div.spacer'), label('VEYA DOSYA'), file, row(fpick2), info), card(out), card(cmp.el, note('SHA ailesi tarayıcının Web Crypto API’siyle hesaplanır. Dosyalar cihazdan çıkmaz. İndirdiğin bir dosyanın yayımlanan hash’ini yukarıya yapıştırarak doğrulayabilirsin.')));
   } },
 
   '13.10': { mount(ctx) { // Gradyan (the Gradyan tab of 05.01 Renk stüdyosu: its first stop is the studio's colour)
@@ -172,8 +177,10 @@ export default {
   } },
 
   '13.12': { mount(ctx) { // Fonksiyon çizici
-    const S = ctx.store, cv = canvasBox(ctx, .85); let F = S.get('f', ['sin(x)', 'x^2/4 - 1', '']), view = { cx: 0, cy: 0, s: 40 }, fns = [], trace = null;
-    const C = ['#f472b6', '#8ab4ff', '#86efac'], ins = F.map((f, i) => { const fld = field(`f${i + 1}(x) =`, { value: f, inputmode: 'text', autocapitalize: 'off', style: { color: C[i] } }); fld.input.addEventListener('input', () => { F[i] = fld.value; S.set('f', F); build(); }); return fld; }), err = h('p.note');
+    ctx.fit = true;   // the graph takes the room the three formula lines leave
+    const S = ctx.store, cv = canvasBox(ctx, .85); cv.wrap.classList.add('cv-flex'); let F = S.get('f', ['sin(x)', 'x^2/4 - 1', '']), view = { cx: 0, cy: 0, s: 40 }, fns = [], trace = null;
+    const C = ['#f472b6', '#8ab4ff', '#86efac'], ins = F.map((f, i) => { const fld = field(`f${i + 1}(x) =`, { value: f, inputmode: 'text', autocapitalize: 'off', enterkeyhint: i < 2 ? 'next' : 'done', placeholder: i ? 'boş bırakılabilir' : 'örn. sin(x)', style: { color: C[i] } }); fld.el.classList.add('fp-f');
+      fld.input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); i < 2 ? ins[i + 1].input.focus() : fld.input.blur(); } }); fld.input.addEventListener('input', () => { F[i] = fld.value; S.set('f', F); build(); }); return fld; }), err = h('p.note');
     const build = () => { const errs = []; fns = F.map((s, i) => { if (!s.trim()) return null; try { const f = compile(s.replace(/^y\s*=/, '')); f({ x: 1 }); return f; } catch (e) { errs.push(`f${i + 1}: ${e.message}`); return null; } }); err.textContent = errs.join(' · '); draw(); };
     function draw() { const g = cv.g, W = cv.w, H = cv.h, { cx, cy, s } = view, X = x => W / 2 + (x - cx) * s, Y = y => H / 2 - (y - cy) * s; g.clearRect(0, 0, W, H); g.fillStyle = '#060912'; g.fillRect(0, 0, W, H);
       const step = 10 ** Math.floor(Math.log10(80 / s)) * ([1, 2, 5].find(m => 10 ** Math.floor(Math.log10(80 / s)) * m * s >= 50) || 10); g.lineWidth = 1; g.font = '10px system-ui'; g.fillStyle = 'rgba(255,255,255,.4)';
@@ -191,7 +198,7 @@ export default {
     const end = e => { P.delete(e.pointerId); if (P.size < 2) pd = null; }; cv.c.addEventListener('pointerup', end); cv.c.addEventListener('pointercancel', end);
     cv.c.addEventListener('wheel', e => { e.preventDefault(); view.s = Math.max(.5, Math.min(1e5, view.s * Math.exp(-e.deltaY * .0015))); draw(); }, { passive: false });
     cv.onResize = draw; build();
-    ctx.el.append(card(cv.wrap, row(btn('Merkeze dön', () => { view = { cx: 0, cy: 0, s: 40 }; trace = null; draw(); }, 'ghost'), btn('Yakınlaş', () => { view.s *= 1.5; draw(); }, 'ghost'), btn('Uzaklaş', () => { view.s /= 1.5; draw(); }, 'ghost'))), card(...ins.map(f => f.el), err),
+    ctx.el.append(h('section.card.grow.fp-card', cv.wrap, row(btn('Ortala', () => { view = { cx: 0, cy: 0, s: 40 }; trace = null; draw(); }, 'ghost'), btn('Yakınlaş', () => { view.s *= 1.5; draw(); }, 'ghost'), btn('Uzaklaş', () => { view.s /= 1.5; draw(); }, 'ghost'))), card(h('div.fp-fs', ...ins.map(f => f.el)), err),
       card(note('Desteklenen: + − × ÷ ^, sin cos tan asin acos atan sinh cosh tanh, ln log sqrt √ abs floor ceil round, π e. Örtük çarpma çalışır (2x, 3sin(x)). Açılar radyandır. Sürükle: kaydır, iki parmak/tekerlek: yakınlaştır, dokun: değer oku.')));
   } },
 };

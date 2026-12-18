@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.58';
+export const APP_VERSION = '1.0.59';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.59', date: '2026-12-18', title: 'Klavye ve kullanım düzeltmeleri', notes: [
+    'Klavye açıldığında yazdığın satır artık görünür kalır: başlık üst çubuğa geçer, alt düğmeler klavyenin üstüne binmez, sayfa alanı görünür yere kaydırır. Bu, alan içeren bütün araçlarda geçerli.',
+    'Basit grafik çizici tek ekrana sığar; yazarken grafik de görünür. Enter bir sonraki formül satırına geçer.',
+    'Manyetik alan ölçümünde taşan değerler kısaltıldı; konum paylaşımındaki biçim seçenekleri karta sığar.',
+    'CSV görüntüleyici ve hash aracında tarayıcının ham dosya kutusu yerine düğme var; küçük dokunma alanları (sayfa noktaları, konum düğmesi, işlem silme) büyütüldü.',
+  ] },
   { v: '1.0.58', date: '2026-12-18', title: 'Elle çevrilen karar çarkı', notes: [
     'Karar çarkı artık elle de çevrilir: çarkı tutup sürükle, savurup bırak; bırakma hızınla döner, sürtünmeyle yavaşlar.',
     'Yavaşlayan çark her çivide biraz hız kaybeder, gücü yetmezse çividen geri seker. Dönen çarkı tutarak durdurabilirsin.',
