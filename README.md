@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.50: Efekt sesleri yarıya indi
+
+- Arayüz ve oyun efektlerinin geçtiği ses kanalı %50 kısıldı (`js/feedback.js`, `EFFECTS`).
+- Metronom, ton üreteci, alarm ve zamanlayıcı bipleri bu kanaldan geçmediği için seviyeleri değişmedi.
+
 ## 1.0.49: Küpler artık birbirine çarpmıyor
 
 - Ana ekran küpleri hiçbir animasyonda kendi hücresinin dışına taşmıyor. Eskiden sallama, başlığa dokunma ve sayfa geçişi küpleri zıplatıp büyütüyordu; büyük küpler komşularının üstüne 13 px'e kadar biniyordu.
