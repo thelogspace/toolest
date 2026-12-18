@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.58: Elle çevrilen karar çarkı
+
+- Çark (`x06.03`, chaos.js) elle tutulup savrulabilir. Bırakma hızı son 120 ms'deki açısal hızdan ölçülür.
+- Sürtünme sabit artı hızla orantılı bir kısımdan oluşur (`FR_C`, `FR_V`). Her çivi biraz hız alır; `CATCH` altındaki hızda çark çividen geri seker.
+- Bir turdan az dönen atış sonuç vermez. Dönen çarkı tutmak onu durdurur (`run` sayacı). Dokunma ve Çevir düğmesi eski, önceden belirlenen dönüşü kullanır.
+
 ## 1.0.57: Birleşen araçlar, 5. bölüm
 
 - Araç sayısı 115'ten 103'e indi.

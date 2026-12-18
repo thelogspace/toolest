@@ -12,13 +12,18 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.57';
+export const APP_VERSION = '1.0.58';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.58', date: '2026-12-18', title: 'Elle çevrilen karar çarkı', notes: [
+    'Karar çarkı artık elle de çevrilir: çarkı tutup sürükle, savurup bırak; bırakma hızınla döner, sürtünmeyle yavaşlar.',
+    'Yavaşlayan çark her çivide biraz hız kaybeder, gücü yetmezse çividen geri seker. Dönen çarkı tutarak durdurabilirsin.',
+    'Elle atışın sonucu tamamen fiziğe bağlı; en az bir tur dönmeyen hafif itişler sayılmaz. Dokunup çevirmek eskisi gibi çalışır.',
+  ] },
   { v: '1.0.57', date: '2026-12-18', title: 'Birleşen araçlar: 5. bölüm', notes: [
     'Astronomi takvimi: meteor yağmurlarının tepe geceleri, yeni ay ve dolunaylar (Süper Ay ve Mini Ay işaretli), ekinoks ve gündönümleri tek takvimde. Ay’ın az aydınlık olduğu meteor geceleri vurgulanır; Meteorlar ve Bu gece sekmeleri de burada.',
     'Gökyüzü atlası: canlı yıldız haritası, takımyıldızlar, gezegen görünürlüğü, koordinatlar, zaman makinesi ve Samanyolu tek araçta, konum bir kez seçilir.',

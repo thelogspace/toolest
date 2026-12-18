@@ -342,7 +342,7 @@ export default {
     ctx.fit = true;
     const S = ctx.store; let opts = lines(S.get('opts', DEF_OPTS)).slice(0, MAXOPT);
     const cv = canvasBox(ctx, 1); cv.wrap.classList.add('wh-cv');
-    const out = h('div.wh-out', h('i'), h('b', 'Çevirmek için dokun'));
+    const out = h('div.wh-out', h('i'), h('b', 'Dokun ya da elinle savur'));
     let ang = 0, spinning = false, win = -1, dim = 0, flick = 0, rm = S.get('rm', false), pend = -1, T = null, tKey = '';
     const save = () => S.set('opts', opts.join('\n'));
     // colours: deep, full tones (warm and cool alternate), only a touch of the theme's card in the dark themes
@@ -417,30 +417,93 @@ export default {
     }
     const idxAt = a => { const n = opts.length, seg = Math.PI * 2 / n; return Math.floor((((-Math.PI / 2 - a) % (Math.PI * 2)) + Math.PI * 4) % (Math.PI * 2) / seg) % n; };
     const showOut = (txt, color) => { out.firstChild.style.background = color || 'transparent'; out.firstChild.hidden = !color; setText(out.lastChild, txt); out.classList.toggle('won', !!color); };
-    const idle = () => showOut(opts.length < 2 ? 'Listeye en az 2 seçenek ekle' : 'Çevirmek için dokun');
-    function spin() {
-      if (spinning) return;
+    const idle = () => showOut(opts.length < 2 ? 'Listeye en az 2 seçenek ekle' : 'Dokun ya da elinle savur');
+    // A spin is either the tap kind (the result decided first, then shown) or thrown by hand (pure physics: the result is
+    // wherever friction and the pegs leave it). `run` numbers the spins, so grabbing the wheel stops the one in progress.
+    let run = 0;
+    const finish = w => { spinning = false; flick = 0; win = w; pend = w; showOut(opts[w], colOf(w)); ctx.fb.success(); const d0 = performance.now(), my = run; const fade = t => { if (my !== run) return; dim = Math.min(1, (t - d0) / 300); draw(); if (dim < 1 && win >= 0) requestAnimationFrame(fade); }; requestAnimationFrame(fade); };
+    const begin = () => {   // what every spin does first; false when there is nothing to spin
       if (pan.classList.contains('on')) closePanel();
       if (pend >= 0 && rm && opts.length > 2) { opts.splice(pend, 1); save(); renderList(); }
       pend = -1;
-      if (opts.length < 2) { idle(); openPanel(); return; }
-      spinning = true; win = -1; dim = 0; showOut('…'); const n = opts.length, seg = Math.PI * 2 / n;
+      if (opts.length < 2) { idle(); openPanel(); return false; }
+      win = -1; dim = 0; return true;
+    };
+    function spin() {
+      if (spinning || !begin()) return;
+      spinning = true; showOut('…'); const n = opts.length, seg = Math.PI * 2 / n, my = ++run;
       const w = rint(n), target = -Math.PI / 2 - (w + .15 + rfloat() * .7) * seg, start = ang, turns = 5 + rint(3);   // decided first
       const end = start + turns * Math.PI * 2 + ((((target - start) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2));
       const DUR = reduced() ? 900 : 5200, t0 = performance.now(); let last = idxAt(start), lt = t0;
       ctx.fb.haptic(8);
       const step = now => {
-        if (!cv.c.isConnected) return;
+        if (!cv.c.isConnected || my !== run) return;
         const p = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - p, 4); ang = start + (end - start) * e;
         const s = idxAt(ang); if (s !== last) { last = s; flick = -.42; ctx.fb.tick(); }
         flick *= Math.pow(.0009, (now - lt) / 1000); lt = now; draw();
-        if (p < 1) requestAnimationFrame(step);
-        else { spinning = false; flick = 0; win = w; pend = w; showOut(opts[w], colOf(w)); ctx.fb.success(); const d0 = performance.now(); const fade = t => { dim = Math.min(1, (t - d0) / 300); draw(); if (dim < 1 && win >= 0) requestAnimationFrame(fade); }; requestAnimationFrame(fade); }
+        if (p < 1) requestAnimationFrame(step); else finish(w);
       };
       requestAnimationFrame(step);
     }
-    cv.onResize = draw;
-    cv.c.addEventListener('click', spin);
+    // ——— by hand: the wheel follows the finger; let go and it keeps the speed it was thrown with ———
+    // Friction is a constant part plus a part that grows with speed (≈ 6 s and 6 turns from a hard throw). Every peg
+    // that passes the pointer takes a little speed; a wheel too slow to push the pointer over a peg bounces back off it.
+    const FR_C = 1.2, FR_V = .35, W_MAX = 45, CATCH = .75, NUDGE = 'Daha hızlı savur: en az bir tur dönmeli';
+    function coast(w0) {
+      const n = opts.length, my = ++run; let w = Math.max(-W_MAX, Math.min(W_MAX, w0)), lt = performance.now(), last = idxAt(ang), went = 0;
+      spinning = true; showOut('…');
+      const step = now => {
+        if (!cv.c.isConnected || my !== run) return;
+        const dt = Math.min(.05, (now - lt) / 1000); lt = now;
+        w = Math.sign(w) * Math.max(0, Math.abs(w) - (FR_C + FR_V * Math.abs(w)) * dt);
+        const prev = ang; ang += w * dt;
+        if (idxAt(ang) !== last) {
+          if (Math.abs(w) < CATCH) { ang = prev; w = -w * .4; flick = .3 * Math.sign(w || 1); ctx.fb.tick(); }   // caught on the peg: back it comes
+          else { last = idxAt(ang); flick = -.42 * Math.sign(w); w -= Math.sign(w) * .9 / n; ctx.fb.tick(); }
+        }
+        went += Math.abs(ang - prev);
+        flick *= Math.pow(.0009, dt); draw();
+        if (Math.abs(w) > .04) return requestAnimationFrame(step);
+        spinning = false; flick = 0; draw();
+        if (went < Math.PI * 2) { showOut(NUDGE); return; }   // a nudge is not a spin
+        finish(idxAt(ang));
+      };
+      requestAnimationFrame(step);
+    }
+    // drag: grab the wheel anywhere outside the hub; a tap that does not move spins as before
+    let drag = null;
+    const polar = e => { const r = cv.c.getBoundingClientRect(), { cx, cy, R } = geo(), x = e.clientX - r.left - cx, y = e.clientY - r.top - cy; return { a: Math.atan2(y, x), d: Math.hypot(x, y), R }; };
+    cv.c.style.touchAction = 'none';
+    cv.c.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      const q = polar(e), onWheel = q.d <= q.R + 14 && q.d > Math.max(26, q.R * .2) && opts.length >= 2;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, a: q.a, moved: false, onWheel, was: spinning, s: [[performance.now(), ang]], last: idxAt(ang) };
+      if (onWheel) {
+        try { cv.c.setPointerCapture(e.pointerId); } catch {}
+        if (spinning) { run++; spinning = false; flick = 0; ctx.fb.haptic(10); showOut('Bırakınca döner'); draw(); }   // grabbing stops it
+      }
+    });
+    cv.c.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id || !drag.onWheel) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      if (!drag.moved) { drag.moved = true; if (!begin()) { drag = null; return; } showOut('Bırakınca döner'); draw(); }
+      const q = polar(e); if (q.d < 12) return;   // too close to the middle for a steady angle
+      let da = q.a - drag.a; da = ((da + Math.PI * 3) % (Math.PI * 2)) - Math.PI; drag.a = q.a; ang += da;
+      const now = performance.now(); drag.s.push([now, ang]); while (drag.s.length > 2 && now - drag.s[0][0] > 120) drag.s.shift();
+      const s = idxAt(ang); if (s !== drag.last) { drag.last = s; flick = -.42 * Math.sign(da || 1); ctx.fb.tick(); }
+      flick *= .7; draw();
+    });
+    const up = e => {
+      if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null;
+      if (!d.moved) { if (!d.was) spin(); else if (d.onWheel) idle(); return; }   // a tap; a tap that only stopped the wheel leaves it stopped
+      if (e.type === 'pointercancel') { flick = 0; idle(); draw(); return; }
+      const now = performance.now(), s = d.s.filter(p => now - p[0] <= 120), a = s[0], b = s[s.length - 1];
+      const w = a && b && b[0] - a[0] > 8 && now - b[0] < 90 ? (b[1] - a[1]) / ((b[0] - a[0]) / 1000) : 0;   // held still before letting go: no throw
+      if (Math.abs(w) < 1.5) { flick = 0; draw(); showOut(NUDGE); return; }
+      coast(w);
+    };
+    cv.c.addEventListener('pointerup', up); cv.c.addEventListener('pointercancel', up);
+    ctx.cleanup(() => { run++; });
     const mo = new MutationObserver(() => { draw(); renderList(); }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] }); ctx.cleanup(() => mo.disconnect());
 
     // ——— the list: the shared option panel (optionPanel); a new line is a new slice ———
