@@ -460,6 +460,7 @@ export function placeButton(ctx, onChange, cls = 'place-btn') {
   return { el: b, get: () => loc || DEFAULT_PLACE };
 }
 export function locationCard(ctx, onChange) {
+  if (ctx.sky) { ctx.sky.used.place = true; ctx.sky.listen(ctx, k => k === 'place' && onChange(ctx.sky.place())); setTimeout(() => onChange(ctx.sky.place()), 0); return h('div', { hidden: true }); }
   const pb = placeButton(ctx, onChange);
   const el = card(h('div.label', 'KONUM'), pb.el);
   setTimeout(() => onChange(pb.get()), 0);

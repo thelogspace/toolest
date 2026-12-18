@@ -566,6 +566,11 @@ input[type="color"] { width: 100%; height: 56px; border: 0; border-radius: 14px;
 .hub-bar { flex: none; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .hub-bar > .seg { margin-bottom: 0; }
 .hub-bar .seg button { font-size: 13.5px; padding: 0 4px; }
+.sky-bar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: stretch; }
+.sky-bar[hidden], .sky-bar .sky-date[hidden] { display: none; }
+.sky-bar .place-btn { flex: 1 1 0; width: auto; min-width: 0; margin: 0; }
+.sky-bar .place-btn .pb-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sky-bar .sky-date { flex: none; width: 148px; min-height: 48px; margin: 0; padding: 0 12px; border-radius: 14px; background: var(--fill2); border: 0; color: var(--ink); font: 600 15px var(--font); box-sizing: border-box; }
 .hub-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .hub-chip { min-height: 36px; border: 0; border-radius: 11px; background: var(--fill2); color: var(--ink); font: 550 13.5px var(--font); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
 .hub-chip[aria-pressed="true"] { background: var(--thumb); font-weight: 700; box-shadow: 0 2px 6px var(--soft-sh), inset 0 -2px 0 var(--accent); }

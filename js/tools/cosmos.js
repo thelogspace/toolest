@@ -13,7 +13,13 @@ css('cosmos', `
 .mcal .d i{position:absolute;right:4px;top:3px;font-style:normal;font-size:10px}
 .tl{position:relative;height:46px;border-radius:12px;overflow:hidden;margin:12px 0 4px;display:flex}
 .tl span{height:100%}.tl-now{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;box-shadow:0 0 8px #fff}
-.tl-lbl{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--dim)}`);
+.tl-lbl{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--dim)}
+.hj-top{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.hj-top small{color:var(--muted);font-size:14px}.hj-top b{font-size:26px;font-weight:800}
+.hj-cv{display:flex;align-items:center;gap:10px;margin-top:12px}.hj-cv .input{flex:none;width:160px}.hj-cv span{color:var(--muted)}.hj-conv{flex:1;font-size:16px;font-weight:700;min-width:0}
+.hj-card{display:flex;flex-direction:column;min-height:0}.hj-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.hj-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 7%,transparent)}.hj-row>div:first-child{flex:1;min-width:0}
+.hj-row b{display:block;font-weight:700;font-size:15.5px}.hj-row small{color:var(--muted);font-size:12.5px}.hj-row.eve b{color:var(--accent-text,var(--accent))}
+.hj-when{text-align:right;flex:none}.hj-when span{display:block;font-size:14px;font-weight:600}`);
 
 const D = { day: 'numeric', month: 'long', year: 'numeric' };
 const timeIn = (v = new Date()) => { const d = new Date(v); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
@@ -28,6 +34,52 @@ function bodies(date, lat, lon) {
 }
 
 export default {
+  'hijri': { mount(ctx) { // Hicri takvim (a tab of 09.05 Ay merkezi): today in the Hijri calendar, any day converted, the coming holy days and nights
+    ctx.fit = true;
+    const MONTHS = ['Muharrem', 'Safer', 'Rebiülevvel', 'Rebiülahir', 'Cemaziyelevvel', 'Cemaziyelahir', 'Recep', 'Şaban', 'Ramazan', 'Şevval', 'Zilkade', 'Zilhicce'];
+    // the Umm al-Qura calendar the browser knows; without it, the arithmetic (tabular) calendar, which may be a day off
+    let F = null; try { F = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }); if (F.resolvedOptions().calendar !== 'islamic-umalqura') F = null; } catch { F = null; }
+    const tabular = d => {
+      const jd = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000) + 2440588, l0 = jd - 1948440 + 10632, n = Math.floor((l0 - 1) / 10631), l1 = l0 - 10631 * n + 354;
+      const j = Math.floor((10985 - l1) / 5316) * Math.floor(50 * l1 / 17719) + Math.floor(l1 / 5670) * Math.floor(43 * l1 / 15238);
+      const l2 = l1 - Math.floor((30 - j) / 15) * Math.floor(17719 * j / 50) - Math.floor(j / 16) * Math.floor(15238 * j / 43) + 29, m = Math.floor(24 * l2 / 709);
+      return { d: l2 - Math.floor(709 * m / 24), m, y: 30 * n + j - 30 };
+    };
+    const hij = d => {
+      if (!F) return tabular(d);
+      const p = {}; for (const x of F.formatToParts(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12)))) if (x.type === 'day' || x.type === 'month' || x.type === 'year') p[x.type] = parseInt(x.value, 10);
+      return { d: p.day, m: p.month, y: p.year };
+    };
+    const hStr = x => `${x.d} ${MONTHS[x.m - 1]} ${x.y}`;
+    const dayAt = (base, k) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + k, 12);
+    const today = dayAt(new Date(), 0), H = hij(today);
+    // the coming holy days; a kandil is the night before its day, so its evening is the day before
+    const EV = [[1, 1, 'Hicri yılbaşı'], [1, 10, 'Aşure günü'], [3, 12, 'Mevlid Kandili', true], [7, 27, 'Miraç Kandili', true], [8, 15, 'Berat Kandili', true],
+      [9, 1, 'Ramazan başlangıcı'], [9, 27, 'Kadir Gecesi', true], [10, 1, 'Ramazan Bayramı (3 gün)'], [12, 9, 'Arefe'], [12, 10, 'Kurban Bayramı (4 gün)']];
+    const found = [];
+    let prev = hij(dayAt(today, -1)), regaib = null;
+    for (let k = 0; k < 400; k++) {
+      const d = dayAt(today, k), x = hij(d);
+      for (const [m, dd, name, eve] of EV) if (x.m === m && x.d === dd) found.push({ when: eve ? dayAt(d, -1) : d, name, x, eve });
+      if (x.m === 10 && x.d === 1 && prev.m === 9) found.push({ when: dayAt(d, -1), name: 'Ramazan Bayramı arefesi', x: prev });
+      if (x.m === 7 && x.d <= 7 && d.getDay() === 5 && regaib !== x.y) { regaib = x.y; found.push({ when: dayAt(d, -1), name: 'Regaib Kandili', x, eve: true }); }
+      prev = x;
+    }
+    found.sort((a, b) => a.when - b.when);
+    const L = found.filter(e => e.when >= dayAt(today, e.eve ? -1 : 0)).slice(0, 14);
+    const left = d => { const n = Math.round((d - today) / 86400000); return n === 0 ? 'bugün' : n === 1 ? 'yarın' : `${n} gün sonra`; };
+    const list = h('div.hj-list', ...L.map(e => h('div.hj-row' + (e.eve ? '.eve' : ''), h('div', h('b', e.name), h('small', `${hStr(e.x)}${e.eve ? ' gecesi' : ''}`)),
+      h('div.hj-when', h('span', e.when.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'short' }) + (e.eve ? ' akşamı' : '')), h('small', left(e.when))))));
+    // any day converted
+    const ymd = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const di = h('input.input', { type: 'date', value: ymd(today), 'aria-label': 'Miladi tarih' }), conv = h('b.hj-conv');
+    const doConv = () => { const [y, m, d] = di.value.split('-').map(Number); conv.textContent = y ? hStr(hij(new Date(y, m - 1, d, 12))) : '—'; };
+    di.addEventListener('change', doConv); doConv();
+    ctx.el.append(card(h('div.hj-top', h('small', today.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })), h('b', hStr(H))), h('div.hj-cv', di, h('span', '→'), conv)),
+      h('section.card.grow.hj-card', label('YAKLAŞAN MÜBAREK GÜN VE GECELER'), list),
+      card(note(`Hicri tarihler ${F ? 'Ümmü’l-Kurâ takvimine' : 'aritmetik (tablo) Hicri takvime'} göre hesaplanır. Diyanet’in takvimi hilalin gözlem hesabıyla belirlendiğinden bazı aylarda bir gün farklı olabilir; resmî tarihler için Diyanet takvimine bak. Kandiller, günlerinden önceki gece kutlanır: tarih o gecenin akşamıdır. Regaib, Recep ayının ilk cumasından önceki gecedir.`)));
+  } },
+
   '11.01': { mount(ctx) { // Ay takvimi
     let off = 0; const title = h('h3', { style: { margin: 0, textTransform: 'capitalize' } }), cal = h('div.mcal'), info = h('div.list');
     const render = () => { const now = new Date(), base = new Date(now.getFullYear(), now.getMonth() + off, 1), y = base.getFullYear(), mo = base.getMonth(), days = new Date(y, mo + 1, 0).getDate(), lead = (base.getDay() + 6) % 7;
@@ -91,7 +143,8 @@ export default {
 
   '11.08': { mount(ctx) { // Alacakaranlık
     let loc = null; const di = h('input.input', { type: 'date', value: timeIn().slice(0, 10) }), bar = h('div.tl'), lbl = h('div.tl-lbl', h('span', '00:00'), h('span', '06:00'), h('span', '12:00'), h('span', '18:00'), h('span', '24:00')), out = h('div.list'), cur = h('p.note.center');
-    const calc = () => { if (!loc) return; const [y, m, d] = di.value.split('-').map(Number), day = new Date(y, m - 1, d, 12), t = sunTimes(day, loc.lat, loc.lon), m0 = localMidnight(day).getTime();
+    if (ctx.sky) { ctx.sky.used.day = true; ctx.sky.listen(ctx, k => k === 'day' && calc()); }
+    const calc = () => { if (!loc) return; const day = ctx.sky ? ctx.sky.day() : (([y, m, d]) => new Date(y, m - 1, d, 12))(di.value.split('-').map(Number)), t = sunTimes(day, loc.lat, loc.lon), m0 = localMidnight(day).getTime();
       const segs = []; let prev = null, start = 0; const cls = a => a > -0.833 ? 0 : a > -6 ? 1 : a > -12 ? 2 : a > -18 ? 3 : 4, C = ['#5b8def', '#3d5bb5', '#24357a', '#141d48', '#070a1c'];
       for (let i = 0; i <= 288; i++) { const c = i === 288 ? -1 : cls(sunHorizontal(new Date(m0 + i * 300000), loc.lat, loc.lon).alt); if (c !== prev) { if (prev != null) segs.push([prev, i - start]); prev = c; start = i; } }
       bar.replaceChildren(...segs.map(([c, n]) => h('span', { style: { width: n / 288 * 100 + '%', background: C[c] } })));
@@ -100,7 +153,7 @@ export default {
       out.replaceChildren(R('Güneş doğuş / batış', t, `Gün uzunluğu ${fmtDur(t.dayLength)}`), R('Sivil (−6°)', t.civil, 'Dışarıda yapay ışık gerekmez'), R('Denizcilik (−12°)', t.nautical, 'Ufuk çizgisi seçilemez hâle gelir'), R('Astronomik (−18°)', t.astronomical, 'Gökyüzü tamamen kararır'),
         li('Astronomik karanlık süresi', null, h('b.mono', t.astronomical.set && sunTimes(new Date(day.getTime() + 86400000), loc.lat, loc.lon).astronomical.rise ? fmtDur(sunTimes(new Date(day.getTime() + 86400000), loc.lat, loc.lon).astronomical.rise - t.astronomical.set) : 'Yok (beyaz gece)'))); };
     di.addEventListener('change', calc); ctx.every(calc, 60000);
-    ctx.el.append(card(bar, lbl, cur), card(out), locationCard(ctx, v => { loc = v; calc(); }), card(h('label.field', h('span.field-l', 'Tarih'), h('span.field-box', di)), note('Yaz aylarında yüksek enlemlerde (ör. 48,5° K üstü) astronomik gece hiç oluşmayabilir; bu durumda “—” görünür.')));
+    ctx.el.append(card(bar, lbl, cur), card(out), locationCard(ctx, v => { loc = v; calc(); }), card(ctx.sky ? null : h('label.field', h('span.field-l', 'Tarih'), h('span.field-box', di)), note('Yaz aylarında yüksek enlemlerde (ör. 48,5° K üstü) astronomik gece hiç oluşmayabilir; bu durumda “—” görünür.')));
   } },
 
   '11.09': { mount(ctx) { // Gök cismi koordinatları

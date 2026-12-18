@@ -4,6 +4,15 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.56: Birleşen araçlar, 4. bölüm
+
+- Araç sayısı 129'dan 115'e indi.
+- Konum merkezi (09.01): `x09.01`, 09.02, 09.12 ve 06.10 sekmeleri.
+- Hareket takipçisi (02.09, artık `terra.js`'te): hız ve rota tek kayıtta. Rota `track` dizisinde tutulur; `null` duraklamayı işaretler. Eski 09.11 rotası ilk açılışta içeri alınır.
+- Ağ merkezi (07.04): bağlantı, gecikme, dalgalanma, kayıp ve indirme tek ekranda. 07.05 ve 07.06 silindi. Yalnızca kendi sunucumuzla konuşur.
+- Güneş merkezi (09.04) ve Ay merkezi (09.05) hub'ları: `skyShare` (hubs.js) tek konum ve tarih çubuğu verir. Hub seçeneği `share`, sekme ctx'ine `sky` olarak geçer; `locationCard` ve terra'nın `dateInput`'u bunu kullanır. Çubuk yalnızca sekmenin kullandığı alanı gösterir.
+- Yeni `hijri` sekmesi (cosmos.js): Ümmü'l-Kurâ (`Intl`, yoksa tablo hesabı) ile Hicri tarih, dönüştürme ve yaklaşan mübarek gün ve geceler.
+
 ## 1.0.55: Birleşen araçlar, 3. bölüm
 
 - Araç sayısı 140'tan 129'a indi.

@@ -12,13 +12,21 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.55';
+export const APP_VERSION = '1.0.56';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.56', date: '2026-12-18', title: 'Birleşen araçlar: 4. bölüm', notes: [
+    'Konum merkezi: anlık konum, koordinat biçimleri, paylaşım (QR ve bağlantı) ve rastgele koordinat bir arada.',
+    'Hareket takipçisi: GPS hızölçer ve rota mesafesi birleşti. Anlık, ortalama ve en yüksek hız, süre, mesafe, toplam tırmanış ve rota tek kayıtta; GPX olarak indirilebilir.',
+    'Ağ merkezi: bağlantı türü, gecikme, dalgalanma, kayıp ve indirme hızı aynı ekranda. “Gecikmeyi izle” bağlantının kararlılığını saniye saniye gösterir.',
+    'Güneş merkezi: doğuş-batış, güneşin şu anki konumu, gün uzunluğu, alacakaranlık ve gölge. Konum ve tarih bir kez seçilir, bütün sekmelerde geçerli.',
+    'Ay merkezi: evre, aydınlanma, doğuş-batış, ay takvimi, dolunay tarihleri ve yeni Hicri takvim (bugünün Hicri tarihi, tarih dönüştürme, yaklaşan kandil ve bayramlar).',
+    'Yeni simgeler: Hareket takipçisi, Ağ merkezi, Güneş merkezi, Ay merkezi.',
+  ] },
   { v: '1.0.55', date: '2026-12-18', title: 'Birleşen araçlar: 3. bölüm', notes: [
     'Karar ve kura merkezi: çark, kura, takım ve rastgele sıra aynı listeyi kullanır. Listeyi bir kez yaz, dört sekmede de hazır.',
     'Renk stüdyosu: seçici, dönüştürücü, palet, kontrast, gradyan ve rastgele renk tek araçta; seçtiğin renk her sekmede ortak. Ana ekran küpü stüdyonun rengini gösterir, düğmesi yeni renk çeker.',

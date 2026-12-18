@@ -1,9 +1,25 @@
 // Merged tools (1.0.53+). Each is a set of tabs over tools that used to stand alone: every tab runs that
 // tool's own code with that tool's own saved data (main.js hub), so nothing anyone saved is lost.
 // [key, tab label, implementation id, store id (defaults to the implementation id)]
-import { h, card, row, btn, label, note, copy, toast, css, fmt } from '../ui.js';
+import { h, card, row, btn, label, note, copy, toast, css, fmt, placeButton } from '../ui.js';
 import { runScreenTests } from './system.js';
 import { qrKind } from './optic.js';
+
+// One place and one date for every tab of a sky hub: the bar sits under the tabs, and a tab's own location
+// card and date field (locationCard, terra's dateInput) hand over to it. The bar shows only what the tab uses.
+function skyShare(ctx, withDate) {
+  const subs = new Set(), used = { place: false, day: false };
+  const ymd = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const pb = placeButton(ctx, () => subs.forEach(f => f('place')));
+  const di = h('input.input.sky-date', { type: 'date', value: ymd(), 'aria-label': 'Tarih' });
+  di.addEventListener('change', () => { if (!di.value) di.value = ymd(); subs.forEach(f => f('day')); });
+  const el = h('div.sky-bar', pb.el, withDate ? di : null);
+  const sky = { used, place: () => pb.get(), day: () => { const [y, m, d] = di.value.split('-').map(Number); return y ? new Date(y, m - 1, d, 12) : new Date(); },
+    listen(c, f) { subs.add(f); c.cleanup(() => subs.delete(f)); } };
+  const onShow = () => { di.hidden = !used.day; el.hidden = !used.place && !used.day; used.place = used.day = false; };
+  el.hidden = true;
+  return { extra: el, share: { sky }, onShow };
+}
 
 css('hubs', `.qh-list{display:flex;flex-direction:column}
 .qh-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 7%,transparent)}
@@ -57,6 +73,17 @@ export default {
   } },
   '05.08': { mount(ctx) { // Görüntü düzenleyici: size, format and quality in one step; the aspect ratio calculator beside it
     ctx.hub([['edit', 'Düzenle', 'x05.08', '05.08'], ['ratio', 'En-boy oranı', '13.11']]);
+  } },
+  '09.01': { mount(ctx) { // Konum merkezi: the live position, its formats, sharing it (QR, link), a random point
+    ctx.hub([['now', 'Konum', 'x09.01', '09.01'], ['conv', 'Biçimler', '09.02'], ['share', 'Paylaş', '09.12'], ['rand', 'Rastgele', '06.10']]);
+  } },
+  '09.04': { mount(ctx) { // Güneş merkezi: place and date chosen once for every tab; the shadow keeps its own time
+    const sk = skyShare(ctx, true);
+    ctx.hub([['rise', 'Doğuş-batış', 'x09.04', '09.04'], ['now', 'Şu an', '09.07'], ['day', 'Gün uzunluğu', '09.09'], ['twi', 'Alacakaranlık', '11.08'], ['shadow', 'Gölge', '09.08']], sk);
+  } },
+  '09.05': { mount(ctx) { // Ay merkezi: the live moon, its light, rise and set, the month, the phase dates and the Hijri calendar
+    const sk = skyShare(ctx, false);
+    ctx.hub([['phase', 'Evre', 'x09.05', '09.05'], ['light', 'Aydınlanma', '11.06'], ['rise', 'Doğuş-batış', '11.05'], ['cal', 'Ay takvimi', '11.01'], ['dates', 'Dolunay', '11.07'], ['hijri', 'Hicri', 'hijri', '09.05']], sk);
   } },
   '08.08': { mount(ctx) { // Kod dönüştürücü: metin kodlamaları (Unicode, ASCII, ikilik, onaltılık, Mors, Base64) ve sayı tabanı
     ctx.hub([['text', 'Metin', 'x08.08', '08.08'], ['base', 'Sayı tabanı', '04.09']]);

@@ -428,24 +428,6 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     ctx.el.append(card(rose, deg.el, dir, src, sens), card(note('Gösterilen yön manyetik kuzeydir; coğrafi kuzeyle farkı (sapma) Türkiye’de yaklaşık 5–6° doğudur. Metal nesneler ve mıknatıslar ölçümü bozar. Kalibrasyon için telefonu havada “8” çiz.')));
   } },
 
-  '02.09': { mount(ctx) { // GPS hızölçer
-    const S = ctx.store; let unit = S.get('unit', 'kmh');
-    const U = { kmh: [3.6, 'km/sa', 200], mph: [2.236936, 'mph', 130], ms: [1, 'm/s', 60], kn: [1.943844, 'knot', 110] };
-    let gg; const wrap = h('div');
-    const mk = () => { gg = gauge({ min: 0, max: U[unit][2], unit: U[unit][1].toUpperCase(), ticks: 10, format: v => fmt(v, 0) }); wrap.replaceChildren(gg.el); };
-    mk();
-    const seg = segmented(Object.entries(U).map(([k, v]) => [k, v[1]]), unit, v => { unit = v; S.set('unit', v); mk(); });
-    const mxS = stat('Maksimum'), avS = stat('Ortalama'), dS = stat('Mesafe'), aS = stat('Konum doğruluğu');
-    let last = null, dist = 0, max = 0, t0 = null, tl = 0;
-    const g = geoWatch(ctx, p => {
-      const c = p.coords; let v = c.speed;
-      if (last) { const d = haversine(last.coords.latitude, last.coords.longitude, c.latitude, c.longitude), dt = (p.timestamp - last.timestamp) / 1000; if (c.accuracy < 30 && d > c.accuracy * .3) { dist += d; } if ((v == null || isNaN(v)) && dt > 0) v = d / dt; }
-      if (t0 == null) t0 = p.timestamp; tl = p.timestamp; last = p; v = Math.max(0, v || 0); max = Math.max(max, v);
-      const k = U[unit][0]; gg.set(v * k); mxS.set(fmt(max * k, 1)); avS.set(tl > t0 ? fmt(dist / ((tl - t0) / 1000) * k, 1) : '—'); dS.set(dist > 1000 ? fmt(dist / 1000, 2) + ' km' : fmt(dist, 0) + ' m'); aS.set(`±${Math.round(c.accuracy)} m`);
-    });
-    ctx.el.append(card(seg.el, wrap, grid(2, mxS.el, avS.el, dS.el, aS.el), h('div.spacer'), row(btn('Sıfırla', () => { dist = 0; max = 0; t0 = null; }, 'ghost')), g), card(note('Hız, GPS Doppler ölçümünden (varsa) veya ardışık konumlardan hesaplanır. Kapalı alanda ve düşük hızlarda belirsizlik artar. Araç kullanırken ekrana bakma.')));
-  } },
-
   '02.10': { mount(ctx) { // İvmeölçer
     const ch = lineChart(ctx, { series: [{ name: 'x', color: '#ff7a90' }, { name: 'y', color: '#86efac' }, { name: 'z', color: '#8ab4ff' }], min: -15, max: 15, unit: '' });
     const tot = readout('0,00', 'm/s²', 'mid'), pk = stat('Tepe'), gs = stat('g cinsinden'); let peak = 0, inc = false;

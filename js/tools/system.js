@@ -3,6 +3,11 @@ import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, 
 import { motionStart } from './metric.js';
 
 css('system', `
+.nt-main{display:flex;flex-direction:column;gap:8px;min-height:0}
+.nt-g{position:relative;flex:1 1 auto;min-height:120px}.nt-g .gauge{position:absolute;inset:0;width:100%;height:100%}
+.nt-ch{flex:none;height:56px;aspect-ratio:auto!important;background:none;box-shadow:none}
+.nt-info{margin:0;text-align:center;color:var(--muted);font-size:14px}
+.nt-st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.nt-st .stat{padding:8px 10px}.nt-st .stat-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nt-st .stat-v{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fs{position:fixed;inset:0;z-index:90;touch-action:none;user-select:none;-webkit-user-select:none}
 .fs .fs-hint{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:rgba(0,0,0,.55);color:#fff;font:600 13px var(--font);backdrop-filter:blur(10px);transition:opacity .4s;pointer-events:none;text-align:center;max-width:90vw}
 .fs.quiet .fs-hint{opacity:0}
@@ -49,77 +54,87 @@ function punyDecode(input) {
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 export default {
-  '07.04': { mount(ctx) { // Bağlantı durumu — what the browser knows about the connection; nothing is asked of any outside service
-    const c = navigator.connection, on = stat('Bağlantı'), ty = stat('Tür'), dl = stat('Tahmini hız'), rtt = stat('Tahmini gecikme'), sv = stat('Veri tasarrufu'), off = stat('Çevrimdışı kullanım');
-    const up = () => { on.set(navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'); if (c) { ty.set((c.type ? c.type + ' · ' : '') + (c.effectiveType || '—').toUpperCase()); dl.set(c.downlink ? `${fmt(c.downlink)} Mbps` : '—'); rtt.set(c.rtt != null ? `${c.rtt} ms` : '—'); sv.set(c.saveData ? 'Açık' : 'Kapalı'); } else [ty, dl, rtt, sv].forEach(s => s.set('—')); };
+  '07.04': { mount(ctx) { // Ağ merkezi: connection type, latency and its stability, download speed on one screen. Only Toolest's own server is contacted.
+    ctx.fit = true;
+    const S = ctx.store, c = navigator.connection;
+    const g = gauge({ min: 0, max: 500, unit: 'Mbps', ticks: 5, format: v => fmt(v, 1) });
+    const s = { on: stat('Bağlantı'), ty: stat('Tür'), lat: stat('Gecikme'), jit: stat('Dalgalanma'), loss: stat('Kayıp'), dl: stat('İndirme Mbps') };
+    const ch = canvasBox(ctx, .25); ch.wrap.classList.add('nt-ch');
+    const last = S.get('last', null);
+    const info = h('p.nt-info', last ? `Son test ${new Date(last.t).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}: ${fmt(last.dl, 1)} Mbps, ${fmt(last.lat, 0)} ms` : 'Test, Toolest’in kendi sunucusuyla gecikmeyi ve indirme hızını ölçer.');
+    let running = false, watching = false, abort = null, data = [], lost = 0, sent = 0, max = 500;
+    const TYPES = { wifi: 'Wi-Fi', cellular: 'Hücresel', ethernet: 'Kablolu', none: 'Yok', bluetooth: 'Bluetooth' };
+    const up = () => { s.on.set(navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'); s.ty.set(c ? [c.type ? TYPES[c.type] || c.type : null, c.effectiveType ? c.effectiveType.toUpperCase() : null].filter(Boolean).join(' · ') || '—' : '—'); };
     up(); ctx.listen(window, 'online', up); ctx.listen(window, 'offline', up); if (c) ctx.listen(c, 'change', up);
-    (async () => { try { const keys = await caches.keys(), mine = keys.filter(k => k.startsWith('toolest-')); let n = 0; for (const k of mine) n += (await (await caches.open(k)).keys()).length;
-      off.set(navigator.serviceWorker && navigator.serviceWorker.controller && n ? `Hazır · ${n} dosya` : 'Hazırlanıyor'); } catch { off.set('—'); } })();
-    const lat = readout('—', 'ms', 'mid'), lnote = note('');
-    const meas = btn('Sunucuya gecikmeyi ölç', async () => {
-      lnote.textContent = 'Ölçülüyor…'; const a = [];
-      try { for (let i = 0; i < 6; i++) a.push((await timed(OWN.ping + '?r=' + Math.random())).ms); const m = median(a.slice(1)); lat.set(fmt(m, 0)); lnote.textContent = `Toolest sunucusuna (uygulamanın yüklendiği adres) 5 isteğin ortancası. En düşük ${fmt(Math.min(...a.slice(1)), 0)} ms.`; ctx.fb.success(); }
-      catch { lat.set('—'); lnote.textContent = navigator.onLine ? 'Sunucuya ulaşılamadı.' : 'Çevrimdışısın.'; ctx.fb.error(); }
-    }, 'primary');
-    ctx.el.append(card(grid(2, on.el, ty.el, dl.el, rtt.el, sv.el, off.el)), card(label('GECİKME'), lat.el, row(meas), lnote),
-      card(note((c ? 'Hız ve gecikme tahminleri tarayıcının yakın zamandaki trafiğinden yaptığı kaba tahminlerdir (25 kbps / 25 ms adımlarla yuvarlanır). ' : 'Bu tarayıcı bağlantı bilgisini (Network Information API) sunmuyor. ') + 'Genel IP adresi gösterilmez: bunu öğrenmenin tek yolu dışarıdaki bir servise sormaktır, Toolest hiçbir üçüncü taraf servise bağlanmaz. Yerel (LAN) IP adresini de tarayıcılar güvenlik nedeniyle gizler.')));
-  } },
-
-  '07.05': { mount(ctx) { // Hız testi — downloads from Toolest's own server only
-    const g = gauge({ min: 0, max: 500, label: 'Mbps', unit: 'Mbps', ticks: 5, format: v => fmt(v, 1) }), d = stat('İndirme'), p = stat('Gecikme'), j = stat('Dalgalanma'), vol = stat('Aktarılan veri'), info = note(''); let running = false, abort = null;
+    if (last) { s.lat.set(`${fmt(last.lat, 0)} ms`); s.jit.set(`${fmt(last.jit, 1)} ms`); s.loss.set(`%${fmt(last.loss, 0)}`); s.dl.set(fmt(last.dl, 1)); }
     const scale = v => { const m = v < 50 ? 100 : v < 200 ? 500 : 1000; g.el.querySelectorAll('.g-num').forEach((t, i, a) => { t.textContent = fmt(m * i / (a.length - 1), 0); }); return m; };
-    let max = 500; const show = v => { if (v > max * .95 || (max > 100 && v < max * .15)) max = scale(v); g.set(v / max * 500); g.el.querySelector('.g-val').textContent = fmt(v, 1); };
-    // four parallel streams of a 4 MB incompressible file, for at most 8 s or 40 MB; the first second (TCP ramp-up) is not counted
+    const showV = v => { if (v > max * .95 || (max > 100 && v < max * .15)) max = scale(v); g.set(v / max * 500); g.el.querySelector('.g-val').textContent = fmt(v, 1); };
+    // the latency bars: green under 60 ms, amber under 150, red above; the evenness of the bars is the stability
+    const draw = () => {
+      const G = ch.g, W = ch.w, H = ch.h; if (!W || !H) return; G.clearRect(0, 0, W, H);
+      const D = data.slice(-40), bw = W / 40; G.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--fill2').trim() || 'rgba(127,127,127,.15)';
+      for (let i = 0; i < 40; i++) { G.beginPath(); G.roundRect(i * bw + 1, H - 3, bw - 2, 3, 1.5); G.fill(); }
+      if (!D.length) return; const M = Math.max(50, ...D) * 1.15;
+      D.forEach((v, i) => { const hh = Math.max(3, v / M * H); G.fillStyle = v < 60 ? '#22c55e' : v < 150 ? '#f59e0b' : '#ef4444'; G.beginPath(); G.roundRect(i * bw + 1, H - hh, bw - 2, hh, 2); G.fill(); });
+    };
+    ch.onResize = draw;
+    const jitter = () => data.length > 1 ? data.reduce((a, x, i, A) => i ? a + Math.abs(x - A[i - 1]) : a, 0) / (data.length - 1) : 0;
+    const pstats = () => { if (data.length) { s.lat.set(`${fmt(median(data), 0)} ms`); s.jit.set(data.length > 1 ? `${fmt(jitter(), 1)} ms` : '—'); } s.loss.set(sent ? `%${fmt(lost / sent * 100, 0)}` : '—'); draw(); };
+    async function ping1(sig) {
+      sent++;
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 3000), stopIt = () => ctl.abort(); sig?.addEventListener('abort', stopIt);
+      try { const { ms } = await timed(`${OWN.ping}?r=${Math.random()}`, { signal: ctl.signal }); data.push(ms); if (data.length > 200) data.shift(); ctx.fb.tick(); }
+      catch (e) { if (sig?.aborted) throw e; lost++; }
+      finally { clearTimeout(to); sig?.removeEventListener('abort', stopIt); }
+      pstats();
+    }
+    // four parallel streams of a 4 MB incompressible file, for at most 8 s or 36 MB; the first second (TCP ramp-up) is not counted
     async function down(sig) {
       const LIMIT = 36 * 1048576, T = 8000, t0 = performance.now(); let total = 0, base = null; const marks = [];
       const stream = async () => {
         while (!sig.aborted && performance.now() - t0 < T && total < LIMIT) {
           const r = await fetch(`${OWN.blob}?r=${Math.random()}`, { cache: 'no-store', signal: sig }); if (!r.ok) throw new Error('HTTP ' + r.status);
           const rd = r.body.getReader();
-          for (;;) { const { done, value } = await rd.read(); if (done) break; total += value.length; const now = performance.now();
+          for (;;) {
+            const { done, value } = await rd.read(); if (done) break; total += value.length; const now = performance.now();
             if (!base && now - t0 > 1000) base = { t: now, b: total };
             marks.push([now, total]); while (marks.length && now - marks[0][0] > 700) marks.shift();
-            if (marks.length > 1) { const [a, b] = [marks[0], marks[marks.length - 1]]; if (b[0] - a[0] > 150) show((b[1] - a[1]) * 8 / ((b[0] - a[0]) / 1000) / 1e6); }
-            if (performance.now() - t0 > T + 1500 || total >= LIMIT) { rd.cancel().catch(() => {}); break; } }
-        } };
+            if (marks.length > 1) { const [a, b] = [marks[0], marks[marks.length - 1]]; if (b[0] - a[0] > 150) showV((b[1] - a[1]) * 8 / ((b[0] - a[0]) / 1000) / 1e6); }
+            if (performance.now() - t0 > T + 1500 || total >= LIMIT) { rd.cancel().catch(() => {}); break; }
+          }
+        }
+      };
       await Promise.all([stream(), stream(), stream(), stream()]);
       const end = performance.now(), from = base || { t: t0, b: 0 };
-      vol.set(bytes(total));
-      return (total - from.b) * 8 / ((end - from.t) / 1000) / 1e6;
+      return { mbps: (total - from.b) * 8 / ((end - from.t) / 1000) / 1e6, total };
     }
-    const start = async () => {
-      if (running) { abort?.abort(); return; } running = true; abort = new AbortController(); go.textContent = 'Durdur'; [d, p, j, vol].forEach(s => s.set('…'));
+    async function test() {
+      if (running) { abort?.abort(); return; }
+      if (watching) watch();
+      running = true; abort = new AbortController(); goB.textContent = 'Durdur'; data = []; lost = 0; sent = 0; s.dl.set('…'); pstats();
       try {
-        info.textContent = 'Gecikme ölçülüyor…'; const pings = []; for (let i = 0; i < 10; i++) pings.push((await timed(`${OWN.ping}?r=${Math.random()}`, { signal: abort.signal })).ms);
-        const pm = median(pings.slice(1)); p.set(`${fmt(pm, 0)} ms`); j.set(`${fmt(pings.slice(1).reduce((a, x, i, A) => i ? a + Math.abs(x - A[i - 1]) : a, 0) / (pings.length - 2), 1)} ms`);
-        info.textContent = 'İndirme ölçülüyor…'; ctx.fb.tick(true); const dv = await down(abort.signal); d.set(`${fmt(dv, 1)} Mbps`);
-        info.textContent = 'Tamamlandı.'; show(dv); ctx.fb.success();
+        info.textContent = 'Gecikme ölçülüyor…';
+        await timed(`${OWN.ping}?r=${Math.random()}`, { signal: abort.signal }).catch(e => { if (abort.signal.aborted) throw e; });   // opens the connection: not counted
+        for (let i = 0; i < 15; i++) await ping1(abort.signal);
+        if (!data.length) throw new Error('unreachable');
+        info.textContent = 'İndirme ölçülüyor…'; ctx.fb.tick(true);
+        const r = await down(abort.signal); s.dl.set(fmt(r.mbps, 1)); showV(r.mbps);
+        S.set('last', { t: Date.now(), dl: r.mbps, lat: median(data), jit: jitter(), loss: lost / sent * 100 });
+        info.textContent = `Tamamlandı · ${bytes(r.total)} indirildi`; ctx.fb.success();
       } catch (e) { info.textContent = e.name === 'AbortError' ? 'Durduruldu.' : 'Test başarısız: ' + (navigator.onLine ? 'sunucuya ulaşılamadı.' : 'çevrimdışısın.'); if (e.name !== 'AbortError') ctx.fb.error(); }
-      running = false; go.textContent = 'Testi başlat';
-    };
-    const go = btn('Testi başlat', start, 'primary big'); ctx.cleanup(() => abort?.abort());
-    ctx.el.append(card(g.el, row(go), info), card(grid(2, d.el, p.el, j.el, vol.el)), card(note('Test yalnızca Toolest’in kendi sunucusundan (uygulamanın yüklendiği adres) sıkıştırılamayan bir test dosyasını dört paralel akışla indirir; üçüncü taraf bir hız servisine bağlanmaz. En fazla 8 saniye ya da 40 MB sürer, mobil veride kota tüketir. İlk saniye bağlantının hızlanma evresi olduğu için hesaba katılmaz. Yükleme hızı ölçülmez: kendi sunucumuz durağan bir sunucudur ve veri kabul etmez. Sonuç, sunucunun içerik dağıtım ağına olan yoluna bağlıdır; operatörün ölçümüyle birebir aynı olmayabilir.')));
-  } },
-
-  '07.06': { mount(ctx) { // Ping — HTTP latency to Toolest's own server, or to an address you type
-    const T = [['Toolest sunucusu', OWN.ping], ['Özel adres', null]];
-    let tgt = 0; const seg = segmented(T.map((t, i) => [i, t[0]]), 0, v => { tgt = +v; cu.el.hidden = tgt !== 1; }), cu = field('URL', { value: 'https://', inputmode: 'url' }); cu.el.hidden = true;
-    const ch = canvasBox(ctx, .42), cur = readout('—', 'ms', 'big'), mn = stat('En düşük'), av = stat('Ortalama'), mx = stat('En yüksek'), ls = stat('Kayıp'); let run = false, data = [], lost = 0, sent = 0;
-    const draw = () => { const g = ch.g, W = ch.w, H = ch.h; g.clearRect(0, 0, W, H); if (!data.length) return; const M = Math.max(50, ...data) * 1.15; g.strokeStyle = 'rgba(255,255,255,.08)'; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, H * i / 4); g.lineTo(W, H * i / 4); g.stroke(); }
-      const bw = W / 60; data.slice(-60).forEach((v, i) => { const hh = v / M * H; g.fillStyle = v < 60 ? '#4ade80' : v < 150 ? '#fbbf24' : '#f87171'; g.fillRect(i * bw + 1, H - hh, bw - 2, hh); }); };
-    ch.onResize = draw;
-    const loop = async () => {
-      while (run) {
-        const own = tgt === 0, url = own ? T[0][1] : cu.value.trim(); sent++;
-        try { if (!own && !/^https?:\/\/[^/]+/i.test(url)) throw new Error('url');
-          const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 3000); const { ms } = await timed(url + (url.includes('?') ? '&' : '?') + '_=' + Math.random(), { mode: own ? 'same-origin' : 'no-cors', signal: ctl.signal }); clearTimeout(to); data.push(ms); cur.set(fmt(ms, 0)); ctx.fb.tick(); }
-        catch { lost++; cur.set('kayıp'); ctx.fb.limit(); }
-        if (data.length) { mn.set(`${fmt(Math.min(...data), 0)} ms`); mx.set(`${fmt(Math.max(...data), 0)} ms`); av.set(`${fmt(data.reduce((a, b) => a + b, 0) / data.length, 0)} ms`); } ls.set(`%${fmt(lost / sent * 100, 0)}`); draw();
-        await new Promise(r => setTimeout(r, 1000));
-      }
-    };
-    const go = btn('Başlat', () => { run = !run; go.textContent = run ? 'Durdur' : 'Başlat'; if (run) { data = []; lost = 0; sent = 0; loop(); } }, 'primary big'); ctx.cleanup(() => { run = false; });
-    ctx.el.append(card(seg.el, cu.el), card(cur.el, ch.wrap, grid(4, mn.el, av.el, mx.el, ls.el), row(go)), card(note('Tarayıcılar ICMP ping gönderemez. Bu araç HTTPS istek-yanıt süresini (HTTP gecikmesi) ölçer; ilk istek bağlantı kurulumunu içerdiği için daha yüksek çıkabilir. Varsayılan hedef Toolest’in kendi sunucusudur; “Özel adres” seçersen istekler yalnızca senin yazdığın adrese gider.')));
+      running = false; goB.textContent = 'Testi başlat';
+    }
+    async function watch() {
+      if (running) return;
+      watching = !watching; watchB.textContent = watching ? 'İzlemeyi durdur' : 'Gecikmeyi izle';
+      if (!watching) { info.textContent = sent ? `${sent} ölçüm: ortanca ${s.lat.el.querySelector('.stat-v').textContent}, kayıp ${s.loss.el.querySelector('.stat-v').textContent}` : ''; return; }
+      data = []; lost = 0; sent = 0; pstats(); info.textContent = 'Saniyede bir ölçülüyor. Eşit, yeşil çubuklar kararlı bir bağlantıdır.';
+      while (watching && ch.wrap.isConnected) { await ping1(); await new Promise(r => setTimeout(r, 1000)); }
+    }
+    const goB = btn('Testi başlat', test, 'primary big'), watchB = btn('Gecikmeyi izle', watch, 'ghost');
+    ctx.cleanup(() => { watching = false; abort?.abort(); });
+    ctx.el.append(h('section.card.grow.nt-main', h('div.nt-g', g.el), ch.wrap, info), card(h('div.nt-st', ...Object.values(s).map(x => x.el))), row(watchB, goB),
+      card(note('Tarayıcılar ICMP ping gönderemez: gecikme, Toolest’in kendi sunucusuna (uygulamanın yüklendiği adres) yapılan HTTPS isteklerinin süresidir; ilk istek bağlantıyı kurduğu için sayılmaz. Dalgalanma ardışık ölçümler arasındaki ortalama farktır, kayıp 3 saniyede yanıt gelmeyen isteklerin oranıdır. İndirme testi sıkıştırılamayan bir dosyayı dört paralel akışla en çok 8 saniye ya da 36 MB indirir. Üçüncü taraf bir servise bağlanılmaz, genel IP adresin gösterilmez. Tür bilgisi tarayıcının Network Information API’sinden gelir; her tarayıcı sunmaz.')));
   } },
 
   '07.07': { mount(ctx) { // URL çözümleyici — everything runs on the device (WHATWG URL parser)

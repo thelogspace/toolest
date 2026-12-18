@@ -534,7 +534,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
     await loadTool(t[2]); if (my !== token || !body.isConnected || !IMPL[t[2]]) return;
     const cl = [], impl = IMPL[t[2]], sid = t[3] || t[2];
     const s = Object.assign(Object.create(ctx), runners(cl), { id: sid, store: store.tool(sid), fit: false, hero: null, sub: true,
-      dock: (...els) => { if (dock) dock.append(...els); }, hub: undefined });
+      dock: (...els) => { if (dock) dock.append(...els); }, hub: undefined }, opt.share || {});
     sub = { cl, ctx: s };
     try { impl.mount(s); } catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu bölüm başlatılamadı'), h('p.note', String(e.message || e)))); }
     if (CV_FIT.has(t[2]) && !s.fit) canvasFit(body, s);

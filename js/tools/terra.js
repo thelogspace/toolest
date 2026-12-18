@@ -1,5 +1,6 @@
 // 09 Terra — geography & sun/moon on Earth. All astronomy from lib/astro.js (validated against PyEphem).
-import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, fmtFixed, toast, copy, download, locationCard, canvasBox, getPosition, errorText, num, list, li, toggle } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, fmtFixed, toast, copy, download, locationCard, canvasBox, getPosition, errorText, num, list, li, toggle, gauge, hms, startTab } from '../ui.js';
+import { store } from '../store.js';
 import { sunTimes, sunHorizontal, moonTimes, moonPhases, PHASE_NAMES, PHASE_ICONS, haversine, bearing, vincenty, KAABA, fmtTime, fmtDate, fmtDur, compass, localMidnight } from '../lib/astro.js';
 import { toUTM, fromUTM, fmtLat, fmtLon, ddm, parseAngle } from '../lib/geo.js';
 import { refraction, drawMoon, moonInfo } from '../lib/sky.js';
@@ -13,12 +14,18 @@ css('terra', `
 .qibla .kaaba{position:absolute;left:50%;top:-4px;transform:translateX(-50%);font-size:26px}
 .qibla.on svg circle.ring{stroke:#86efac;stroke-width:3}
 .timeline{position:relative;height:34px;border-radius:10px;overflow:hidden;margin:10px 0}.timeline i{position:absolute;top:0;bottom:0}
-.timeline b{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;box-shadow:0 0 8px #fff}`);
+.timeline b{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;box-shadow:0 0 8px #fff}
+.mt-main{display:flex;flex-direction:column;gap:10px;min-height:0}.mt-main [hidden]{display:none!important}
+.mt-g{position:relative;flex:1 1 auto;min-height:120px}.mt-g .gauge{position:absolute;inset:0;width:100%;height:100%}
+.mt-cv{flex:1 1 auto;min-height:150px;aspect-ratio:auto!important;border-radius:14px}
+.mt-info{margin:0;text-align:center;color:var(--muted);font-size:14px}
+.mt-st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mt-st .stat{padding:8px 10px}.mt-st .stat-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mt-st .stat-v{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-tools{display:flex;justify-content:space-between;margin-top:8px}.mt-tools button{all:unset;cursor:pointer;color:var(--accent-text,var(--accent));font-weight:600;font-size:14.5px;padding:4px 2px}`);
 
 const posStr = (lat, lon) => `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
 const osm = (lat, lon, z = 16) => `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lon.toFixed(6)}#map=${z}/${lat.toFixed(5)}/${lon.toFixed(5)}`;
 const dist = m => m < 1000 ? `${fmt(m, 1)} m` : `${fmt(m / 1000, m < 1e5 ? 3 : 1)} km`;
-const dateInput = (ctx, onChange) => { const d = h('input.input', { type: 'date', value: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) }); d.addEventListener('change', () => onChange(day())); const day = () => { const [y, m, dd] = d.value.split('-').map(Number); return y ? new Date(y, m - 1, dd, 12) : new Date(); }; return { el: h('label.field', h('span.field-l', 'Tarih'), h('span.field-box', d)), day }; };
+const dateInput = (ctx, onChange) => { if (ctx.sky) { ctx.sky.used.day = true; ctx.sky.listen(ctx, k => k === 'day' && onChange(ctx.sky.day())); return { el: h('div', { hidden: true }), day: () => ctx.sky.day() }; } const d = h('input.input', { type: 'date', value: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) }); d.addEventListener('change', () => onChange(day())); const day = () => { const [y, m, dd] = d.value.split('-').map(Number); return y ? new Date(y, m - 1, dd, 12) : new Date(); }; return { el: h('label.field', h('span.field-l', 'Tarih'), h('span.field-box', d)), day }; };
 
 // Day-arc of the sun (altitude through the day) with twilight bands
 function sunArc(ctx, cv, loc, day) {
@@ -34,7 +41,7 @@ function sunArc(ctx, cv, loc, day) {
 }
 
 export default {
-  '09.01': { mount(ctx) { // GPS koordinatları
+  'x09.01': { mount(ctx) { // GPS koordinatları (the Konum tab of 09.01 Konum merkezi)
     const c = h('div.coord', '—'), dmsEl = h('p.note.center'), s = { acc: stat('Yatay doğruluk'), alt: stat('Rakım'), aacc: stat('Dikey doğruluk'), hd: stat('Yön'), sp: stat('Hız'), t: stat('Zaman damgası') }; let last = null;
     const links = row(btn('Kopyala', () => last && copy(posStr(last.latitude, last.longitude)), 'primary'), btn('Haritada aç', () => last && open(osm(last.latitude, last.longitude), '_blank', 'noopener')));
     const gw = geoWatch(ctx, p => { const k = p.coords; last = k; c.textContent = posStr(k.latitude, k.longitude); dmsEl.textContent = `${fmtLat(k.latitude)}  ·  ${fmtLon(k.longitude)}`;
@@ -71,7 +78,7 @@ export default {
     calc();
   } },
 
-  '09.04': { mount(ctx) { // Güneş doğuş-batış
+  'x09.04': { mount(ctx) { // Güneş doğuş-batış (a tab of 09.04 Güneş merkezi)
     let loc = null; const di = dateInput(ctx, () => calc()), cv = canvasBox(ctx, .5), out = h('div.grid', { style: { '--cols': 2 } }), gold = h('div.list');
     const calc = () => { if (!loc) return; const d = di.day(), t = sunTimes(d, loc.lat, loc.lon);
       const S = [['🌅 Doğuş', t.rise ? fmtTime(t.rise) : t.alwaysUp ? 'Batmıyor' : 'Doğmuyor'], ['🌇 Batış', t.set ? fmtTime(t.set) : '—'], ['☀️ Öğle (en yüksek)', `${fmtTime(t.noon)} · ${fmt(t.noonAlt, 1)}°`], ['⏱ Gün uzunluğu', fmtDur(t.dayLength)],
@@ -85,7 +92,7 @@ export default {
     ctx.el.append(card(cv.wrap), card(out), card(label('FOTOĞRAF IŞIĞI'), gold), locationCard(ctx, v => { loc = v; calc(); }), card(di.el, note('Doğuş/batış, güneşin üst kenarının ufka değdiği an (−0,833°, ortalama kırılma dahil). Hesap cihazda yapılır, internet gerekmez. Dağlık ufuk ve yükseklik birkaç dakika fark yaratabilir.')));
   } },
 
-  '09.05': { mount(ctx) { // Ay evreleri
+  'x09.05': { mount(ctx) { // Ay evreleri (a tab of 09.05 Ay merkezi)
     const cv = canvasBox(ctx, .62), name = h('div.label.center', { style: { fontSize: '16px' } }), s = { f: stat('Aydınlanma'), a: stat('Ay yaşı'), d: stat('Uzaklık'), n: stat('Sonraki evre') }, up = h('div.list');
     const draw = () => { const now = new Date(), m = moonInfo(now), g = cv.g, W = cv.w, H = cv.h, r = Math.min(W, H) * .36; g.clearRect(0, 0, W, H);
       const glow = g.createRadialGradient(W / 2, H / 2, r * .8, W / 2, H / 2, r * 1.8); glow.addColorStop(0, `rgba(255,245,210,${.05 + m.fraction * .18})`); glow.addColorStop(1, 'transparent'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
@@ -172,28 +179,84 @@ export default {
     calc();
   } },
 
-  '09.11': { mount(ctx) { // Rota mesafesi
-    const S = ctx.store; let pts = S.get('track', []), rec = false, wid = null, t0 = null; const total = readout('0', 'km', 'big'), s = { t: stat('Süre'), v: stat('Ort. hız'), n: stat('Nokta'), a: stat('Son doğruluk'), e: stat('Toplam tırmanış') }, cv = canvasBox(ctx, .8), info = note('');
-    const len = () => { let d = 0; for (let i = 1; i < pts.length; i++) d += haversine(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]); return d; };
-    const draw = () => { const g = cv.g, W = cv.w, H = cv.h; g.clearRect(0, 0, W, H); const d = len(); total.set(fmt(d / 1000, 3)); s.n.set(String(pts.length));
-      if (pts.length) { const dur = (pts[pts.length - 1][3] - pts[0][3]); s.t.set(fmtDur(dur).replace(' 0 dk', '')); s.v.set(dur > 0 ? `${fmt(d / 1000 / (dur / 3600000), 1)} km/sa` : '—'); let up = 0; for (let i = 1; i < pts.length; i++) { const dz = (pts[i][2] ?? 0) - (pts[i - 1][2] ?? 0); if (pts[i][2] != null && pts[i - 1][2] != null && dz > 0) up += dz; } s.e.set(`${fmt(up, 0)} m`); }
-      if (pts.length < 2) { g.fillStyle = 'rgba(255,255,255,.35)'; g.font = '13px system-ui'; g.textAlign = 'center'; g.fillText(pts.length ? 'İlk nokta alındı, yürümeye başla' : 'Kayıt başlatıldığında rota burada çizilir', W / 2, H / 2); g.textAlign = 'left'; return; }
-      const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), k = Math.cos(la[0] * Math.PI / 180), x0 = Math.min(...lo), x1 = Math.max(...lo), y0 = Math.min(...la), y1 = Math.max(...la), sc = Math.min((W - 40) / Math.max(1e-6, (x1 - x0) * k), (H - 40) / Math.max(1e-6, y1 - y0));
-      const P = p => [20 + ((p[1] - x0) * k) * sc + (W - 40 - (x1 - x0) * k * sc) / 2, H - 20 - (p[0] - y0) * sc - (H - 40 - (y1 - y0) * sc) / 2];
-      g.strokeStyle = ctx.color; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); pts.forEach((p, i) => { const [x, y] = P(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
-      const [sx, sy] = P(pts[0]), [ex, ey] = P(pts[pts.length - 1]); g.fillStyle = '#4ade80'; g.beginPath(); g.arc(sx, sy, 6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, 6, 0, 7); g.fill();
-      const m = 10 ** Math.floor(Math.log10(Math.max(1, len() / 4))), px = m / 111320 / 1 * sc; g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(W - 20 - px, H - 14, px, 2); g.font = '10px system-ui'; g.fillText(dist(m), W - 20 - px, H - 18); };
-    const start = () => { if (!navigator.geolocation) return toast('Konum desteklenmiyor'); rec = true; go.textContent = 'Durdur'; info.textContent = 'GPS bekleniyor…';
-      wid = navigator.geolocation.watchPosition(p => { const c = p.coords; s.a.set(`±${fmt(c.accuracy, 0)} m`); if (c.accuracy > 35) { info.textContent = `Zayıf sinyal (±${fmt(c.accuracy, 0)} m), nokta atlandı`; return; } info.textContent = 'Kaydediliyor';
-        const last = pts[pts.length - 1], np = [c.latitude, c.longitude, c.altitude, p.timestamp]; if (last && haversine(last[0], last[1], np[0], np[1]) < Math.max(3, c.accuracy * .5)) return; pts.push(np); S.set('track', pts); draw(); ctx.fb.tick(); },
-        e => { info.textContent = errorText(e); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }); };
-    const stop = () => { rec = false; go.textContent = 'Kaydı başlat'; if (wid != null) navigator.geolocation.clearWatch(wid); wid = null; info.textContent = pts.length ? 'Durduruldu. Devam etmek için yeniden başlat.' : ''; };
-    const go = btn('Kaydı başlat', () => rec ? stop() : start(), 'primary big'); ctx.cleanup(stop); void t0;
-    const gpx = () => { if (pts.length < 2) return toast('Kaydedilmiş rota yok'); download(`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Toolest" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Toolest rota</name><trkseg>\n${pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}">${p[2] != null ? `<ele>${p[2].toFixed(1)}</ele>` : ''}<time>${new Date(p[3]).toISOString()}</time></trkpt>`).join('\n')}\n</trkseg></trk></gpx>`, `rota-${new Date().toISOString().slice(0, 10)}.gpx`, 'application/gpx+xml'); };
+  '02.09': { mount(ctx) { // Hareket takipçisi: speed now, average and top, time, distance, climb and the route, in one recording
+    ctx.fit = true;
+    const S = ctx.store; let unit = S.get('unit', 'kmh'), view = startTab(S, 'view', 'speed', ['speed', 'route']);
+    const U = { kmh: [3.6, 'km/sa', 200], mph: [2.236936, 'mph', 130], ms: [1, 'm/s', 60], kn: [1.943844, 'knot', 110] };
+    // the track: [lat, lon, alt, time] points; null marks a pause, so stopped time and the jump after it do not count
+    let pts = S.get('track', null), top = S.get('top', 0), rec = false, wid = null, now = NaN, prev = null;
+    if (!Array.isArray(pts)) { const old = store.tool('09.11').get('track', []); pts = Array.isArray(old) ? old : []; S.set('track', pts); }
+    const gWrap = h('div.mt-g'), cv = canvasBox(ctx, .8); cv.wrap.classList.add('mt-cv');
+    let gg; const mk = () => { gg = gauge({ min: 0, max: U[unit][2], unit: U[unit][1].toUpperCase(), ticks: 10, format: v => fmt(v, 0) }); gWrap.replaceChildren(gg.el); if (!isNaN(now)) gg.set(now * U[unit][0]); };
+    mk();
+    const unitSeg = segmented(Object.entries(U).map(([k, v]) => [k, v[1]]), unit, v => { unit = v; S.set('unit', v); mk(); stats(); });
+    const viewSeg = segmented([['speed', 'Hız'], ['route', 'Rota']], view, v => { view = v; S.set('view', v); show(); });
+    const has = () => pts.some(Boolean);
+    const info = h('p.mt-info', has() ? 'Önceki kayıt duruyor. Devam et ya da sıfırla.' : 'Başlat: hız, mesafe ve rota birlikte kaydedilir.');
+    const st = { av: stat('Ortalama'), mx: stat('Maksimum'), d: stat('Mesafe'), t: stat('Süre'), up: stat('Tırmanış'), a: stat('Doğruluk') };
+    const segs = () => { const out = []; let cur = []; for (const p of pts) { if (!p) { if (cur.length) out.push(cur); cur = []; } else cur.push(p); } if (cur.length) out.push(cur); return out; };
+    const len = () => segs().reduce((s, g) => { for (let i = 1; i < g.length; i++) s += haversine(g[i - 1][0], g[i - 1][1], g[i][0], g[i][1]); return s; }, 0);
+    const dur = () => segs().reduce((s, g) => s + (g.length > 1 ? g[g.length - 1][3] - g[0][3] : 0), 0);
+    // climb: rises of more than 3 m from the lowest point since the last counted rise (GPS height jitters)
+    const climb = () => segs().reduce((up, g) => { let base = null; for (const p of g) { if (p[2] == null) continue; if (base == null || p[2] < base) base = p[2]; else if (p[2] - base > 3) { up += p[2] - base; base = p[2]; } } return up; }, 0);
+    function stats() {
+      const k = U[unit][0], u = U[unit][1], d = len(), t = dur();
+      st.av.el.firstChild.textContent = `Ort. ${u}`; st.mx.el.firstChild.textContent = `Maks. ${u}`;
+      st.d.set(dist(d)); st.t.set(t ? hms(t) : '—'); st.av.set(t > 0 ? fmt(d / (t / 1000) * k, 1) : '—');
+      st.mx.set(top ? fmt(top * k, 1) : '—'); st.up.set(`${fmt(climb(), 0)} m`);
+    }
+    function draw() {
+      if (view !== 'route') return;
+      const g = cv.g, W = cv.w, H = cv.h; if (!W || !H) return; g.clearRect(0, 0, W, H);
+      const P0 = pts.filter(Boolean), ink = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#999';
+      if (P0.length < 2) { g.fillStyle = ink; g.font = '14px system-ui'; g.textAlign = 'center'; g.fillText(P0.length ? 'İlk nokta alındı, harekete geç' : 'Kayıt başlayınca rota burada çizilir', W / 2, H / 2); g.textAlign = 'left'; return; }
+      const la = P0.map(p => p[0]), lo = P0.map(p => p[1]), k = Math.cos(la[0] * Math.PI / 180), x0 = Math.min(...lo), x1 = Math.max(...lo), y0 = Math.min(...la), y1 = Math.max(...la);
+      const sc = Math.min((W - 40) / Math.max(1e-6, (x1 - x0) * k), (H - 40) / Math.max(1e-6, y1 - y0));
+      const P = p => [20 + (p[1] - x0) * k * sc + (W - 40 - (x1 - x0) * k * sc) / 2, H - 20 - (p[0] - y0) * sc - (H - 40 - (y1 - y0) * sc) / 2];
+      g.strokeStyle = ctx.color; g.lineWidth = 3; g.lineJoin = g.lineCap = 'round';
+      for (const s of segs()) { g.beginPath(); s.forEach((p, i) => { const [x, y] = P(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
+      const [sx, sy] = P(P0[0]), [ex, ey] = P(P0[P0.length - 1]);
+      g.fillStyle = '#22c55e'; g.beginPath(); g.arc(sx, sy, 6, 0, 7); g.fill(); g.fillStyle = ctx.color; g.beginPath(); g.arc(ex, ey, 7, 0, 7); g.fill();
+      const m = 10 ** Math.floor(Math.log10(Math.max(1, len() / 4))), px = m / 111320 * sc;
+      g.fillStyle = ink; g.fillRect(W - 20 - px, H - 14, px, 2); g.font = '11px system-ui'; g.fillText(dist(m), W - 20 - px, H - 19);
+    }
+    const goB = btn(has() ? 'Devam et' : 'Başlat', () => rec ? stop() : start(), 'primary big');
+    function start() {
+      if (!navigator.geolocation) return toast('Konum desteklenmiyor');
+      rec = true; goB.textContent = 'Durdur'; info.textContent = 'GPS bekleniyor…'; prev = null;
+      if (pts.length && pts[pts.length - 1]) pts.push(null);
+      wid = navigator.geolocation.watchPosition(p => {
+        const c = p.coords; st.a.set(`±${fmt(c.accuracy, 0)} m`);
+        let v = c.speed;
+        if (prev) { const d = haversine(prev.lat, prev.lon, c.latitude, c.longitude), dt = (p.timestamp - prev.t) / 1000; if ((v == null || isNaN(v)) && dt > 0 && c.accuracy < 30) v = d / dt; }
+        prev = { lat: c.latitude, lon: c.longitude, t: p.timestamp };
+        now = Math.max(0, v || 0); gg.set(now * U[unit][0]);
+        if (c.accuracy < 30 && now < 120 && now > top) { top = now; S.set('top', top); }
+        if (c.accuracy > 35) { info.textContent = `Zayıf sinyal (±${fmt(c.accuracy, 0)} m): nokta atlandı`; stats(); return; }
+        info.textContent = 'Kaydediliyor';
+        const last = pts[pts.length - 1], np = [c.latitude, c.longitude, c.altitude, p.timestamp];
+        if (last && haversine(last[0], last[1], np[0], np[1]) < Math.max(3, c.accuracy * .5)) { stats(); return; }
+        pts.push(np); S.set('track', pts); stats(); draw(); ctx.fb.tick();
+      }, e => { info.textContent = errorText(e); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    }
+    function stop() {
+      rec = false; if (wid != null) navigator.geolocation.clearWatch(wid); wid = null;
+      if (pts.length && !pts[pts.length - 1]) pts.pop(); S.set('track', pts);
+      now = NaN; mk(); goB.textContent = has() ? 'Devam et' : 'Başlat'; info.textContent = has() ? 'Durduruldu.' : '';
+    }
+    ctx.cleanup(() => { if (wid != null) navigator.geolocation.clearWatch(wid); });
+    const gpx = () => {
+      const G = segs().filter(s => s.length > 1); if (!G.length) return toast('Kaydedilmiş rota yok');
+      download(`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Toolest" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Toolest rota</name>${G.map(s => `<trkseg>\n${s.map(p => `<trkpt lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}">${p[2] != null ? `<ele>${p[2].toFixed(1)}</ele>` : ''}<time>${new Date(p[3]).toISOString()}</time></trkpt>`).join('\n')}\n</trkseg>`).join('')}</trk></gpx>`, `toolest-rota-${new Date().toISOString().slice(0, 10)}.gpx`, 'application/gpx+xml');
+    };
+    const reset = () => { if (has() && !confirm('Kayıt silinsin mi?')) return; if (rec) stop(); pts = []; top = 0; S.set('track', pts); S.set('top', 0); stats(); draw(); goB.textContent = 'Başlat'; info.textContent = 'Başlat: hız, mesafe ve rota birlikte kaydedilir.'; };
+    const unitBox = h('div.mt-unit', unitSeg.el);
+    function show() { gWrap.hidden = unitBox.hidden = view !== 'speed'; cv.wrap.hidden = view !== 'route'; if (view === 'route') requestAnimationFrame(draw); }
     cv.onResize = draw;
-    ctx.el.append(card(total.el, cv.wrap, info, row(go)), card(grid(3, ...Object.values(s).map(x => x.el))), card(row(btn('GPX indir', gpx), btn('Sıfırla', () => { if (pts.length && !confirm('Rota silinsin mi?')) return; pts = []; S.set('track', pts); draw(); }, 'ghost danger'))),
-      card(note('Ekran kapanınca veya uygulama arka plana geçince tarayıcılar konum takibini durdurur; uzun rotalarda ekranı açık tut. ±35 m’den kötü noktalar ve GPS titremesi filtrelenir. Rota yalnızca bu cihazda saklanır.')));
-    draw();
+    stats(); show();
+    ctx.el.append(h('section.card.grow.mt-main', viewSeg.el, gWrap, cv.wrap, unitBox, info),
+      card(h('div.mt-st', ...Object.values(st).map(x => x.el)), h('div.mt-tools', h('button', { type: 'button', onclick: gpx }, 'GPX indir'), h('button', { type: 'button', onclick: reset }, 'Sıfırla'))),
+      row(goB));
   } },
 
   '09.12': { mount(ctx) { // Konum paylaşımı
