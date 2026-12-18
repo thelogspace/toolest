@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.52: Yeni liste ile karar çarkı, Astronomi kategorisi
+
+- Karar çarkı: daha tok renkler; seçenekler tek dokunuşla açılan ayrı bir listede, satır satır düzenleniyor; her yeni satır yeni bir dilim. Liste açıkken çark üstte küçülüp görünür kalıyor. Ana ekranda yalnızca çark kaldığı için çark büyüdü.
+- Gökyüzü (11) ve Gezegenler (12) kategorileri Astronomi adıyla birleşti. Araç kimlikleri değişmedi (`SYS_ALIAS` 12 → 11), böylece küp yerleşimleri ve kayıtlı veriler aynen kaldı.
+
 ## 1.0.51: Efekt sesleri biraz daha kısık
 
 - Efekt kanalı bir kez daha yarıya indi (`EFFECTS = .25`): ilk seviyenin dörtte biri. Araç sesleri değişmedi.

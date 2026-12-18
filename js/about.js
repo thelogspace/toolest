@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.51';
+export const APP_VERSION = '1.0.52';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.52', date: '2026-12-18', title: 'Yeni liste ile karar çarkı, Astronomi kategorisi', notes: [
+    'Karar çarkının renkleri daha tok ve canlı.',
+    'Seçenekler ayrı bir listede: “Liste” düğmesine bir dokunuşla açılıyor. Her seçenek bir satır, yerinde düzenleniyor; alttaki boş satıra yazıp Enter’a basınca yeni dilim çarka ekleniyor.',
+    'Liste açıkken çark üst kısımda küçülerek görünür kalıyor; dilimlerin eklendiğini görüyorsun.',
+    'Liste ana ekrandan kalktığı için çark çok daha büyük.',
+    'Gökyüzü ve Gezegenler kategorileri Astronomi adıyla birleşti; 24 araç tek yerde.',
+  ] },
   { v: '1.0.51', date: '2026-12-18', title: 'Efekt sesleri biraz daha kısık', notes: [
     'Dokunma, sayfa, açma-kapama, başarı ve oyun efektleri yarıya daha indi: artık ilk hallerinin dörtte biri.',
     'Metronom, ton üreteci, alarm ve bipler aynı seviyede.',

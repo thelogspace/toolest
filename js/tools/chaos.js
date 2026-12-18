@@ -20,21 +20,34 @@ const NAMES = {
 const WORDS = 'ada ağaç akşam alev ana anahtar ateş ayna bahar balık bulut çağ çam çiçek dağ dalga deniz dere dost duman dünya ekmek elma fener fırtına gece gemi gök göl gölge gül güneş hava ışık ırmak kale kalem kanat kar kartal kedi kelebek kitap köprü kum kurt kuş liman martı mavi meşe mum nehir orman pamuk pencere rüzgar saat sabah sahil sis su şehir şimşek tarla taş tepe toprak tuz uzay vadi yaprak yağmur yıldız yol yunus zaman zeytin akrep anka atlas bal bilye çakıl çınar defne demir ekin fidan geyik gümüş hasat iz kayık kristal lale maden nar pusula sarmaşık sedef sırma tohum turna yosun zümrüt'.split(' ');
 
 css('chaos', `
-.wh-card{display:flex;flex-direction:column;gap:10px}
+.wh-card{display:flex;flex-direction:column;gap:10px;padding-left:8px;padding-right:8px}
 .wh-cv{flex:1 1 auto;min-height:220px;aspect-ratio:auto!important;background:none;box-shadow:none;border-radius:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .wh-out{display:flex;align-items:center;justify-content:center;gap:10px;min-height:36px;font-size:17px;color:var(--muted);text-align:center}
 .wh-out i{flex:none;width:14px;height:14px;border-radius:50%}
 .wh-out b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wh-out.won{color:var(--ink);font-size:24px}.wh-out.won b{font-weight:800;animation:wh-pop .4s cubic-bezier(.2,.9,.3,1.3)}
 @keyframes wh-pop{from{transform:scale(.7);opacity:0}}
-.wh-chips{display:flex;flex-wrap:wrap;gap:6px}
-.wh-chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:0 4px 0 11px;height:34px;border-radius:99px;background:color-mix(in oklab,var(--c) 16%,var(--card));font-size:14px;font-weight:600}
-.wh-chip>i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
-.wh-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wh-chip button{all:unset;flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
-.wh-chip button:active{background:var(--fill2)}
-.wh-chip svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-.wh-add{flex-wrap:nowrap}.wh-add .wh-in{flex:1 1 auto;min-width:0}.wh-add .btn{flex:none}
+.wh-pan{position:fixed;left:0;right:0;bottom:0;z-index:95;height:min(60vh,560px);display:flex;flex-direction:column;background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.28);padding:8px 16px calc(var(--safe-b,0px) + 14px);transform:translateY(105%);transition:transform .34s cubic-bezier(.2,.9,.25,1);max-width:760px;margin:0 auto}
+.wh-pan.on{transform:none}
+.wh-scrim{position:fixed;inset:0;z-index:94;background:rgba(0,0,0,.12);opacity:0;transition:opacity .3s}
+.wh-scrim.on{opacity:1}
+.wh-pan[hidden],.wh-scrim[hidden]{display:none}
+.wh-grab{flex:none;width:40px;height:5px;border-radius:3px;background:var(--fill2);margin:0 auto 8px}
+.wh-hd{flex:none;display:flex;align-items:center;gap:10px;margin-bottom:8px;padding-bottom:6px}
+.wh-hd h3{flex:1;margin:0;font-size:19px;font-weight:800}.wh-hd h3 small{font-size:14px;font-weight:600;color:var(--muted);margin-left:6px}
+.wh-hd .btn{min-height:40px;padding:0 18px}
+.wh-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px}
+.wh-row{display:flex;align-items:center;gap:10px;height:50px;border-bottom:1px solid color-mix(in srgb,var(--ink) 7%,transparent)}
+.wh-row>i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c)}
+.wh-row .input{flex:1 1 auto;padding:10px 0;font-size:17px;font-weight:600}
+.wh-row.new>i{background:none;box-shadow:inset 0 0 0 2px var(--fill2)}
+.wh-row.new .input{font-weight:400}
+.wh-row button{all:unset;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.wh-row button:active{background:var(--fill2)}
+.wh-row svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.wh-ft{flex:none;display:flex;flex-direction:column;gap:8px;padding-top:10px}
+.wh-hd .btn.ghost{padding:0 10px}
+.wh-clr{display:flex;justify-content:center;padding:6px 0 2px}.wh-clr .btn{min-height:40px;color:var(--muted)}.wh-clr .btn[hidden]{display:none}
 .dice-card{display:flex;flex-direction:column}
 .dice-card .cv-wrap{flex:1 1 auto;min-height:150px;aspect-ratio:auto!important;border-radius:18px;overflow:hidden;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;background:#10141c}
 .coin-stage{perspective:900px;display:grid;place-items:center;height:240px}
@@ -220,71 +233,92 @@ export default {
     ctx.el.append(card(h('div.coin-stage', coin), out.el, h('div.spacer'), row(btn('Para at', flip, 'primary big')), stats));
   } },
 
-  '06.03': { mount(ctx) { // Karar çarkı: a flat, theme-coloured wheel, the pointer on top, a hub to spin it, options as chips
+  '06.03': { mount(ctx) { // Karar çarkı: a big flat wheel, the pointer on top, a hub to spin it; the options live in their own panel
     ctx.fit = true;
     const S = ctx.store, MAX = 24; let opts = lines(S.get('opts', 'Pizza\nSuşi\nKebap\nMakarna\nSalata\nBurger')).slice(0, MAX);
     const cv = canvasBox(ctx, 1); cv.wrap.classList.add('wh-cv');
-    const out = h('div.wh-out', h('i'), h('b', 'Çevirmek için dokun')), chips = h('div.wh-chips');
+    const out = h('div.wh-out', h('i'), h('b', 'Çevirmek için dokun'));
     let ang = 0, spinning = false, win = -1, dim = 0, flick = 0, rm = S.get('rm', false), pend = -1, T = null, tKey = '';
     const save = () => S.set('opts', opts.join('\n'));
-    // colours: one curated set (warm and cool alternate), softened a little toward the theme's card
-    const BASE = ['#FF6B6B', '#3DD6C4', '#FFB547', '#A78BFF', '#7BD88F', '#FF7AC6', '#5AB0FF', '#FFD166'];
+    // colours: deep, full tones (warm and cool alternate), only a touch of the theme's card in the dark themes
+    const BASE = ['#E0393E', '#0E9384', '#EE6A12', '#7A3FE4', '#1C9A4A', '#D42A7C', '#2163E0', '#E5A800'];
     const hexRgb = c => { const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
     const mixHex = (a, b, t) => { const A = hexRgb(a), B = hexRgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
     const theme = () => {
       const key = document.documentElement.dataset.skin || ''; if (T && key === tKey) return T; tKey = key;
       const cs = getComputedStyle(document.documentElement), v = (k, d) => { const x = cs.getPropertyValue(k).trim(); return /^#[0-9a-f]{6}$/i.test(x) ? x : d; };
       const card = v('--card', '#1b1d22'), light = key === 'light';
-      return (T = { card, hi: v('--card-hi', '#24272e'), ink: cs.getPropertyValue('--ink').trim() || '#fff', light, font: cs.getPropertyValue('--font').trim() || 'system-ui', pal: BASE.map(c => mixHex(c, card, light ? .06 : .14)) });
+      return (T = { card, hi: v('--card-hi', '#24272e'), ink: cs.getPropertyValue('--ink').trim() || '#fff', light, font: cs.getPropertyValue('--font').trim() || 'system-ui', pal: BASE.map(c => light ? c : mixHex(c, card, .06)) });
     };
-    const colOf = i => { const n = opts.length, P = T.pal; let k = i % P.length; if (n > 1 && i === n - 1 && k === 0) k = 2; return P[k]; };
-    const darkText = c => { const [r, g, b] = hexRgb(c); return .2126 * r + .7152 * g + .0722 * b > 150; };
-    const geo = () => { const W = cv.w, H = cv.h, R = Math.max(10, Math.min(W / 2, (H - 40) / 2) - 12); return { W, H, R, cx: W / 2, cy: 24 + (H - 40) / 2 }; };
+    const colOf = i => { const n = opts.length, P = (T || theme()).pal; let k = i % P.length; if (n > 1 && i === n - 1 && k === 0) k = 2; return P[k]; };
+    const darkText = c => { const [r, g, b] = hexRgb(c); return .2126 * r + .7152 * g + .0722 * b > 165; };
+    // as big as the card allows: room above for the pointer, a little below for the rim's shadow
+    // While the list is open the wheel moves into the space above it (sh 0 → 1), so new slices show as they are typed.
+    let sh = 0, shGoal = 0, shRaf = 0;
+    const fitIn = (W, H) => { const R = Math.max(10, Math.min(W / 2 - 10, (H - 46) / 2)); return { R, cy: 32 + R + Math.max(0, (H - 46 - 2 * R) / 2) }; };
+    const geo = () => {
+      const W = cv.w, H = cv.h, a = fitIn(W, H); let { R, cy } = a;
+      if (sh > 0) {
+        const top = cv.c.getBoundingClientRect().top, kb = parseFloat(pan.style.bottom) || 0;
+        const b = fitIn(W, Math.max(70, Math.min(H, innerHeight - kb - pan.offsetHeight - top - 6))), e = sh * sh * (3 - 2 * sh);
+        R += (b.R - R) * e; cy += (b.cy - cy) * e;
+      }
+      return { W, H, R, cx: W / 2, cy };
+    };
+    function shrinkTo(goal) {
+      shGoal = goal; if (shRaf) return; let lt = performance.now();
+      const st = t => { const d = (t - lt) / 300; lt = t; sh = goal > sh ? Math.min(goal, sh + d) : Math.max(goal, sh - d); if (!spinning) draw(); shRaf = sh !== shGoal ? requestAnimationFrame(st) : 0; };
+      shRaf = requestAnimationFrame(st);
+    }
     function draw() {
       const g = cv.g, { W, H, R, cx, cy } = geo(); if (!W || !H) return; theme(); g.clearRect(0, 0, W, H);
       const n = opts.length, seg = Math.PI * 2 / Math.max(1, n);
       // the rim: a ring in the card's lighter tone, with a soft shadow under the wheel
-      g.save(); g.shadowColor = T.light ? 'rgba(0,0,0,.14)' : 'rgba(0,0,0,.45)'; g.shadowBlur = 24; g.shadowOffsetY = 8;
-      g.fillStyle = T.hi; g.beginPath(); g.arc(cx, cy, R + 9, 0, 7); g.fill(); g.restore();
-      if (!n) { g.fillStyle = T.card; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.fillStyle = T.ink; g.globalAlpha = .6; g.font = `600 15px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Seçenek ekle', cx, cy); g.globalAlpha = 1; return; }
+      g.save(); g.shadowColor = T.light ? 'rgba(0,0,0,.16)' : 'rgba(0,0,0,.5)'; g.shadowBlur = 26; g.shadowOffsetY = 9;
+      g.fillStyle = T.hi; g.beginPath(); g.arc(cx, cy, R + 10, 0, 7); g.fill(); g.restore();
+      if (!n) { g.fillStyle = T.card; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.fillStyle = T.ink; g.globalAlpha = .6; g.font = `600 16px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Listeye seçenek ekle', cx, cy + R * .45); g.globalAlpha = 1; }
       for (let i = 0; i < n; i++) {
         const a0 = ang + i * seg, c = colOf(i);
         g.fillStyle = c; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a0 + seg); g.closePath(); g.fill();
         if (dim > 0 && i !== win) { g.globalAlpha = dim * .62; g.fillStyle = T.card; g.fill(); g.globalAlpha = 1; }
       }
-      // depth: a faint shade toward the rim and a lighter centre
-      const sh = g.createRadialGradient(cx, cy, R * .2, cx, cy, R); sh.addColorStop(0, 'rgba(255,255,255,.10)'); sh.addColorStop(.75, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.12)');
-      g.fillStyle = sh; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+      if (n) {
+        // depth: a faint light in the middle, a shade toward the rim
+        const sh = g.createRadialGradient(cx, cy, R * .2, cx, cy, R); sh.addColorStop(0, 'rgba(255,255,255,.07)'); sh.addColorStop(.72, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.16)');
+        g.fillStyle = sh; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+      }
       // gaps between the slices, in the rim's colour
       if (n > 1) { g.strokeStyle = T.hi; g.lineWidth = Math.max(2, R * .012); g.beginPath(); for (let i = 0; i < n; i++) { const a = ang + i * seg; g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); } g.stroke(); }
       // pegs on the rim, one per slice edge
-      g.fillStyle = T.ink; g.globalAlpha = .35; for (let i = 0; i < n; i++) { const a = ang + i * seg; g.beginPath(); g.arc(cx + Math.cos(a) * (R + 4.5), cy + Math.sin(a) * (R + 4.5), Math.max(1.6, R * .012), 0, 7); g.fill(); } g.globalAlpha = 1;
+      g.fillStyle = T.ink; g.globalAlpha = .35; for (let i = 0; i < n; i++) { const a = ang + i * seg; g.beginPath(); g.arc(cx + Math.cos(a) * (R + 5), cy + Math.sin(a) * (R + 5), Math.max(1.6, R * .012), 0, 7); g.fill(); } g.globalAlpha = 1;
       // labels along each slice, shortened to fit
-      const fs = Math.max(10, Math.min(R * .1, R * seg * .36, 22)), maxW = R * .66;
+      const fs = Math.max(10, Math.min(R * .1, R * seg * .36, 24)), maxW = R * .66;
       g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = `700 ${fs}px ${T.font}`;
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < (R < 110 ? 0 : n); i++) {   // a wheel made small for the list shows its colours only
         let t = opts[i]; if (g.measureText(t).width > maxW) { while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1); t += '…'; }
-        g.save(); g.translate(cx, cy); g.rotate(ang + (i + .5) * seg); g.fillStyle = darkText(colOf(i)) ? 'rgba(20,22,30,.86)' : 'rgba(255,255,255,.96)';
+        g.save(); g.translate(cx, cy); g.rotate(ang + (i + .5) * seg); g.fillStyle = darkText(colOf(i)) ? 'rgba(24,20,10,.88)' : '#fff';
         if (dim > 0 && i !== win) g.globalAlpha = 1 - dim * .55; g.fillText(t, R - Math.max(24, R * .13), 1); g.restore();
       }
       // the hub: the card's colour, a soft shadow, and its word
       const hr = Math.max(26, R * .2);
-      g.save(); g.shadowColor = T.light ? 'rgba(0,0,0,.18)' : 'rgba(0,0,0,.5)'; g.shadowBlur = 14; g.shadowOffsetY = 3; g.fillStyle = T.card; g.beginPath(); g.arc(cx, cy, hr, 0, 7); g.fill(); g.restore();
+      g.save(); g.shadowColor = T.light ? 'rgba(0,0,0,.2)' : 'rgba(0,0,0,.5)'; g.shadowBlur = 14; g.shadowOffsetY = 3; g.fillStyle = T.card; g.beginPath(); g.arc(cx, cy, hr, 0, 7); g.fill(); g.restore();
       g.strokeStyle = T.hi; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, hr - 4, 0, 7); g.stroke();
-      g.fillStyle = T.ink; g.globalAlpha = spinning ? .35 : .9; g.textAlign = 'center'; g.font = `800 ${Math.max(11, hr * .32)}px ${T.font}`; g.fillText('ÇEVİR', cx, cy + 1); g.globalAlpha = 1;
+      g.fillStyle = T.ink; g.globalAlpha = spinning ? .35 : .9; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${Math.max(11, hr * .32)}px ${T.font}`; g.fillText('ÇEVİR', cx, cy + 1); g.globalAlpha = 1;
       // the pointer on top: a rounded pin that kicks back as each peg passes
-      const py = cy - R - 9;
+      const py = cy - R - 10;
       g.save(); g.translate(cx, py - 6); g.rotate(flick); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 8; g.shadowOffsetY = 2; g.fillStyle = T.ink;
       g.beginPath(); g.moveTo(0, 26); g.bezierCurveTo(-5, 19, -14, 11, -14, 2); g.arc(0, 2, 14, Math.PI, 0); g.bezierCurveTo(14, 11, 5, 19, 0, 26); g.fill();
       g.shadowColor = 'transparent'; g.fillStyle = T.card; g.beginPath(); g.arc(0, 2, 5.5, 0, 7); g.fill(); g.restore();
     }
     const idxAt = a => { const n = opts.length, seg = Math.PI * 2 / n; return Math.floor((((-Math.PI / 2 - a) % (Math.PI * 2)) + Math.PI * 4) % (Math.PI * 2) / seg) % n; };
     const showOut = (txt, color) => { out.firstChild.style.background = color || 'transparent'; out.firstChild.hidden = !color; setText(out.lastChild, txt); out.classList.toggle('won', !!color); };
+    const idle = () => showOut(opts.length < 2 ? 'Listeye en az 2 seçenek ekle' : 'Çevirmek için dokun');
     function spin() {
       if (spinning) return;
-      if (pend >= 0 && rm && opts.length > 2) { opts.splice(pend, 1); save(); renderChips(); }
+      if (pan.classList.contains('on')) closePanel();
+      if (pend >= 0 && rm && opts.length > 2) { opts.splice(pend, 1); save(); renderList(); }
       pend = -1;
-      if (opts.length < 2) { toast('En az 2 seçenek gir'); return; }
+      if (opts.length < 2) { idle(); openPanel(); return; }
       spinning = true; win = -1; dim = 0; showOut('…'); const n = opts.length, seg = Math.PI * 2 / n;
       const w = rint(n), target = -Math.PI / 2 - (w + .15 + rfloat() * .7) * seg, start = ang, turns = 5 + rint(3);   // decided first
       const end = start + turns * Math.PI * 2 + ((((target - start) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2));
@@ -302,22 +336,76 @@ export default {
     }
     cv.onResize = draw;
     cv.c.addEventListener('click', spin);
-    const mo = new MutationObserver(() => { draw(); renderChips(); }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] }); ctx.cleanup(() => mo.disconnect());
-    // options: chips with a remove button, and a field to add more
-    const inp = h('input.input.wh-in', { type: 'text', placeholder: 'Seçenek ekle', maxLength: 40, enterkeyhint: 'done', 'aria-label': 'Yeni seçenek' });
-    const add = () => { const v = inp.value.trim(); if (!v) return; if (opts.length >= MAX) return toast(`En çok ${MAX} seçenek`); opts.push(v); inp.value = ''; changed(); ctx.fb.tick(); };
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-    function changed() { save(); win = -1; pend = -1; dim = 0; showOut(opts.length < 2 ? 'En az 2 seçenek gir' : 'Çevirmek için dokun'); renderChips(); draw(); }
-    function renderChips() {
-      if (!T) theme();
-      chips.replaceChildren(...opts.map((o, i) => h('span.wh-chip', { style: { '--c': colOf(i) } }, h('i'), h('span', o),
-        h('button', { type: 'button', 'aria-label': `${o} sil`, html: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>', onclick: () => { opts.splice(i, 1); changed(); ctx.fb.tick(); } }))));
+    const mo = new MutationObserver(() => { draw(); renderList(); }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] }); ctx.cleanup(() => mo.disconnect());
+
+    // ——— the list: its own panel, one line per option; a new line is a new slice ———
+    const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+    const list = h('div.wh-list'), count = h('small'), listBtn = btn('Liste', () => openPanel(), 'ghost');
+    function changed(keep) { if (!keep) { win = -1; pend = -1; dim = 0; } save(); if (!spinning) idle(); setText(count, `${opts.length}`); listBtn.textContent = `Liste · ${opts.length}`; draw(); }
+    const newIn = h('input.input', { type: 'text', placeholder: 'Yeni seçenek yaz', maxLength: 40, enterkeyhint: 'next', 'aria-label': 'Yeni seçenek' });
+    const newRow = h('div.wh-row.new', h('i'), newIn);
+    function addNew(again) {
+      const v = newIn.value.trim(); if (!v) return false;
+      if (opts.length >= MAX) { toast(`En çok ${MAX} seçenek`); return false; }
+      opts.push(v); newIn.value = ''; renderList(); changed(); ctx.fb.tick();
+      requestAnimationFrame(() => { newRow.scrollIntoView({ block: 'nearest' }); if (again) newIn.focus(); });
+      return true;
+    }
+    newIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!addNew(true)) newIn.blur(); } });
+    newIn.addEventListener('blur', () => addNew());
+    function renderList() {
+      theme();
+      const rows = opts.map((o, i) => {
+        const inp = h('input.input', { type: 'text', value: o, maxLength: 40, enterkeyhint: 'next', 'aria-label': `Seçenek ${i + 1}` });
+        // typing changes the slice's text at once; an emptied line goes away when you leave it
+        inp.addEventListener('input', () => { if (spinning) return; const v = inp.value.trim(); if (v) { opts[i] = v; changed(true); } });
+        inp.addEventListener('blur', () => { if (!inp.value.trim() && opts[i] != null && !spinning) { opts.splice(i, 1); renderList(); changed(); } else inp.value = opts[i] ?? inp.value; });
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const nx = list.querySelectorAll('.input')[i + 1]; (nx || newIn).focus(); } });
+        return h('div.wh-row', { style: { '--c': colOf(i) } }, h('i'), inp,
+          h('button', { type: 'button', 'aria-label': `${o} sil`, html: X, onmousedown: e => e.preventDefault(), onclick: () => { if (spinning) return; opts.splice(i, 1); renderList(); changed(); ctx.fb.tick(); } }));
+      });
+      newRow.hidden = opts.length >= MAX;
+      list.replaceChildren(...rows, newRow, h('div.wh-clr', clearB)); clearB.hidden = !opts.length;
     }
     const rmT = toggle('Kazanan bir sonraki turda çıksın', rm, v => { rm = v; S.set('rm', v); });
-    const mix = btn('Karıştır', () => { if (spinning) return; opts = shuffle(opts); changed(); }, 'ghost');
-    renderChips(); showOut(opts.length < 2 ? 'En az 2 seçenek gir' : 'Çevirmek için dokun');
-    ctx.el.append(h('section.card.grow.wh-card', cv.wrap, out, row(btn('Çevir', spin, 'primary big'))),
-      card(chips, h('div.row.wh-add', inp, btn('Ekle', add), mix), rmT.el));
+    let clearArm = 0;
+    const clearB = btn('Temizle', () => {
+      if (spinning) return;
+      if (Date.now() - clearArm > 2500) { clearArm = Date.now(); clearB.textContent = 'Emin misin?'; setTimeout(() => { clearB.textContent = 'Temizle'; }, 2500); return; }
+      clearArm = 0; clearB.textContent = 'Temizle'; opts = []; renderList(); changed(); newIn.focus();
+    }, 'ghost');
+    const mixB = btn('Karıştır', () => { if (spinning) return; opts = shuffle(opts); renderList(); changed(); ctx.fb.tick(); }, 'ghost');
+    const scrim = h('div.wh-scrim', { hidden: true, onclick: () => closePanel() });
+    const pan = h('div.wh-pan', { hidden: true, role: 'dialog', 'aria-label': 'Seçenekler' },
+      h('div.wh-grab'), h('div.wh-hd', h('h3', 'Seçenekler', count), mixB, btn('Bitti', () => closePanel(), 'primary')),
+      list, h('div.wh-ft', rmT.el));
+    let hideT = 0;
+    function openPanel() {
+      if (spinning) return;
+      clearTimeout(hideT); document.body.append(scrim, pan); pan.hidden = scrim.hidden = false; fitKb();
+      requestAnimationFrame(() => requestAnimationFrame(() => { pan.classList.add('on'); scrim.classList.add('on'); shrinkTo(1); }));
+      ctx.fb.tick();
+    }
+    function closePanel() {
+      if (!pan.classList.contains('on')) return;
+      if (document.activeElement && pan.contains(document.activeElement)) document.activeElement.blur();
+      pan.classList.remove('on'); scrim.classList.remove('on'); shrinkTo(0);
+      hideT = setTimeout(() => { pan.hidden = scrim.hidden = true; }, 340);
+    }
+    // the on-screen keyboard: the panel sits on top of it, not under it
+    const vv = window.visualViewport;
+    function fitKb() {
+      if (!vv || pan.hidden) return;
+      const kb = Math.max(0, innerHeight - (vv.offsetTop + vv.height));
+      pan.style.bottom = kb > 60 ? kb + 'px' : ''; pan.style.height = kb > 60 ? Math.max(200, Math.min(vv.height * .6, 560)) + 'px' : '';
+      if (sh > 0 && !spinning) draw();
+    }
+    if (vv) { ctx.listen(vv, 'resize', fitKb); ctx.listen(vv, 'scroll', fitKb); }
+    ctx.listen(window, 'keydown', e => { if (e.key === 'Escape' && pan.classList.contains('on')) { e.preventDefault(); e.stopImmediatePropagation(); closePanel(); } }, true);
+    ctx.cleanup(() => { clearTimeout(hideT); cancelAnimationFrame(shRaf); pan.remove(); scrim.remove(); });
+
+    renderList(); changed(true);
+    ctx.el.append(h('section.card.grow.wh-card', cv.wrap, out, row(listBtn, btn('Çevir', spin, 'primary big'))));
   } },
 
   '06.04': { mount(ctx) { // Rastgele sayı

@@ -14,8 +14,7 @@ export const SYSTEMS = [
   { code: '08', key: 'text',    name: 'Metin',      en: 'Text',         color: '#E3C08D', desc: 'Kelimelerin atölyesi.' },
   { code: '09', key: 'earth',   name: 'Dünya',      en: 'Earth',        color: '#30D158', desc: 'Konum, güneş, yön.' },
   { code: '10', key: 'lab',     name: 'Deney',      en: 'Lab',          color: '#FF6FD8', desc: 'Gereksiz ama büyüleyici.' },
-  { code: '11', key: 'sky',     name: 'Gökyüzü',    en: 'Sky',          color: '#7D7AFF', desc: 'Gerçek gökyüzü hesapları.' },
-  { code: '12', key: 'planets', name: 'Gezegenler', en: 'Planets',      color: '#FF7F50', desc: 'Güneş sistemi ve ötesi.' },
+  { code: '11', key: 'sky',     name: 'Astronomi',  en: 'Astronomy',    color: '#7D7AFF', desc: 'Gökyüzü, gezegenler ve evren.' },
   { code: '13', key: 'make',    name: 'Üretkenlik', en: 'Productivity', color: '#C7C7CC', desc: 'Küçük, keskin aletler.' },
   { code: '14', key: 'game',    name: 'Oyun',       en: 'Games',        color: '#9BE15D', desc: 'Kısa molalar için.' },
 ];
@@ -155,9 +154,14 @@ const USE = {
   '14.04': 'eğlence mola refleks', '14.05': 'eğlence mola zamanlama', '14.06': 'eğlence mola hafıza zeka çocuk',
 };
 
+// A tool's category comes from its id's first two digits. Ids never change (layouts and saved data use them):
+// when categories are merged, the old code points at the one it joined (12 Gezegenler → 11 Astronomi).
+const SYS_ALIAS = { '12': '11' };
+const sysIndexOf = id => { const c = id.slice(0, 2); return SYSTEMS.findIndex(s => s.code === (SYS_ALIAS[c] || c)); };
 export const TOOLS = RAW.map(([id, tr, en, kw]) => {
-  const sys = SYSTEMS[parseInt(id.slice(0, 2), 10) - 1];
-  return { id, name: tr, en, sys, sysIndex: parseInt(id.slice(0, 2), 10) - 1, net: NEEDS_NET[id] || null, needs: needsOf(id), keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
+  const sysIndex = sysIndexOf(id), sys = SYSTEMS[sysIndex];
+  if (sys.key === 'sky') kw += ' gökyüzü gezegenler gezegen uzay sky planets';
+  return { id, name: tr, en, sys, sysIndex, net: NEEDS_NET[id] || null, needs: needsOf(id), keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
 });
 
 // Retired ids (merged in 1.0.36) → [the tool that took them over, the tab it opens on]. Old layouts, recents and links follow it.
