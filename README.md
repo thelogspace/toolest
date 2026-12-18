@@ -4,6 +4,15 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.57: Birleşen araçlar, 5. bölüm
+
+- Araç sayısı 115'ten 103'e indi.
+- Astronomi takvimi (12.09): yeni `acal` sekmesi (voyager.js) meteor tepe gecelerini (`METEORS`, artık modül düzeyinde), `moonPhases` ile yeni ay ve dolunayları, Güneş boylamının çeyreklerini ikiye bölerek bulunan ekinoks ve gündönümlerini tek listede gösterir. Diğer sekmeler `x12.09` (Meteorlar) ve 12.10 (Bu gece).
+- Gökyüzü atlası (11.02): `x11.02`, 11.03, 11.04, 11.09, 11.10, 11.11; konum `skyShare` ile bir kez seçilir.
+- Güneş sistemi merkezi (12.01): `x12.01`, 12.02, 12.12, 12.06.
+- Yörünge laboratuvarı (10.13): `x10.13`, 10.03, 12.04, 12.05.
+- 12.09 için yeni simge (takvim ve yıldız).
+
 ## 1.0.56: Birleşen araçlar, 4. bölüm
 
 - Araç sayısı 129'dan 115'e indi.

@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.56';
+export const APP_VERSION = '1.0.57';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.57', date: '2026-12-18', title: 'Birleşen araçlar: 5. bölüm', notes: [
+    'Astronomi takvimi: meteor yağmurlarının tepe geceleri, yeni ay ve dolunaylar (Süper Ay ve Mini Ay işaretli), ekinoks ve gündönümleri tek takvimde. Ay’ın az aydınlık olduğu meteor geceleri vurgulanır; Meteorlar ve Bu gece sekmeleri de burada.',
+    'Gökyüzü atlası: canlı yıldız haritası, takımyıldızlar, gezegen görünürlüğü, koordinatlar, zaman makinesi ve Samanyolu tek araçta, konum bir kez seçilir.',
+    'Güneş sistemi merkezi: atlas, boyut karşılaştırması, bilgi kartları ve yerçekimi karşılaştırması bir arada.',
+    'Yörünge laboratuvarı: üç cisim deneyleri, serbest yerçekimi, yörünge ve kaçış hızı aynı yerde.',
+    'Araç sayısı 115’ten 103’e indi. Eski bağlantılar ve küpler yeni aracın ilgili sekmesini açar.',
+  ] },
   { v: '1.0.56', date: '2026-12-18', title: 'Birleşen araçlar: 4. bölüm', notes: [
     'Konum merkezi: anlık konum, koordinat biçimleri, paylaşım (QR ve bağlantı) ve rastgele koordinat bir arada.',
     'Hareket takipçisi: GPS hızölçer ve rota mesafesi birleşti. Anlık, ortalama ve en yüksek hız, süre, mesafe, toplam tırmanış ve rota tek kayıtta; GPX olarak indirilebilir.',

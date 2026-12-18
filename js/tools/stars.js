@@ -56,7 +56,7 @@ const describe = (o, fr) => {
 const loading = () => h('p.note.center', 'Yıldız kataloğu yükleniyor…');
 
 export default {
-  '11.02': { mount(ctx) { // Canlı yıldız haritası
+  'x11.02': { mount(ctx) { // Canlı yıldız haritası
     ctx.fit = true;
     const S = ctx.store, cv = canvasBox(ctx, 1, 'sky-cv', 2);
     let mode = S.get('mode', 'dome'), rot = 0, look = S.get('look', { az: 180, alt: 30, fov: 80 }), offset = 0, basis = null, sensorOn = false, hits = [], fr = null, raf = 0, picked = null;

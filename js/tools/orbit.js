@@ -94,7 +94,7 @@ const PLAY = 'M6 3L21 12 6 21Z', PAUSE = 'M5 4h4v16H5zM15 4h4v16h-4z';
 const TAILS = [[600, 'Uzun iz'], [120, 'Kısa iz'], [850, 'Tam iz']];
 
 export default {
-  '10.13': { mount(ctx) {
+  'x10.13': { mount(ctx) {
     ctx.fit = true;
     const S = ctx.store, cv = canvasBox(ctx, 1, '', 2);
     let b, seed, trail = [], scale = 100, drag = null, paused = false, auto = false, age = 0, rate = 1, tick = 0, stars = null;

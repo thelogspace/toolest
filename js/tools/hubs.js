@@ -85,6 +85,21 @@ export default {
     const sk = skyShare(ctx, false);
     ctx.hub([['phase', 'Evre', 'x09.05', '09.05'], ['light', 'Aydınlanma', '11.06'], ['rise', 'Doğuş-batış', '11.05'], ['cal', 'Ay takvimi', '11.01'], ['dates', 'Dolunay', '11.07'], ['hijri', 'Hicri', 'hijri', '09.05']], sk);
   } },
+  '12.01': { mount(ctx) { // Güneş sistemi merkezi: the atlas (tap a planet), sizes side by side, the cards and the gravity on each world
+    ctx.hub([['atlas', 'Atlas', 'x12.01', '12.01'], ['scale', 'Ölçek', '12.02'], ['cards', 'Bilgi kartları', '12.12'], ['grav', 'Yerçekimi', '12.06']]);
+  } },
+  '11.02': { mount(ctx) { // Gökyüzü atlası: the live sky, constellations, planets, coordinates, the sky at another time, the Milky Way
+    const sk = skyShare(ctx, false);
+    ctx.hub([['live', 'Canlı', 'x11.02', '11.02'], ['const', 'Takımyıldızlar', '11.03'], ['planets', 'Gezegenler', '11.04'],
+      ['coords', 'Koordinatlar', '11.09'], ['time', 'Zaman makinesi', '11.10'], ['mw', 'Samanyolu', '11.11']], sk);
+  } },
+  '12.09': { mount(ctx) { // Astronomi takvimi: meteor showers, moons and seasons in one list; the showers in detail; tonight's plan
+    const sk = skyShare(ctx, false);
+    ctx.hub([['cal', 'Takvim', 'acal', '12.09'], ['meteor', 'Meteorlar', 'x12.09', '12.09'], ['plan', 'Bu gece', '12.10']], sk);
+  } },
+  '10.13': { mount(ctx) { // Yörünge laboratuvarı: three bodies with presets, free gravity play, one orbit, the escape speed
+    ctx.hub([['three', 'Üç cisim', 'x10.13', '10.13'], ['grav', 'Serbest', '10.03'], ['orbit', 'Yörünge', '12.04'], ['escape', 'Kaçış hızı', '12.05']]);
+  } },
   '08.08': { mount(ctx) { // Kod dönüştürücü: metin kodlamaları (Unicode, ASCII, ikilik, onaltılık, Mors, Base64) ve sayı tabanı
     ctx.hub([['text', 'Metin', 'x08.08', '08.08'], ['base', 'Sayı tabanı', '04.09']]);
   } },

@@ -1,6 +1,6 @@
 // 12 Voyager — solar system & space science. Physical data: NASA Planetary Fact Sheets (nssdc.gsfc.nasa.gov).
 import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, toast, locationCard, canvasBox, num, list, li, select } from '../ui.js';
-import { helio, PLANETS, sunTimes, moonTimes, moonIllumination, planetHorizontal, moonHorizontal, sunHorizontal, fmtTime, fmtDate, fmtDur, compass, localMidnight, moon } from '../lib/astro.js';
+import { helio, PLANETS, sunTimes, moonTimes, moonIllumination, moonPhases, PHASE_NAMES, PHASE_ICONS, sun, planetHorizontal, moonHorizontal, sunHorizontal, fmtTime, fmtDate, fmtDur, compass, localMidnight, moon } from '../lib/astro.js';
 import { drawMoon } from '../lib/sky.js';
 
 // NASA fact sheet values. diameter km, mass 10^24 kg, gravity m/s², escape km/s, rotation h (sidereal, − = retrograde), day h (solar), a 10^6 km, period d, mean temp °C
@@ -21,6 +21,11 @@ const B = k => BODIES.find(b => b.k === k);
 const G = 6.6743e-11, C = 299792.458, AU = 149597870.7;
 
 css('voyager', `
+.ac-card{display:flex;flex-direction:column;min-height:0}.ac-card>.seg{flex:none;margin-bottom:8px}.ac-list.list{grid-auto-rows:max-content;align-content:start;overflow-y:auto}.ac-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.ac-mo{position:sticky;top:0;z-index:1;background:var(--card);padding:8px 0 4px;font:800 12px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ac-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 7%,transparent)}.ac-row>div:nth-child(2){flex:1;min-width:0}
+.ac-ic{flex:none;width:28px;text-align:center;font-size:20px}.ac-row b{display:block;font-size:15px;font-weight:700}.ac-row small{color:var(--muted);font-size:12.5px}
+.ac-row.good b{color:var(--accent-text,var(--accent))}.ac-row.bad b{opacity:.7}.ac-when{flex:none;text-align:right}.ac-when span{display:block;font-size:13.5px;font-weight:600;white-space:nowrap}
 .sizes{display:flex;align-items:flex-end;gap:8px;overflow-x:auto;padding:16px 6px 8px;scroll-snap-type:x mandatory}
 .sizes>div{flex:none;text-align:center;scroll-snap-align:center}.sizes i{display:block;border-radius:50%;margin:0 auto 6px}
 .sizes small{font:600 11px var(--font);color:var(--dim)}
@@ -38,8 +43,12 @@ export function starRGB(T) {
 }
 const sphere = (c, size) => `radial-gradient(circle at 35% 30%, #fff8 0, ${c} 35%, color-mix(in srgb, ${c} 45%, #000) 100%)`;
 
+// IMO Meteor Shower Calendar typical maxima (solar-longitude based; the date can shift ±1 day by year) and typical ZHR: [name, month, day, ZHR, radiant]
+const METEORS = [['Quadrantidler', 0, 3, 110, 'Çoban (Boötes)'], ['Liridler', 3, 22, 18, 'Çalgı (Lyra)'], ['Eta Akuaridler', 4, 6, 50, 'Kova (Aquarius)'], ['Güney Delta Akuaridler', 6, 30, 25, 'Kova'], ['Perseidler', 7, 12, 100, 'Kahraman (Perseus)'],
+      ['Drakonidler', 9, 8, 10, 'Ejderha (Draco)'], ['Orionidler', 9, 21, 20, 'Avcı (Orion)'], ['Leonidler', 10, 17, 15, 'Aslan (Leo)'], ['Geminidler', 11, 14, 150, 'İkizler (Gemini)'], ['Ursidler', 11, 22, 10, 'Küçük Ayı']];
+
 export default {
-  '12.01': { mount(ctx) { // Güneş sistemi atlası (gerçek konumlar)
+  'x12.01': { mount(ctx) { // Güneş sistemi atlası (the Atlas tab of 12.01 Güneş sistemi merkezi)
     const cv = canvasBox(ctx, 1), stamp = h('div.readout.mid', { style: { textAlign: 'center' } }), S = ctx.store; let t = Date.now(), speed = 0, scaleMode = S.get('scale', 'log'), zoom = 1, sel = null;
     const seg = segmented([['log', 'Sıkıştırılmış ölçek'], ['lin', 'Gerçek ölçek']], scaleMode, v => { scaleMode = v; S.set('scale', v); });
     const sp = segmented([[0, 'Durdur'], [1, '1 gün/sn'], [10, '10 gün/sn'], [100, '100 gün/sn']], 0, v => { speed = +v; });
@@ -149,15 +158,56 @@ export default {
     ctx.el.append(card(big, sl, h('div.row.between', h('small', '1 m'), h('small', '10²⁷ m'))), card(lst), card(note('Kaydırıcı logaritmiktir: her adım 10 katlık büyümedir. Galaksi ve evren boyutları yaklaşık değerlerdir.')));
   } },
 
-  '12.09': { mount(ctx) { // Meteor yağmurları
-    // IMO Meteor Shower Calendar typical maxima (solar-longitude based; date can shift ±1 day by year) and typical ZHR.
-    const M = [['Quadrantidler', 0, 3, 110, 'Çoban (Boötes)'], ['Liridler', 3, 22, 18, 'Çalgı (Lyra)'], ['Eta Akuaridler', 4, 6, 50, 'Kova (Aquarius)'], ['Güney Delta Akuaridler', 6, 30, 25, 'Kova'], ['Perseidler', 7, 12, 100, 'Kahraman (Perseus)'],
-      ['Drakonidler', 9, 8, 10, 'Ejderha (Draco)'], ['Orionidler', 9, 21, 20, 'Avcı (Orion)'], ['Leonidler', 10, 17, 15, 'Aslan (Leo)'], ['Geminidler', 11, 14, 150, 'İkizler (Gemini)'], ['Ursidler', 11, 22, 10, 'Küçük Ayı']];
-    const now = new Date(), out = h('div.list');
-    const L = M.map(([n, mo, d, z, rad]) => { let dt = new Date(now.getFullYear(), mo, d, 23); if (dt < new Date(now - 2 * 86400000)) dt = new Date(now.getFullYear() + 1, mo, d, 23); return { n, dt, z, rad }; }).sort((a, b) => a.dt - b.dt);
+  'acal': { mount(ctx) { // Astronomi takvimi (the Takvim tab of 12.09): meteor peaks, new and full moons, equinoxes and solstices in one list for the year ahead
+    ctx.fit = true;
+    const S = ctx.store, now = new Date(), day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), end = day0.getTime() + 366 * 864e5;
+    const ev = [];
+    for (const [n, mo, d, z, rad] of METEORS) {
+      let dt = new Date(now.getFullYear(), mo, d, 23); if (dt < new Date(now - 2 * 864e5)) dt = new Date(now.getFullYear() + 1, mo, d, 23);
+      const il = moonIllumination(dt).fraction;
+      ev.push({ t: dt, k: 'met', icon: '☄️', name: `${n} tepe gecesi`, sub: `Saatte ~${z} meteor · radyant: ${rad} · Ay %${fmt(il * 100, 0)}`, tone: il < .3 ? 'good' : il > .6 ? 'bad' : '' });
+    }
+    for (const p of moonPhases(day0, 60)) {
+      if (p.type % 2 || p.date.getTime() > end) continue;
+      const full = p.type === 2, dist = moonIllumination(p.date).distance;
+      ev.push({ t: p.date, k: 'moon', icon: PHASE_ICONS[p.type], name: PHASE_NAMES[p.type] + (full && dist < 360000 ? ' · Süper Ay' : full && dist > 405000 ? ' · Mini Ay' : ''),
+        sub: full ? 'Ay bütün gece gökte: sönük cisimler için zor gece' : 'Ay’sız karanlık gökyüzü: gözlem için en iyi günler', tone: full ? '' : 'good' });
+    }
+    // equinoxes and solstices: the sun's apparent longitude crosses 0°, 90°, 180°, 270°
+    const SEAS = [['İlkbahar ekinoksu', 'Gece ve gündüz eşit; kuzeyde ilkbahar başlar'], ['Yaz gündönümü', 'Kuzey yarıkürede yılın en uzun günü'], ['Sonbahar ekinoksu', 'Gece ve gündüz eşit; kuzeyde sonbahar başlar'], ['Kış gündönümü', 'Kuzey yarıkürede yılın en kısa günü']];
+    const q = t => Math.floor(sun(new Date(t)).lon / 90) % 4;
+    for (let t = day0.getTime(), pq = q(t); t < end; t += 864e5) {
+      const nq = q(t + 864e5); if (nq === pq) continue;
+      let a = t, b = t + 864e5; for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (q(m) === pq) a = m; else b = m; }
+      ev.push({ t: new Date(b), k: 'sea', icon: ['🌱', '☀️', '🍂', '❄️'][nq], name: SEAS[nq][0], sub: SEAS[nq][1], tone: '' }); pq = nq;
+    }
+    ev.sort((a, b) => a.t - b.t);
+    let filt = S.get('filt', 'all');
+    const list = h('div.ac-list');
+    const left = t => { const n = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - day0) / 864e5); return n <= 0 ? 'bugün' : n === 1 ? 'yarın' : `${n} gün`; };
+    function render() {
+      let mo = null; const rows = [];
+      for (const e of ev) {
+        if (filt !== 'all' && e.k !== filt) continue;
+        const m = e.t.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }); if (m !== mo) { rows.push(h('div.ac-mo', m)); mo = m; }
+        rows.push(h('div.ac-row' + (e.tone ? '.' + e.tone : ''), h('span.ac-ic', e.icon), h('div', h('b', e.name), h('small', e.sub)),
+          h('div.ac-when', h('span', e.t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short' })), h('small', e.k === 'met' ? left(e.t) : `${fmtTime(e.t)} · ${left(e.t)}`))));
+      }
+      list.replaceChildren(...rows);
+    }
+    const seg = segmented([['all', 'Tümü'], ['met', 'Meteor'], ['moon', 'Ay'], ['sea', 'Mevsim']], filt, v => { filt = v; S.set('filt', v); render(); list.scrollTop = 0; });
+    render();
+    ctx.el.append(h('section.card.grow.ac-card', seg.el, list),
+      card(note('Meteor tepe geceleri Uluslararası Meteor Organizasyonu (IMO) takvimindeki tipik tarihlerdir ve ±1 gün kayabilir; yeşil satırlar Ay’ın az aydınlık olduğu, gözlem için iyi gecelerdir. Ay evreleri ve ekinoks-gündönümü anları cihazının saat diliminde, astronomik formüllerle hesaplanır.')));
+  } },
+
+  'x12.09': { mount(ctx) { // Meteor yağmurları (the Meteorlar tab of 12.09 Astronomi takvimi)
+    ctx.fit = true;
+    const now = new Date(), out = h('div.list.ac-list');
+    const L = METEORS.map(([n, mo, d, z, rad]) => { let dt = new Date(now.getFullYear(), mo, d, 23); if (dt < new Date(now - 2 * 86400000)) dt = new Date(now.getFullYear() + 1, mo, d, 23); return { n, dt, z, rad }; }).sort((a, b) => a.dt - b.dt);
     out.append(...L.map(m => { const il = moonIllumination(m.dt).fraction, days = Math.round((new Date(m.dt.getFullYear(), m.dt.getMonth(), m.dt.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5), moonBad = il > .6; const c = document.createElement('canvas'); c.width = c.height = 56; c.style.cssText = 'width:28px;height:28px;flex:none'; const g = c.getContext('2d'); const mi = moonIllumination(m.dt); drawMoon(g, 28, 28, 26, mi.fraction, mi.waxing);
       return h('div.li', c, h('div.grow', h('div', m.n), h('small', `${fmtDate(m.dt, { day: 'numeric', month: 'long', year: 'numeric' })} gecesi · ${days <= 0 ? 'şimdi aktif' : days + ' gün sonra'} · radyant: ${m.rad}`), h('small', { style: { color: moonBad ? 'var(--bad-text)' : 'var(--good-text)' } }, `Ay %${fmt(il * 100, 0)} aydınlık → ${moonBad ? 'Ay ışığı gözlemi zorlaştırır' : 'koşullar iyi'}`)), h('b.mono', { title: 'Saatlik zenit oranı' }, `ZHR ${m.z}`)); }));
-    ctx.el.append(card(out), card(note('Tarihler Uluslararası Meteor Organizasyonu (IMO) takvimindeki tipik tepe gecelerine göredir ve yıldan yıla ±1 gün kayabilir; ZHR ideal koşullardaki saatlik sayıdır, gerçekte genellikle daha azını görürsün. Ay aydınlanma oranı gerçek olarak hesaplanır. En iyi gözlem: gece yarısından sonra, şehir ışıklarından uzakta.')));
+    ctx.el.append(h('section.card.grow.ac-card', out), card(note('Tarihler Uluslararası Meteor Organizasyonu (IMO) takvimindeki tipik tepe gecelerine göredir ve yıldan yıla ±1 gün kayabilir; ZHR ideal koşullardaki saatlik sayıdır, gerçekte genellikle daha azını görürsün. Ay aydınlanma oranı gerçek olarak hesaplanır. En iyi gözlem: gece yarısından sonra, şehir ışıklarından uzakta.')));
   } },
 
   '12.10': { mount(ctx) { // Gözlem planlayıcı

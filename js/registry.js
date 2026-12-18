@@ -71,24 +71,17 @@ const RAW = [
   
   ['09.10','İrtifa farkı','Elevation difference','yükseklik'],
   ['10.01','Çift sarkaç','Double pendulum','kaos sarkaç'], ['10.02','Parçacık simülasyonu','Particle simulation','parçacık'],
-  ['10.03','Yerçekimi simülatörü','Gravity simulator','n-body kütle'], ['10.04','Newton beşiği','Newton\'s cradle','top'],
+  ['10.04','Newton beşiği','Newton\'s cradle','top'],
   ['10.05','Baloncuk patlatma','Bubble wrap','balon pop'], ['10.06','Akışkan simülasyonu','Fluid simulation','sıvı'],
   ['10.07','Dijital kum','Falling sand','kum'], ['10.08','Fraktal üretici','Fractal explorer','mandelbrot'],
   ['10.09','Game of Life','Game of Life','conway hücre'],
   ['10.11','Dalga simülatörü','Wave simulator','girişim interference'],
-  ['10.13','Üç cisim','Three-body problem','yörünge orbit kaos çekim sekiz figure eight lagrange'],
-  ['11.02','Canlı yıldız haritası','Live star map','yıldız'],
-  ['11.03','Takımyıldız atlası','Constellation atlas','takımyıldız'], ['11.04','Gezegen görünürlüğü','Planet visibility','gezegen'],
-  
-  
-  ['11.09','Gök cismi koordinatları','Celestial coordinates','ra dec'], ['11.10','Gökyüzü zaman makinesi','Sky time machine','gökyüzü'],
-  ['11.11','Samanyolu keşfi','Milky Way explorer','samanyolu galaksi'],
-  ['12.01','Güneş sistemi atlası','Solar system atlas','yörünge'], ['12.02','Gezegen ölçek karşılaştırma','Planet size comparison','boyut'],
-  ['12.03','Yıldız renk atlası','Star color atlas','sıcaklık kelvin'], ['12.04','Yörünge simülatörü','Orbit simulator','kepler'],
-  ['12.05','Kaçış hızı','Escape velocity','hız roket'], ['12.06','Yerçekimi karşılaştırma','Gravity comparison','ağırlık weight'],
+  ['10.13','Yörünge laboratuvarı','Orbit lab','üç cisim yerçekimi simülatörü n-body kütle yörünge simülatörü kepler kaçış hızı roket kaos çekim sekiz figure eight lagrange'],
+  ['11.02','Gökyüzü atlası','Sky atlas','canlı yıldız haritası yıldız takımyıldız atlası gezegen görünürlüğü gök cismi koordinatları ra dec gökyüzü zaman makinesi samanyolu galaksi katman'],
+  ['12.01','Güneş sistemi merkezi','Solar system center','güneş sistemi atlası gezegen yörünge gezegen ölçek boyut karşılaştırma gök cismi bilgi kartları yerçekimi karşılaştırma ağırlık atmosfer kütle'], 
+  ['12.03','Yıldız renk atlası','Star color atlas','sıcaklık kelvin'],
   ['12.08','Kozmik ölçek','Cosmic scale','evren ölçeği uzay mesafe ölçeği ışık yılı dönüştürücü parsek au ışık seyahat süresi ışık hızı'],
-  ['12.09','Meteor yağmuru takvimi','Meteor showers','meteor'], ['12.10','Gözlem planlayıcı','Observation planner','gözlem'],
-  ['12.12','Gök cismi bilgi kartları','Celestial cards','bilgi'],
+  ['12.09','Astronomi takvimi','Astronomy calendar','meteor yağmuru takvimi meteor gözlem planlayıcı gözlem dolunay yeni ay ekinoks gündönümü gökyüzü olayları'],
   ['13.01','Sayaç','Counter','tık sayacı sonsuz sayaç say artır azalt hedef otomatik büyük sayı'], ['13.02','Alışkanlık sayacı','Habit tracker','alışkanlık'],
   ['13.03','Kişisel kontrol paneli','Dashboard','panel'], ['13.04','Kısa kontrol listesi','Checklist','yapılacak todo'],
   ['13.05','Zaman çizelgesi','Timeline','çizelge'], ['13.06','CSV görüntüleyici','CSV viewer','tablo'],
@@ -194,6 +187,18 @@ export const MERGED = {
   '11.05': ['09.05', 'rise'],
   '11.06': ['09.05', 'light'],
   '11.07': ['09.05', 'dates'],
+  '12.02': ['12.01', 'scale'],
+  '12.12': ['12.01', 'cards'],
+  '12.06': ['12.01', 'grav'],
+  '11.03': ['11.02', 'const'],
+  '11.04': ['11.02', 'planets'],
+  '11.09': ['11.02', 'coords'],
+  '11.10': ['11.02', 'time'],
+  '11.11': ['11.02', 'mw'],
+  '12.10': ['12.09', 'plan'],
+  '10.03': ['10.13', 'grav'],
+  '12.04': ['10.13', 'orbit'],
+  '12.05': ['10.13', 'escape'],
 };
 // A merged tool opened from a search opens on the tab the words asked for ("kdv" → Ticari hesaplayıcı › KDV).
 const TAB_WORDS = {
@@ -217,6 +222,10 @@ const TAB_WORDS = {
   '02.09': [['rota track gpx', 'route']],
   '09.04': [['aci yukseklik azimut', 'now'], ['golge', 'shadow'], ['gun uzunlugu isigi', 'day'], ['alacakaranlik', 'twi']],
   '09.05': [['takvim', 'cal'], ['dogus batis', 'rise'], ['aydinlanma', 'light'], ['dolunay yeniay yeni', 'dates'], ['hicri kandil bayram ramazan', 'hijri']],
+  '12.01': [['olcek boyut', 'scale'], ['bilgi kart', 'cards'], ['yercekimi agirlik', 'grav']],
+  '11.02': [['takimyildiz', 'const'], ['gezegen', 'planets'], ['koordinat ra dec', 'coords'], ['zaman makinesi', 'time'], ['samanyolu galaksi', 'mw']],
+  '12.09': [['meteor', 'meteor'], ['gozlem planlayici gece', 'plan']],
+  '10.13': [['serbest yercekimi n-body', 'grav'], ['yorunge simulatoru kepler', 'orbit'], ['kacis roket', 'escape']],
 };
 export function tabFor(id, q) {
   const rows = TAB_WORDS[id]; if (!rows || !q) return null;
