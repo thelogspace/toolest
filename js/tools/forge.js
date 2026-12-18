@@ -5,6 +5,8 @@ import { sunTimes, moonIllumination, phaseName, fmtTime } from '../lib/astro.js'
 import { toolById } from '../registry.js';
 
 css('forge', `
+.ar-pres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.ar-pres button{all:unset;text-align:center;height:36px;line-height:36px;border-radius:10px;background:var(--fill2);font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.gr-ang{display:flex;align-items:center;gap:14px}.gr-ang input{flex:1}.gr-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.gr-hd .label{margin:0}.gr-add{all:unset;cursor:pointer;color:var(--accent-text,var(--accent));font-weight:600;font-size:14.5px;padding:4px 2px}
 .tally{font:800 clamp(72px,28vw,160px)/1 var(--mono);text-align:center;user-select:none;-webkit-user-select:none;cursor:pointer;padding:28px 0;border-radius:24px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%);transition:transform .08s}
 .tally:active{transform:scale(.97)}
 .heat{display:grid;grid-template-columns:repeat(15,1fr);gap:4px}.heat i{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.06)}.heat i.on{background:var(--accent);box-shadow:0 0 8px -2px var(--accent)}.heat i.today{outline:1.5px solid #fff}
@@ -142,16 +144,17 @@ export default {
     ctx.el.append(card(ta, h('div.spacer'), label('VEYA DOSYA'), file, info), card(out), card(cmp.el, note('SHA ailesi tarayıcının Web Crypto API’siyle hesaplanır. Dosyalar cihazdan çıkmaz. İndirdiğin bir dosyanın yayımlanan hash’ini yukarıya yapıştırarak doğrulayabilirsin.')));
   } },
 
-  '13.10': { mount(ctx) { // Gradyan
+  '13.10': { mount(ctx) { // Gradyan (the Gradyan tab of 05.01 Renk stüdyosu: its first stop is the studio's colour)
     const S = ctx.store; let st = S.get('stops', [['#6ee7d2', 0], ['#8ab4ff', 50], ['#f472b6', 100]]), type = S.get('type', 'linear'), ang = S.get('ang', 135);
-    const prev = h('div', { style: { height: '200px', borderRadius: '22px', border: '1px solid var(--line)' } }), code = h('div.out.mono', { style: { fontSize: '13px', wordBreak: 'break-all' } }), stopsBox = h('div');
+    if (/^#[0-9a-f]{6}$/i.test(S.get('c', ''))) st[0][0] = S.get('c').toLowerCase();
+    const prev = h('div', { style: { height: '96px', borderRadius: '18px', border: '1px solid var(--line)', marginBottom: '10px' } }), code = h('div.out.mono', { style: { fontSize: '12px', wordBreak: 'break-all', padding: '10px 12px' } }), stopsBox = h('div');
     const css_ = () => { const s = st.map(([c, p]) => `${c} ${p}%`).join(', '); return type === 'linear' ? `linear-gradient(${ang}deg, ${s})` : type === 'radial' ? `radial-gradient(circle at center, ${s})` : `conic-gradient(from ${ang}deg at 50% 50%, ${s})`; };
-    const render = () => { S.set('stops', st); S.set('type', type); S.set('ang', ang); prev.style.background = css_(); code.textContent = `background: ${css_()};`;
+    const render = () => { S.set('stops', st); S.set('type', type); S.set('ang', ang); if (st[0]) S.set('c', st[0][0].toUpperCase()); prev.style.background = css_(); code.textContent = `background: ${css_()};`;
       stopsBox.replaceChildren(...st.map((s, i) => h('div', { style: { display: 'grid', gridTemplateColumns: '48px 1fr 46px 44px', gap: '10px', alignItems: 'center', marginBottom: '8px' } }, h('input', { type: 'color', value: s[0], style: { width: '48px', height: '40px', border: 0, background: 'none', padding: 0 }, oninput: e => { s[0] = e.target.value; render(); } }), h('input', { type: 'range', min: 0, max: 100, value: s[1], oninput: e => { s[1] = +e.target.value; prev.style.background = css_(); code.textContent = `background: ${css_()};`; }, onchange: () => render() }), h('b.mono', { style: { width: '42px' } }, `${s[1]}%`), st.length > 2 ? h('button.btn.ghost', { type: 'button', style: { minHeight: 0, padding: '6px' }, onclick: () => { st.splice(i, 1); render(); } }, '✕') : h('span')))); };
     const angIn = h('input', { type: 'range', min: 0, max: 360, value: ang, oninput: e => { ang = +e.target.value; render(); } });
     render();
-    ctx.el.append(card(prev, h('div.spacer'), code, row(btn('CSS’i kopyala', () => copy(`background: ${css_()};`), 'primary'), btn('Rastgele', () => { const r = () => '#' + [...crypto.getRandomValues(new Uint8Array(3))].map(x => x.toString(16).padStart(2, '0')).join(''); st = [[r(), 0], [r(), 100]]; if (Math.random() < .5) st.splice(1, 0, [r(), 50]); ang = Math.floor(Math.random() * 360); angIn.value = ang; render(); ctx.fb.tick(true); }, 'ghost'))),
-      card(segmented([['linear', 'Doğrusal'], ['radial', 'Dairesel'], ['conic', 'Konik']], type, v => { type = v; render(); }).el, h('div.spacer'), row(h('span', 'Açı'), h('small', 'doğrusal/konik')), angIn), card(label('RENK DURAKLARI'), stopsBox, row(btn('+ Durak ekle', () => { st.push(['#ffffff', 100]); st.sort((a, b) => a[1] - b[1]); render(); }, 'ghost'))));
+    code.hidden = true; ctx.el.append(card(prev, segmented([['linear', 'Doğrusal'], ['radial', 'Dairesel'], ['conic', 'Konik']], type, v => { type = v; render(); }).el, h('div.gr-ang', h('span', 'Açı'), angIn), code, row(btn('CSS’i kopyala', () => copy(`background: ${css_()};`), 'primary'), btn('Rastgele', () => { const r = () => '#' + [...crypto.getRandomValues(new Uint8Array(3))].map(x => x.toString(16).padStart(2, '0')).join(''); st = [[r(), 0], [r(), 100]]; if (Math.random() < .5) st.splice(1, 0, [r(), 50]); ang = Math.floor(Math.random() * 360); angIn.value = ang; render(); ctx.fb.tick(true); }, 'ghost'))),
+      card(h('div.gr-hd', label('RENK DURAKLARI'), h('button.gr-add', { type: 'button', onclick: () => { if (st.length >= 6) return; st.push(['#ffffff', 100]); st.sort((a, b) => a[1] - b[1]); render(); } }, '+ Durak ekle')), stopsBox));
   } },
 
   '13.11': { mount(ctx) { // En-boy oranı
@@ -159,13 +162,13 @@ export default {
     const nw = field('Yeni genişlik', { value: '', inputmode: 'numeric' }, 'px'), nh = field('Yeni yükseklik', { value: '', inputmode: 'numeric' }, 'px');
     const gcd = (a, b) => b ? gcd(b, a % b) : a;
     const calc = () => { const a = Math.round(num(w.value)), b = Math.round(num(hh.value)); S.set('w', a); S.set('h', b); if (!(a > 0 && b > 0)) return; const g = gcd(a, b); big.set(`${a / g}:${b / g}`); const r = a / b; const near = [['16:9', 16 / 9], ['4:3', 4 / 3], ['3:2', 1.5], ['21:9', 64 / 27], ['1:1', 1], ['9:16', 9 / 16], ['4:5', .8], ['2:1', 2], ['1,85:1', 1.85], ['2,39:1', 2.39]].reduce((p, c) => Math.abs(c[1] - r) < Math.abs(p[1] - r) ? c : p);
-      info.textContent = `${fmt(r, 4)}:1 · en yakın standart ${near[0]}${Math.abs(near[1] - r) < .01 ? ' (aynı)' : ''} · ${fmt(a * b / 1e6, 2)} MP`; box.style.aspectRatio = `${a} / ${b}`; box.style.width = r >= 1 ? '100%' : `${r * 220}px`; };
+      info.textContent = `${fmt(r, 4)}:1 · en yakın standart ${near[0]}${Math.abs(near[1] - r) < .01 ? ' (aynı)' : ''} · ${fmt(a * b / 1e6, 2)} MP`; box.style.aspectRatio = `${a} / ${b}`; box.style.width = `${Math.min(300, 84 * r)}px`; box.style.maxWidth = '100%'; };
     nw.input.addEventListener('input', () => { const v = num(nw.value); if (v > 0) nh.value = String(Math.round(v * num(hh.value) / num(w.value))); });
     nh.input.addEventListener('input', () => { const v = num(nh.value); if (v > 0) nw.value = String(Math.round(v * num(w.value) / num(hh.value))); });
     [w, hh].forEach(f => f.input.addEventListener('input', calc));
     const P = [['Full HD', 1920, 1080], ['4K', 3840, 2160], ['Instagram dikey', 1080, 1350], ['Hikâye', 1080, 1920], ['A4', 2480, 3508], ['Bu ekran', Math.round(screen.width * devicePixelRatio), Math.round(screen.height * devicePixelRatio)]];
     calc();
-    ctx.el.append(card(big.el, info, box), card(grid(2, w.el, hh.el), h('div.row', { style: { flexWrap: 'wrap' } }, P.map(([n, a, b]) => btn(n, () => { w.value = a; hh.value = b; calc(); }, 'ghost')))), card(label('ORANI KORUYARAK BOYUTLANDIR'), grid(2, nw.el, nh.el)));
+    ctx.el.append(card(big.el, info, box), card(grid(2, w.el, hh.el), h('div.ar-pres', P.map(([n, a, b]) => h('button', { type: 'button', onclick: () => { w.value = a; hh.value = b; calc(); } }, n)))), card(label('ORANI KORUYARAK BOYUTLANDIR'), grid(2, nw.el, nh.el)));
   } },
 
   '13.12': { mount(ctx) { // Fonksiyon çizici

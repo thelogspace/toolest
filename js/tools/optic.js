@@ -21,7 +21,10 @@ async function openCam(ctx, facing = 'environment', extra = {}) {
 }
 const colorRows = rgb => { const hsl = rgbHsl(rgb), c = cmyk(rgb), hex = rgbHex(rgb); return [['HEX', hex], ['RGB', `rgb(${rgb.map(Math.round).join(', ')})`], ['HSL', `hsl(${Math.round(hsl[0])}, ${Math.round(hsl[1])}%, ${Math.round(hsl[2])}%)`], ['CMYK', c.join('%, ') + '%']].map(([k, v]) => h('div.li', { style: { cursor: 'pointer' }, onclick: () => copy(v) }, h('div', { style: { width: '64px', color: 'var(--muted)', fontSize: '12px', fontWeight: 700 } }, k), h('div.grow.mono', v))); };
 
-css('optic', `.big-swatch{height:150px;border-radius:20px;border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 20px 40px -24px #000;transition:background .15s}
+css('optic', `.cs-sw{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;height:132px;padding:14px 18px;cursor:pointer;color:#fff;font:700 22px var(--mono)}.cs-sw.lt{color:#111}.cs-sw small{font:500 13px var(--font);opacity:.75}
+.cs-sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.cs-top{display:flex;gap:12px;align-items:center}.cs-top .field-box{flex:1}.cs-mini{flex:none;width:64px;height:56px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line)}
+.big-swatch{height:150px;border-radius:20px;border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 20px 40px -24px #000;transition:background .15s}
 .pal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.pal .swatch{min-width:0;overflow:hidden}@media (max-width:380px){.pal{gap:5px}.pal .swatch{font-size:10px}}.pal .swatch{height:110px;align-items:flex-end}
 .cam-wrap{position:relative;border-radius:18px;overflow:hidden;background:#000}.cam-wrap .reticle{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none}
 .mag video{transform-origin:center;transition:transform .2s}
@@ -52,7 +55,21 @@ css('optic', `.big-swatch{height:150px;border-radius:20px;border:1px solid var(-
 .qr-crow input.qr-color{flex:none;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);overflow:hidden;cursor:pointer}
 .qr-color::-webkit-color-swatch-wrapper{padding:3px}.qr-color::-webkit-color-swatch{border:0;border-radius:50%}.qr-color::-moz-color-swatch{border:0;border-radius:50%}
 .qr-lrow{margin-bottom:10px}.qr-lrow input.qr-ltext{width:110px;height:44px;text-align:center;font-size:20px;background:var(--fill2);border:0;border-radius:12px;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
-.preview{max-width:100%;border-radius:14px;display:block;margin:0 auto}`);
+.preview{max-width:100%;border-radius:14px;display:block;margin:0 auto}
+.ie-stage{position:relative;display:grid;place-items:center;min-height:150px;padding:10px}.ie-stage.over{box-shadow:inset 0 0 0 2px var(--accent)}
+.ie-img{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);object-fit:contain;cursor:pointer}.ie-img[hidden]{display:none}
+.ie-empty{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:34px 40px;border-radius:18px;border:2px dashed var(--line);color:var(--muted)}.ie-empty b{font-size:19px;color:var(--ink)}.ie-empty[hidden]{display:none}
+.ie-info{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--muted);margin-bottom:10px;min-height:20px}.ie-info b{color:var(--ink)}.ie-info i{font-style:normal}
+.ie-info em{font-style:normal;font-weight:800;color:var(--good-text,#4ade80)}.ie-info em.up{color:var(--bad-text,#f87171)}
+.ie-size{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:end}
+.ie-lock{all:unset;cursor:pointer;width:40px;height:50px;display:grid;place-items:center;color:var(--muted);opacity:.6}.ie-lock[aria-pressed=true]{color:var(--accent-text,var(--accent));opacity:1}.ie-lock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.ie-pres{display:flex;gap:6px;margin:10px 0}.ie-pres button{all:unset;flex:1;text-align:center;height:36px;line-height:36px;border-radius:10px;background:var(--fill2);font-weight:600;font-size:14px;cursor:pointer}
+.ie-q{display:flex;align-items:center;gap:12px;margin-top:10px}.ie-q input{flex:1}.ie-q[hidden]{display:none}
+.cm-view{position:relative;display:grid;place-items:center;min-height:200px;padding:0;overflow:hidden;background:#000}
+.cm-view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center;transition:transform .2s;border-radius:0}
+.cm-view .note{color:#ccc;padding:20px}.cm-gate{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;text-align:center;color:#d6d6d6;max-width:320px}
+.cm-z{display:flex;align-items:center;gap:12px;margin-top:12px}.cm-z input{flex:1}.cm-z b{min-width:44px;text-align:right}
+.btn.on{box-shadow:inset 0 0 0 2px var(--accent)}`);
 
 async function wakeLock(ctx) { try { const l = await navigator.wakeLock?.request('screen'); if (l) ctx.cleanup(() => l.release().catch(() => {})); } catch {} }
 
@@ -76,14 +93,15 @@ export function qrKind(v) {
   return null;
 }
 export default {
-  '05.01': { mount(ctx) { // Renk seçici
+  'x05.01': { mount(ctx) { // Renk seçici (the Seç tab of 05.01 Renk stüdyosu; the studio's colour is 'c' in the store of 05.01)
     const S = ctx.store; let rgb = hexRgb(S.get('c', '#6EE7D2'));
-    const sw = h('div.big-swatch'), list = h('div.list'), input = h('input', { type: 'color', value: rgbHex(rgb).toLowerCase(), oninput: () => set(hexRgb(input.value)) });
-    function set(c) { rgb = c; sw.style.background = rgbHex(c); list.replaceChildren(...colorRows(c)); S.set('c', rgbHex(c)); input.value = rgbHex(c).toLowerCase(); }
+    const input = h('input', { type: 'color', value: rgbHex(rgb).toLowerCase(), 'aria-label': 'Renk seç', oninput: () => set(hexRgb(input.value)) });
+    const hexL = h('b'), sw = h('label.big-swatch.cs-sw', input, hexL, h('small', 'Dokun: renk seç')), list = h('div.list');
+    function set(c) { rgb = c; sw.style.background = rgbHex(c); hexL.textContent = rgbHex(c); sw.classList.toggle('lt', rgbHsl(c)[2] > 62); list.replaceChildren(...colorRows(c)); S.set('c', rgbHex(c)); input.value = rgbHex(c).toLowerCase(); }
     const tools = row();
-    if (window.EyeDropper) tools.append(btn('Ekrandan seç (damlalık)', async () => { try { const r = await new EyeDropper().open(); set(hexRgb(r.sRGBHex)); ctx.fb.success(); } catch {} }));
+    if (window.EyeDropper) tools.append(btn('Damlalık', async () => { try { const r = await new EyeDropper().open(); set(hexRgb(r.sRGBHex)); ctx.fb.success(); } catch {} }));
     const camBox = h('div');
-    tools.append(btn('Kameradan seç', async () => {
+    tools.append(btn('Kamera', async () => {
       try {
         const { video } = await openCam(ctx); const reticle = h('div.reticle'), wrap = h('div.cam-wrap', video, reticle); camBox.replaceChildren(wrap, note('Hedef halkadaki renk canlı okunur. Dokunarak dondur.'));
         const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); let frozen = false;
@@ -92,25 +110,27 @@ export default {
       } catch (e) { toast(errorText(e)); }
     }));
     set(rgb);
-    ctx.el.append(card(sw, h('div.spacer'), input, h('div.spacer'), tools, camBox), card(list, note('Satıra dokunarak kopyala. Kamera ile okunan renk ışık ve beyaz dengesinden etkilenir.')));
+    ctx.el.append(card(sw, h('div.spacer'), tools, camBox), card(list, note('Satıra dokunarak kopyala. Kamera ile okunan renk ışık ve beyaz dengesinden etkilenir.')));
   } },
 
-  '05.02': { mount(ctx) { // RGB/HEX
-    let rgb = [110, 231, 210]; const sw = h('div.big-swatch');
-    const hex = h('input.input.mono', { value: '#6EE7D2', style: { fontSize: '24px', textAlign: 'center' } });
+  '05.02': { mount(ctx) { // RGB/HEX (the Dönüştür tab of 05.01 Renk stüdyosu)
+    const S = ctx.store; let rgb = hexRgb(S.get('c', '#6EE7D2')) || [110, 231, 210]; const sw = h('div.cs-mini');
+    const hex = h('input.input.mono', { value: rgbHex(rgb), 'aria-label': 'HEX', style: { fontSize: '22px', textAlign: 'center' } });
     const sl = ['R', 'G', 'B'].map((n, i) => { const s = h('input', { type: 'range', min: 0, max: 255, value: rgb[i], oninput: () => { rgb[i] = +s.value; sync('s'); } }); return { n, s, v: h('span.mono', String(rgb[i])) }; });
     const hs = ['H', 'S', 'L'].map((n, i) => { const s = h('input', { type: 'range', min: 0, max: i ? 100 : 360, value: 0, oninput: () => { rgb = hslRgb(hs.map(x => +x.s.value)); sync('h'); } }); return { n, s, v: h('span.mono') }; });
     const list = h('div.list');
     function sync(from) {
-      sw.style.background = rgbHex(rgb); if (from !== 'x') hex.value = rgbHex(rgb);
+      sw.style.background = rgbHex(rgb); if (from !== 'x') hex.value = rgbHex(rgb); if (from) S.set('c', rgbHex(rgb));
       sl.forEach((x, i) => { if (from !== 's') x.s.value = Math.round(rgb[i]); x.v.textContent = Math.round(rgb[i]); });
       const hl = rgbHsl(rgb); hs.forEach((x, i) => { if (from !== 'h') x.s.value = Math.round(hl[i]); x.v.textContent = Math.round(hl[i]) + (i ? '%' : '°'); });
-      list.replaceChildren(...colorRows(rgb));
+      list.replaceChildren(...colorRows(rgb).slice(1));
     }
     hex.addEventListener('input', () => { const c = hexRgb(hex.value); if (c) { rgb = c; sync('x'); } });
     const sliders = arr => arr.map(x => h('div.row', { style: { flexWrap: 'nowrap' } }, h('b', { style: { width: '18px' } }, x.n), x.s, h('div', { style: { width: '48px', textAlign: 'right' } }, x.v)));
     sync();
-    ctx.el.append(card(sw, h('div.spacer'), h('div.field-box', hex)), card(label('RGB'), ...sliders(sl), label('HSL'), ...sliders(hs)), card(list));
+    const rgbBox = h('div', ...sliders(sl)), hslBox = h('div', ...sliders(hs)); hslBox.hidden = S.get('sl', 'rgb') !== 'hsl'; rgbBox.hidden = !hslBox.hidden;
+    const seg = segmented([['rgb', 'RGB'], ['hsl', 'HSL']], S.get('sl', 'rgb'), v => { S.set('sl', v); rgbBox.hidden = v !== 'rgb'; hslBox.hidden = v !== 'hsl'; });
+    ctx.el.append(card(h('div.cs-top', sw, h('div.field-box', hex))), card(seg.el, rgbBox, hslBox), card(list));
   } },
 
   '05.03': { mount(ctx) { // QR okuyucu
@@ -263,18 +283,50 @@ export default {
     draw();
   } },
 
-  '05.05': { mount(ctx) { // Büyüteç
-    const box = h('div.mag'), ctrls = h('div'); let zoom = 2;
-    const g = gate({ title: 'Büyüteç', text: 'Arka kamera ile yakınlaştırır. Donanım zoom’u varsa onu kullanır.', button: 'Kamerayı aç', run: async () => {
-      const { video, track } = await openCam(ctx); const wrap = h('div.cam-wrap', video); box.replaceChildren(wrap);
-      const caps = track.getCapabilities?.() || {}, hw = caps.zoom;
-      const sl = h('input', { type: 'range', min: hw ? hw.min : 1, max: hw ? Math.min(hw.max, 10) : 8, step: .1, value: hw ? Math.min(hw.max, 2) : 2, oninput: () => apply() });
-      const apply = () => { zoom = +sl.value; if (hw) track.applyConstraints({ advanced: [{ zoom }] }).catch(() => {}); else video.style.transform = `scale(${zoom})`; zl.textContent = `${zoom.toFixed(1)}×`; };
-      const zl = h('b.mono', '2×'); let frozen = false;
-      ctrls.replaceChildren(card(row(h('span', 'Yakınlık'), zl), sl, h('div.spacer'), row(btn('Dondur', e => { frozen = !frozen; frozen ? video.pause() : video.play(); e.currentTarget.textContent = frozen ? 'Devam' : 'Dondur'; }), caps.torch ? btn('Işık', e => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); }) : null), note(hw ? 'Donanım zoom’u kullanılıyor.' : 'Dijital yakınlaştırma (görüntü büyütme).')));
-      apply();
-    } });
-    ctx.el.append(g, box, ctrls);
+  '05.05': { mount(ctx) { // Kamera yardımcısı: back or front camera, zoom, freeze, light (the torch at the back, a ring light at the front)
+    ctx.fit = true;
+    const S = ctx.store; let face = startTab(S, 'face', 'environment', ['environment', 'user']);
+    let stream = null, track = null, video = null, hw = null, zoom = S.get('zoom', 1), frozen = false, torch = false, ring = null;
+    const view = h('section.card.grow.cm-view');
+    const zl = h('b.mono', '1×'), sl = h('input', { type: 'range', min: 1, max: 8, step: .1, value: zoom, 'aria-label': 'Yakınlık', oninput: () => setZoom(+sl.value) });
+    const faceSeg = segmented([['environment', 'Arka kamera'], ['user', 'Ön kamera']], face, v => { face = v; S.set('face', v); if (stream) start(); });
+    const frzB = btn('Dondur', () => freeze(!frozen), 'primary big'), litB = btn('Işık', () => light(), 'ghost');
+    const mirror = () => face === 'user' ? ' scaleX(-1)' : '';
+    function stop() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = track = null; }
+    async function start() {
+      stop(); frozen = false; torch = false; frzB.textContent = 'Dondur'; litB.classList.remove('on');
+      if (!navigator.mediaDevices?.getUserMedia) { view.replaceChildren(h('p.note', 'Kamera erişimi için uygulama HTTPS üzerinden açılmalı.')); return; }
+      try {
+        const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: face }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        if (!view.isConnected) { st.getTracks().forEach(t => t.stop()); return; }
+        stream = st; track = st.getVideoTracks()[0]; S.set('ok', true);
+        video = h('video.video', { playsInline: true, muted: true, autoplay: true }); video.setAttribute('playsinline', ''); video.srcObject = st; await video.play().catch(() => {});
+        video.addEventListener('click', () => freeze(!frozen));
+        view.replaceChildren(video);
+        const caps = track.getCapabilities?.() || {}; hw = caps.zoom || null;
+        sl.min = hw ? hw.min : 1; sl.max = hw ? Math.min(hw.max, 10) : 8; setZoom(Math.max(+sl.min, Math.min(+sl.max, zoom)));
+        litB.textContent = face === 'user' ? 'Halka ışık' : 'Işık'; litB.disabled = face !== 'user' && !caps.torch;
+      } catch (e) { view.replaceChildren(h('p.note.center', errorText(e)), btn('Tekrar dene', start, 'primary')); }
+    }
+    ctx.cleanup(() => { stop(); if (ring) ring.remove(); });
+    function setZoom(z) {
+      zoom = z; sl.value = z; zl.textContent = `${fmt(z, 1)}×`; S.set('zoom', z); if (!video) return;
+      if (hw) { track.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {}); video.style.transform = mirror().trim(); }
+      else video.style.transform = `scale(${z})${mirror()}`;
+    }
+    function freeze(v) { if (!video) return; frozen = v; v ? video.pause() : video.play(); frzB.textContent = v ? 'Devam' : 'Dondur'; ctx.fb.tick(true); }
+    function light() {
+      if (!track) return;
+      if (face === 'user') {   // a white screen round the picture lights the face
+        ring = h('div.ring'); video.style.transform = 'scaleX(-1)'; ring.append(video);
+        ring.addEventListener('click', () => { ring.remove(); ring = null; view.prepend(video); video.play(); setZoom(zoom); });
+        document.body.append(ring); wakeLock(ctx); return;
+      }
+      torch = !torch; track.applyConstraints({ advanced: [{ torch }] }).then(() => litB.classList.toggle('on', torch)).catch(() => { torch = false; toast('Işık açılamadı'); });
+    }
+    view.append(h('div.cm-gate', h('p', 'Yakınlaştır, dondur, ışık aç: arka kamera büyüteç, ön kamera ayna olur. Görüntü kaydedilmez.'), btn('Kamerayı aç', start, 'primary')));
+    if (S.get('ok', false)) start();
+    ctx.el.append(view, card(faceSeg.el, h('div.cm-z', h('span', 'Yakınlık'), sl, zl)), row(litB, frzB));
   } },
 
   'x05.06': { mount(ctx) { // El feneri (a tab of 05.06 Aydınlatma)
@@ -340,37 +392,62 @@ export default {
     ctx.el.append(card(h('p', 'Ekranı yumuşak bir ışık kaynağına dönüştürür: okuma lambası, selfie ışığı veya gece ışığı.'), row(btn('Işığı aç', open, 'primary big'))));
   } },
 
-  '05.08': { mount(ctx) { // Görüntü sıkıştırıcı
-    let img = null, name = 'image'; const q = h('input', { type: 'range', min: .1, max: 1, step: .01, value: .75, oninput: () => run() }), ql = h('b.mono', '75%');
-    const fmtSel = segmented([['image/jpeg', 'JPEG'], ['image/webp', 'WebP']], 'image/jpeg', () => run());
-    const prev = h('img.preview'), s1 = stat('Orijinal'), s2 = stat('Sıkıştırılmış'), s3 = stat('Tasarruf'); let out = null, inSize = 0;
-    const file = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const f = file.files[0]; if (!f) return; inSize = f.size; name = f.name.replace(/\.\w+$/, ''); img = await createImageBitmap(f).catch(() => null); if (!img) return toast('Görüntü okunamadı'); s1.set(`${fmt(f.size / 1024, 0)} KB · ${img.width}×${img.height}`); run(); } });
-    let tmr = 0;
-    function run() { ql.textContent = Math.round(q.value * 100) + '%'; if (!img) return; clearTimeout(tmr); tmr = setTimeout(() => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); c.toBlob(b => { if (!b) return; out = b; if (prev.src) URL.revokeObjectURL(prev.src); prev.src = URL.createObjectURL(b); s2.set(`${fmt(b.size / 1024, 0)} KB`); s3.set(`%${fmt((1 - b.size / inSize) * 100, 0)}`); }, fmtSel.value, +q.value); }, 150); }
-    ctx.cleanup(() => prev.src && URL.revokeObjectURL(prev.src));
-    ctx.el.append(card(file, h('div.spacer'), fmtSel.el, row(h('span', 'Kalite'), ql), q), card(prev, h('div.spacer'), grid(3, s1.el, s2.el, s3.el), h('div.spacer'), row(btn('İndir', () => out && download(out, `${name}-sikistirilmis.${fmtSel.value === 'image/webp' ? 'webp' : 'jpg'}`), 'primary'))), card(note('İşlem tamamen cihazda yapılır; dosya hiçbir sunucuya yüklenmez. EXIF/konum bilgisi yeniden kodlamada silinir.')));
+  'x05.08': { mount(ctx) { // Görüntü düzenleyici (the Düzenle tab of 05.08): size, format and compression in one step
+    ctx.fit = true;
+    const S = ctx.store; let img = null, name = 'goruntu', inSize = 0, out = null, lock = true, busy = 0, tmr = 0;
+    let fmtV = S.get('fmt', 'image/jpeg'), qv = S.get('q', .8);
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { load(file.files[0]); file.value = ''; } });
+    const pick = () => file.click();
+    const prev = h('img.ie-img', { alt: 'Önizleme' }), empty = h('button.ie-empty', { type: 'button', onclick: pick }, h('b', 'Görüntü seç'), h('small', 'ya da buraya sürükle'));
+    const stage = h('section.card.grow.ie-stage', empty, prev, file); prev.hidden = true;
+    const info = h('div.ie-info', h('span', 'Boyut, biçim ve kalite tek seferde uygulanır.'));
+    const w = field('Genişlik', { inputmode: 'numeric' }, 'px'), hh = field('Yükseklik', { inputmode: 'numeric' }, 'px');
+    const lockB = h('button.ie-lock', { type: 'button', 'aria-pressed': 'true', 'aria-label': 'Oranı koru', title: 'Oranı koru', html: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+      onclick: () => { lock = !lock; lockB.setAttribute('aria-pressed', String(lock)); ctx.fb.tick(); if (lock && img) { hh.value = Math.round(+w.value * img.height / img.width) || ''; run(); } } });
+    const pres = h('div.ie-pres', ...[25, 50, 75, 100].map(p => h('button', { type: 'button', onclick: () => { if (!img) return pick(); w.value = Math.max(1, Math.round(img.width * p / 100)); hh.value = Math.max(1, Math.round(img.height * p / 100)); run(); } }, `%${p}`)));
+    const ql = h('b.mono', Math.round(qv * 100) + '%');
+    const q = h('input', { type: 'range', min: .1, max: 1, step: .01, value: qv, 'aria-label': 'Kalite', oninput: () => { qv = +q.value; S.set('q', qv); ql.textContent = Math.round(qv * 100) + '%'; run(); } });
+    const qRow = h('div.ie-q', h('span', 'Kalite'), q, ql); qRow.hidden = fmtV === 'image/png';
+    const fmtSeg = segmented([['image/jpeg', 'JPEG'], ['image/webp', 'WebP'], ['image/png', 'PNG']], fmtV, v => { fmtV = v; S.set('fmt', v); qRow.hidden = v === 'image/png'; run(); });
+    w.input.addEventListener('input', () => { if (img && lock) hh.value = Math.round(+w.value * img.height / img.width) || ''; run(); });
+    hh.input.addEventListener('input', () => { if (img && lock) w.value = Math.round(+hh.value * img.width / img.height) || ''; run(); });
+    async function load(f) {
+      if (!f || !/^image\//.test(f.type)) return;
+      const b = await createImageBitmap(f).catch(() => null); if (!b) return toast('Görüntü açılamadı');
+      img = b; inSize = f.size; name = f.name.replace(/\.\w+$/, '') || 'goruntu'; w.value = img.width; hh.value = img.height; empty.hidden = true; prev.hidden = false; run(true);
+    }
+    stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('over'); });
+    stage.addEventListener('dragleave', () => stage.classList.remove('over'));
+    stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('over'); load(e.dataTransfer.files[0]); });
+    prev.addEventListener('click', pick);
+    const size = n => n < 1048576 ? `${fmt(n / 1024, 0)} KB` : `${fmt(n / 1048576, 1)} MB`;
+    function run(now) {
+      if (!img) return; clearTimeout(tmr);
+      tmr = setTimeout(() => {
+        const W = Math.max(1, Math.min(16384, +w.value | 0)), H = Math.max(1, Math.min(16384, +hh.value | 0)), my = ++busy;
+        const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+        if (fmtV === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); }   // JPEG has no transparency: white, not black
+        g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H);
+        info.replaceChildren(h('span', 'Hesaplanıyor…'));
+        c.toBlob(b => {
+          if (my !== busy || !stage.isConnected) return;
+          if (!b) { info.replaceChildren(h('span', 'Bu boyut desteklenmiyor')); return; }
+          out = b; if (prev.src) URL.revokeObjectURL(prev.src); prev.src = URL.createObjectURL(b);
+          const d = Math.round((1 - b.size / inSize) * 100);
+          info.replaceChildren(h('span', `${img.width}×${img.height} · ${size(inSize)}`), h('i', '→'), h('b', `${W}×${H} · ${size(b.size)}`), h('em' + (d < 0 ? '.up' : ''), d >= 0 ? `−%${d}` : `+%${-d}`));
+        }, fmtV, qv);
+      }, now ? 0 : 260);
+    }
+    ctx.cleanup(() => { clearTimeout(tmr); if (prev.src) URL.revokeObjectURL(prev.src); });
+    const ext = () => fmtV.split('/')[1].replace('jpeg', 'jpg');
+    ctx.el.append(stage, card(info, h('div.ie-size', w.el, lockB, hh.el), pres, fmtSeg.el, qRow),
+      row(btn('Başka görüntü', pick, 'ghost'), btn('İndir', () => { if (!out) return pick(); download(out, `${name}-${+w.value | 0}x${+hh.value | 0}.${ext()}`); ctx.fb.success(); }, 'primary big')));
   } },
 
-  '05.09': { mount(ctx) { // Çözünürlük dönüştürücü
-    let img = null, name = 'image', lock = true; const w = field('Genişlik', { inputmode: 'numeric' }, 'px'), hh = field('Yükseklik', { inputmode: 'numeric' }, 'px');
-    const info = note('Bir görüntü seç.'), prev = h('img.preview'), fs = segmented([['image/png', 'PNG'], ['image/jpeg', 'JPEG'], ['image/webp', 'WebP']], 'image/png');
-    const file = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const f = file.files[0]; if (!f) return; name = f.name.replace(/\.\w+$/, ''); img = await createImageBitmap(f).catch(() => null); if (!img) return; w.value = img.width; hh.value = img.height; info.textContent = `Orijinal: ${img.width}×${img.height}`; } });
-    w.input.addEventListener('input', () => { if (img && lock) hh.value = Math.round(+w.value * img.height / img.width) || ''; });
-    hh.input.addEventListener('input', () => { if (img && lock) w.value = Math.round(+hh.value * img.width / img.height) || ''; });
-    const lk = segmented([['1', 'Oranı koru'], ['0', 'Serbest']], '1', v => { lock = v === '1'; });
-    const presets = row(...[25, 50, 200].map(p => btn(`%${p}`, () => { if (!img) return; w.value = Math.round(img.width * p / 100); hh.value = Math.round(img.height * p / 100); }, 'ghost')));
-    const go = btn('Dönüştür ve indir', () => {
-      if (!img) return toast('Önce görüntü seç'); const W = Math.max(1, Math.min(16384, +w.value | 0)), H = Math.max(1, Math.min(16384, +hh.value | 0));
-      const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H);
-      c.toBlob(b => { if (!b) return toast('Bu boyut desteklenmiyor'); if (prev.src) URL.revokeObjectURL(prev.src); prev.src = URL.createObjectURL(b); download(b, `${name}-${W}x${H}.${fs.value.split('/')[1].replace('jpeg', 'jpg')}`); ctx.fb.success(); }, fs.value, .92);
-    }, 'primary');
-    ctx.el.append(card(file, info), card(lk.el, grid(2, w.el, hh.el), h('div.spacer'), presets, h('div.spacer'), fs.el, row(go)), card(prev));
-  } },
-
-  '05.10': { mount(ctx) { // Renk paleti
-    const S = ctx.store; let base = hexRgb(S.get('base', '#C792FF')), mode = S.get('mode', 'analog');
-    const input = h('input', { type: 'color', value: rgbHex(base).toLowerCase(), oninput: () => { base = hexRgb(input.value); S.set('base', input.value); run(); } });
-    const seg = segmented([['analog', 'Analog'], ['comp', 'Tamamlayıcı'], ['triad', 'Üçlü'], ['tetrad', 'Dörtlü'], ['mono', 'Mono']], mode, v => { mode = v; S.set('mode', v); run(); });
+  '05.10': { mount(ctx) { // Renk paleti (the Palet tab of 05.01 Renk stüdyosu: built round the studio's colour)
+    const S = ctx.store; let base = hexRgb(S.get('c', '#C792FF')) || [199, 146, 255], mode = S.get('pmode', 'analog');
+    const input = h('input', { type: 'color', value: rgbHex(base).toLowerCase(), oninput: () => { base = hexRgb(input.value); S.set('c', rgbHex(base)); run(); } });
+    const seg = segmented([['analog', 'Analog'], ['comp', 'Tamamlayıcı'], ['triad', 'Üçlü'], ['tetrad', 'Dörtlü'], ['mono', 'Mono']], mode, v => { mode = v; S.set('pmode', v); run(); });
     const pal = h('div.pal');
     function run() {
       const [H, Sa, L] = rgbHsl(base);
@@ -378,29 +455,22 @@ export default {
       pal.replaceChildren(...sets[mode].map(([hh, s, l]) => { const c = rgbHex(hslRgb([(hh % 360 + 360) % 360, s, l])), dark = l > 60; return h('button.swatch', { style: { background: c, color: dark ? '#111' : '#fff' }, onclick: () => copy(c) }, c); }));
     }
     run();
-    ctx.el.append(card(input, h('div.spacer'), seg.el, pal), card(row(btn('Rastgele', () => { base = hslRgb([Math.random() * 360, 55 + Math.random() * 35, 45 + Math.random() * 20]); input.value = rgbHex(base).toLowerCase(); run(); ctx.fb.select(); }), btn('CSS kopyala', () => copy([...pal.children].map((b, i) => `--c${i + 1}: ${b.textContent};`).join('\n')), 'ghost')), note('Renge dokunarak HEX kodunu kopyala. Uyumlar HSL renk çemberinde hesaplanır.')));
+    ctx.el.append(card(input, h('div.spacer'), seg.el, pal), card(row(btn('Rastgele', () => { base = hslRgb([Math.random() * 360, 55 + Math.random() * 35, 45 + Math.random() * 20]); input.value = rgbHex(base).toLowerCase(); S.set('c', rgbHex(base)); run(); ctx.fb.select(); }), btn('CSS kopyala', () => copy([...pal.children].map((b, i) => `--c${i + 1}: ${b.textContent};`).join('\n')), 'ghost')), note('Renge dokunarak HEX kodunu kopyala. Uyumlar HSL renk çemberinde hesaplanır.')));
   } },
 
-  '05.11': { mount(ctx) { // Kontrast testi
-    const fg = h('input', { type: 'color', value: '#e8eefc' }), bg = h('input', { type: 'color', value: '#0b1222' });
+  '05.11': { mount(ctx) { // Kontrast testi (the Kontrast tab of 05.01 Renk stüdyosu: the studio's colour is the text)
+    const S = ctx.store, fg = h('input', { type: 'color', value: String(S.get('c', '#E8EEFC')).toLowerCase() }), bg = h('input', { type: 'color', value: S.get('bg', '#0b1222') });
     const prev = h('div', { style: { borderRadius: '18px', padding: '22px', border: '1px solid var(--line)' } }, h('div', { style: { fontSize: '28px', fontWeight: 700 } }, 'Büyük başlık'), h('p', { style: { margin: '8px 0 0' } }, 'Normal metin: Hızlı kahverengi tilki tembel köpeğin üzerinden atlar.'));
     const ratio = readout('—', ': 1', 'mid'), res = h('div.grid', { style: { '--cols': 2 } });
     function run() {
-      const a = hexRgb(fg.value), b = hexRgb(bg.value), r = contrast(a, b); prev.style.color = fg.value; prev.style.background = bg.value; ratio.set(r.toFixed(2).replace('.', ','));
+      const a = hexRgb(fg.value), b = hexRgb(bg.value), r = contrast(a, b); S.set('c', rgbHex(a)); S.set('bg', bg.value); prev.style.color = fg.value; prev.style.background = bg.value; ratio.set(r.toFixed(2).replace('.', ','));
       const t = (n, ok) => h('div.stat', h('div.stat-l', n), h('div.stat-v', { style: { color: ok ? 'var(--good-text)' : 'var(--bad-text)' } }, ok ? 'GEÇER' : 'KALIR'));
       res.replaceChildren(t('AA normal (4,5)', r >= 4.5), t('AA büyük (3)', r >= 3), t('AAA normal (7)', r >= 7), t('AAA büyük (4,5)', r >= 4.5));
     }
     fg.addEventListener('input', run); bg.addEventListener('input', run); run();
-    ctx.el.append(card(grid(2, h('label.field', h('span.field-l', 'Metin'), fg), h('label.field', h('span.field-l', 'Arka plan'), bg)), h('div.spacer'), prev), card(ratio.el, h('div.spacer'), res, note('WCAG 2.x göreli parlaklık formülü. Büyük metin: 24 px veya 18,7 px kalın.')));
+    const swap = btn('Renkleri değiştir', () => { const t = fg.value; fg.value = bg.value; bg.value = t; run(); ctx.fb.tick(); }, 'ghost');
+    ctx.el.append(card(grid(2, h('label.field', h('span.field-l', 'Metin'), fg), h('label.field', h('span.field-l', 'Arka plan'), bg)), row(swap), prev), card(ratio.el, h('div.spacer'), res, note('WCAG 2.x göreli parlaklık formülü. Büyük metin: 24 px veya 18,7 px kalın.')));
   } },
 
-  '05.12': { mount(ctx) { // Ayna
-    const box = h('div'), g = gate({ title: 'Ayna', text: 'Ön kamera ile ayna görüntüsü. Kayıt yapılmaz.', button: 'Aynayı aç', run: async () => {
-      const { video } = await openCam(ctx, 'user'); video.style.transform = 'scaleX(-1)'; let frozen = false;
-      const ringBtn = btn('Halka ışık', () => { const r = h('div.ring', video); r.addEventListener('click', () => { r.remove(); box.prepend(video); }); document.body.append(r); wakeLock(ctx); ctx.cleanup(() => r.remove()); });
-      box.replaceChildren(video, h('div.spacer'), row(btn('Dondur', e => { frozen = !frozen; frozen ? video.pause() : video.play(); e.currentTarget.textContent = frozen ? 'Devam' : 'Dondur'; }), ringBtn), note('Halka ışık: yüzünü aydınlatmak için ekranın kenarını beyaz yapar. Kapatmak için dokun.'));
-    } });
-    ctx.el.append(g, card(box));
-  } },
 };
 void select; void label;

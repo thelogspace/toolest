@@ -43,7 +43,7 @@ function paginate(list) {
 const TEMPLATES = [
   { k: 'daily', name: 'Günlük', desc: 'Saat, vakitler, hesap, not', ids: DEFAULT_LAYOUT[0] },
   { k: 'tech', name: 'Teknik', desc: 'Ölçüm, birim, konum', ids: ['02.06', '02.03', '07.13:w', '02.01', '04.06', '09.01', '02.08'] },
-  { k: 'make', name: 'Yaratıcı', desc: 'Renk, ses, ritim, fraktal', ids: ['05.01', '05.10', '07.13:w', '03.03', '03.04', '10.08', '03.08'] },
+  { k: 'make', name: 'Yaratıcı', desc: 'Renk, ses, ritim, fraktal', ids: ['05.01:w', '07.13:w', '03.03', '03.04', '10.08', '03.08'] },
   { k: 'bare', name: 'Sade', desc: 'Saat ve cihaz merkezi', ids: ['01.05:w', '07.13:w'], only: true },
 ];
 function templateLayout(k) {

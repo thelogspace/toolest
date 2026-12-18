@@ -243,11 +243,20 @@ export const FACES = {
     if (sizeOf(api) === 's') el.append(die()); else { const pair = dh('cf-dice'); pair.append(die(), die()); el.append(pair); }
     return {};
   } },
-  '06.05': { full: true, mount(el, api) { // random colour of the moment (big: in RGB and HSL too)
+  '05.01': { full: true, mount(el, api) { // Renk stüdyosu: the studio's colour (big: in RGB and HSL too); the button draws a new one
     const sw = dh('cf-swatch'), big = sizeOf(api) !== 's', j = sizeOf(api) === 't' ? ',' : ', '; el.append(sw);
-    const set = () => { const h = Math.floor(Math.random() * 360), s = 62 + Math.random() * 25, l = 52 + Math.random() * 12, hex = hslHex(h, s, l); sw.style.background = `hsl(${h} ${s}% ${l}%)`;
-      sw.textContent = big ? `${hex}\nrgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(j)})\nhsl(${h}${j}${Math.round(s)}%${j}${Math.round(l)}%)` : hex; };
-    set(); let n = 0; return { update() { if (++n % 8 === 0) set(); } };
+    const act = actButton(el); act.innerHTML = PLUS; act.setAttribute('aria-label', 'Rastgele renk');
+    sw.style.top = '32cqmin';   // below the button
+    const S = () => api.store('05.01');
+    const set = () => {
+      const hex = /^#[0-9a-f]{6}$/i.test(S().get('c', '')) ? S().get('c').toUpperCase() : '#6EE7D2', rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+      const mx = Math.max(...rgb) / 255, mn = Math.min(...rgb) / 255, l = (mx + mn) / 2, d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+      const [r, g, b] = rgb.map(v => v / 255), hh = !d ? 0 : mx === r ? 60 * (((g - b) / d) % 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+      sw.style.background = hex; sw.style.color = l > .62 ? '#111' : '#fff';
+      sw.textContent = big ? `${hex}\nrgb(${rgb.join(j)})\nhsl(${Math.round((hh + 360) % 360)}${j}${Math.round(s * 100)}%${j}${Math.round(l * 100)}%)` : hex;
+    };
+    set();
+    return { update: set, action() { const h = Math.floor(Math.random() * 360); S().set('c', hslHex(h, 62 + Math.random() * 25, 48 + Math.random() * 14).toUpperCase()); set(); fb.tick(true); } };
   } },
 
   // ——— Cihaz ———

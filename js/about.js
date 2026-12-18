@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.54';
+export const APP_VERSION = '1.0.55';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.55', date: '2026-12-18', title: 'Birleşen araçlar: 3. bölüm', notes: [
+    'Karar ve kura merkezi: çark, kura, takım ve rastgele sıra aynı listeyi kullanır. Listeyi bir kez yaz, dört sekmede de hazır.',
+    'Renk stüdyosu: seçici, dönüştürücü, palet, kontrast, gradyan ve rastgele renk tek araçta; seçtiğin renk her sekmede ortak. Ana ekran küpü stüdyonun rengini gösterir, düğmesi yeni renk çeker.',
+    'Görüntü düzenleyici: boyut, biçim (JPEG, WebP, PNG) ve kalite tek seferde; sonuç boyutu anında görünür. En-boy oranı hesaplayıcı yanında bir sekme.',
+    'Kamera yardımcısı: büyüteç ve ayna birleşti. Arka ya da ön kamera, yakınlaştırma, dondurma, arka kamerada fener, ön kamerada halka ışık.',
+  ] },
   { v: '1.0.54', date: '2026-12-18', title: 'Birleşen araçlar: 2. bölüm, Zikirmatik', notes: [
     'Yeni: Zikirmatik. Her zikrin kendi hedefi ve sayısı var; tesbih görünümü her sayışta bir boncuk döner. Hedefe ulaşınca sıradaki zikre geçebilir (tesbihat). Bugün ve toplam sayılar tutulur, ana ekran küpünden de sayılır.',
     'Sayaç: tık sayacı ve sonsuz sayaç birleşti. Artırma, azaltma, adım (×1 … ×1 milyon), hedef, otomatik sayma ve büyük sayıyı yazıyla gösterme.',

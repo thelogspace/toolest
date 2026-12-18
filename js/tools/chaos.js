@@ -12,6 +12,93 @@ const rfloat = () => { const a = new Uint32Array(2); crypto.getRandomValues(a); 
 export function shuffle(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
 
+// ——— Karar ve kura merkezi (06.03): one option list for the wheel, the draw, the teams and the order ———
+// Every tab mounts with the store of 06.03 and keeps the list under 'opts', one option a line.
+const MAXOPT = 40, DEF_OPTS = 'Pizza\nSuşi\nKebap\nMakarna\nSalata\nBurger';
+const WHEEL_COL = ['#E0393E', '#0E9384', '#EE6A12', '#7A3FE4', '#1C9A4A', '#D42A7C', '#2163E0', '#E5A800'];
+const XI = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+// The list's own bottom panel: one line per option, edited in place; an emptied line goes when you leave it.
+// The caller owns the array (get/set) and saves it in changed().
+function optionPanel(ctx, { get, set, max = MAXOPT, color = i => WHEEL_COL[i % WHEEL_COL.length], busy = () => false, changed = () => {}, pre = () => {}, onOpen = () => {}, onClose = () => {}, onKb = () => {}, foot = [] }) {
+  const list = h('div.wh-list'), count = h('small'), listBtn = btn('Liste', () => open(), 'ghost');
+  const upd = keep => { changed(keep); setText(count, `${get().length}`); listBtn.textContent = `Liste · ${get().length}`; };
+  const newIn = h('input.input', { type: 'text', placeholder: 'Yeni seçenek yaz', maxLength: 40, enterkeyhint: 'next', 'aria-label': 'Yeni seçenek' });
+  const newRow = h('div.wh-row.new', h('i'), newIn);
+  function addNew(again) {
+    const v = newIn.value.trim(); if (!v) return false;
+    if (get().length >= max) { toast(`En çok ${max} seçenek`); return false; }
+    get().push(v); newIn.value = ''; render(); upd(); ctx.fb.tick();
+    requestAnimationFrame(() => { newRow.scrollIntoView({ block: 'nearest' }); if (again) newIn.focus(); });
+    return true;
+  }
+  newIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!addNew(true)) newIn.blur(); } });
+  newIn.addEventListener('blur', () => addNew());
+  let clearArm = 0;
+  const clearB = btn('Temizle', () => {
+    if (busy()) return;
+    if (Date.now() - clearArm > 2500) { clearArm = Date.now(); clearB.textContent = 'Emin misin?'; setTimeout(() => { clearB.textContent = 'Temizle'; }, 2500); return; }
+    clearArm = 0; clearB.textContent = 'Temizle'; set([]); render(); upd(); newIn.focus();
+  }, 'ghost');
+  function render() {
+    pre(); const L = get();
+    const rows = L.map((o, i) => {
+      const inp = h('input.input', { type: 'text', value: o, maxLength: 40, enterkeyhint: 'next', 'aria-label': `Seçenek ${i + 1}` });
+      inp.addEventListener('input', () => { if (busy()) return; const v = inp.value.trim(); if (v) { get()[i] = v; upd(true); } });
+      inp.addEventListener('blur', () => { const A = get(); if (!inp.value.trim() && A[i] != null && !busy()) { A.splice(i, 1); render(); upd(); } else inp.value = A[i] ?? inp.value; });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const nx = list.querySelectorAll('.input')[i + 1]; (nx || newIn).focus(); } });
+      return h('div.wh-row', { style: { '--c': color(i) } }, h('i'), inp,
+        h('button', { type: 'button', 'aria-label': `${o} sil`, html: XI, onmousedown: e => e.preventDefault(), onclick: () => { if (busy()) return; get().splice(i, 1); render(); upd(); ctx.fb.tick(); } }));
+    });
+    newRow.hidden = L.length >= max;
+    list.replaceChildren(...rows, newRow, h('div.wh-clr', clearB)); clearB.hidden = !L.length;
+  }
+  const mixB = btn('Karıştır', () => { if (busy()) return; set(shuffle(get())); render(); upd(); ctx.fb.tick(); }, 'ghost');
+  const scrim = h('div.wh-scrim', { hidden: true, onclick: () => close() });
+  const pan = h('div.wh-pan', { hidden: true, role: 'dialog', 'aria-label': 'Seçenekler' },
+    h('div.wh-grab'), h('div.wh-hd', h('h3', 'Seçenekler', count), mixB, btn('Bitti', () => close(), 'primary')),
+    list, foot.length ? h('div.wh-ft', ...foot) : null);
+  let hideT = 0;
+  function open() {
+    if (busy()) return;
+    clearTimeout(hideT); document.body.append(scrim, pan); pan.hidden = scrim.hidden = false; fitKb();
+    requestAnimationFrame(() => requestAnimationFrame(() => { pan.classList.add('on'); scrim.classList.add('on'); onOpen(); }));
+    ctx.fb.tick();
+  }
+  function close() {
+    if (!pan.classList.contains('on')) return;
+    if (document.activeElement && pan.contains(document.activeElement)) document.activeElement.blur();
+    pan.classList.remove('on'); scrim.classList.remove('on'); onClose();
+    hideT = setTimeout(() => { pan.hidden = scrim.hidden = true; }, 340);
+  }
+  // the on-screen keyboard: the panel sits on top of it, not under it
+  const vv = window.visualViewport;
+  function fitKb() {
+    if (!vv || pan.hidden) return;
+    const kb = Math.max(0, innerHeight - (vv.offsetTop + vv.height));
+    pan.style.bottom = kb > 60 ? kb + 'px' : ''; pan.style.height = kb > 60 ? Math.max(200, Math.min(vv.height * .6, 560)) + 'px' : '';
+    onKb();
+  }
+  if (vv) { ctx.listen(vv, 'resize', fitKb); ctx.listen(vv, 'scroll', fitKb); }
+  ctx.listen(window, 'keydown', e => { if (e.key === 'Escape' && pan.classList.contains('on')) { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);
+  ctx.cleanup(() => { clearTimeout(hideT); pan.remove(); scrim.remove(); });
+  return { open, close, render, pan, btn: listBtn, changed: upd };
+}
+// For the tabs other than the wheel: the list, its panel, and a call back when it changes.
+function sharedList(ctx, onChange) {
+  const S = ctx.store; let opts = lines(S.get('opts', DEF_OPTS)).slice(0, MAXOPT);
+  const P = optionPanel(ctx, { get: () => opts, set: v => { opts = v; }, changed: keep => { S.set('opts', opts.join('\n')); onChange(keep); } });
+  P.render(); P.changed(true);
+  return { P, get: () => opts };
+}
+// a small − n + stepper
+function stepper(text, value, min, max, onChange) {
+  let v = value; const out = h('b.mono', String(v));
+  const set = x => { const n = Math.max(min(), Math.min(max(), x)); v = n; out.textContent = String(n); onChange(n); };
+  const el = h('div.kr-step', h('span', text), h('button', { type: 'button', 'aria-label': `${text} azalt`, onclick: () => set(v - 1) }, '−'), out, h('button', { type: 'button', 'aria-label': `${text} artır`, onclick: () => set(v + 1) }, '+'));
+  return { el, get value() { return v; }, clamp: () => set(v) };
+}
+const dotOf = (L, name) => WHEEL_COL[Math.max(0, L.indexOf(name)) % WHEEL_COL.length];
+
 const NAMES = {
   k: 'Zeynep Elif Defne Ecrin Asel Azra Nehir Eylül Ela Meryem Ada Duru Lina Mira Hiranur İkra Zümra Asya Nisa Yağmur Selin Derya Ayşe Fatma Emine Hatice Elif Merve Büşra Esra Gizem Ceren İrem Damla Buse Melis Sude Beren Su'.split(' '),
   e: 'Yusuf Eymen Ömer Mustafa Mehmet Ahmet Ali Miraç Göktuğ Kerem Aras Alparslan Hamza Emir Çınar Efe Kuzey Poyraz Yiğit Berat Can Burak Emre Murat Hakan Oğuz Serkan Tolga Onur Deniz Kaan Arda Barış Cem Furkan Tuna Doruk Atlas Rüzgar'.split(' '),
@@ -48,6 +135,24 @@ css('chaos', `
 .wh-ft{flex:none;display:flex;flex-direction:column;gap:8px;padding-top:10px}
 .wh-hd .btn.ghost{padding:0 10px}
 .wh-clr{display:flex;justify-content:center;padding:6px 0 2px}.wh-clr .btn{min-height:40px;color:var(--muted)}.wh-clr .btn[hidden]{display:none}
+.kr-card{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
+.kr-stage{display:grid;place-items:center;min-height:120px;flex:none;text-align:center;font:800 clamp(26px,8vw,40px)/1.15 var(--font);color:var(--muted);padding:8px}
+.kr-stage b{font-weight:800;overflow-wrap:anywhere}.kr-stage.won{color:var(--ink)}.kr-stage.won b{animation:wh-pop .4s cubic-bezier(.2,.9,.3,1.3)}
+.kr-res,.kr-ord{display:flex;flex-direction:column;gap:6px}.kr-ord.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.kr-w{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border-radius:12px;background:var(--fill2);font-size:16.5px;font-weight:600;min-width:0}
+.kr-w em{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font:800 12px var(--font);font-style:normal}
+.kr-w span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kr-res .kr-w:first-child{min-height:50px;font-size:19px;font-weight:800}
+.kr-step{display:flex;align-items:center;gap:12px;font-size:16px}.kr-step span{flex:1;font-weight:600}
+.kr-step button{all:unset;width:44px;height:40px;border-radius:12px;background:var(--fill2);display:grid;place-items:center;font-size:22px;cursor:pointer}.kr-step button:active{background:var(--card-hi)}
+.kr-step b{min-width:34px;text-align:center;font-size:20px}
+.kr-teams{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:8px;align-content:start}
+.kr-team{background:var(--fill2);border-radius:14px;padding:10px 12px;min-width:0}
+.kr-th{display:flex;align-items:center;gap:8px;margin-bottom:4px}.kr-th i{width:12px;height:12px;border-radius:50%;background:var(--c)}.kr-th small{margin-left:auto;color:var(--muted);font-weight:700}
+.kr-tm{padding:3px 0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kr-hd{display:flex;align-items:center;justify-content:space-between}.kr-hd b{font-size:15px;color:var(--muted)}
+.kr-cp{all:unset;cursor:pointer;color:var(--accent-text,var(--accent));font-weight:600;font-size:15px;padding:4px 2px}
+.kr-empty{color:var(--muted);text-align:center;margin:auto;padding:20px 10px;font-size:15px}
 .dice-card{display:flex;flex-direction:column}
 .dice-card .cv-wrap{flex:1 1 auto;min-height:150px;aspect-ratio:auto!important;border-radius:18px;overflow:hidden;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;background:#10141c}
 .coin-stage{perspective:900px;display:grid;place-items:center;height:240px}
@@ -233,15 +338,15 @@ export default {
     ctx.el.append(card(h('div.coin-stage', coin), out.el, h('div.spacer'), row(btn('Para at', flip, 'primary big')), stats));
   } },
 
-  '06.03': { mount(ctx) { // Karar çarkı: a big flat wheel, the pointer on top, a hub to spin it; the options live in their own panel
+  'x06.03': { mount(ctx) { // Karar çarkı (the Çark tab of 06.03): a big flat wheel, the pointer on top, a hub to spin it; the options live in their own panel
     ctx.fit = true;
-    const S = ctx.store, MAX = 24; let opts = lines(S.get('opts', 'Pizza\nSuşi\nKebap\nMakarna\nSalata\nBurger')).slice(0, MAX);
+    const S = ctx.store; let opts = lines(S.get('opts', DEF_OPTS)).slice(0, MAXOPT);
     const cv = canvasBox(ctx, 1); cv.wrap.classList.add('wh-cv');
     const out = h('div.wh-out', h('i'), h('b', 'Çevirmek için dokun'));
     let ang = 0, spinning = false, win = -1, dim = 0, flick = 0, rm = S.get('rm', false), pend = -1, T = null, tKey = '';
     const save = () => S.set('opts', opts.join('\n'));
     // colours: deep, full tones (warm and cool alternate), only a touch of the theme's card in the dark themes
-    const BASE = ['#E0393E', '#0E9384', '#EE6A12', '#7A3FE4', '#1C9A4A', '#D42A7C', '#2163E0', '#E5A800'];
+    const BASE = WHEEL_COL;
     const hexRgb = c => { const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
     const mixHex = (a, b, t) => { const A = hexRgb(a), B = hexRgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
     const theme = () => {
@@ -294,7 +399,7 @@ export default {
       // labels along each slice, shortened to fit
       const fs = Math.max(10, Math.min(R * .1, R * seg * .36, 24)), maxW = R * .66;
       g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = `700 ${fs}px ${T.font}`;
-      for (let i = 0; i < (R < 110 ? 0 : n); i++) {   // a wheel made small for the list shows its colours only
+      for (let i = 0; i < (R < 110 || R * seg < 20 ? 0 : n); i++) {   // a wheel made small for the list shows its colours only
         let t = opts[i]; if (g.measureText(t).width > maxW) { while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1); t += '…'; }
         g.save(); g.translate(cx, cy); g.rotate(ang + (i + .5) * seg); g.fillStyle = darkText(colOf(i)) ? 'rgba(24,20,10,.88)' : '#fff';
         if (dim > 0 && i !== win) g.globalAlpha = 1 - dim * .55; g.fillText(t, R - Math.max(24, R * .13), 1); g.restore();
@@ -338,74 +443,17 @@ export default {
     cv.c.addEventListener('click', spin);
     const mo = new MutationObserver(() => { draw(); renderList(); }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] }); ctx.cleanup(() => mo.disconnect());
 
-    // ——— the list: its own panel, one line per option; a new line is a new slice ———
-    const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
-    const list = h('div.wh-list'), count = h('small'), listBtn = btn('Liste', () => openPanel(), 'ghost');
-    function changed(keep) { if (!keep) { win = -1; pend = -1; dim = 0; } save(); if (!spinning) idle(); setText(count, `${opts.length}`); listBtn.textContent = `Liste · ${opts.length}`; draw(); }
-    const newIn = h('input.input', { type: 'text', placeholder: 'Yeni seçenek yaz', maxLength: 40, enterkeyhint: 'next', 'aria-label': 'Yeni seçenek' });
-    const newRow = h('div.wh-row.new', h('i'), newIn);
-    function addNew(again) {
-      const v = newIn.value.trim(); if (!v) return false;
-      if (opts.length >= MAX) { toast(`En çok ${MAX} seçenek`); return false; }
-      opts.push(v); newIn.value = ''; renderList(); changed(); ctx.fb.tick();
-      requestAnimationFrame(() => { newRow.scrollIntoView({ block: 'nearest' }); if (again) newIn.focus(); });
-      return true;
-    }
-    newIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!addNew(true)) newIn.blur(); } });
-    newIn.addEventListener('blur', () => addNew());
-    function renderList() {
-      theme();
-      const rows = opts.map((o, i) => {
-        const inp = h('input.input', { type: 'text', value: o, maxLength: 40, enterkeyhint: 'next', 'aria-label': `Seçenek ${i + 1}` });
-        // typing changes the slice's text at once; an emptied line goes away when you leave it
-        inp.addEventListener('input', () => { if (spinning) return; const v = inp.value.trim(); if (v) { opts[i] = v; changed(true); } });
-        inp.addEventListener('blur', () => { if (!inp.value.trim() && opts[i] != null && !spinning) { opts.splice(i, 1); renderList(); changed(); } else inp.value = opts[i] ?? inp.value; });
-        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const nx = list.querySelectorAll('.input')[i + 1]; (nx || newIn).focus(); } });
-        return h('div.wh-row', { style: { '--c': colOf(i) } }, h('i'), inp,
-          h('button', { type: 'button', 'aria-label': `${o} sil`, html: X, onmousedown: e => e.preventDefault(), onclick: () => { if (spinning) return; opts.splice(i, 1); renderList(); changed(); ctx.fb.tick(); } }));
-      });
-      newRow.hidden = opts.length >= MAX;
-      list.replaceChildren(...rows, newRow, h('div.wh-clr', clearB)); clearB.hidden = !opts.length;
-    }
-    const rmT = toggle('Kazanan bir sonraki turda çıksın', rm, v => { rm = v; S.set('rm', v); });
-    let clearArm = 0;
-    const clearB = btn('Temizle', () => {
-      if (spinning) return;
-      if (Date.now() - clearArm > 2500) { clearArm = Date.now(); clearB.textContent = 'Emin misin?'; setTimeout(() => { clearB.textContent = 'Temizle'; }, 2500); return; }
-      clearArm = 0; clearB.textContent = 'Temizle'; opts = []; renderList(); changed(); newIn.focus();
-    }, 'ghost');
-    const mixB = btn('Karıştır', () => { if (spinning) return; opts = shuffle(opts); renderList(); changed(); ctx.fb.tick(); }, 'ghost');
-    const scrim = h('div.wh-scrim', { hidden: true, onclick: () => closePanel() });
-    const pan = h('div.wh-pan', { hidden: true, role: 'dialog', 'aria-label': 'Seçenekler' },
-      h('div.wh-grab'), h('div.wh-hd', h('h3', 'Seçenekler', count), mixB, btn('Bitti', () => closePanel(), 'primary')),
-      list, h('div.wh-ft', rmT.el));
-    let hideT = 0;
-    function openPanel() {
-      if (spinning) return;
-      clearTimeout(hideT); document.body.append(scrim, pan); pan.hidden = scrim.hidden = false; fitKb();
-      requestAnimationFrame(() => requestAnimationFrame(() => { pan.classList.add('on'); scrim.classList.add('on'); shrinkTo(1); }));
-      ctx.fb.tick();
-    }
-    function closePanel() {
-      if (!pan.classList.contains('on')) return;
-      if (document.activeElement && pan.contains(document.activeElement)) document.activeElement.blur();
-      pan.classList.remove('on'); scrim.classList.remove('on'); shrinkTo(0);
-      hideT = setTimeout(() => { pan.hidden = scrim.hidden = true; }, 340);
-    }
-    // the on-screen keyboard: the panel sits on top of it, not under it
-    const vv = window.visualViewport;
-    function fitKb() {
-      if (!vv || pan.hidden) return;
-      const kb = Math.max(0, innerHeight - (vv.offsetTop + vv.height));
-      pan.style.bottom = kb > 60 ? kb + 'px' : ''; pan.style.height = kb > 60 ? Math.max(200, Math.min(vv.height * .6, 560)) + 'px' : '';
-      if (sh > 0 && !spinning) draw();
-    }
-    if (vv) { ctx.listen(vv, 'resize', fitKb); ctx.listen(vv, 'scroll', fitKb); }
-    ctx.listen(window, 'keydown', e => { if (e.key === 'Escape' && pan.classList.contains('on')) { e.preventDefault(); e.stopImmediatePropagation(); closePanel(); } }, true);
-    ctx.cleanup(() => { clearTimeout(hideT); cancelAnimationFrame(shRaf); pan.remove(); scrim.remove(); });
-
-    renderList(); changed(true);
-    ctx.el.append(h('section.card.grow.wh-card', cv.wrap, out, row(listBtn, btn('Çevir', spin, 'primary big'))));
+    // ——— the list: the shared option panel (optionPanel); a new line is a new slice ———
+    const P = optionPanel(ctx, {
+      get: () => opts, set: v => { opts = v; }, color: colOf, busy: () => spinning, pre: theme,
+      changed(keep) { if (!keep) { win = -1; pend = -1; dim = 0; } save(); if (!spinning) idle(); draw(); },
+      onOpen: () => shrinkTo(1), onClose: () => shrinkTo(0), onKb: () => { if (sh > 0 && !spinning) draw(); },
+      foot: [toggle('Kazanan bir sonraki turda çıksın', rm, v => { rm = v; S.set('rm', v); }).el],
+    });
+    const pan = P.pan, openPanel = P.open, closePanel = P.close, renderList = P.render;
+    ctx.cleanup(() => cancelAnimationFrame(shRaf));
+    renderList(); P.changed(true);
+    ctx.el.append(h('section.card.grow.wh-card', cv.wrap, out, row(P.btn, btn('Çevir', spin, 'primary big'))));
   } },
 
   '06.04': { mount(ctx) { // Rastgele sayı
@@ -420,15 +468,17 @@ export default {
     ctx.el.append(card(grid(3, mn.el, mx.el, cnt.el), uniq.el), card(out, row(btn('Üret', go, 'primary big'), btn('Kopyala', () => copy(out.textContent), 'ghost')), hist));
   } },
 
-  '06.05': { mount(ctx) { // Rastgele renk
+  '06.05': { mount(ctx) { // Rastgele renk (the Rastgele tab of 05.01 Renk stüdyosu: each new colour becomes the studio's colour)
+    const S = ctx.store;
     const sw = h('div', { style: { height: '220px', borderRadius: '22px', display: 'grid', placeItems: 'center', font: '700 30px var(--mono)', transition: 'background .4s', cursor: 'pointer' } }), info = h('p.note.center'), hist = h('div.row');
     let mode = 'pleasant'; const seg = segmented([['pleasant', 'Uyumlu'], ['any', 'Tamamen rastgele'], ['pastel', 'Pastel']], mode, v => { mode = v; });
-    const go = () => {
-      const rgb = mode === 'any' ? [rint(256), rint(256), rint(256)] : hslRgb([rint(360), mode === 'pastel' ? 55 + rint(25) : 60 + rint(30), mode === 'pastel' ? 78 + rint(10) : 45 + rint(20)]);
-      const hex = rgbHex(rgb), hsl = rgbHsl(rgb); sw.style.background = hex; sw.style.color = hsl[2] > 60 ? '#111' : '#fff'; sw.textContent = hex; info.textContent = `rgb(${rgb.map(Math.round).join(', ')}) · hsl(${hsl.map(Math.round).join(', ')})`;
-      hist.prepend(h('button.swatch', { style: { background: hex, width: '40px', height: '40px', padding: 0 }, title: hex, onclick: () => copy(hex) })); while (hist.children.length > 12) hist.lastChild.remove(); ctx.fb.tick(true);
+    const show = (rgb, keep) => {
+      const hex = rgbHex(rgb), hsl = rgbHsl(rgb); if (!keep) S.set('c', hex); sw.style.background = hex; sw.style.color = hsl[2] > 60 ? '#111' : '#fff'; sw.textContent = hex; info.textContent = `rgb(${rgb.map(Math.round).join(', ')}) · hsl(${hsl.map(Math.round).join(', ')})`;
+      hist.prepend(h('button.swatch', { style: { background: hex, width: '40px', height: '40px', padding: 0 }, title: hex, onclick: () => copy(hex) })); while (hist.children.length > 12) hist.lastChild.remove(); if (!keep) ctx.fb.tick(true);
     };
-    sw.addEventListener('click', () => copy(sw.textContent)); go();
+    const go = () => show(mode === 'any' ? [rint(256), rint(256), rint(256)] : hslRgb([rint(360), mode === 'pastel' ? 55 + rint(25) : 60 + rint(30), mode === 'pastel' ? 78 + rint(10) : 45 + rint(20)]));
+    const hx = /^#[0-9a-f]{6}$/i.test(S.get('c', '')) ? S.get('c') : null;
+    sw.addEventListener('click', () => copy(sw.textContent)); if (hx) show([1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16)), true); else go();
     ctx.el.append(card(seg.el, sw, info, row(btn('Yeni renk', go, 'primary big'))), card(label('GEÇMİŞ'), hist));
   } },
 
@@ -438,24 +488,50 @@ export default {
     go(); ctx.el.append(card(seg.el, sur.el, row(btn('Üret', go, 'primary'))), card(out, note('Türkiye’de yaygın isim ve soyadlarından rastgele birleşimler. Gerçek kişileri temsil etmez.')));
   } },
 
-  '06.07': { mount(ctx) { // Kura çekimi
-    const S = ctx.store, ta = textarea({ value: S.get('list', 'Ayşe\nMehmet\nZeynep\nAli\nElif\nCan\nDeniz'), rows: 6 }), cnt = field('Kazanan sayısı', { value: 1, inputmode: 'numeric' }), stage = h('div.lot', '?'), res = h('div.list');
-    ta.addEventListener('input', () => S.set('list', ta.value));
-    const go = () => {
-      const L = [...new Set(lines(ta.value))], k = Math.max(1, Math.min(L.length, Math.round(num(cnt.value)) || 1)); if (L.length < 2) return toast('En az 2 katılımcı gir');
-      const winners = shuffle(L).slice(0, k); let i = 0, delay = 40; res.replaceChildren();
-      const spin = () => { stage.textContent = L[rint(L.length)]; ctx.fb.tick(); delay *= 1.12; if (delay < 380) setTimeout(spin, delay); else { stage.textContent = winners.join(', '); ctx.fb.success(); res.replaceChildren(...winners.map((w, j) => h('div.li', h('b.mono', `${j + 1}.`), h('div.grow', w)))); } };
-      spin(); void i;
-    };
-    ctx.el.append(card(label('KATILIMCILAR (HER SATIRA BİR)'), ta, h('div.spacer'), cnt.el), card(stage, row(btn('Kurayı çek', go, 'primary big')), res, note('Tekrarlanan isimler bir kez sayılır. Sıralama kriptografik karıştırmayla belirlenir.')));
+  '06.07': { mount(ctx) { // Kura (a tab of 06.03 Karar ve kura merkezi): winners drawn from the shared list
+    ctx.fit = true;
+    const S = ctx.store, stage = h('div.kr-stage', h('b', 'Kura için hazır')), res = h('div.kr-res');
+    let busy = false, k = null;
+    const L = sharedList(ctx, () => { if (!busy && k) k.clamp(); });
+    const uniq = () => [...new Set(L.get())];
+    k = stepper('Kazanan', S.get('kN', 1), () => 1, () => Math.max(1, uniq().length - 1), n => S.set('kN', n));
+    function show(w) {
+      res.replaceChildren(...w.map((x, j) => h('div.kr-w', { style: { '--c': dotOf(L.get(), x), animation: `rise .45s ${j * 60}ms var(--ease) both` } }, h('em', `${j + 1}`), h('span', x))));
+    }
+    function go() {
+      if (busy) return; const A = uniq(); if (A.length < 2) { toast('Listeye en az 2 seçenek ekle'); L.P.open(); return; }
+      const w = shuffle(A).slice(0, Math.min(k.value, A.length - 1)); busy = true; res.replaceChildren(); stage.classList.remove('won');   // decided first
+      let delay = reduced() ? 400 : 40;
+      const spin = () => {
+        if (!stage.isConnected) return;
+        stage.firstChild.textContent = A[rint(A.length)]; ctx.fb.tick(); delay *= 1.13;
+        if (delay < 360) setTimeout(spin, delay);
+        else { busy = false; stage.firstChild.textContent = w.length > 1 ? `${w.length} kazanan` : w[0]; stage.classList.add('won'); ctx.fb.success(); show(w); S.set('last', w); }
+      };
+      spin();
+    }
+    const last = S.get('last', null); if (last && last.length) { stage.firstChild.textContent = last.length > 1 ? `${last.length} kazanan` : last[0]; show(last); }
+    ctx.el.append(h('section.card.grow.kr-card', stage, res), card(k.el),
+      row(L.P.btn, btn('Kurayı çek', go, 'primary big')));
   } },
 
-  '06.08': { mount(ctx) { // Takım oluşturucu
-    const S = ctx.store, ta = textarea({ value: S.get('list', 'Ayşe\nMehmet\nZeynep\nAli\nElif\nCan\nDeniz\nBurak\nSelin\nEmre'), rows: 6 }), tn = field('Takım sayısı', { value: 2, inputmode: 'numeric' }), out = h('div.grid', { style: { '--cols': 2 } });
-    ta.addEventListener('input', () => S.set('list', ta.value));
-    const go = () => { const L = shuffle(lines(ta.value)), n = Math.max(2, Math.min(L.length, Math.round(num(tn.value)) || 2)); const teams = Array.from({ length: n }, () => []); L.forEach((p, i) => teams[i % n].push(p));
-      out.replaceChildren(...teams.map((t, i) => h('div.card.flat', h('div.label', `TAKIM ${i + 1} · ${t.length}`), ...t.map(p => h('div', { style: { padding: '4px 0' } }, p))))); ctx.fb.success(); };
-    ctx.el.append(card(label('OYUNCULAR'), ta, h('div.spacer'), tn.el, row(btn('Takımları oluştur', go, 'primary'))), out);
+  '06.08': { mount(ctx) { // Takım (a tab of 06.03 Karar ve kura merkezi): the shared list split into teams
+    ctx.fit = true;
+    const S = ctx.store, out = h('div.kr-teams');
+    let n = null; const L = sharedList(ctx, () => n && n.clamp());
+    n = stepper('Takım', S.get('tN', 2), () => 2, () => Math.max(2, Math.min(10, L.get().length)), v => S.set('tN', v));
+    function show(T) {
+      out.style.setProperty('--cols', T.length > 4 ? 3 : 2);
+      out.replaceChildren(...T.map((t, i) => h('div.kr-team', { style: { '--c': WHEEL_COL[i % WHEEL_COL.length], animation: `rise .45s ${i * 70}ms var(--ease) both` } },
+        h('div.kr-th', h('i'), h('b', `Takım ${i + 1}`), h('small', `${t.length}`)), ...t.map(p => h('div.kr-tm', p)))));
+    }
+    function go() {
+      const A = shuffle([...new Set(L.get())]); if (A.length < 2) { toast('Listeye en az 2 kişi ekle'); L.P.open(); return; }
+      const m = Math.max(2, Math.min(n.value, A.length)), T = Array.from({ length: m }, () => []); A.forEach((p, i) => T[i % m].push(p));
+      show(T); S.set('teams', T); ctx.fb.success();
+    }
+    const last = S.get('teams', null); if (last) show(last); else out.append(h('p.kr-empty', 'Listedeki kişiler eşit sayıda takımlara bölünür.'));
+    ctx.el.append(h('section.card.grow.kr-card', out), card(n.el), row(L.P.btn, btn('Takımları kur', go, 'primary big')));
   } },
 
   'x06.09': { mount(ctx) { // Rastgele parola (a tab of 06.09 Rastgele veri)
@@ -505,11 +581,15 @@ export default {
     ctx.el.append(card(h('div.row.between', h('small', 'SEN'), h('small', 'CİHAZ')), st, out, score), card(grid(3, ...E.map((e, i) => h('button.btn.big', { type: 'button', style: { fontSize: '34px', minHeight: '84px' }, onclick: () => play(i) }, e)))));
   } },
 
-  '06.12': { mount(ctx) { // Seçenek karıştırıcı
-    const S = ctx.store, ta = textarea({ value: S.get('list', 'Birinci\nİkinci\nÜçüncü\nDördüncü\nBeşinci'), rows: 6 }), out = h('div.list');
-    ta.addEventListener('input', () => S.set('list', ta.value));
-    const go = () => { const r = shuffle(lines(ta.value)); out.replaceChildren(...r.map((x, i) => h('div.li', { style: { animation: `rise .5s ${i * 40}ms var(--ease) both` } }, h('b.mono', String(i + 1).padStart(2, '0')), h('div.grow', x)))); ctx.fb.success(); };
-    ctx.el.append(card(ta, row(btn('Karıştır', go, 'primary'), btn('Sonucu kopyala', () => copy([...out.children].map(li => li.textContent.slice(2)).join('\n')), 'ghost'))), card(out, note('Fisher–Yates karıştırma, kriptografik rastgelelikle.')));
+  '06.12': { mount(ctx) { // Sırala (a tab of 06.03 Karar ve kura merkezi): the shared list in a random order
+    ctx.fit = true;
+    const S = ctx.store, out = h('div.kr-ord');
+    const L = sharedList(ctx, () => {});
+    function show(r) { out.classList.toggle('two', r.length > 9); out.replaceChildren(...r.map((x, i) => h('div.kr-w', { style: { '--c': dotOf(L.get(), x), animation: `rise .4s ${Math.min(i, 20) * 35}ms var(--ease) both` } }, h('em', `${i + 1}`), h('span', x)))); }
+    function go() { const A = L.get(); if (A.length < 2) { toast('Listeye en az 2 seçenek ekle'); L.P.open(); return; } const r = shuffle(A); show(r); S.set('ord', r); ctx.fb.success(); }
+    const last = S.get('ord', null); if (last) show(last); else out.append(h('p.kr-empty', 'Liste rastgele bir sıraya dizilir: sunum sırası, nöbet listesi, oyun sırası…'));
+    const cp = h('button.kr-cp', { type: 'button', onclick: () => { const r = S.get('ord', null); if (r) copy(r.map((x, i) => `${i + 1}. ${x}`).join('\n')); } }, 'Kopyala');
+    ctx.el.append(h('section.card.grow.kr-card', h('div.kr-hd', h('b', 'Sıra'), cp), out), row(L.P.btn, btn('Karıştır', go, 'primary big')));
   } },
 };
 void stat; void fmt;

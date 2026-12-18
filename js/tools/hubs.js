@@ -48,6 +48,16 @@ export default {
     }, 'ghost hub-run');
     hub = ctx.hub([['color', 'Renk ve ton', 'x07.10', '07.10'], ['pixel', 'Piksel', '07.11'], ['touch', 'Dokunmatik', '07.09']], { extra: all });
   } },
+  '06.03': { mount(ctx) { // Karar ve kura merkezi: one list for the wheel, the draw, the teams and a random order
+    ctx.hub([['wheel', 'Çark', 'x06.03', '06.03'], ['lots', 'Kura', '06.07', '06.03'], ['teams', 'Takım', '06.08', '06.03'], ['order', 'Sırala', '06.12', '06.03']]);
+  } },
+  '05.01': { mount(ctx) { // Renk stüdyosu: one colour ('c' in the store of 05.01) shared by every tab
+    ctx.hub([['pick', 'Seç', 'x05.01', '05.01'], ['conv', 'Dönüştür', '05.02', '05.01'], ['pal', 'Palet', '05.10', '05.01'],
+      ['con', 'Kontrast', '05.11', '05.01'], ['grad', 'Gradyan', '13.10', '05.01'], ['rand', 'Rastgele', '06.05', '05.01']]);
+  } },
+  '05.08': { mount(ctx) { // Görüntü düzenleyici: size, format and quality in one step; the aspect ratio calculator beside it
+    ctx.hub([['edit', 'Düzenle', 'x05.08', '05.08'], ['ratio', 'En-boy oranı', '13.11']]);
+  } },
   '08.08': { mount(ctx) { // Kod dönüştürücü: metin kodlamaları (Unicode, ASCII, ikilik, onaltılık, Mors, Base64) ve sayı tabanı
     ctx.hub([['text', 'Metin', 'x08.08', '08.08'], ['base', 'Sayı tabanı', '04.09']]);
   } },

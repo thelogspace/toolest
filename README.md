@@ -4,6 +4,15 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.55: Birleşen araçlar, 3. bölüm
+
+- Araç sayısı 140'tan 129'a indi.
+- Karar ve kura merkezi (06.03): `chaos.js`'teki `optionPanel` liste paneli artık ortak. Çark (`x06.03`), Kura (06.07), Takım (06.08) ve Sırala (06.12) sekmeleri 06.03'ün deposundaki `opts` listesini kullanır.
+- Renk stüdyosu (05.01): altı sekme (`x05.01`, 05.02, 05.10, 05.11, 13.10, 06.05) 05.01'in deposundaki `c` rengini paylaşır. 06.05'in küp yüzü 05.01'e taşındı.
+- Görüntü düzenleyici (05.08): `x05.08` boyut, biçim ve kaliteyi tek seferde uygular. 05.09 silindi; 13.11 En-boy oranı bir sekme oldu.
+- Kamera yardımcısı (05.05): Büyüteç ve Ayna (05.12) birleşti. Eski 05.12 bağlantısı ön kamerayla açılır.
+- Yeni simgeler: Renk stüdyosu (palet), Kamera yardımcısı (kamera).
+
 ## 1.0.54: Birleşen araçlar, 2. bölüm, Zikirmatik
 
 - Araç sayısı 146'dan 140'a indi (yedi araç birleşti, bir yeni araç eklendi).
