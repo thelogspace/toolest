@@ -2,6 +2,7 @@
 import { SYSTEMS, TOOLS, toolById, search, clearWinner, NEEDS, MERGED, tabFor } from './registry.js';
 import { Board, emptyPage, luminance, inkPair, accentText, SIZES, pageCells, walls } from './cubes.js';
 import { FACES } from './faces.js';
+import { HOWTO } from './howto.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
@@ -125,6 +126,7 @@ async function boot() {
 
   board = new Board(stage, {
     onOpen: info => openTool(info.id, info),
+    onHelp: id => showHowto(id),
     onEditSlot: editSlot,
     onRemoved: (page, slot, data) => removedToast(page, slot, data),
     onMoved: moved => toast(moved.map(m => `${toolById[m.e.id].name} sayfa ${m.page + 1}’e taşındı`).join('\n') + '\nBu sayfada yer kalmadı', 4200),
@@ -487,7 +489,7 @@ function mountTool(id, body) {
   if (!ctx.fit) { const hero = ctx.hero || [...body.children].find(c => c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
   active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
-  tv.setInfo(!!active.help);
+  tv.setInfo(!!active.help || !!HOWTO[active.id]);
 }
 // Timers and listeners that end with the tool (or with a hub's tab): each registers its own undo in cleanups.
 function runners(cleanups) {
@@ -541,7 +543,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
     body.parentElement && body.parentElement.classList.toggle('fit', !!s.fit);
     if (!s.fit) { const hero = s.hero || [...body.children].find(c => c !== bar && c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
     if (dock && !impl.noDock && !dock.children.length) autoDock(body, dock, cl);
-    if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); tv.setInfo(!!active.help); }
+    if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); tv.setInfo(!!active.help || !!HOWTO[active.id]); }
     opt.onShow && opt.onShow(k, s);
   }
   show(cur);
@@ -574,17 +576,39 @@ function takeHelp(body, cleanups) {
   const restore = rec => {
     if (rec.card && !rec.card.el.isConnected) rec.card.parent.insertBefore(rec.card.el, rec.card.next && rec.card.next.parentNode === rec.card.parent ? rec.card.next : null);
     rec.parent.insertBefore(rec.n, rec.next && rec.next.parentNode === rec.parent ? rec.next : null);
-    moved.splice(moved.indexOf(rec), 1); if (!moved.length && active) { active.help = null; tv.setInfo(false); }
+    moved.splice(moved.indexOf(rec), 1); if (!moved.length && active) { active.help = null; tv.setInfo(!!HOWTO[active.id]); }
   };
   const mo = new MutationObserver(recs => { for (const r of recs) { const n = (r.target.nodeType === 1 ? r.target : r.target.parentNode).closest('p.note'); const rec = moved.find(x => x.n === n); if (rec) restore(rec); } });
   mo.observe(box, { childList: true, characterData: true, subtree: true });
   cleanups.push(() => mo.disconnect());
   return box;
 }
+// The how-to of one tool (js/howto.js): its steps and tips. On a cube's “?” it comes with “Aracı aç”; in the tool's ⓘ
+// it heads the tool's own notes. One text for both, so a change to the tool is written once.
+function howtoBlock(id) {
+  const H = HOWTO[id]; if (!H) return null;
+  const t = toolById[id], box = h('div.howto');
+  if (t && t.blurb) box.append(h('p.howto-lead', t.blurb));
+  for (const [title, steps, tips] of H.parts || [[null, H.steps, H.tips]]) {
+    if (title) box.append(h('h4.howto-h', title));
+    if (steps && steps.length) box.append(steps.length > 1 ? h('ol.howto-steps', ...steps.map(s => h('li', s))) : h('p.howto-one', steps[0]));
+    if (tips && tips.length) box.append(h('ul.howto-tips', ...tips.map(s => h('li', s))));
+  }
+  return box;
+}
+function showHowto(id) {
+  const t = toolById[id]; if (!t) return;
+  const s = sheet({ title: t.name, detent: 'half' });
+  const b = howtoBlock(id); if (b) s.body.append(b); else s.body.append(h('p', t.blurb || ''));
+  const nd = t.needs || [];
+  if (nd.length) s.body.append(h('p.note', `Gerekenler: ${nd.map(n => CAPS[n.cap].name + (n.need ? '' : ' (isteğe bağlı)')).join(', ')}.`));
+  s.body.append(btn('Aracı aç', () => backThen(() => openTool(id)), 'primary'));
+}
 function showHelp() {
-  if (!active || !active.help) return;
+  if (!active || (!active.help && !HOWTO[active.id])) return;
   const s = sheet({ title: 'Nasıl kullanılır', detent: 'half' });
-  s.body.append(active.help);
+  const hb = howtoBlock(active.id); if (hb) s.body.append(hb);
+  if (active.help) { if (hb) s.body.append(h('h4.howto-h', 'Notlar')); s.body.append(active.help); }
   const nd = toolById[active.id].needs || [];
   if (nd.length) s.body.append(h('p.note', `Gerekenler: ${nd.map(n => CAPS[n.cap].name + (n.need ? '' : ' (isteğe bağlı)')).join(', ')}. İzin durumu: Ayarlar › İzinler ve cihaz desteği.`));
   const id = active.id;

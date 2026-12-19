@@ -12,13 +12,18 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.68';
+export const APP_VERSION = '1.0.69';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.69', date: '2026-12-19', title: 'Her küpte “?” ile nasıl kullanılır', notes: [
+    'Her küpün sağ alt köşesinde küçük bir “?” var. Dokununca o aracın nasıl kullanıldığı adım adım anlatılır; “Aracı aç” ile doğrudan araca geçersin. Düzenleme modunda “?” gizlenir.',
+    'Aracın içindeki ⓘ sayfası da aynı anlatımla başlar; sekmeli araçlarda her sekme ayrı başlık altında anlatılır. Ölçüm yöntemi ve doğruluk gibi teknik bilgiler “Notlar” başlığında kalır.',
+    '105 aracın ve oyunun tamamı anlatıldı; bir araç değiştiğinde anlatımı da güncellenecek.',
+  ] },
   { v: '1.0.68', date: '2026-12-19', title: 'Çift sarkaç: gerçek kelebek etkisi', notes: [
     'Kelebek etkisi artık gerçekten görülüyor: aynı konumdan, açıları 0–4 milyarda bir radyan farklı beş sarkaç aynı anda başlar ve renkleriyle ayrışır. Sol üstteki grafik aralarındaki farkı logaritmik ölçekte çizer (dümdüz tırmanış = üstel büyüme) ve Lyapunov üssünü (λ) tahmin eder; Ayrışma kutusu farkın 0,5 radyanı geçtiği anı yazar. (Önceki düğme yalnızca sarkacı yeniden başlatıyordu, karşılaştırılacak ikinci bir sarkaç yoktu.)',
     'Yeni ayarlar: yerçekimi (Dünya, Ay, Mars, Jüpiter), kütle oranı, kol oranı, sürtünme; duraklat ve ¼ hız ağır çekim. Enerji kutusu sürtünmesiz sayısal hatayı (%0,0000), sürtünmeyle kaybı gösterir. Tek ekran.',

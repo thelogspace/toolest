@@ -382,6 +382,7 @@ export class Board {
     if (plc) { faceEl.setAttribute('aria-label', `${t.name}, ${plc.long}. ${F.src || ''}`.trim()); faceEl.title = `${plc.long}\n${F.src || ''}`.trim(); }
     else { faceEl.setAttribute('aria-label', live ? t.name : `${t.name}. ${t.blurb}`); faceEl.removeAttribute('title'); }
     cf.append(head, body, foot);
+    cf.append(div('cf-q', '?'));   // how to use it: a sheet, the tool stays closed (main.js showHowto)
     cf.append(div('rm', '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M7 12h10"/></svg>'));   // pointer shortcut; keyboard and screen readers remove from the cube's own sheet
     faceEl.append(cf);
     let inst = null;
@@ -524,10 +525,12 @@ export class Board {
     const b = this.blockOf(e.target), well = e.target.closest('.well'), rm = !!e.target.closest('.rm');
     // face buttons (play/pause, +1 …) act in place: they never open the tool
     const act = !this.edit && b && b.inst && b.inst.action ? e.target.closest('.cf-act') : null;
-    const g = this.g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), b, well, rm, act, mode: 'pending', vel: new Velocity() };
+    const q = !this.edit && b ? e.target.closest('.cf-q') : null;
+    const g = this.g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), b, well, rm, act, q, mode: 'pending', vel: new Velocity() };
     g.vel.add(e.clientX, e.clientY);
     try { this.stage.setPointerCapture(e.pointerId); } catch {}
-    if (act) { act.classList.add('down'); this.pressAt(b, e, .25); g.lp = setTimeout(() => this.longPress(g), LONG_PRESS); }
+    if (q) q.classList.add('down');
+    else if (act) { act.classList.add('down'); this.pressAt(b, e, .25); g.lp = setTimeout(() => this.longPress(g), LONG_PRESS); }
     else if (b && !rm) {
       this.pressAt(b, e, this.edit ? .5 : 1);
       g.lp = setTimeout(() => this.longPress(g), LONG_PRESS);
@@ -538,7 +541,7 @@ export class Board {
     g.x = e.clientX; g.y = e.clientY; g.vel.add(g.x, g.y);
     const dx = g.x - g.x0, dy = g.y - g.y0, dist = Math.hypot(dx, dy);
     if (g.mode === 'pending' && dist > 9) {
-      clearTimeout(g.lp); if (g.act) g.act.classList.remove('down');
+      clearTimeout(g.lp); if (g.act) g.act.classList.remove('down'); if (g.q) g.q.classList.remove('down');
       if (this.edit && g.b && !g.rm) this.startDrag(g);
       else if (Math.abs(dx) >= Math.abs(dy) * .7) { g.mode = 'page'; this.releaseBlock(g.b, false); this.catchTurn(); this.prepareTurn(); g.a0 = this.angle.value; }
       else if (dy > 0 && !this.edit) { g.mode = 'pull'; this.releaseBlock(g.b, false); this.pullS.stop(); }
@@ -576,7 +579,8 @@ export class Board {
     this.g = null; clearTimeout(g.lp); clearTimeout(g.edgeT);
     const dt = performance.now() - g.t0;
     if (g.mode === 'pending') {
-      if (cancel) { if (g.act) g.act.classList.remove('down'); this.releaseBlock(g.b, false); return; }
+      if (cancel) { if (g.act) g.act.classList.remove('down'); if (g.q) g.q.classList.remove('down'); this.releaseBlock(g.b, false); return; }
+      if (g.q) { g.q.classList.remove('down'); fb.tick(); this.cb.onHelp && this.cb.onHelp(g.b.data.id); return; }
       if (g.b && g.rm && this.edit) { const pg = this.page, sl = g.b.slot, d = g.b.data; this.removeSlot(pg, sl); this.cb.onRemoved && this.cb.onRemoved(pg, sl, d); return; }
       if (g.act) { g.act.classList.remove('down'); this.releaseBlock(g.b, false); try { g.b.inst.action(); } catch (err) { console.error(err); } return; }
       if (g.b) { this.releaseBlock(g.b); if (dt < 900) this.tap(g.b); return; }

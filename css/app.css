@@ -240,6 +240,18 @@ html[data-theme="light"] .empty { opacity: .88; }
 .cf-compass .nb { fill: #4a95ff; } .cf-compass .nb2 { fill: #2f6fe0; } .cf-compass .nw { fill: #f4f7fc; } .cf-compass .nw2 { fill: #c8d1e0; }
 .cf-compass .pin { fill: #fff; stroke: #2f6fe0; }
 /* no reading yet: no needle, a dimmed dial and the reason */
+/* the “?” on every cube: in the rounded corner, out of the content's way; gone in edit mode */
+.cf-q { position: absolute; right: 5.5cqmin; bottom: 5.5cqmin; width: 11cqmin; height: 11cqmin; min-width: 20px; min-height: 20px; border-radius: 50%; display: grid; place-items: center; z-index: 3;
+  font: 700 clamp(10px, 6.6cqmin, 18px)/1 var(--font); color: var(--ink); opacity: .5; background: color-mix(in oklab, var(--ink) 9%, transparent); box-shadow: inset 0 0 0 .35cqmin color-mix(in oklab, var(--ink) 16%, transparent); transition: opacity .2s, transform .12s; }
+.cf-q::before { content: ''; position: absolute; inset: -7px; }   /* a finger-sized target around a small mark */
+.cf-q.down { transform: scale(.88); opacity: .9; }
+.stage.editing .cf-q { display: none; }
+.cf.still .cf-blurb { padding-right: 11cqmin; } .stage.editing .cf.still .cf-blurb { padding-right: 0; }
+.howto-lead { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
+.howto-h { margin: 16px 0 6px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
+.howto-steps, .howto-tips { margin: 0 0 6px; padding-left: 22px; line-height: 1.5; font-size: 15px; } .howto-steps li, .howto-tips li { margin: 4px 0; }
+.howto-one { margin: 0 0 6px; line-height: 1.5; font-size: 15px; }
+.howto-tips { color: var(--muted); font-size: 14px; } .howto-tips li::marker { content: '• '; }
 /* attitude indicator (lib/attitude.js): the gyroscope tool and its cube */
 .att .sk0 { stop-color: #1d5ea8; } .att .sk1 { stop-color: #7db6ea; } .att .gr0 { stop-color: #8c5d36; } .att .gr1 { stop-color: #3f2714; }
 .att .hz { stroke: #fff; stroke-width: 1.6; } .att .lad { stroke: rgba(255, 255, 255, .7); stroke-width: 1.1; } .att .lad.big { stroke: #fff; stroke-width: 1.5; }
