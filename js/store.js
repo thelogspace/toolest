@@ -11,7 +11,18 @@ const SETTINGS = {
   live: true,           // live cube faces
   theme: 'obsidian',    // obsidian (default) · light (Minimal) · field (Saha): the theme changes colours only
 };
-const BACKUP_V = 2;
+const BACKUP_V = 3;
+const isBoard = i => Number.isInteger(i) && i >= 0 && i < 3;
+// The current layout is the single source of truth for the selected slot.
+// Older installations already have it, so slot 1 needs no data migration.
+function readBoards(source) {
+  const activeBoard = isBoard(source.activeBoard) ? source.activeBoard : 0;
+  const otherBoards = [0,1,2].map(i => {
+    const saved = source.otherBoards?.[i];
+    return i !== activeBoard && Array.isArray(saved) ? saved : null;
+  });
+  return {activeBoard,otherBoards};
+}
 const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
 
 let state, unreadable = false;
@@ -38,6 +49,7 @@ function follow(layout) {
   return layout.map(pg => Array.isArray(pg) ? pg.map(s => { if (!s || !MERGED[s.id]) return s; const to = MERGED[s.id][0]; if (seen.has(to)) return null; seen.add(to); return { ...s, id: to }; }) : pg);
 }
 state.layout = follow(state.layout);
+Object.assign(state,readBoards(state));
 state.recents = [...new Set((state.recents || []).map(id => MERGED[id] ? MERGED[id][0] : id))];
 {
   const T = state.tools || (state.tools = {}), to = id => (T[id] ||= {});
@@ -94,6 +106,22 @@ export const store = {
   get layout() { return state.layout; },
   set layout(v) { state.layout = v; save(); },
   saveLayout() { save(); },
+  get activeBoard() { return state.activeBoard; },
+  boardAt(i) { return i === state.activeBoard ? state.layout : state.otherBoards[i]; },
+  selectBoard(i) {
+    if (!isBoard(i) || i === state.activeBoard) return;
+    state.otherBoards[state.activeBoard] = state.layout;
+    state.layout = state.otherBoards[i];
+    state.otherBoards[i] = null;
+    state.activeBoard = i;
+    save();
+  },
+  resetBoard(i,layout) {
+    if (!isBoard(i)) return;
+    if (i === state.activeBoard) state.layout = layout;
+    else state.otherBoards[i] = layout;
+    save();
+  },
   pinned() { return [...new Set((state.layout || []).flat().filter(Boolean).map(s => s.id))]; },
 
   // kept for tools that read favourites (13.03 dashboard): favourites = tools on the cube screen
@@ -105,10 +133,10 @@ export const store = {
   setRecents(list) { state.recents = list.slice(0, 12); save(); },
 
   // backup: layout + settings, optionally every tool's data (usage statistics stay on the device).
-  // File format v2 (1.0.21): adds appVersion. v1 files (1.0.13–1.0.20) still import.
+  // v3 includes inactive boards. Older files still replace just the current board.
   exportState(withTools = false, appVersion = '') {
     const tools = withTools ? Object.fromEntries(Object.entries(state.tools).filter(([k]) => k !== '_stats')) : undefined;
-    return { app: 'Toolest', kind: 'layout-backup', v: BACKUP_V, appVersion, date: new Date().toISOString(), settings: state.settings, layout: state.layout, ...(tools ? { tools } : {}) };
+    return { app: 'Toolest', kind: 'layout-backup', v: BACKUP_V, appVersion, date: new Date().toISOString(), settings: state.settings, layout: state.layout, ...readBoards(state), ...(tools ? { tools } : {}) };
   },
   // A backup file is checked before anything is replaced: its kind and version, the shape of every cube slot,
   // settings only of known names and types, tool data only under tool ids. Returns the cleaned copy + a summary.
@@ -116,17 +144,27 @@ export const store = {
     const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
     if (!isObj(o) || o.kind !== 'layout-backup' || !Array.isArray(o.layout)) throw new Error('Bu bir Toolest düzen yedeği değil.');
     if (o.v != null && !(typeof o.v === 'number' && o.v <= BACKUP_V)) throw new Error('Bu yedek daha yeni bir Toolest sürümüyle alınmış. Önce uygulamayı güncelle.');
-    let layout = o.layout.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
-      ? { id: s.id, ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}), ...(s.size === 'w' || s.size === 't' ? { size: s.size } : {}) } : null) : []);
-    const cubes = (layout = follow(layout)).flat().filter(Boolean).length;
-    if (!cubes) throw new Error('Yedekte hiç kart yok.');
+    const parseLayout = pages => follow(pages.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
+      ? { id: s.id, ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}), ...(s.size === 'w' || s.size === 't' ? { size: s.size } : {}) } : null) : []));
+    const layout = parseLayout(o.layout);
+    const cubes = layout.flat().filter(Boolean).length;
+    let boards = null;
+    if (o.v === 3) {
+      if (!isBoard(o.activeBoard) || !Array.isArray(o.otherBoards) || o.otherBoards.length !== 3 ||
+          o.otherBoards.some((pg,i) => pg !== null && (i === o.activeBoard || !Array.isArray(pg)))) {
+        throw new Error('Yedekteki pano listesi geçersiz.');
+      }
+      boards = readBoards(o);
+      boards.otherBoards = boards.otherBoards.map(pg => pg && parseLayout(pg));
+    }
+    if (!cubes && !(boards && layout.length && o.layout.every(p => Array.isArray(p) && p.every(s => s === null)))) throw new Error('Yedekte hiç kart yok.');
     const settings = {};
     if (isObj(o.settings)) for (const [k, v] of Object.entries(o.settings)) if (k in SETTINGS && typeof v === typeof SETTINGS[k] && (typeof v !== 'string' || v.length < 40)) settings[k] = v;
     let tools = null;
     if (isObj(o.tools)) { tools = {}; for (const [k, v] of Object.entries(o.tools)) if (/^(\d\d\.\d\d|_global|_app)$/.test(k) && isObj(v)) tools[k] = v; }
     const date = typeof o.date === 'string' && !isNaN(Date.parse(o.date)) ? new Date(o.date) : null;
     const appVersion = typeof o.appVersion === 'string' && /^[\d.]{1,12}$/.test(o.appVersion) ? o.appVersion : null;
-    return { layout, settings, tools, summary: { pages: layout.filter(p => p.some(Boolean)).length, cubes, tools: tools ? Object.keys(tools).filter(k => !k.startsWith('_')).length : 0, date, appVersion, v: o.v || 1 } };
+    return { layout, boards, settings, tools, summary: { pages: layout.filter(p => p.some(Boolean)).length, cubes, tools: tools ? Object.keys(tools).filter(k => !k.startsWith('_')).length : 0, date, appVersion, v: o.v || 1 } };
   },
   // What an import would change, before anything is touched. replace: the backup's board, settings and (if
   // present) tool data win. merge: this board stays and the backup's cubes that are not on it follow on new
@@ -153,6 +191,7 @@ export const store = {
       if (c.tools) for (const k of Object.keys(c.tools)) if (!(state.tools[k] && Object.keys(state.tools[k]).length)) state.tools[k] = c.tools[k];
     } else {
       state.layout = c.layout;
+      if (c.boards) Object.assign(state,c.boards);
       state.settings = { ...SETTINGS, ...state.settings, ...c.settings };
       if (c.tools) for (const [k, v] of Object.entries(c.tools)) state.tools[k] = v;
     }
@@ -160,9 +199,10 @@ export const store = {
     return p;
   },
   // The state just before an import, kept on this device so the import can be undone (also after a reload).
-  snapshot() { const snap = { date: new Date().toISOString(), layout: state.layout, settings: state.settings, tools: state.tools }; try { localStorage.setItem(KEY + '.undo', JSON.stringify(snap)); } catch { /* too big: the undo toast still works */ } return structuredClone(snap); },
+  snapshot() { const snap = { date: new Date().toISOString(), layout: state.layout, ...readBoards(state), settings: state.settings, tools: state.tools }; try { localStorage.setItem(KEY + '.undo', JSON.stringify(snap)); } catch { /* too big: the undo toast still works */ } return structuredClone(snap); },
   lastSnapshot() { try { const s = JSON.parse(localStorage.getItem(KEY + '.undo') || 'null'); return s && Array.isArray(s.layout) ? s : null; } catch { return null; } },
   restore(snap) {
+    if (isBoard(snap.activeBoard)) Object.assign(state,readBoards(snap));
     state.layout = snap.layout; state.settings = { ...SETTINGS, ...snap.settings }; state.tools = snap.tools || {};
     try { localStorage.removeItem(KEY + '.undo'); } catch {}
     save(); listeners.forEach(fn => fn('*'));

@@ -60,7 +60,7 @@ function applyLayout(L) { store.layout = sanitize(L); board.page = 0; board.firs
 const applyTemplate = k => applyLayout(templateLayout(k).map(p => p.map(entryOf)));
 // replace the board with a template; the old layout comes back with Geri al
 function useTemplate(k) {
-  const before = JSON.parse(JSON.stringify(store.layout)), t = TEMPLATES.find(x => x.k === k);
+  const before = structuredClone(store.layout), t = TEMPLATES.find(x => x.k === k);
   applyTemplate(k); fb.thock();
   toast(`${t.name} şablonu uygulandı`, 5000, { label: 'Geri al', run: () => { applyLayout(before); fb.drop(); } });
 }
@@ -1174,8 +1174,7 @@ function openSettings() {
     group('Düzen',
       link('edit', 'Kartları düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
-      link('cube', 'Pano şablonu', 'Günlük, Ofis, Ders, Saha ve diğerleri', () => backThen(() => openTemplates())),
-      holdButton('Basılı tut: varsayılan düzene dön', () => { store.layout = sanitize(null); board.page = 0; board.first = true; board.render(); toast('Varsayılan düzen'); })),
+      link('cube', 'Pano şablonu', boardName(store.activeBoard), () => backThen(() => openTemplates()))),
     group('Uygulama',
       link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
       offLink,
@@ -1315,14 +1314,61 @@ async function pickShared() {
   if (!v) return;
   store.tool('_global').set('loc', v); board.tickFaces(); fb.thock(); toast(`Konum: ${placeText(v)}`);
 }
-// Board templates: one tap replaces every cube page, Geri al brings the old ones back.
+// A preset affects only the active personal board.
+const boardName = i => 'Özelleştirilmiş '+(i+1);
 function openTemplates() {
   $('toast').classList.remove('show','act');
-  const s = sheet({ title: 'Pano şablonu', detent: 'tall', cls: 'templates' });
-  s.body.append(h('p.note', 'Tüm kart sayfaların seçtiğin şablonla değişir; araçların verileri silinmez. Hemen ardından geri alabilirsin.'),
-    h('div.group', TEMPLATES.map(t => h('button.set-link', { type: 'button', onclick: () => { fb.select(); backThen(() => useTemplate(t.k)); } },
-      tplIcon(t),
-      h('span.set-t', h('b', t.name), h('small', t.desc)), icon('back', 'set-chev')))));
+  const s = sheet({title:'Pano şablonu',detent:'full',cls:'templates'});
+  const slots = h('div.personal-boards');
+  const status = h('p.board-status',{role:'status'},'Kart düzenin seçili panoya otomatik kaydedilir.');
+  const standard = sanitize(null);
+  let pending = null;
+  function render() {
+    slots.replaceChildren(...[0,1,2].map(i => {
+      const name = boardName(i), active = store.activeBoard === i;
+      const layout = sanitize(store.boardAt(i));
+      const original = JSON.stringify(layout) === JSON.stringify(standard);
+      const summary = [active ? 'Seçili' : '', original ? 'Varsayılan' : layout.length+' sayfa · '+layout.flat().filter(Boolean).length+' kart'].filter(Boolean).join(' · ');
+      const select = h('button.board-select',{
+        type:'button','aria-pressed':String(active),
+        onclick:() => {
+          fb.select();
+          backThen(() => {
+            if (active) return;
+            store.selectBoard(i);
+            applyLayout(store.layout);
+            flush();
+          });
+        }
+      }, h('span.board-mark',active ? icon('check') : String(i+1)),
+         h('span',h('b',name),h('small',summary)));
+      const reset = h('button.board-reset',{
+        type:'button',disabled:original,'aria-label':name+' · Varsayılana dön',
+        onclick:() => { pending = i; render(); slots.querySelector('.board-cancel').focus(); }
+      },'Varsayılana dön');
+      if (pending === i) return h('div.board-confirm',
+        h('b',name+' sıfırlansın mı?'),
+        h('button.board-cancel',{type:'button',onclick:() => {
+          pending = null; render(); slots.children[i].querySelector('.board-reset').focus();
+        }},'Vazgeç'),
+        h('button.board-accept',{type:'button',onclick:() => {
+          store.resetBoard(i,sanitize(null));
+          if (active) applyLayout(store.layout);
+          const saved = flush();
+          status.textContent = name+(saved ? ' varsayılana döndü.' : ' sıfırlandı. Kayıt bekliyor.');
+          fb.select(); pending = null; render();
+          slots.children[i].querySelector('.board-select').focus();
+        }},'Sıfırla'));
+      return h('div.board-slot'+(active?'.selected':''),select,reset);
+    }));
+  }
+  render();
+  const presets = h('div.board-presets',TEMPLATES.map(t => h('button.set-link',{
+    type:'button',title:t.desc,'aria-label':t.name+' · '+t.desc,
+    onclick:() => { fb.select(); backThen(() => useTemplate(t.k)); }
+  },tplIcon(t),h('span.set-t',h('b',t.name)))));
+  s.body.append(slots,status,h('h3','Hazır şablonlar'),
+    h('p.board-status','Yalnızca seçili panoya uygulanır.'),presets);
 }
 
 // About, release notes and legal texts in one sheet with three tabs.
@@ -1363,8 +1409,8 @@ function openBackup() {
       const say = () => {
         const p = store.planImport(o, mode), n = k => k.length;
         const parts = mode === 'replace'
-          ? ['Kart düzenin ve ayarların bu yedektekiyle değişir.', n(p.overwrite) && `${n(p.overwrite)} aracın bu cihazdaki verisi yedektekiyle değişir.`, n(p.fill) && `${n(p.fill)} araca veri gelir.`]
-          : ['Şimdiki kartların ve ayarların kalır.', n(p.newCubes) ? `Panoda olmayan ${n(p.newCubes)} kart yeni sayfalara eklenir.` : 'Yedekteki bütün kartlar zaten panoda.',
+          ? [p.c.boards ? 'Üç kişisel pano ve ayarlar yedektekiyle değişir.' : 'Seçili pano ve ayarların yedektekiyle değişir.', n(p.overwrite) && `${n(p.overwrite)} aracın bu cihazdaki verisi yedektekiyle değişir.`, n(p.fill) && `${n(p.fill)} araca veri gelir.`]
+          : ['Kartlar seçili panoya eklenir. Diğer panolar ve ayarlar korunur.', n(p.newCubes) ? `Panoda olmayan ${n(p.newCubes)} kart yeni sayfalara eklenir.` : 'Yedekteki bütün kartlar zaten panoda.',
             n(p.fill) && `Verisi bu cihazda olmayan ${n(p.fill)} araca veri gelir.`, n(p.keep) && `${n(p.keep)} aracın bu cihazdaki verisi olduğu gibi kalır.`];
         what.textContent = parts.filter(Boolean).join(' ');
         what.append(h('br'), 'İçe aktardıktan sonra geri alabilirsin.');
@@ -1386,7 +1432,7 @@ function openBackup() {
   });
   const last = store.lastSnapshot();
   s.body.append(
-    h('p.note', 'Kart düzenini ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da tarayıcı verilerini temizlediğinde bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
+    h('p.note', 'Üç kişisel panonu ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da tarayıcı verilerini temizlediğinde bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
     toggle('Araç verilerini de ekle (notlar, listeler, zamanlayıcılar)', false, v => { withTools = v; }).el,
     h('div.group.row2', btn('Dışa aktar', doExport, 'primary'), btn('İçe aktar', () => file.click())),
     preview,

@@ -12,13 +12,17 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.76';
+export const APP_VERSION = '1.0.77';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.77', date: '2026-12-19', title: 'Üç kişisel pano', notes: [
+    'Kart düzenin seçili panoya otomatik kaydedilir. Her panoyu ayrı ayrı sıfırlayabilirsin.',
+    'Mevcut düzenin Özelleştirilmiş 1 olarak korunur. Düzen yedeği üç panoyu da içerir.',
+  ] },
   { v: '1.0.76', date: '2026-12-19', title: 'Kartlar ve yeni açılış hareketleri', notes: [
     'Ana ekrandaki araçlara artık kart diyoruz. Düzenin ve kayıtların aynı kaldı.',
     'Analog saatin ibreleri açılışta güncel saate gelir. Paletli saat kartında rakamlar gerçek paletlerle değişir.',

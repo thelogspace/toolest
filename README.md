@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.77
+
+- Pano şablonunda üç kişisel düzen var. Önceki düzen ilk panoda korunur. Kartlar, sayfalar, renkler ve boyutlar seçili panoya kaydedilir. Tema ve araç verileri ortaktır.
+- Hazır şablon yalnızca seçili panoya uygulanır. Her kişisel pano kendi satırından varsayılana döndürülebilir.
+- v3 düzen yedeği seçimi ve üç panoyu saklar. Eski yedekler yalnızca seçili düzeni değiştirir. Birleştirme diğer panolara dokunmaz.
+
 ## 1.0.76
 
 - Ana ekranda kart terminolojisi, düz sayfa geçişleri, içeriğe göre açılış animasyonları ve sistemin hareket azaltma ayarına destek.
