@@ -78,7 +78,7 @@ export function luminance(hex) {
 }
 
 // A live value never breaks over two lines or runs out of its face: one that does not fit is set smaller.
-const FIT = '.cf-mid, .cf-big, .cf-huge, .cf-count, .cf-name';
+const FIT = '.cf-mid, .cf-big, .cf-huge, .cf-count';   // a cube's name is never shrunk: every name has the same size
 // Big numbers shrink to fit their cube. Only a text or a width that changed is measured again, and all of a
 // page's numbers are measured together: one layout for the lot instead of one per number every second.
 function fitFaces(blocks, force = false) {
@@ -89,8 +89,7 @@ function fitFaces(blocks, force = false) {
   for (const el of todo) el.style.fontSize = '';
   const m = todo.map(el => [el.scrollWidth, el.clientWidth]);
   const fs = todo.map((el, i) => m[i][0] - m[i][1] > .5 && m[i][1] > 0 ? parseFloat(getComputedStyle(el).fontSize) : 0);
-  // a cube's name gives up at most a fifth of its size, then ends in an ellipsis: a tiny title reads worse than a cut one
-  todo.forEach((el, i) => { if (fs[i]) el.style.fontSize = fs[i] * Math.max(el.classList.contains('cf-name') ? .8 : 0, m[i][1] / m[i][0] * .97) + 'px'; });
+  todo.forEach((el, i) => { if (fs[i]) el.style.fontSize = fs[i] * m[i][1] / m[i][0] * .97 + 'px'; });
 }
 const fitFace = b => fitFaces([b], true);
 // a font that arrives late changes every width: measure everything again
@@ -374,11 +373,12 @@ export class Board {
     const t = toolById[data.id], F = FACES[data.id], live = store.settings.live && F, faceEl = b.face;
     faceEl.replaceChildren();
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : '') + (live && data.id.startsWith('14.') ? ' game' : '') + ' size-' + (b.size || 's'));
-    const head = div('cf-head', toolMarkup(t)), body = div('cf-live'), foot = div('cf-foot');
-    head.append(div('cf-name', esc(t.name)));
+    // one grammar for every cube: its name alone at the top left, the same size everywhere; the tool's one
+    // icon is the lit glyph of a cube without a live face (a live face shows its data instead)
+    const head = div('cf-head', `<div class="cf-name">${esc(t.name)}</div>`), body = div('cf-live'), foot = div('cf-foot');
     const plc = live && F.place ? placeOf() : null;
     if (plc) { cf.classList.add('placed'); foot.append(div('cf-cat place', esc(plc.short))); }
-    else if (!live) { body.append(div('cf-glyph', toolMarkup(t))); foot.append(div('cf-cat', esc(t.sys.name))); }
+    else if (!live) body.append(div('cf-glyph', toolMarkup(t)));
     if (plc) { faceEl.setAttribute('aria-label', `${t.name}, ${plc.long}. ${F.src || ''}`.trim()); faceEl.title = `${plc.long}\n${F.src || ''}`.trim(); }
     else { faceEl.setAttribute('aria-label', t.name); faceEl.removeAttribute('title'); }
     cf.append(head, body, foot);

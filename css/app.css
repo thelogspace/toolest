@@ -148,24 +148,25 @@ html[data-skin="light"] .block.shine .cb-face::before { background: linear-gradi
 /* face content — container units (cqmin) so it scales with any cube shape; a generous inset keeps
    every word clear of the rounded corners */
 .cf { position: absolute; inset: 0; padding: 10cqmin 11cqmin 10cqmin; display: flex; flex-direction: column; transition: opacity .35s; }
-/* the head of every face, as on a widget: the tool's glyph and its name */
-.cf-head { flex: 0 0 auto; display: flex; align-items: center; gap: 3.6cqmin; min-width: 0; color: var(--ink); }
-.cf-head .ico { width: 12.5cqmin; height: 12.5cqmin; flex: none; stroke-width: 1.9; }
+/* the head of every face, as on a widget: the tool's name, alone, at one size and in one place on every cube */
+.cf-head { flex: 0 0 auto; display: flex; align-items: center; min-height: 12.5cqmin; min-width: 0; color: var(--ink); }
 .cf:has(> .cf-act) .cf-head { padding-right: 24cqmin; }
-.stage.editing .cf .cf-head { padding-right: 22cqmin; }
-.cf-name { font-size: clamp(9px, 8.6cqmin, 26px); font-weight: 650; line-height: 1.2; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* editing: the remove button takes the corner; the name keeps one line beside it, so nothing under it moves */
+.stage.editing .cf:not(:has(> .cf-act)) .cf-head { padding-right: 22cqmin; }
+.stage.editing .cf:not(:has(> .cf-act)) .cf-name { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.cf-name { font-size: clamp(9px, 8.6cqmin, 26px); font-weight: 650; line-height: 1.2; letter-spacing: -.015em; min-width: 0; overflow: hidden; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }   /* a long name takes a second line; it is never shrunk */
 .cf-live { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
 .cf-foot { flex: 0 0 auto; min-width: 0; }
 .cf-foot:empty { display: none; }
 .cf-cat { font-size: clamp(9px, 7.2cqmin, 22px); font-weight: 600; opacity: .62; margin-top: 2cqmin; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* a cube without a live face: its glyph in a lit well, its group under it */
+/* a cube without a live face: its one icon, the glyph in a lit well, stands under its name */
 .cf-glyph { width: 36cqmin; height: 36cqmin; border-radius: 10cqmin; display: grid; place-items: center; color: var(--gc); background: var(--well); box-shadow: inset 0 0 0 .5cqmin var(--well-line), 0 0 6cqmin var(--well-glow); }
 .cf-glyph .ico { width: 60%; height: 60%; stroke-width: 1.7; }
 .cf.size-w .cf-glyph, .cf.size-t .cf-glyph { width: 44cqmin; height: 44cqmin; }
 .cf.live .cf-live { justify-content: center; }
 .cf.live .cf-cat { display: none; }
 .cf.full { padding: 0; }
-.cf.full .cf-head { position: absolute; left: 10cqmin; right: 10cqmin; top: 9cqmin; z-index: 1; pointer-events: none; }
+.cf.full .cf-head { position: absolute; left: 11cqmin; right: 11cqmin; top: 10cqmin; z-index: 1; pointer-events: none; }   /* the same place as on every other cube */
 .cf.full .cf-live { position: absolute; inset: 0; justify-content: center; align-items: center; }
 .cf.full .cf-foot { position: absolute; left: 12cqmin; right: 12cqmin; bottom: 7cqmin; pointer-events: none; text-align: center; }
 .cf.full .cf-cat { display: none; }

@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.59';
+export const APP_VERSION = '1.0.60';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.60', date: '2026-12-19', title: 'Küplerde tek düzen', notes: [
+    'Her küpte isim aynı yerde ve aynı boyutta durur. Sığmayan isim küçülmez, ikinci satıra geçer.',
+    'Bir küpte tek simge var: canlı yüzü olmayan küpte çerçeveli simge, canlı küpte ise verinin kendisi. Başlıktaki ikinci küçük simge ve kategori yazısı kalktı.',
+    'Görselli küplerde (saat, pusula, oyunlar) isim diğer küplerle aynı hizaya geldi.',
+    'Düzenleme modunda isim silme düğmesinin yanında tek satırda kalır, küpün içeriği kaymaz.',
+  ] },
   { v: '1.0.59', date: '2026-12-18', title: 'Klavye ve kullanım düzeltmeleri', notes: [
     'Klavye açıldığında yazdığın satır artık görünür kalır: başlık üst çubuğa geçer, alt düğmeler klavyenin üstüne binmez, sayfa alanı görünür yere kaydırır. Bu, alan içeren bütün araçlarda geçerli.',
     'Basit grafik çizici tek ekrana sığar; yazarken grafik de görünür. Enter bir sonraki formül satırına geçer.',

@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.60: Küplerde tek düzen
+
+- cubes.js: küp başlığı yalnızca isimdir (simge kalktı). İsim `fitFaces` ile küçültülmez; en çok iki satır (`line-clamp`). Canlı yüzü olmayan küpte tek simge, çerçeveli `cf-glyph`; kategori satırı kalktı. Küp ayar penceresindeki önizleme (main.js `miniCube`) de aynı düzende.
+- `.cf.full .cf-head` diğer küplerin iç boşluğuyla aynı yerde (11/10 cqmin). Düzenleme modunda isim silme düğmesine yer bırakır ve tek satırda harfle kısalır.
+
 ## 1.0.59: Klavye ve kullanım düzeltmeleri
 
 - main.js: bir araçtaki metin alanı klavyeyi aldığında `.tv-scroll`'a `kb` sınıfı eklenir. Başlık gizlenir, dock yapışkan olmaktan çıkar, iOS'ta klavye yüksekliği kadar alt boşluk (`--kb`) verilir ve alan görünür bölgeye kaydırılır.
