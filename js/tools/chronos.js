@@ -262,7 +262,7 @@ export default {
     const cv = canvasBox(ctx, 1), dig = h('div.center.mono', { style: { fontSize: '20px', marginTop: '12px', color: 'var(--muted)' } });
     // The dial never changes: paint it once into an offscreen canvas and only draw the hands per frame.
     const tf = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), df = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
-    const start = performance.now();
+    let start;
     let dial = null, dialKey = '', lastS = -1, lastKey = '';
     const paintDial = (w, hh, dpr, day) => {
       const key = `${w}x${hh}@${dpr}:${day}`; if (key === dialKey) return; dialKey = key;
@@ -282,7 +282,8 @@ export default {
       const w = cv.w, hh = cv.h; if (w < 24 || hh < 24) return;
       const g = cv.g, R = Math.min(w, hh) / 2 - 10, cx = w / 2, cy = hh / 2, now = new Date();
       // ticking hands move once a second: the frames in between would draw the same picture
-      const progress = reduced() ? 1 : Math.min(1,Math.max(0,(performance.now()-start-100)/850));
+      start ??= performance.now();
+      const progress = !ctx.animateEntry || reduced() ? 1 : Math.min(1,Math.max(0,(performance.now()-start-100)/850));
       const turn = (1-progress)**3;
       const key = turn || mode.value === 'sweep' ? '' : `${now.getSeconds()} ${w} ${hh} ${ctx.color}`; if (key && key === lastKey) return; lastKey = key;
       paintDial(w, hh, cv.dpr, now.getDate());
@@ -292,7 +293,7 @@ export default {
       const hand = (a, len, wid, col, tail = .12) => { g.save(); g.translate(cx, cy); g.lineCap = 'round';
         g.save(); g.translate(0, 3); g.rotate(a); g.strokeStyle = 'rgba(0,0,0,.32)'; g.lineWidth = wid + 3; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore();
         g.rotate(a); g.strokeStyle = col; g.lineWidth = wid; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore(); };
-      hand((hr / 12 - .28*turn) * Math.PI * 2, .5, R * .05, '#e8eefc'); hand((m / 60 - .65*turn) * Math.PI * 2, .76, R * .032, '#e8eefc'); hand((s / 60 - turn) * Math.PI * 2, .86, 2, ctx.color, .2);
+      hand((hr / 12 * (1-turn)) * Math.PI * 2, .5, R * .05, '#e8eefc'); hand((m / 60 * (1-turn)) * Math.PI * 2, .76, R * .032, '#e8eefc'); hand((s / 60 * (1-turn)) * Math.PI * 2, .86, 2, ctx.color, .2);
       g.fillStyle = ctx.color; g.beginPath(); g.arc(cx, cy, R * .035, 0, 7); g.fill();
       if (now.getSeconds() !== lastS) { lastS = now.getSeconds(); dig.textContent = tf.format(now) + ' · ' + df.format(now); }
     });
@@ -308,7 +309,7 @@ export default {
     const format = new Intl.DateTimeFormat('tr-TR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     const tick = () => { clock.update(); setText(date,format.format(new Date())); };
     ctx.el.append(card(wrap,date),card(row(c24.el,sec.el)));
-    tick(); clock.enter();
+    tick(); if (ctx.animateEntry) clock.enter();
     ctx.every(tick,250);
     ctx.cleanup(clock.cleanup);
   } },

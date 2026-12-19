@@ -7,7 +7,7 @@ import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
 import { store, flush, onSave } from './store.js';
-import { revealTool } from './entrance.js';
+import { claimEntrance, revealTool } from './entrance.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
 import { h, toast, copy, download, segmented, startTab, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
@@ -509,6 +509,7 @@ function mountTool(id, body) {
   }
   const ctx = {
     id, tool: t, el: body, color: t.sys.color, fb,
+    animateEntry: claimEntrance('tool:'+id),
     store: store.tool(id),
     ...runners(cleanups),
     globalLoc: () => store.tool('_global').get('loc', null),
@@ -544,7 +545,7 @@ function mountTool(id, body) {
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
   active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
   tv.setInfo(!!active.help || !!HOWTO[active.id]);
-  if (!ctx.session) revealTool(body,id);
+  if (!ctx.session) revealTool(body,id,ctx.animateEntry);
   // Collapse the header only when the page needs the space. Never disable
   // scrolling: enlarged text, keyboards and long lists must stay reachable.
   const page = body.parentElement;
@@ -634,7 +635,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
     if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); tv.setInfo(!!active.help || !!HOWTO[active.id]); }
     body.parentElement?.classList.remove('compact');
     opt.onShow && opt.onShow(k, s);
-    revealTool(body,t[2].replace(/^x/,''));
+    revealTool(body,t[2].replace(/^x/,''),claimEntrance('tab:'+ctx.id+':'+k));
   }
   show(cur);
   cleanups.push(dispose);

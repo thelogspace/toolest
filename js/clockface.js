@@ -50,8 +50,8 @@ export function flapClock(host, options) {
     if (cells.length !== time.length) build(time.length);
     strip.setAttribute('aria-label',parts.join(':'));
     cells.forEach((c,i) => {
-      const offset = Math.max(0,steps - Math.floor((time.length-1-i)/2));
-      digit(c,String((Number(time[i])+10-offset)%10),duration);
+      const value = Math.floor(Number(time[i]) * (5 - steps) / 5);
+      digit(c,String(value),duration);
     });
   }
   function enter() {

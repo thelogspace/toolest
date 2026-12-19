@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.78
+
+Analog ve paletli saatlerin açılışı 00.00’dan başlar. Kart, araç ve sekme açılışları ayrı ayrı 30 saniye bekler. Uygulama yeniden yüklendiğinde bekleme sıfırlanır.
+
 ## 1.0.77
 
 - Pano şablonunda üç kişisel düzen var. Önceki düzen ilk panoda korunur. Kartlar, sayfalar, renkler ve boyutlar seçili panoya kaydedilir. Tema ve araç verileri ortaktır.

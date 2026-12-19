@@ -35,9 +35,18 @@ p.add_init_script("""{
     static now(){return window.fakeNow}
   };
   window.moves = [];
+  window.starts = [];
+  window.angles = [];
+  const rotate = CanvasRenderingContext2D.prototype.rotate;
+  CanvasRenderingContext2D.prototype.rotate = function(a) {
+    if(this.canvas.closest('#tool')) angles.push(a);
+    return rotate.call(this,a);
+  };
   const animate = Element.prototype.animate;
   Element.prototype.animate = function(...args) {
     window.moves.push(this.getAttribute('class') || this.parentElement?.className);
+    if (this.matches('.hh,.mm,.ss')) starts.push(args[0][0].transform);
+    if (this.closest('.flap')) starts.push(this.parentElement.children[2].textContent);
     return animate.apply(this,args);
   };
   localStorage.setItem('uselessless.v1',JSON.stringify({layout:[[
@@ -62,6 +71,30 @@ p.reload()
 p.wait_for_timeout(1450)
 assert p.evaluate("['hh','mm','ss','flap','cb-bob'].every(x=>moves.includes(x))")
 assert digits('.size-w .cf-flaps')=='235959'
+assert p.evaluate("starts.filter(x=>x==='rotate(0deg)').length===3 && starts.filter(x=>x.length===1)[0]==='0'")
+assert p.evaluate("""async()=> {
+  const {claimEntrance}=await import('/js/entrance.js');
+  return [0,10000,29999,30000].map(t=>claimEntrance('test',t));
+}""")==[True,False,False,True]
+for first in (True,False):
+    p.evaluate('angles.length=0')
+    p.locator('.cf-clock').first.tap()
+    p.wait_for_timeout(1250)
+    angles=p.evaluate('angles')
+    assert angles and (angles[:6]==[0]*6)==first and all(angles[-6:])
+    p.go_back()
+    p.wait_for_timeout(800)
+    p.evaluate('moves.length=0')
+    p.locator('.size-s .cf-flaps').first.tap()
+    p.wait_for_timeout(1100)
+    assert p.evaluate("moves.includes('flap')")==first
+    assert digits('.flipclock')=='235959'
+    p.go_back()
+    p.wait_for_timeout(800)
+p.reload()
+p.wait_for_timeout(1400)
+assert p.evaluate("moves.includes('hh') && moves.includes('flap')")
+print('Zero start, cooldown and reload OK')
 p.evaluate('fakeNow += 1000')
 p.wait_for_timeout(1550)
 assert digits('.size-w .cf-flaps')=='000000'

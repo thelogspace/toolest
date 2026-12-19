@@ -182,8 +182,9 @@ export const FACES = {
       if (dtx) dtx.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }); };
     set();
     return { update:set, enter() {
+      set();
       [hh,mm,ss].forEach((hand,i) => hand.animate(
-        [{rotate:[-95,-230,-360][i]+'deg'},{rotate:'0deg'}],
+        [{transform:'rotate(0deg)'},{transform:hand.style.transform}],
         {duration:700+i*105,easing:'cubic-bezier(.17,.72,.22,1)'}));
     } };
   } },

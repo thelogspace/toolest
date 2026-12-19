@@ -494,7 +494,13 @@ export class Board {
     b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop', v: [0, 0, -9, 0, 0, -.12] });
     fb.thock(.8);
   }
-  setVisible(v) { this.visible = v; this.stage.classList.toggle('inert', !v); if (v) this.tickFaces(); }
+  setVisible(v) {
+    const returning = v && !this.visible;
+    this.visible = v;
+    this.stage.classList.toggle('inert', !v);
+    if (v) this.tickFaces();
+    if (returning && !this.edit && !this.first) revealCards(this.cur(),false);
+  }
 
   // ——— gestures ———
   down(e) {

@@ -24,13 +24,25 @@ function series(root,selector,kind,delay,step,limit) {
   return nodes.length>0;
 }
 
-// Only the first visit to a board page plays its entrance.
+// Document lifetime only. Skipped visits never extend the cooldown.
+const lastEntry = new Map();
+export function claimEntrance(key, now = performance.now()) {
+  if (reduced() || document.hidden) return false;
+  const previous = lastEntry.get(key);
+  if (previous !== undefined && now - previous < 30000) return false;
+  lastEntry.set(key, now);
+  return true;
+}
+
 export function revealCards(page,first) {
-  if (!page || page.revealed || reduced() || document.hidden) return;
-  page.revealed = true;
+  if (!page || reduced() || document.hidden) return;
+  const allowed = new Map();
   let order = 0;
   for (const block of page.blocks.values()) {
-    const root = block.face, id = block.data.id, delay = order++ * 32;
+    const id = block.data.id;
+    if (!allowed.has(id)) allowed.set(id,claimEntrance('card:'+id));
+    if (!allowed.get(id)) continue;
+    const root = block.face, delay = order++ * 32;
     if (first) play(block.bob,'lift',delay,400);
     if (block.inst?.enter) { block.inst.enter(); continue; }
     const group = groups[Number(id.slice(0,2))] || 'lift';
@@ -58,8 +70,8 @@ export function revealCards(page,first) {
 
 // Full tool surfaces use a quieter entrance. Keep tappable controls in
 // place and never trigger a tool action, permission prompt or measurement.
-export function revealTool(body,id) {
-  if (reduced() || document.hidden || !body.animate) return;
+export function revealTool(body,id,allowed) {
+  if (!allowed || reduced() || document.hidden || !body.animate) return;
   const group = groups[Number(id.slice(0,2))] || 'lift';
   const cards = [...body.children].filter(el => !el.hidden && el.matches('.card'));
   cards.slice(0,5).forEach((el,i) => play(el,i && group==='slide'?'slide':'lift',35+i*38,315));
