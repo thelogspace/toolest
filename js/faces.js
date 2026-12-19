@@ -91,7 +91,45 @@ function animLoop(api, fps, fn) {
   return () => { on = false; };
 }
 
+// Use only local preferences and the current date. No recording or permission requests.
+function preview(id, content, caption) {
+  return { mount(el,api) {
+    const wrap = dh('cf-preview', content + '<small></small>');
+    el.append(wrap);
+    const data = api.store(id), text = wrap.querySelector('small');
+    const update = () => {
+      const value = caption(data, wrap);
+      if (text.textContent !== value) text.textContent = value;
+    };
+    update(); return { update };
+  } };
+}
+const waveform = '<svg viewBox="0 0 108 40" aria-hidden="true">' +
+  [6,14,10,22,32,18,10,24,38,26,14,8,18,30,20,12,8,4].map((v,i) =>
+    '<rect x="'+(1+6*i)+'" y="'+(20-v/2)+'" width="4" height="'+v+'" rx="2" fill="currentColor"/>').join('') + '</svg>';
+const keys = labels => '<div class="cf-keys">'+labels.map(x => '<i>'+x+'</i>').join('')+'</div>';
+const lastTab = (s, names, fallback) => names[s.get('hub','')] || fallback;
 export const FACES = {
+  '03.02': preview('03.02', waveform, s => (s.get('wA',true) ? 'dB(A)' : 'dB(Z)')+' · Mikrofon kapalı'),
+  '03.06': preview('03.06','<svg viewBox="0 0 108 40" aria-hidden="true"><rect x="6" y="3" width="96" height="34" rx="17" fill="currentColor" opacity=".12"/><circle cx="24" cy="20" r="8" fill="currentColor"/><path d="M42 20h48" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 7"/></svg>', () => 'Kayıt kapalı'),
+  '03.05': preview('03.05', '<svg viewBox="0 0 108 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 35Q54 -18 102 35" opacity=".35"/><path d="M54 4v8M22 16l4 5m60-5-4 5M54 35V19"/><circle cx="54" cy="35" r="3"/></svg>', () => 'Mikrofon kapalı'),
+  '03.04': preview('03.04','<strong></strong>', (s,el) => {
+    const value = s.get('bpm',100)+' BPM';
+    if (el.firstChild.textContent !== value) el.firstChild.textContent=value;
+    return s.get('beats',4)+' zamanlı';
+  }),
+  '04.01': preview('04.01', keys(['+','−','×','÷']), s => s.get('mode','std') === 'sci' ? 'Bilimsel' : 'Standart'),
+  '04.03': preview('04.03', keys(['%','₺','±','=']), s => ({pct:'Yüzde',chg:'Değişim',disc:'İndirim',kdv:'KDV',profit:'Kâr',fuel:'Yakıt'})[s.get('sec','pct')]),
+  '04.06': preview('04.06','<strong>⇄</strong>', s => s.get('cat','Uzunluk')),
+  '05.04': preview('05.04','<svg viewBox="0 0 108 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M29 12V3h10m30 0h10v9M29 28v9h10m30 0h10v-9"/><path stroke-width="2" d="M23 20h62"/><path opacity=".5" d="M40 10v4m7-4v4m9-4v4m5-4v4m7-4v4M40 26v4m7-4v4m9-4v4m5-4v4m7-4v4"/></svg>',s => lastTab(s,{read:'QR okut',hist:'Geçmiş'},'QR oluştur')),
+  '05.08': preview('05.08','<svg viewBox="0 0 108 40" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="20" y="2" width="68" height="36" rx="6"/><circle cx="68" cy="13" r="4"/><path d="M21 31l21-16 18 14 13-8 14 11"/></svg>',s => lastTab(s,{exif:'EXIF temizle',ratio:'En-boy oranı'},'Düzenle')),
+  '13.07': preview('13.07','<strong>{ … }</strong>',s => lastTab(s,{convert:'CSV ↔ JSON'},'Biçimlendir')),
+  '13.14': preview('13.14','<svg viewBox="0 0 108 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M37 37V3h25l9 9v25zM62 3v10h9M44 21h20M44 28h14"/></svg>',s => lastTab(s,{img:'Görselden',join:'Birleştir',pages:'Sayfalar'},'Belge tara')),
+  '13.03': preview('13.03','<strong></strong>',(s,el) => {
+    const d=new Date(), value=d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'});
+    if (el.firstChild.textContent!==value) el.firstChild.textContent=value;
+    return d.toLocaleDateString('tr-TR',{weekday:'long'});
+  }),
   // ——— Zaman ———
   '01.05': { full: true, bare: true, mount(el, api) { // analog clock, no title: the dial says what it is (small: the date in the dial; big: the time in digits and the date beside or under it)
     let ticks = '';
@@ -354,7 +392,7 @@ export const FACES = {
   // ——— Metin ———
   '08.01': { mount(el, api) { // note preview
     const p = dh('cf-note cf-well'); el.append(p);
-    const set = () => { const S = api.store('08.01'), notes = S.get('notes', []), cur = S.get('cur', null), n = notes.find(x => x.id === cur) || notes[0]; const t = n && n.text.trim(); p.textContent = t || 'Boş not — yazmak için dokun'; p.classList.toggle('empty', !t); };
+    const set = () => { const S = api.store('08.01'), notes = S.get('notes', []), cur = S.get('cur', null), n = notes.find(x => x.id === cur) || notes[0]; const t = n && n.text.trim(); p.textContent = t || (n?.ink?.length ? 'Kroki · '+n.ink.length+' çizgi' : 'Not yaz veya çiz'); p.classList.toggle('empty', !t); };
     set(); return { update: set };
   } },
 
@@ -468,8 +506,8 @@ export const FACES = {
     const rb = dh('cf-ringbox'); rb.append(ring, v); main.append(rb);
     if (items) { el.classList.add('split'); el.append(main, items); }
     const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const set = () => { const L = api.store('13.04').get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : 'Boş'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`;
-      if (items) items.innerHTML = L.slice(0, size === 't' ? 9 : 5).map(x => `<div class="${x.d ? 'done' : ''}">${x.d ? '✓' : '○'} ${esc(x.t)}</div>`).join(''); };
+    const set = () => { const S=api.store('13.04'), shop=S.get('hub','check')==='shop', L = shop ? [...S.get('shopping',[])].sort((a,b)=>Number(a.d)-Number(b.d)) : S.get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : '+'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`;
+      if (items) items.innerHTML = L.slice(0, size === 't' ? 9 : 5).map(x => `<div class="${x.d ? 'done' : ''}">${x.d ? '✓' : '○'} ${esc(x.t)}${shop ? ' · '+esc(String(x.qty)+' '+x.unit) : ''}</div>`).join(''); };
     set(); return { update: set };
   } },
   // ——— Oyun: the cubes play by themselves (an autopilot); a tap opens the game ———

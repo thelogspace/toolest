@@ -236,11 +236,12 @@ export default {
     ];
     const devs = h('div'); n.mediaDevices?.enumerateDevices?.().then(ds => { const c = k => ds.filter(d => d.kind === k).length; devs.replaceChildren(kv([['Kamera', c('videoinput') || 'yok/gizli'], ['Mikrofon', c('audioinput') || 'yok/gizli'], ['Ses çıkışı', c('audiooutput') || 'gizli']])); }).catch(() => {});
     const A = { a: stat('Alfa (yön)'), b: stat('Beta (ön-arka)'), g: stat('Gama (sağ-sol)'), x: stat('İvme X'), y: stat('İvme Y'), z: stat('İvme Z'), r: stat('Dönüş hızı'), i: stat('Olay aralığı') };
-    const live = card(label('CANLI DEĞERLER'), grid(3, ...Object.values(A).map(s => s.el)));
+    const mi = measInfo(ctx,{src:'Tarayıcının hareket ve yönelim olayları', short:'Hareket · ° ve m/s²', unit:'Derece, m/s², °/s ve ms', sensor:'Yönelim ve hareket desteği tek başına veri geldiği anlamına gelmez.', cal:'Telefonu sabit bir yüzeyde kontrol et. İvme yerçekimini içerir.', acc:'Örnekleme aralığı ve duyarlılık cihaza göre değişir.'});
+    const live = card(label('CANLI DEĞERLER'), mi.el, grid(3, ...Object.values(A).map(s => s.el)));
     const start = async () => {
       await requestMotion(); let last = 0;
-      ctx.listen(window, 'deviceorientation', e => { A.a.set(e.alpha == null ? '—' : `${fmt(e.alpha, 1)}°`); A.b.set(e.beta == null ? '—' : `${fmt(e.beta, 1)}°`); A.g.set(e.gamma == null ? '—' : `${fmt(e.gamma, 1)}°`); });
-      ctx.listen(window, 'devicemotion', e => { const a = e.accelerationIncludingGravity || {}; A.x.set(fmt(a.x, 2)); A.y.set(fmt(a.y, 2)); A.z.set(fmt(a.z, 2)); const r = e.rotationRate; A.r.set(r ? `${fmt(Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0), 0)}°/s` : '—'); const now = performance.now(); if (last) A.i.set(`${fmt(e.interval || now - last, 0)} ms`); last = now; });
+      ctx.listen(window, 'deviceorientation', e => { if ([e.alpha,e.beta,e.gamma].some(Number.isFinite)) mi.stamp(); A.a.set(e.alpha == null ? '—' : `${fmt(e.alpha, 1)}°`); A.b.set(e.beta == null ? '—' : `${fmt(e.beta, 1)}°`); A.g.set(e.gamma == null ? '—' : `${fmt(e.gamma, 1)}°`); });
+      ctx.listen(window, 'devicemotion', e => { const a = e.accelerationIncludingGravity || {}; if ([a.x,a.y,a.z].some(Number.isFinite)) mi.stamp(); A.x.set(fmt(a.x, 2)); A.y.set(fmt(a.y, 2)); A.z.set(fmt(a.z, 2)); const r = e.rotationRate; A.r.set(r ? `${fmt(Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0), 0)}°/s` : '—'); const now = performance.now(); if (last) A.i.set(`${fmt(e.interval || now - last, 0)} ms`); last = now; });
     };
     const liveMsg = note(''); live.append(liveMsg); motionStart(ctx, start, liveMsg);
     ctx.el.append(card(label('DESTEKLENEN ÖZELLİKLER'), kv(avail.map(([k, v]) => [k, v ? '✓ var' : '✕ yok']))), card(label('MEDYA'), devs), live,

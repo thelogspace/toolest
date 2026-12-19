@@ -1,5 +1,6 @@
 // 05 Optic — light, colour, camera. Camera frames are processed locally and never uploaded.
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, gate, css, fmt, copy, toast, download, textarea, errorText, startTab, swatches, scrubber, toggle } from '../ui.js';
+import { metadata } from '../lib/exif.js';
 import { encodeQR } from '../lib/qr.js';
 import { STYLE, PRESETS, DOTS, EYES, dotPaths, eyePaths, qrCanvas, qrSvg } from '../lib/qrstyle.js';
 
@@ -25,7 +26,8 @@ css('optic', `.cs-sw{position:relative;display:flex;flex-direction:column;justif
 .cs-sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .cs-top{display:flex;gap:12px;align-items:center}.cs-top .field-box{flex:1}.cs-mini{flex:none;width:64px;height:56px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line)}
 .big-swatch{height:150px;border-radius:20px;border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 20px 40px -24px #000;transition:background .15s}
-.pal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.pal .swatch{min-width:0;overflow:hidden}@media (max-width:380px){.pal{gap:5px}.pal .swatch{font-size:10px}}.pal .swatch{height:110px;align-items:flex-end}
+.pal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.pal .swatch{min-width:0;overflow:hidden}@media (max-width:380px){.pal{gap:5px}.pal .swatch{font-size:10px}}.pal .swatch{height:110px;align-items:flex-end;justify-content:center;padding:8px 2px}
+@media(max-width:490px){.pal{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.pal .swatch{height:68px;font-size:12px}}
 .cam-wrap{position:relative;border-radius:18px;overflow:hidden;background:#000}.cam-wrap .reticle{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none}
 .mag video{transform-origin:center;transition:transform .2s}
 .lightpanel{position:fixed;inset:0;z-index:80;display:grid;place-items:end center;padding-bottom:calc(var(--safe-b) + 30px);transition:background .2s}
@@ -56,7 +58,9 @@ css('optic', `.cs-sw{position:relative;display:flex;flex-direction:column;justif
 .qr-color::-webkit-color-swatch-wrapper{padding:3px}.qr-color::-webkit-color-swatch{border:0;border-radius:50%}.qr-color::-moz-color-swatch{border:0;border-radius:50%}
 .qr-lrow{margin-bottom:10px}.qr-lrow input.qr-ltext{width:110px;height:44px;text-align:center;font-size:20px;background:var(--fill2);border:0;border-radius:12px;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .preview{max-width:100%;border-radius:14px;display:block;margin:0 auto}
-.ie-stage{position:relative;display:grid;place-items:center;min-height:150px;padding:10px}.ie-stage.over{box-shadow:inset 0 0 0 2px var(--accent)}
+.torch-toggle{display:block;width:min(46vw,172px);aspect-ratio:1;border-radius:50%;margin:10px auto 20px;background:var(--well);color:var(--ink);font:700 18px var(--font);border:2px solid var(--line);cursor:pointer}
+.torch-toggle.hit{background:var(--accent-fill,var(--accent));color:var(--accent-ink);border-color:transparent}
+.privacy-card{display:flex;flex-direction:column;gap:14px}.privacy-card .note{margin:0}.privacy-card .btn{flex:none}.privacy-card .list:empty{display:none}.ie-stage{position:relative;display:grid;place-items:center;min-height:150px;padding:10px}.ie-stage.over{box-shadow:inset 0 0 0 2px var(--accent)}
 .ie-img{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);object-fit:contain;cursor:pointer}.ie-img[hidden]{display:none}
 .ie-empty{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:34px 40px;border-radius:18px;border:2px dashed var(--line);color:var(--muted)}.ie-empty b{font-size:19px;color:var(--ink)}.ie-empty[hidden]{display:none}
 .ie-info{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--muted);margin-bottom:10px;min-height:20px}.ie-info b{color:var(--ink)}.ie-info i{font-style:normal}
@@ -334,7 +338,7 @@ export default {
     // camera that actually has a flash, at the lowest resolution, with no preview, and lets go of the camera
     // a few seconds after the light goes off (the camera indicator goes out with it).
     let track = null, stream = null, on = false, mode = 'steady', timer = 0, idle = 0, busy = false;
-    const S = ctx.store, big = h('button.tapbig', { type: 'button', style: { width: 'min(60vw,220px)' } }, 'KAPALI'), msg = note('');
+    const S = ctx.store, big = h('button.torch-toggle', { type: 'button', 'aria-label':'Feneri aç veya kapat','aria-pressed':'false' }, 'KAPALI'), msg = note('');
     const fallback = h('a.btn.ghost', { href: '#/t/05.07', hidden: true }, 'Ekran ışığını aç');
     const release = () => { clearTimeout(idle); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; track = null; };
     async function acquire() {
@@ -353,9 +357,9 @@ export default {
       return track;
     }
     async function setTorch(v) {
-      on = v; big.textContent = v ? 'AÇIK' : 'KAPALI'; big.classList.toggle('hit', v);
+      on = v; big.textContent = v ? 'AÇIK' : 'KAPALI'; big.classList.toggle('hit', v); big.setAttribute('aria-pressed',String(v));
       clearTimeout(idle);
-      if (v) { try { await acquire(); await track.applyConstraints({ advanced: [{ torch: true }] }); } catch (e) { on = false; big.textContent = 'KAPALI'; big.classList.remove('hit'); throw e; } }
+      if (v) { try { await acquire(); await track.applyConstraints({ advanced: [{ torch: true }] }); } catch (e) { on = false; big.textContent = 'KAPALI'; big.classList.remove('hit'); big.setAttribute('aria-pressed','false'); throw e; } }
       else if (track) { await track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); if (mode === 'steady') idle = setTimeout(release, 6000); }
     }
     const fail = e => { msg.textContent = e.name === 'NoTorch' ? e.message : errorText(e); fallback.hidden = false; ctx.fb.error(); stop(); };
@@ -392,9 +396,59 @@ export default {
     ctx.el.append(card(h('p', 'Ekranı yumuşak bir ışık kaynağına dönüştürür: okuma lambası, selfie ışığı veya gece ışığı.'), row(btn('Işığı aç', open, 'primary big'))));
   } },
 
+  exif: { noDock:true, mount(ctx) {
+    const input = h('input',{type:'file',hidden:true,accept:'image/jpeg,image/png,image/webp',onchange:() => {
+      const f=input.files[0]; input.value=''; if (f) load(f);
+    }});
+    const preview = h('img',{hidden:true,alt:'Seçilen fotoğraf',style:{maxWidth:'100%',maxHeight:'24vh',objectFit:'contain',borderRadius:'14px'}});
+    const summary = h('p.note.keep',{role:'status'},'JPEG, PNG veya WebP seç. Fotoğrafın bu cihazda kalır.');
+    const facts = h('div.list'), selectFile = btn('Fotoğraf seç',() => input.click(),'primary');
+    const clean = btn('EXIF temizle ve indir', () => {
+      if (!output) return;
+      download(output, 'temiz.' + output.type.split('/')[1].replace('jpeg','jpg'));
+      summary.textContent = 'Temiz kopya indiriliyor. Asıl dosya değişmedi.';
+      facts.replaceChildren(...labels.map(([k,l]) => li(l, details?.[k] ? 'Kopyadan silindi' : details ? 'Bulunmadı' : 'Kopyada yok')));
+    },'primary big');
+    const labels = [['gps','Konum'],['camera','Kamera modeli'],['date','Tarih']];
+    const li = (title,value) => h('div.li',h('div.grow',title),h('b',{style:{maxWidth:'65%',overflowWrap:'anywhere',textAlign:'right'}},String(value)));
+    let version = 0, src, output, details;
+    clean.hidden = true;
+    async function load(f) {
+      const mine=++version;
+      ctx.session.photo=f; clean.hidden=true; output=null; facts.replaceChildren();
+      if (src) URL.revokeObjectURL(src);
+      preview.src = src = URL.createObjectURL(f); preview.hidden=false;
+      selectFile.textContent='Fotoğraf değiştir'; selectFile.classList.replace('primary','ghost');
+      summary.textContent='Fotoğraf inceleniyor…';
+      let bitmap;
+      try {
+        const data = await f.arrayBuffer();
+        if (mine!==version) return;
+        let invalid=false;
+        try { details=metadata(data); } catch { details=null; invalid=true; }
+        facts.replaceChildren(...labels.map(([k,l]) => li(l,details?.[k] || (invalid ? 'Okunamadı':'Bulunmadı'))));
+        bitmap=await createImageBitmap(f);
+        if (mine!==version) return;
+        const canvas=h('canvas',{width:bitmap.width,height:bitmap.height});
+        canvas.getContext('2d').drawImage(bitmap,0,0);
+        const blob=await new Promise(resolve => canvas.toBlob(resolve, f.type, .96));
+        if (mine!==version) return;
+        if (!blob || metadata(await blob.arrayBuffer())) throw Error();
+        if (mine!==version) return;
+        output=blob; clean.hidden=false;
+        const kind=blob.type.split('/')[1].toUpperCase();
+        summary.textContent=(invalid ? 'EXIF okunamadı. ' : details ? 'EXIF bulundu. ' : 'EXIF bulunmadı. ') + kind+' kopyası EXIF içermiyor.';
+      } catch { if (mine===version) summary.textContent='Kopya oluşturulamadı. Daha küçük bir JPEG, PNG veya WebP seç.'; }
+      finally { bitmap?.close(); }
+    }
+    ctx.el.append(h('section.card.privacy-card',input,preview,selectFile,summary,facts,clean,h('p.note.keep','Yalnızca görüntü yeniden kodlanır. Kaynak dosya değişmez. Kalite değişebilir, hareketli dosyalarda tek kare alınır.')));
+    ctx.cleanup(() => { version++; if (src) URL.revokeObjectURL(src); });
+    if (ctx.session.photo) load(ctx.session.photo);
+  } },
+
   'x05.08': { mount(ctx) { // Görüntü düzenleyici (the Düzenle tab of 05.08): size, format and compression in one step
     ctx.fit = true;
-    const S = ctx.store; let img = null, name = 'goruntu', inSize = 0, out = null, lock = true, busy = 0, tmr = 0;
+    const S = ctx.store; let version = 0, img = null, name = 'goruntu', inSize = 0, out = null, lock = true, busy = 0, tmr = 0;
     let fmtV = S.get('fmt', 'image/jpeg'), qv = S.get('q', .8);
     const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { load(file.files[0]); file.value = ''; } });
     const pick = () => file.click();
@@ -413,7 +467,11 @@ export default {
     hh.input.addEventListener('input', () => { if (img && lock) w.value = Math.round(+hh.value * img.width / img.height) || ''; run(); });
     async function load(f) {
       if (!f || !/^image\//.test(f.type)) return;
-      const b = await createImageBitmap(f).catch(() => null); if (!b) return toast('Görüntü açılamadı');
+      const my = ++version;
+      const b = await createImageBitmap(f).catch(() => null);
+      if (my !== version) { b?.close(); return; }
+      if (!b) return toast('Görüntü açılamadı');
+      ctx.session.photo=f; img?.close();
       img = b; inSize = f.size; name = f.name.replace(/\.\w+$/, '') || 'goruntu'; w.value = img.width; hh.value = img.height; empty.hidden = true; prev.hidden = false; run(true);
     }
     stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('over'); });
@@ -422,7 +480,7 @@ export default {
     prev.addEventListener('click', pick);
     const size = n => n < 1048576 ? `${fmt(n / 1024, 0)} KB` : `${fmt(n / 1048576, 1)} MB`;
     function run(now) {
-      if (!img) return; clearTimeout(tmr);
+      if (!img) return; clearTimeout(tmr); out=null; busy++;
       tmr = setTimeout(() => {
         const W = Math.max(1, Math.min(16384, +w.value | 0)), H = Math.max(1, Math.min(16384, +hh.value | 0)), my = ++busy;
         const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -438,10 +496,11 @@ export default {
         }, fmtV, qv);
       }, now ? 0 : 260);
     }
-    ctx.cleanup(() => { clearTimeout(tmr); if (prev.src) URL.revokeObjectURL(prev.src); });
+    if (ctx.session.photo) load(ctx.session.photo);
+    ctx.cleanup(() => { version++; img?.close(); clearTimeout(tmr); if (prev.src) URL.revokeObjectURL(prev.src); });
     const ext = () => fmtV.split('/')[1].replace('jpeg', 'jpg');
     ctx.el.append(stage, card(info, h('div.ie-size', w.el, lockB, hh.el), pres, fmtSeg.el, qRow),
-      row(btn('Başka görüntü', pick, 'ghost'), btn('İndir', () => { if (!out) return pick(); download(out, `${name}-${+w.value | 0}x${+hh.value | 0}.${ext()}`); ctx.fb.success(); }, 'primary big')));
+      row(btn('Başka görüntü', pick, 'ghost'), btn('İndir', () => { if (!img) return pick(); if (!out) return toast('Görüntü hazırlanıyor'); download(out, `${name}-${+w.value | 0}x${+hh.value | 0}.${ext()}`); ctx.fb.success(); }, 'primary big')));
   } },
 
   '05.10': { mount(ctx) { // Renk paleti (the Palet tab of 05.01 Renk stüdyosu: built round the studio's colour)

@@ -1,4 +1,6 @@
 // 08 Script — text tools. Everything runs locally; Turkish-aware (İ/ı, locale casing and sorting).
+import { sketch } from '../lib/sketch.js';
+import { onSave, flush } from '../store.js';
 import { h, card, row, grid, btn, stat, field, segmented, note, label, css, fmt, toast, copy, download, textarea, toggle, select, list, li } from '../ui.js';
 
 css('script', `
@@ -22,7 +24,7 @@ css('script', `
 .ta-lim{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:14px}.ta-lim[hidden]{display:none}.ta-lim i{display:block;height:8px;border-radius:5px;background:var(--fill2);overflow:hidden}.ta-lim b{display:block;height:100%;background:var(--accent);border-radius:5px}.ta-lim.over b{background:#f87171}.ta-lim.over span{color:#f87171}
 .area.tall{min-height:42vh;font-size:16px;line-height:1.55}
 .qn{display:flex;flex-direction:column;gap:10px}.qn-bar{display:flex;align-items:center;gap:8px}.qn-bar .btn{flex:none;width:44px;min-height:44px;padding:0;font-size:22px}.qn-bar .btn:disabled{opacity:.35}.qn-t{flex:1;min-width:0;text-align:center;line-height:1.25}.qn-t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}.qn-t small{color:var(--dim);font-size:12px}
-.qn .qn-area{flex:1 1 auto;min-height:0;resize:none;font-size:18px;line-height:1.5}.qn .qn-info{margin:0}.qn .row{flex-wrap:nowrap}.qn .row .btn{min-width:0;padding-left:6px;padding-right:6px}
+.qn .qn-area{flex:1 1 auto;min-height:0;resize:none;font-size:18px;line-height:1.5}.qn .qn-info{margin:0}.qn .row{flex-wrap:nowrap}.qn .sketch .row{gap:5px}.qn .sketch .row button{font-size:13px;min-height:42px;flex:1!important}.qn .row .btn{min-width:0;padding-left:6px;padding-right:6px}
 .diff{font:13px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto;border-radius:12px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line);padding:10px}
 .diff .add{background:rgba(74,222,128,.16);color:#bbf7d0}html[data-theme="light"] .diff .add{color:#0b5223}html[data-theme="light"] .diff .del{color:#7f1219}.diff .del{background:rgba(248,113,113,.16);color:#fecaca;text-decoration:line-through;text-decoration-color:rgba(248,113,113,.6)}
 .diff div{padding:0 6px;border-radius:4px}.diff div.add::before{content:'+ ';opacity:.6}.diff div.del::before{content:'− ';opacity:.6}.diff div.same::before{content:'  '}
@@ -56,25 +58,37 @@ const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiu
 const TRDOLGU = 'bir zamanlar uzak bir kıyı kasabasında sabah rüzgarı denizden gelirdi insanlar limanda toplanır balıkçılar ağlarını onarır çocuklar taşların üzerinde koşardı gün ilerledikçe gökyüzü maviden altına dönerdi akşam olunca fenerler yanar sokaklar sessizleşirdi herkes kendi hikayesini anlatır yıldızlar birer birer belirirdi'.split(' ');
 
 export default {
-  '08.01': { mount(ctx) { // Hızlı not: one screen, no scrolling. Notes page with ‹ ›; long text shrinks the type to fit
+  '08.01': { noDock: true, mount(ctx) { // Hızlı not: one screen, no scrolling. Notes page with ‹ ›; long text shrinks the type to fit
     ctx.fit = true;
     const S = ctx.store, notes = S.get('notes', [{ id: 1, text: '', t: Date.now() }]); let cur = S.get('cur', notes[0].id);
-    const ta = textarea({ class: 'qn-area', placeholder: 'Yazmaya başla… Her şey otomatik kaydedilir.' }), info = h('p.note.qn-info.keep');
-    const ttl = h('b'), pos = h('small'), prev = btn('‹', () => go(-1)), next = btn('›', () => go(1)), add = btn('+', () => { const n = { id: Date.now(), text: '', t: Date.now() }; notes.unshift(n); cur = n.id; ta.value = ''; save(); ta.focus(); });
+    const ta = textarea({ class: 'qn-area', placeholder: 'Yazmaya başla… Notun bu cihaza kaydedilir.' }), info = h('p.note.qn-info.keep');
+    const ttl = h('b'), pos = h('small'), prev = btn('‹', () => go(-1)), next = btn('›', () => go(1)), add = btn('+', () => { const n = { id: Date.now(), text: '', t: Date.now() }; notes.unshift(n); cur = n.id; ta.value = ''; save(); drawing.refresh(); if (!ta.hidden) ta.focus(); });
     [[prev, 'Önceki not'], [next, 'Sonraki not'], [add, 'Yeni not']].forEach(([b, l]) => b.setAttribute('aria-label', l));
     const get = () => notes.find(n => n.id === cur) || notes[0];
-    const title = n => (n.text.trim().split('\n')[0] || 'Boş not').slice(0, 40);
+    const title = n => (n.text.trim().split('\n')[0] || (n.ink?.length ? 'Kroki' : 'Boş not')).slice(0, 40);
     // the type steps down (18 → 12 px) until the note fits the box; only a note longer than that scrolls inside the box
     const fitType = () => { if (!ta.clientHeight) return; let f = 18; ta.style.fontSize = f + 'px'; while (f > 12 && ta.scrollHeight > ta.clientHeight + 1) ta.style.fontSize = --f + 'px'; };
     const bar = () => { const i = notes.indexOf(get()); ttl.textContent = title(get()); pos.textContent = notes.length > 1 ? `${i + 1} / ${notes.length}` : 'Tek not'; prev.disabled = i <= 0; next.disabled = i >= notes.length - 1; };
-    const save = () => { const n = get(); n.text = ta.value; n.t = Date.now(); S.set('notes', notes); S.set('cur', cur); info.textContent = `${words(ta.value).length} kelime · ${ta.value.length} karakter · ${new Date(n.t).toLocaleTimeString(TR, { hour: '2-digit', minute: '2-digit' })}`; bar(); fitType(); };
-    const go = d => { const i = notes.indexOf(get()) + d; if (i < 0 || i >= notes.length) return; ta.value === get().text || save(); cur = notes[i].id; ta.value = notes[i].text; save(); ctx.fb.tick(); };
-    let tm = 0; ta.addEventListener('input', () => { fitType(); clearTimeout(tm); tm = setTimeout(save, 300); }); ctx.cleanup(() => { clearTimeout(tm); if (ta.value !== get().text) save(); });
+    const save = (changed=true) => { const n = get(); n.text = ta.value; if (changed) n.t = Date.now(); S.set('notes', notes); S.set('cur', cur); info.textContent = `${words(ta.value).length} kelime · ${ta.value.length} karakter · ${new Date(n.t).toLocaleTimeString(TR, { hour: '2-digit', minute: '2-digit' })}`; bar(); fitType(); if (n.ink?.length) info.textContent += ' · Çizim var'; };
+    const go = d => { const i = notes.indexOf(get()) + d; if (i < 0 || i >= notes.length) return; ta.value === get().text || save(); cur = notes[i].id; ta.value = notes[i].text; save(false); drawing.refresh(); ctx.fb.tick(); };
+    ta.addEventListener('input', save);
     const ro = new ResizeObserver(fitType); ro.observe(ta); ctx.cleanup(() => ro.disconnect());
-    const del = btn('Sil', () => { if (!confirm('Bu not silinsin mi?')) return; const i = notes.findIndex(n => n.id === cur); notes.splice(i, 1); if (!notes.length) notes.push({ id: Date.now(), text: '', t: Date.now() }); cur = notes[Math.min(i, notes.length - 1)].id; ta.value = get().text; save(); }, 'ghost danger');
-    ta.value = get().text; save();
-    ctx.el.append(h('section.card.grow.qn', h('div.qn-bar', prev, h('div.qn-t', ttl, pos), next, add), ta, info,
-      row(btn('Kopyala', () => copy(ta.value)), btn('İndir', () => download(ta.value, `not-${new Date().toISOString().slice(0, 10)}.txt`)), navigator.share ? btn('Paylaş', () => navigator.share({ text: ta.value }).catch(() => {})) : null, del)),
+    const del = btn('Sil', () => { if (!confirm('Bu not ve varsa çizimi silinsin mi?')) return; const i = notes.findIndex(n => n.id === cur); notes.splice(i, 1); if (!notes.length) notes.push({ id: Date.now(), text: '', t: Date.now() }); cur = notes[Math.min(i, notes.length - 1)].id; ta.value = get().text; save(false); drawing.refresh(); }, 'ghost danger');
+    ta.value = get().text; save(false);
+    const drawing = sketch(get,save);
+    const warning = h('button.btn.ghost.danger',{type:'button',role:'alert',onclick:flush},'Kaydedilemedi · İndir veya yeniden denemek için dokun');
+    ctx.cleanup(onSave(failed => { warning.hidden = !failed; }));
+    const textActions = row(btn('Kopyala', () => copy(ta.value)), btn('İndir', () => download(ta.value, 'not.txt')), navigator.share ? btn('Paylaş', () => navigator.share({ text:ta.value }).catch(() => {})) : null,del);
+    const initial = S.get('tab',null) === 'draw' || (!get().text && get().ink?.length) ? 'draw':'text';
+    S.set('tab',null);
+    const modes = segmented([['text','Metin'],['draw','Çizim']], initial, show);
+    function show(mode) {
+      ta.hidden = textActions.hidden = mode === 'draw';
+      drawing.el.hidden = !ta.hidden;
+      if (ta.hidden) drawing.refresh(); else fitType();
+    }
+    show(initial);
+    ctx.el.append(h('section.card.grow.qn', h('div.qn-bar',prev,h('div.qn-t',ttl,pos),next,add),modes.el,ta,drawing.el,info,warning,textActions),
       card(note('Notlar yalnızca bu cihazda, tarayıcının yerel deposunda saklanır. ‹ › ile notlar arasında geçersin, + yeni not açar. Uzun bir notta yazı küçülerek kutuya sığar.')));
   } },
 

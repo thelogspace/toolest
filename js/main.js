@@ -42,7 +42,7 @@ function paginate(list) {
 // Board templates (first run, and Settings › Pano şablonu). Every one keeps the device centre cube; the
 // first page is the template, the rest of the default cubes follow on later pages (Sade has one page only).
 const TEMPLATES = [
-  { k: 'daily', name: 'Günlük', desc: 'Saat, vakitler, hesap, not', ids: DEFAULT_LAYOUT[0] },
+  { k: 'daily', name: 'Günlük', desc: 'Saat, vakitler, hesap, liste', ids: DEFAULT_LAYOUT[0] },
   { k: 'tech', name: 'Teknik', desc: 'Ölçüm, birim, konum', ids: ['02.06', '02.03', '07.13:w', '02.01', '04.06', '09.01', '02.08'] },
   { k: 'make', name: 'Yaratıcı', desc: 'Renk, ses, ritim, fraktal', ids: ['05.01:w', '07.13:w', '03.03', '03.04', '10.08', '03.08'] },
   { k: 'bare', name: 'Sade', desc: 'Saat ve cihaz merkezi', ids: ['01.05:w', '07.13:w'], only: true },
@@ -175,7 +175,13 @@ async function boot() {
   // first run: the guide (it replaces the old one-line hint); later launches go straight to the cubes
   // people from before the short guide have seen every gesture already: no hints for them
   if (hint.get('guided', false) && !hint.get('hintsV', 0)) { hint.set('hintsV', 1); hint.set('hints', HINTS.map(x => x.k).filter(k => k !== 'big')); hint.set('escHint', true); }
-  if (!hint.get('guided', false) && !initial && !wantLib) setTimeout(() => runGuide(true), 500);
+  if (!hint.get('guided', false) && !initial && !wantLib) {
+    // Never cover a tool or search that the user opened during startup.
+    const timer = setTimeout(() => { if (!tv.isOpen && !layers.length && !board.edit) runGuide(true); }, 500);
+    const cancel = () => clearTimeout(timer);
+    addEventListener('pointerdown', cancel, { once:true });
+    addEventListener('keydown', cancel, { once:true });
+  }
   if (wantLib) setTimeout(() => openAppLibrary(), 350);
   // home-screen widget taps arrive from the service worker
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const id = e.data && e.data.open; if (id && available.has(id)) goTool(id); });
@@ -222,7 +228,7 @@ function updateDate() {
   $('hhDate').textContent = board && board.edit ? 'Sürükle · dokun · ekle' : d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 $('libBtn').append(icon('search')); $('setBtn').append(icon('gear')); $('editBtn').append(icon('edit'));
-$('libBtn').onclick = () => { fb.select(); openAppLibrary(); };
+$('libBtn').onclick = () => { fb.select(); openAppLibrary({ focus: true }); };
 $('setBtn').onclick = () => { fb.select(); openSettings(); };
 $('editBtn').onclick = () => { fb.lift(); board.setEdit(true); };
 $('doneBtn').onclick = () => { fb.select(); board.setEdit(false); };
@@ -518,6 +524,8 @@ function runners(cleanups) {
 // (so the layout, the dock and the help sheet work for it as for a tool of its own).
 // tabs: [[key, label, implId, storeId = implId]]. A retired tool's id stays its implId and its store.
 function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
+  // File selections belong to this tool visit, never to persistent storage.
+  ctx.session = {};
   const S = ctx.store, key = opt.key || 'hub', keys = tabs.map(t => t[0]);
   let cur = startTab(S, key, opt.def || keys[0], keys), sub = null, token = 0;
   const bar = h('div.hub-bar' + (tabs.length > 4 ? '.many' : ''));
@@ -704,19 +712,37 @@ function centerChip(strip, b) { strip.scrollTo({ left: b.offsetLeft - (strip.cli
 
 // ——— library search: the whole catalogue unless a category is chosen, and the screen says which ———
 // A category with no match falls back to all tools; a typo still finds the tool ("pusla" → Pusula).
+function winner(q, cat, keep = () => true) {
+  const all = search(q, available).filter(keep);
+  const local = all.filter(t => t.sysIndex === cat);
+  return clearWinner(local.length ? local : all);
+}
+const actionLabels = {
+  '03.02': {level:'Ses seviyesini ölç',spec:'Spektrumu gör',wave:'Dalga biçimi',gram:'Spektrogram'},
+  '13.14': {scan:'Belge tara',join:'PDF’leri birleştir',img:'Görselleri PDF yap',pages:'PDF sayfalarını düzenle'},
+  '04.03': {fuel:'Yakıt ve yol masrafı',kdv:'KDV hesapla',disc:'İndirim hesapla',profit:'Kâr hesapla',pct:'Yüzde hesapla',chg:'Değişim hesapla'},
+  '13.07': {convert:'CSV ↔ JSON'}, '05.08': {exif:'EXIF temizle',ratio:'En-boy oranı'},
+  '13.04': {shop:'Alışveriş listesi'}, '08.01': {draw:'Kroki çiz'}, '06.09': {pw:'Parola oluştur'},
+};
 function resultNodes(q, cat, keep, tile, { clearCat, clearQ, filtered = false }) {
   const all = search(q, available).filter(keep), inCat = cat < 0 ? all : all.filter(t => t.sysIndex === cat);
   const cname = cat >= 0 ? SYSTEMS[cat].name : '';
   let list = inCat, msg = '', more = null;
   if (cat >= 0 && !inCat.length && all.length) { list = all; msg = `${cname} içinde yok · tüm araçlarda ${all.length} sonuç`; }
   else if (list.length) {
-    msg = (all.fuzzy ? `Tam eşleşme yok · ${list.length} benzer sonuç` : `${list.length} sonuç`) + (cat >= 0 ? ` · yalnız ${cname}` : '');
+    msg = (all[0]?.fuzzy ? `Tam eşleşme yok · ${list.length} benzer sonuç` : `${list.length} sonuç`) + (cat >= 0 ? ` · yalnız ${cname}` : '');
     if (cat >= 0 && all.length > inCat.length) more = h('button.lib-more', { type: 'button', onclick: clearCat }, `Tüm araçlarda ara (${all.length})`);
   }
   if (!list.length) return [h('div.lib-empty', h('b', `“${q}” için sonuç yok`),
     h('p.note', 'Aracın adını, ne işe yaradığını ya da İngilizcesini yaz: “pusula”, “mutfak”, “compass”.'),
     h('div.lib-empty-act', cat >= 0 || filtered ? btn('Filtreyi temizle', clearCat) : null, btn('Aramayı temizle', clearQ, cat >= 0 || filtered ? 'ghost' : 'primary')))];
-  return [h('div.lib-res', { role: 'status' }, h('span', msg), more), h('div.tiles', list.map(tile))];
+  return [h('div.lib-res', { role: 'status' }, h('span', msg), more), h('div.tiles.results', list.map(t => {
+    const el = tile(t), action = actionLabels[t.id]?.[tabFor(t.id,q)];
+    const title = el.querySelector('.tile-name');
+    title.replaceChildren(h('b', action || t.name),h('small',action ? t.name : t.blurb));
+    el.querySelector('.tile-cube').setAttribute('aria-label', action ? action+' · '+t.name : t.name);
+    return el;
+  }))];
 }
 // The tools opened last, on this device only. `ids` freezes the order (coming back from a tool).
 function recentNodes(tile, keep, rerender, ids = null) {
@@ -777,7 +803,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
     step();
   }
   input.addEventListener('input', render);
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = clearWinner(search(input.value, available).filter(t => cat < 0 || t.sysIndex === cat)); if (r) choose(r.id, null); else input.blur(); } });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = winner(input.value, cat, keep); if (r) choose(r.id, null); else input.blur(); } });
   list.addEventListener('click', e => {
     const t = e.target.closest('.tile'); if (!t) return;
     const id = t.dataset.id;
@@ -787,7 +813,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
       t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
       summary(); return;
     }
-    if (e.target.closest('.tile-cube')) choose(id, t);
+    if (e.target.closest('.tile-cube, .tile-name, .results .tile')) choose(id, t);
   });
   function choose(id, el) {
     fb.select();
@@ -822,6 +848,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   const bar = h('div.alib-bar', h('div.alib-edit', seg.el, done), chips, box);
   const el = h('div.alib', { role: 'dialog', 'aria-label': 'Tüm araçlar' }, scroll, bar);
   document.body.append(el);
+  if (focus) input.focus({ preventScroll: true });
   const isOn = id => store.pinned().includes(id);
   const keep = t => !editing || filter === 'all' || (filter === 'on') === isOn(t.id);
   const tile = t => {
@@ -858,7 +885,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); scroll.scrollTop = 0; centerChip(chips, b); });
   input.addEventListener('input', () => { scroll.scrollTop = 0; render(); });
   // Enter opens the tool only when the search points clearly at one; otherwise it just puts the keyboard away
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = clearWinner(search(input.value, available).filter(t => (cat < 0 || t.sysIndex === cat) && keep(t))); input.blur(); if (r) use(r.id, list.querySelector(`.tile[data-id="${r.id}"]`)); } });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = winner(input.value, cat, keep); input.blur(); if (r) use(r.id, list.querySelector(`.tile[data-id="${r.id}"]`)); } });
   done.onclick = () => setEditing(false);
   // hold to edit
   let holdT = 0, held = false;
@@ -876,7 +903,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
       if (filter !== 'all') setTimeout(render, 300);
       return;
     }
-    if (e.target.closest('.tile-cube, .tile-name')) use(id, t);
+    if (e.target.closest('.tile-cube, .tile-name, .results .tile')) use(id, t);
   });
   function use(id, tEl) {
     fb.select();
@@ -1340,7 +1367,7 @@ addEventListener('keydown', e => {
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !layers.length && !tv.isOpen && board && !board.edit && !e.target.closest('input, textarea, select, [contenteditable]')) {
     const n = board.page + (e.key === 'ArrowRight' ? 1 : -1); if (n >= 0 && n < board.count) { e.preventDefault(); board.goPage(n); hintSeen('pages'); }
   }
-  if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && document.activeElement === document.body)) { e.preventDefault(); if (!tv.isOpen) openAppLibrary(); }
+  if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && document.activeElement === document.body)) { e.preventDefault(); if (!tv.isOpen) openAppLibrary({ focus: true }); }
 });
 
 boot();

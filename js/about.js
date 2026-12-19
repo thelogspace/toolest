@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.70';
+export const APP_VERSION = '1.0.71';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.71', date: '2026-12-19', title: 'Çizim, alışveriş ve dosya araçları', notes: [
+    'Hızlı notta çiz, alışverişte miktar ve birim ekle. Sık aldıklarını tek dokunuşla ekleyebilirsin.',
+    'Görüntü düzenleyicide EXIF kayıtlarını inceleyip temiz bir kopya indir. JSON biçimlendiricide CSV ile JSON arasında geçiş yap.',
+    'Küplerde ortak simge düzeni, yeni önizlemeler ve işlem adını gösteren arama sonuçları.',
+    'Ölçüm bilgisi daha fazla araçta. PDF birleştirme seçimi sekmeler arasında korunur.',
+  ] },
   { v: '1.0.70', date: '2026-12-19', title: 'Ses analizörü ve ölçüm bilgisi', notes: [
     'Yeni Ses analizörü: Desibel tahmini, Frekans analizörü, Osiloskop ve Ses spektrumu tek araçta. Tek mikrofon dört görünümü (Seviye, Spektrum, Dalga, Spektrogram) birden besler; görünüm değiştirmek ölçümü kesmez, seviye geçmişi ve spektrogram arkada sürer.',
     'Seviye artık profesyonel ses ölçer gibi: dB(A) ya da dB(Z) ağırlık, Hızlı (125 ms) ya da Yavaş (1 sn) zaman sabiti, Leq, en düşük ve en yüksek değer, son 60 saniyenin grafiği ve 85 dB çizgisi. Üstte her görünümde düzey ile en güçlü frekans ve notası yazar; Dondur hepsini sabitler.',

@@ -8,12 +8,14 @@ css('forge', `
 .fp-name{display:block;font-size:12px;font-weight:500;color:var(--muted);max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fp-name:empty{display:none}
 .fp-card{display:flex;flex-direction:column;gap:10px}.fp-card>.row{flex:none;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fp-card>.row .btn{min-height:40px;padding:0 6px}.fp-fs{display:grid;gap:8px}
 .fp-f{grid-template-columns:64px 1fr;align-items:center;gap:8px}.fp-f .field-l{text-transform:none;font:600 14px var(--mono);letter-spacing:0;padding:0}.fp-f .input{font:600 16px var(--mono)}
-.ar-pres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.ar-pres button{all:unset;text-align:center;height:36px;line-height:36px;border-radius:10px;background:var(--fill2);font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.ar-pres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.ar-pres button{all:unset;text-align:center;min-height:40px;line-height:1.15;border-radius:10px;background:var(--fill2);font-weight:600;font-size:13.5px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;padding:0 4px}
 .gr-ang{display:flex;align-items:center;gap:14px}.gr-ang input{flex:1}.gr-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.gr-hd .label{margin:0}.gr-add{all:unset;cursor:pointer;color:var(--accent-text,var(--accent));font-weight:600;font-size:14.5px;padding:4px 2px}
 .tally{font:800 clamp(72px,28vw,160px)/1 var(--mono);text-align:center;user-select:none;-webkit-user-select:none;cursor:pointer;padding:28px 0;border-radius:24px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%);transition:transform .08s}
 .tally:active{transform:scale(.97)}
 .heat{display:grid;grid-template-columns:repeat(15,1fr);gap:4px}.heat i{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.06)}.heat i.on{background:var(--accent);box-shadow:0 0 8px -2px var(--accent)}.heat i.today{outline:1.5px solid #fff}
 .habit{display:flex;align-items:center;gap:12px}.habit .done{width:44px;height:44px;border-radius:14px;border:2px solid var(--line);background:transparent;font-size:20px;min-height:0;padding:0;flex:none}.habit .done.on{background:var(--accent);border-color:var(--accent);color:#000}
+.shop-form{display:flex;flex-direction:column;gap:12px}.shop-item{display:flex;align-items:center;flex:1;min-width:0;gap:9px;min-height:44px}.shop-item b{font-size:13px;color:var(--accent-text,var(--accent));white-space:nowrap}
+.shop-quick{display:flex;flex-wrap:wrap;gap:6px}.shop-quick .label{width:100%}.shop-quick .btn{flex:0 1 auto;padding:7px 10px;font-size:13px;overflow-wrap:anywhere}
 .chk{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line)}.chk input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent);flex:none}.chk.done span{text-decoration:line-through;opacity:.5}.chk span{flex:1;word-break:break-word}.chk button{min-height:0;padding:6px 10px}
 .tline{position:relative;padding-left:26px}.tline::before{content:'';position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent),transparent)}
 .tline>div{position:relative;padding:6px 0 14px}.tline>div::before{content:'';position:absolute;left:-23px;top:10px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}.tline>div.past::before{background:rgba(255,255,255,.3);box-shadow:none}
@@ -40,15 +42,7 @@ function md5(bytes) {
 function crc32(bytes) { let c, crc = ~0; for (let i = 0; i < bytes.length; i++) { c = (crc ^ bytes[i]) & 255; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; crc = (crc >>> 8) ^ c; } return ((~crc) >>> 0).toString(16).padStart(8, '0'); }
 export { md5, crc32 };
 
-function parseCSV(text, delim) {
-  if (!delim) { const first = text.split('\n')[0]; delim = [',', ';', '\t', '|'].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0]; }
-  const rows = []; let row_ = [], f = '', q = false;
-  for (let i = 0; i < text.length; i++) { const c = text[i];
-    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
-    else if (c === '"') q = true; else if (c === delim) { row_.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row_.push(f); rows.push(row_); row_ = []; f = ''; } else f += c; }
-  if (f || row_.length) { row_.push(f); rows.push(row_); }
-  return { rows: rows.filter(r => r.some(x => x !== '')), delim };
-}
+import { parseCSV, convertTable } from '../lib/tables.js';
 
 export default {
   '13.02': { mount(ctx) { // Alışkanlık
@@ -79,14 +73,82 @@ export default {
     ctx.el.append(card(g), card(note(`Güneş ve Ay bilgileri ${ctx.globalLoc() ? 'kayıtlı konumuna' : 'İstanbul’a'} göredir; konumu herhangi bir Terra/Cosmos aracından değiştirebilirsin.`)));
   } },
 
-  '13.04': { mount(ctx) { // Kontrol listesi
+  '13.04': { mount(ctx) {
+    ctx.hub([['check','Kontrol','checklist','13.04'],['shop','Alışveriş','shopping','13.04']]);
+  } },
+  shopping: { noDock:true, mount(ctx) {
+    const S = ctx.store, items = S.get('shopping', []), frequent = S.get('frequent', []);
+    const product = field('Ürün', { inputmode:'text', placeholder:'Ör. Süt', maxlength:100 });
+    const qty = field('Miktar', { inputmode:'decimal', value:'1' });
+    const unit = select('Birim', ['adet','kg','g','L','ml','paket','kutu','demet','şişe'], 'adet');
+    const quick = h('div.shop-quick'), box = h('div'), status = h('p.note.keep', {role:'status'});
+    const key = s => s.trim().toLocaleLowerCase('tr-TR');
+    const amount = it => fmt(it.qty,3) + ' ' + it.unit;
+    const undo = (message, run) => toast(message, 5000, { label:'Geri al', run: () => { run(); render(); } });
+    const save = () => { S.set('shopping', items); S.set('frequent', frequent); };
+    function insert(t, n, u) {
+      const old = items.find(x => key(x.t) === key(t) && x.unit === u);
+      const item = old || { t, unit:u };
+      if (!old) items.push(item);
+      item.qty = Math.round(1000 * (old && !old.d ? old.qty + n : n)) / 1000;
+      item.d = false;
+      let f = frequent.find(x => key(x.t) === key(t) && x.unit === u);
+      if (!f) { f = { t, unit:u, count:0 }; frequent.unshift(f); }
+      f.qty = n; f.count++; frequent.sort((a,b) => b.count-a.count); frequent.splice(24);
+      save(); render(); ctx.fb.select();
+    }
+    function add() {
+      const t = product.value.trim(), n = Number(qty.value.replace(',', '.'));
+      if (!t) return product.input.focus();
+      if (!(n > 0 && n <= 1e6 && Math.abs(n*1000 - Math.round(n*1000)) < 1e-6)) return toast('Pozitif miktar gir · en fazla 3 ondalık');
+      insert(t,n,unit.value); product.value = ''; qty.value = '1'; unit.value = 'adet'; product.input.focus();
+    }
+    const clear = btn('Alınanları sil', () => {
+      const removed = items.filter(x => x.d);
+      items.splice(0,items.length,...items.filter(x => !x.d)); save(); render();
+      undo('Alınanlar silindi', () => { items.push(...removed); save(); });
+    }, 'ghost');
+    const cp = btn('Kopyala', () => copy(sorted().map(it => (it.d?'✓ ':'□ ') + it.t + ' · ' + amount(it)).join('\n')), 'ghost');
+    const sorted = () => [...items].sort((a,b) => Number(a.d)-Number(b.d));
+    function render() {
+      const remaining = items.filter(x => !x.d).length;
+      status.textContent = !items.length ? 'İlk ürünü ekle. Sık aldıkların burada görünecek.' : remaining ? remaining+' ürün kaldı' : 'Alışveriş tamamlandı';
+      clear.hidden = items.length === remaining; cp.hidden = !items.length;
+      quick.hidden = !frequent.length;
+      quick.replaceChildren(label('SIK ALINANLAR'), ...frequent.slice(0,6).map(f => btn('+ '+f.t+' · '+amount(f), () => insert(f.t,f.qty,f.unit), 'ghost')));
+      box.replaceChildren(...sorted().map(it => {
+        const check = h('input',{type:'checkbox',checked:it.d,'aria-label':it.t, onchange:() => {
+          it.d = check.checked; save(); render(); ctx.fb.tick();
+        }});
+        const remove = btn('×', () => {
+          const i = items.indexOf(it); items.splice(i,1); save(); render();
+          undo('Ürün silindi', () => { items.splice(i,0,it); save(); });
+        },'ghost');
+        remove.setAttribute('aria-label',it.t+' sil');
+        return h('div.chk'+(it.d?'.done':''),h('label.shop-item',check,h('span',it.t),h('b',amount(it))),remove);
+      }));
+    }
+    for (const f of [product,qty]) f.input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    const form = card(product.el,grid(2,qty.el,unit.el),row(btn('Ürün ekle',add,'primary')),quick);
+    form.classList.add('shop-form');
+    ctx.hero=card(status,box,row(clear,cp)); ctx.hero.classList.add('hero-top');
+    ctx.el.append(form,ctx.hero);
+    render();
+  } },
+  checklist: { noDock:true, mount(ctx) { // Kontrol listesi
     const S = ctx.store; let L = S.get('list', []); /* starts empty: no sample items posing as the user's own */ const box = h('div'), nf = field('Yeni madde', { inputmode: 'text', placeholder: 'Ekle ve Enter’a bas' }), st = h('p.note');
-    const render = () => { S.set('list', L); const done = L.filter(x => x.d).length; st.textContent = L.length ? `${done}/${L.length} tamamlandı` : 'Liste boş';
-      box.replaceChildren(...L.map((it, i) => h('div.chk' + (it.d ? '.done' : ''), h('input', { type: 'checkbox', checked: it.d, onchange: e => { it.d = e.target.checked; if (it.d) ctx.fb.success(); else ctx.fb.tick(); if (L.length && L.every(x => x.d)) toast('Hepsi tamam! 🎉'); render(); } }), h('span', it.t),
-        h('button.btn.ghost', { type: 'button', 'aria-label': 'Yukarı', onclick: () => { if (i) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; render(); } } }, '↑'), h('button.btn.ghost', { type: 'button', 'aria-label': 'Sil', onclick: () => { L.splice(i, 1); render(); } }, '✕')))); };
+    const clear = btn('Tamamlananları sil', () => {
+      const removed = L.map((item,i) => ({item,i})).filter(x => x.item.d);
+      L = L.filter(x => !x.d); render();
+      toast('Tamamlananlar silindi',5000,{label:'Geri al',run:() => { for (const {item,i} of removed) L.splice(i,0,item); render(); }});
+    },'ghost');
+    const cp = btn('Kopyala', () => copy(L.map(x => (x.d ? '[x] ' : '[ ] ')+x.t).join('\n')), 'ghost');
+    const render = () => { clear.hidden = !L.some(x=>x.d); cp.hidden = !L.length; S.set('list', L); const done = L.filter(x => x.d).length; st.textContent = L.length ? `${done}/${L.length} tamamlandı` : 'Liste boş';
+      box.replaceChildren(...L.map((it, i) => h('div.chk' + (it.d ? '.done' : ''), h('input', { type: 'checkbox', checked: it.d, 'aria-label':it.t, onchange: e => { it.d = e.target.checked; if (it.d) ctx.fb.success(); else ctx.fb.tick(); if (L.length && L.every(x => x.d)) toast('Hepsi tamam! 🎉'); render(); } }), h('span', it.t),
+        h('button.btn.ghost', { type: 'button', 'aria-label': 'Yukarı', onclick: () => { if (i) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; render(); } } }, '↑'), h('button.btn.ghost', { type: 'button', 'aria-label': 'Sil', onclick: () => { L.splice(i, 1); render(); toast('Madde silindi',5000,{label:'Geri al',run:()=>{L.splice(i,0,it);render();}}); } }, '✕')))); };
     const add = () => { const t = nf.value.trim(); if (!t) return; L.push({ t, d: false }); nf.value = ''; render(); ctx.fb.select(); };
     nf.input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); render();
-    ctx.el.append(card(nf.el, row(btn('Ekle', add, 'primary'))), card(st, box, row(btn('Tamamlananları sil', () => { L = L.filter(x => !x.d); render(); }, 'ghost'), btn('Metin olarak kopyala', () => copy(L.map(x => `${x.d ? '[x]' : '[ ]'} ${x.t}`).join('\n')), 'ghost'))));
+    ctx.el.append(card(nf.el,h('div.spacer'),row(btn('Ekle', add, 'primary'))), card(st, box, row(clear,cp)));
     ctx.hero = box.parentNode; ctx.hero.classList.add('hero-top');   // the list grows, not the field
   } },
 
@@ -94,7 +156,7 @@ export default {
     const S = ctx.store; let E = S.get('ev', [{ t: 'Yılbaşı', d: `${new Date().getFullYear() + 1}-01-01` }]); const box = h('div.tline'), nf = field('Olay', { inputmode: 'text' }), df = h('input.input', { type: 'date' });
     const rel = d => { const days = Math.round((new Date(d + 'T00:00') - new Date(new Date().toDateString())) / 864e5); return days === 0 ? 'bugün' : days > 0 ? `${fmt(days, 0)} gün sonra` : `${fmt(-days, 0)} gün önce`; };
     const render = () => { E.sort((a, b) => a.d.localeCompare(b.d)); S.set('ev', E); const today = todayKey();
-      box.replaceChildren(...(E.length ? E.map((e, i) => h('div' + (e.d < today ? '.past' : ''), h('div.row.between', h('b', e.t), h('button.btn.ghost', { type: 'button', style: { minHeight: 0, padding: '4px 10px', flex: 'none' }, onclick: () => { E.splice(i, 1); render(); } }, '✕')), h('small', `${new Date(e.d + 'T00:00').toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} · ${rel(e.d)}`))) : [note('Henüz olay yok.')])); };
+      box.replaceChildren(...(E.length ? E.map((e, i) => h('div' + (e.d < today ? '.past' : ''), h('div.row.between', h('b', e.t), h('button.btn.ghost', { type: 'button', 'aria-label':'Olayı sil', style: { minHeight:'40px', minWidth:'40px', padding:'4px 10px', flex:'none' }, onclick: () => { E.splice(i, 1); render(); } }, '✕')), h('small', `${new Date(e.d + 'T00:00').toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} · ${rel(e.d)}`))) : [note('Henüz olay yok.')])); };
     const add = () => { if (!nf.value.trim() || !df.value) return toast('Olay ve tarih gir'); E.push({ t: nf.value.trim(), d: df.value }); nf.value = ''; render(); ctx.fb.success(); };
     render();
     ctx.el.append(card(nf.el, h('label.field', h('span.field-l', 'Tarih'), h('span.field-box', df)), row(btn('Ekle', add, 'primary'))), card(box), card(row(btn('JSON dışa aktar', () => download(JSON.stringify(E, null, 2), 'zaman-cizelgesi.json', 'application/json'), 'ghost'))));
@@ -103,7 +165,7 @@ export default {
   '13.06': { mount(ctx) { // CSV görüntüleyici
     let data = null, sortC = -1, asc = true, hasHeader = true; const box = h('div.csv'), info = h('p.note'), ta = textarea({ rows: 5, placeholder: 'CSV metnini yapıştır veya dosya seç…', value: 'şehir;nüfus;bölge\nİstanbul;15655924;Marmara\nAnkara;5803482;İç Anadolu\nİzmir;4479525;Ege\nBursa;3214571;Marmara\nAntalya;2696249;Akdeniz' }), stats = h('div.list');
     const coll = new Intl.Collator('tr-TR', { numeric: true });
-    const render = () => { if (!data) return; const head = hasHeader ? data.rows[0] : data.rows[0].map((_, i) => `S${i + 1}`), body = hasHeader ? data.rows.slice(1) : data.rows.slice();
+    const render = () => { if (!data?.rows.length) { info.textContent = 'CSV verisi bekleniyor'; box.replaceChildren(); stats.replaceChildren(); return; } const head = hasHeader ? data.rows[0] : data.rows[0].map((_, i) => `S${i + 1}`), body = hasHeader ? data.rows.slice(1) : data.rows.slice();
       if (sortC >= 0) body.sort((a, b) => { const x = a[sortC] ?? '', y = b[sortC] ?? '', nx = num(x), ny = num(y); const r = Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : coll.compare(x, y); return asc ? r : -r; });
       const shown = body.slice(0, 1000);
       box.replaceChildren(h('table', h('thead', h('tr', head.map((c, i) => h('th', { onclick: () => { asc = sortC === i ? !asc : true; sortC = i; render(); ctx.fb.tick(); } }, c + (sortC === i ? (asc ? ' ▲' : ' ▼') : ''))))), h('tbody', shown.map(r => h('tr', head.map((_, i) => h('td', r[i] ?? '')))))));
@@ -116,15 +178,60 @@ export default {
     ctx.el.append(card(file, row(fpick), ta, toggle('İlk satır başlık', true, v => { hasHeader = v; render(); }).el), card(info, box), card(label('SAYISAL SÜTUNLAR'), stats), card(note('Ayraç (virgül, noktalı virgül, sekme, dikey çizgi) otomatik algılanır; tırnak içindeki ayraçlar ve satır sonları doğru işlenir. Başlığa dokunarak sırala. Dosya cihazdan çıkmaz.')));
   } },
 
-  '13.07': { mount(ctx) { // JSON
+  '13.07': { mount(ctx) {
+    ctx.hub([['format', 'Biçimlendir', 'jsonfmt', '13.07'], ['convert', 'CSV ↔ JSON', 'csvjson', '13.07']]);
+  } },
+  csvjson: { noDock: true, mount(ctx) {
+    const draft = ctx.session.table ??= { csv: '', json: '', dir: 'csv', sep: ';', head: true };
+    const input = textarea({ rows: 6, class: 'mono', 'aria-label': 'Kaynak veri' });
+    const output = textarea({ rows: 6, class: 'mono', readOnly: true, 'aria-label': 'Dönüşüm sonucu' });
+    const status = h('p.note.keep', { role: 'status' });
+    const direction = segmented([['csv','CSV → JSON'],['json','JSON → CSV']], draft.dir, v => { draft.dir = v; show(); });
+    const sep = select('Ayraç', [[';', 'Noktalı virgül (;)'], [',','Virgül (,)'], ['\t','Sekme'], ['|','Dikey çizgi (|)']], draft.sep, v => { draft.sep = v; run(); });
+    const head = toggle('İlk satır başlık', draft.head, v => { draft.head = v; run(); });
+    const cp = btn('Kopyala', () => copy(output.value), 'primary');
+    const dl = btn('İndir', () => draft.dir === 'csv' ? download(output.value, 'veri.json','application/json') : download('\uFEFF'+output.value, 'veri.csv','text/csv;charset=utf-8'));
+    const file = h('input', { type:'file', hidden:true, onchange:async () => {
+      const f = file.files[0], dir = draft.dir; file.value = '';
+      if (!f) return;
+      if (f.size > 2000000) return toast('En fazla 2 MB seç');
+      try { draft[dir] = await f.text(); if (dir === draft.dir) show(); }
+      catch { toast('Dosya okunamadı'); }
+    } });
+    function run() {
+      draft[draft.dir] = input.value;
+      output.value = '';
+      try {
+        if (input.value.length > 2000000) throw Error('Veriyi daha küçük parçalara ayır.');
+        output.value = convertTable(input.value, draft.dir === 'csv', draft.sep, draft.head);
+        status.textContent = !output.value ? 'Dosya seç veya metin yapıştır.' : draft.dir === 'csv' ?
+          'CSV değerleri metin olarak korunur.' : 'İç içe veriler metne, boş değerler boş hücreye çevrilir.';
+        status.classList.remove('warn');
+      } catch (e) { status.textContent = e instanceof SyntaxError ? 'Geçersiz JSON · ' + e.message : e.message; status.classList.add('warn'); }
+      cp.disabled = dl.disabled = !output.value;
+    }
+    function show() {
+      const csv = draft.dir === 'csv';
+      file.accept = csv ? '.csv,.tsv,.txt' : '.json,.txt';
+      input.value = draft[draft.dir];
+      input.placeholder = csv ? 'ürün;adet\nElma;2' : '[{"ürün":"Elma","adet":2}]';
+      run();
+    }
+    input.oninput = run;
+    ctx.el.append(card(direction.el, sep.el, head.el, file, row(btn('Dosya seç', () => file.click(), 'ghost'),btn('Temizle', () => { input.value = ''; run(); },'ghost')),input,status), card(output,row(cp,dl)));
+    show();
+  } },
+  jsonfmt: { noDock:true, mount(ctx) { // JSON
     const ta = textarea({ rows: 10, class: 'mono', value: ctx.store.get('j', '{"ad":"Toolest","araç":160,"kategoriler":["Zaman","Ölçüm","Ses"],"çevrimdışı":true,"sürüm":{"büyük":2,"küçük":0}}') }), out = textarea({ rows: 10, class: 'mono', readOnly: true }), err = h('p.note'), tree = h('div.jtree'); let ind = 2;
     const node = (k, v) => { const key = k != null ? h('span.k', JSON.stringify(k) + ': ') : null; if (v && typeof v === 'object') { const arr = Array.isArray(v), ent = Object.entries(v); return h('details', { open: true }, h('summary', key, arr ? `[ ${ent.length} ]` : `{ ${ent.length} }`), ...ent.map(([kk, vv]) => node(arr ? null : kk, vv))); }
       return h('div', key, h('span.' + (typeof v === 'string' ? 's' : typeof v === 'number' ? 'n' : 'b'), JSON.stringify(v))); };
     const run = () => { ctx.store.set('j', ta.value); try { const v = JSON.parse(ta.value); out.value = ind === 0 ? JSON.stringify(v) : JSON.stringify(v, null, ind === 9 ? '\t' : ind); err.textContent = `✓ Geçerli JSON · ${fmt(new TextEncoder().encode(out.value).length, 0)} bayt`; err.style.color = 'var(--good-text)'; tree.replaceChildren(node(null, v)); }
-      catch (e) { const m = /position (\d+)/.exec(e.message), pos = m ? +m[1] : null; let where = ''; if (pos != null) { const before = ta.value.slice(0, pos), line = before.split('\n').length, col = pos - before.lastIndexOf('\n'); where = ` (satır ${line}, sütun ${col})`; } err.textContent = `✕ Geçersiz JSON${where}: ${e.message.replace(/^JSON\.parse: |^Unexpected/, 'Beklenmeyen')}`; err.style.color = 'var(--bad-text)'; } };
+      catch (e) { out.value = ''; tree.replaceChildren(); const m = /position (\d+)/.exec(e.message), pos = m ? +m[1] : null; let where = ''; if (pos != null) { const before = ta.value.slice(0, pos), line = before.split('\n').length, col = pos - before.lastIndexOf('\n'); where = ` (satır ${line}, sütun ${col})`; } err.textContent = `✕ Geçersiz JSON${where}: ${e.message.replace(/^JSON\.parse: |^Unexpected/, 'Beklenmeyen')}`; err.style.color = 'var(--bad-text)'; } };
     const seg = segmented([[2, '2 boşluk'], [4, '4 boşluk'], [9, 'Sekme'], [0, 'Sıkıştır']], 2, v => { ind = +v; run(); });
-    ta.addEventListener('input', run); run();
-    ctx.el.append(card(ta, err), card(seg.el, h('div.spacer'), out, row(btn('Kopyala', () => copy(out.value), 'primary'), btn('İndir', () => download(out.value, 'veri.json', 'application/json'), 'ghost'))), card(label('AĞAÇ GÖRÜNÜMÜ'), tree));
+    const sync = () => { run(); actions.querySelectorAll('button').forEach(b => b.disabled = !out.value); };
+    const actions = row(btn('Kopyala', () => copy(out.value), 'primary'), btn('İndir', () => download(out.value, 'veri.json', 'application/json'), 'ghost'));
+    ta.addEventListener('input', sync); sync();
+    ctx.el.append(card(ta, err), card(seg.el, h('div.spacer'), out, actions), card(label('AĞAÇ GÖRÜNÜMÜ'), tree));
   } },
 
   '13.08': { mount(ctx) { // UUID

@@ -78,7 +78,7 @@ export default {
     ctx.hub([['scan', 'Tara', 'pdfscan', '13.14'], ['img', 'Görselden', 'pdfimg', '13.14i'], ['join', 'Birleştir', 'pdfjoin', '13.14j'], ['pages', 'Sayfalar', 'pdfpages', '13.14p']]);
   } },
   '05.08': { mount(ctx) { // Görüntü düzenleyici: size, format and quality in one step; the aspect ratio calculator beside it
-    ctx.hub([['edit', 'Düzenle', 'x05.08', '05.08'], ['ratio', 'En-boy oranı', '13.11']]);
+    ctx.hub([['edit', 'Düzenle', 'x05.08', '05.08'], ['exif', 'EXIF temizle', 'exif', '05.08'], ['ratio', 'En-boy oranı', '13.11']]);
   } },
   '09.01': { mount(ctx) { // Konum merkezi: the live position, its formats, sharing it (QR, link), a random point
     ctx.hub([['now', 'Konum', 'x09.01', '09.01'], ['conv', 'Biçimler', '09.02'], ['share', 'Paylaş', '09.12'], ['rand', 'Rastgele', '06.10']]);

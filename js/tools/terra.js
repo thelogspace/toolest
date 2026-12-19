@@ -71,13 +71,18 @@ export default {
   '09.03': { mount(ctx) { // Mesafe
     const S = ctx.store, a1 = field('A enlem', { value: S.get('a1', '41.0082') }), o1 = field('A boylam', { value: S.get('o1', '28.9784') }), a2 = field('B enlem', { value: S.get('a2', '39.9334') }), o2 = field('B boylam', { value: S.get('o2', '32.8597') });
     const big = readout('—', 'km', 'big'), s = { h: stat('Küresel (haversine)'), b: stat('İlk yön (A→B)'), m: stat('Orta nokta'), mi: stat('Deniz mili'), t: stat('Uçuş süresi (≈850 km/sa)') };
-    const calc = () => { const v = [a1, o1, a2, o2].map(f => parseAngle(f.value)); if (v.some(x => !Number.isFinite(x))) return; S.set('a1', a1.value); S.set('o1', o1.value); S.set('a2', a2.value); S.set('o2', o2.value);
+    const mi = measInfo(ctx,{ src:'A ve B koordinatları · Vincenty, gerektiğinde haversine', short:'Koordinatlar · km', fresh:'hesaplandı', unit:'Kilometre, derece ve deniz mili', sensor:'Elle giriş veya Konumum ile cihaz konumu', cal:'Enlem ±90°, boylam ±180° sınırında olmalı.', acc:'Sonuç koordinatların hassasiyetine bağlı. Yol mesafesini ve araziyi içermez.' });
+    const calc = () => { const v = [a1, o1, a2, o2].map(f => f.value.trim() ? parseAngle(f.value) : NaN);
+      if (v.some((x,i) => !Number.isFinite(x) || Math.abs(x) > (i%2 ? 180 : 90))) {
+        big.set('—'); Object.values(s).forEach(x => x.set('—')); mi.reset(); mi.warn(true); return;
+      }
+      mi.stamp(); S.set('a1', a1.value); S.set('o1', o1.value); S.set('a2', a2.value); S.set('o2', o2.value);
       const d = vincenty(...v) ?? haversine(...v), hv = haversine(...v), br = bearing(...v); big.set(fmt(d / 1000, d < 1e5 ? 3 : 1));
-      s.h.set(`${fmt(hv / 1000, 2)} km`); s.b.set(`${fmt(br, 1)}° ${compass(br)}`); s.mi.set(`${fmt(d / 1852, 1)} nmi`); s.t.set(fmtDur(d / 1000 / 850 * 3600000 + 30 * 60000));
+      s.h.set(`${fmt(hv / 1000, 2)} km`); s.b.set(d < .001 ? '—' : `${fmt(br, 1)}° ${compass(br)}`); s.mi.set(`${fmt(d / 1852, 1)} nmi`); s.t.set(fmtDur(d / 1000 / 850 * 3600000 + 30 * 60000));
       const R = Math.PI / 180, [la1, lo1, la2, lo2] = v.map(x => x * R), Bx = Math.cos(la2) * Math.cos(lo2 - lo1), By = Math.cos(la2) * Math.sin(lo2 - lo1); const lm = Math.atan2(Math.sin(la1) + Math.sin(la2), Math.hypot(Math.cos(la1) + Bx, By)), om = lo1 + Math.atan2(By, Math.cos(la1) + Bx); s.m.set(`${(lm / R).toFixed(4)}, ${(((om / R) + 540) % 360 - 180).toFixed(4)}`); };
     [a1, o1, a2, o2].forEach(f => f.input.addEventListener('input', calc));
     const here = (A, O) => btn('Konumum', async () => { try { const p = await getPosition(); A.value = p.coords.latitude.toFixed(6); O.value = p.coords.longitude.toFixed(6); calc(); } catch (e) { toast(errorText(e)); } }, 'ghost');
-    ctx.el.append(card(big.el, h('p.note.center', 'Elipsoid üzerinde en kısa yol (Vincenty, WGS-84)')), card(label('A NOKTASI'), grid(2, a1.el, o1.el), here(a1, o1), h('div.spacer'), label('B NOKTASI'), grid(2, a2.el, o2.el), here(a2, o2)), card(grid(2, ...Object.values(s).map(x => x.el))), card(note('Varsayılan: İstanbul → Ankara. Vincenty yöntemi milimetre düzeyinde doğrudur; haversine küresel Dünya varsayar ve %0,5’e kadar sapabilir. Uçuş süresine 30 dk kalkış/iniş eklenir.')));
+    ctx.el.append(card(big.el, h('p.note.center', 'Yüzey boyunca en kısa mesafe'),mi.el), card(label('A NOKTASI'), grid(2, a1.el, o1.el), here(a1, o1), h('div.spacer'), label('B NOKTASI'), grid(2, a2.el, o2.el), here(a2, o2)), card(grid(2, ...Object.values(s).map(x => x.el))), card(note('Varsayılan: İstanbul → Ankara. Vincenty yöntemi milimetre düzeyinde doğrudur; haversine küresel Dünya varsayar ve %0,5’e kadar sapabilir. Uçuş süresine 30 dk kalkış/iniş eklenir.')));
     calc();
   } },
 
@@ -177,12 +182,13 @@ export default {
   '09.10': { mount(ctx) { // İrtifa farkı
     const S = ctx.store, h1 = field('A noktası rakımı', { value: S.get('h1', '120') }, 'm'), h2 = field('B noktası rakımı', { value: S.get('h2', '480') }, 'm'), dx = field('Yatay mesafe', { value: S.get('dx', '2.5') }, 'km');
     const big = readout('—', 'm', 'big'), s = { g: stat('Eğim'), a: stat('Eğim açısı'), sd: stat('Eğik mesafe'), p: stat('Basınç farkı (≈)') }, info = note('');
-    const calc = () => { const a = num(h1.value), b = num(h2.value), d = num(dx.value) * 1000; S.set('h1', h1.value); S.set('h2', h2.value); S.set('dx', dx.value); if (![a, b].every(Number.isFinite)) return; const dh = b - a; big.set((dh > 0 ? '+' : '') + fmt(dh, 1));
+    const mi = measInfo(ctx,{ src:'B rakımı eksi A rakımı', short:'Rakım farkı · m', fresh:'hesaplandı', unit:'Metre, eğim yüzdesi ve derece', sensor:'Elle giriş veya GPS rakımı', cal:'İki nokta için aynı yükseklik referansını kullan.', acc:'İki rakımdaki hatalar birlikte etkiler. Basınç farkı standart atmosfer tahminidir.' });
+    const calc = () => { const a = num(h1.value), b = num(h2.value), d = num(dx.value) * 1000; S.set('h1', h1.value); S.set('h2', h2.value); S.set('dx', dx.value); if (![a, b].every(Number.isFinite) || !h1.value.trim() || !h2.value.trim()) { big.set('—'); Object.values(s).forEach(x => x.set('—')); mi.reset(); return; } mi.stamp(); const dh = b - a; big.set((dh > 0 ? '+' : '') + fmt(dh, 1));
       const P = z => 1013.25 * Math.pow(1 - 2.25577e-5 * z, 5.25588); s.p.set(`${fmt(P(a) - P(b), 1)} hPa`);
       if (d > 0) { s.g.set(`%${fmt(dh / d * 100, 1)}`); s.a.set(`${fmt(Math.atan2(dh, d) * 180 / Math.PI, 2)}°`); s.sd.set(dist(Math.hypot(dh, d))); } else { s.g.set('—'); s.a.set('—'); s.sd.set('—'); } };
     const cap = f => btn('GPS rakımı', async () => { try { const p = await getPosition({ maximumAge: 0 }); if (p.coords.altitude == null) { info.textContent = 'Bu cihaz GPS rakımı vermiyor.'; return; } f.value = p.coords.altitude.toFixed(1); info.textContent = `GPS dikey doğruluğu ±${fmt(p.coords.altitudeAccuracy ?? NaN, 0)} m`; calc(); } catch (e) { info.textContent = errorText(e); } }, 'ghost');
     [h1, h2, dx].forEach(f => f.input.addEventListener('input', calc));
-    ctx.el.append(card(big.el, h('p.note.center', 'B − A yükseklik farkı')), card(grid(2, h1.el, h2.el), row(cap(h1), cap(h2)), info, dx.el), card(grid(2, ...Object.values(s).map(x => x.el))), card(note('Eğim = yükseklik farkı / yatay mesafe. Basınç farkı uluslararası standart atmosfer modeliyle tahmin edilir. GPS rakımı tipik olarak ±10–30 m hatalıdır; harita veya barometrik değer daha güvenilirdir.')));
+    ctx.el.append(card(big.el, h('p.note.center', 'B − A yükseklik farkı'),mi.el), card(grid(2, h1.el, h2.el), row(cap(h1), cap(h2)), info, dx.el), card(grid(2, ...Object.values(s).map(x => x.el))), card(note('Eğim = yükseklik farkı / yatay mesafe. Basınç farkı uluslararası standart atmosfer modeliyle tahmin edilir. GPS rakımı tipik olarak ±10–30 m hatalıdır; harita veya barometrik değer daha güvenilirdir.')));
     calc();
   } },
 

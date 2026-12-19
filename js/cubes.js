@@ -373,8 +373,7 @@ export class Board {
     const t = toolById[data.id], F = FACES[data.id], live = store.settings.live && F, faceEl = b.face;
     faceEl.replaceChildren();
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : '') + (live && data.id.startsWith('14.') ? ' game' : '') + (live && F.bare ? ' bare' : '') + ' size-' + (b.size || 's'));
-    // one grammar for every cube, as on a widget: a header (the tool's icon in its tinted tile, its name), then content.
-    // A live face shows its data; a cube without one is an app tile: the icon large, the name and what the tool does under it.
+    // Live and static faces share the same header.
     const head = div('cf-head', `<span class="cf-ic">${toolMarkup(t)}</span><div class="cf-name">${esc(t.name)}</div>`), body = div('cf-live'), foot = div('cf-foot');
     const plc = live && F.place ? placeOf() : null;
     if (plc) { cf.classList.add('placed'); foot.append(div('cf-cat place', esc(plc.short))); }

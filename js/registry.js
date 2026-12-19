@@ -2,7 +2,8 @@
 // and a 14th category, Oyun: three games of Toolest's own (14.01 Blok Yağmuru, 14.02 Yılancık, 14.03 Ateşböceği).
 // Some tools were merged into others in 1.0.36: their ids are retired and MERGED (below) sends them to the new home.
 // Only tools with a real implementation are shown (spec: "Henüz bitmeyen araç yayın ekranında gösterilmez").
-
+
+
 import { BLURB } from './blurbs.js';
 export const SYSTEMS = [
   { code: '01', key: 'time',    name: 'Zaman',      en: 'Time',         color: '#5AC8FA', desc: 'Ölç, say, hatırla.' },
@@ -48,16 +49,16 @@ const RAW = [
   ['04.10','Geometri','Geometry','üçgen triangle'],
   ['04.11','Alan ve hacim','Area & volume','alan hacim'], ['04.12','Denklem çözücü','Equation solver','denklem ikinci derece'],
   ['04.13','Teknik hesaplar','Engineering calcs','elektrik hesaplayıcı ohm kanunu güç akım gerilim direnç kablo kesiti gerilim düşümü elektrik tüketimi fatura kwh teknik ölçek çizim ölçeği 1:50 kâğıda sığdır malzeme ağırlığı profil ağırlığı demir çelik boru kutu profil lama sac köşebent ipe hea npu kg metre ağırlığı'],
-  ['05.01','Renk stüdyosu','Color studio','renk seçici damlalık rgb hex hsl cmyk dönüştürücü renk paleti üretici palet uyum kontrast testi wcag erişilebilirlik gradyan gradient css rastgele renk'], 
+  ['05.01','Renk stüdyosu','Color studio','renk seçici damlalık rgb hex hsl cmyk dönüştürücü renk paleti üretici palet uyum kontrast testi wcag erişilebilirlik gradyan gradient css rastgele renk'],
   ['05.04','QR merkezi','QR centre','qr okuyucu qr üretici qr kod tara okut barkod wifi kişi kartı vcard konum desen logo'],
   ['05.05','Kamera yardımcısı','Camera helper','büyüteç zoom yakınlaştır ayna selfie ön kamera arka kamera dondur ışık flaş halka ışık makyaj küçük yazı'], ['05.06','Aydınlatma','Lighting','el feneri fener flaş torch ekran ışığı lamba kırmızı ekran gece görüş ışık'],
   ['05.08','Görüntü düzenleyici','Image editor','görüntü sıkıştırıcı sıkıştır jpeg webp png fotoğraf küçült çözünürlük dönüştürücü boyutlandır resize boyut en-boy oranı aspect ratio format kalite'],
-  ['06.01','Rastgele seçici','Random picker','zar atma yazı tura para rastgele sayı dice coin flip number tavla'], 
+  ['06.01','Rastgele seçici','Random picker','zar atma yazı tura para rastgele sayı dice coin flip number tavla'],
   ['06.03','Karar ve kura merkezi','Decide & draw','karar çarkı çark spin kura çekimi çekiliş takım oluşturucu takım seçenek karıştırıcı karıştır shuffle sırala sıra kazanan'],
-  ['06.09','Rastgele veri','Random data','rastgele parola şifre password rastgele isim ad soyad name'], 
+  ['06.09','Rastgele veri','Random data','rastgele parola şifre password rastgele isim ad soyad name'],
   ['06.11','Taş-kâğıt-makas','Rock paper scissors','oyun'],
   ['07.04','Ağ merkezi','Network center','bağlantı durumu internet hız testi ping testi gecikme indirme hızı kararlılık dalgalanma jitter wifi çevrimiçi'],
-  
+
   ['07.07','URL çözümleyici','URL inspector','url bağlantı link adres alan adı punycode utm izleme temizle'], ['07.08','BLE cihaz tarayıcı','BLE scanner','bluetooth'],
   ['07.10','Ekran test merkezi','Screen test centre','dokunmatik test ekran renk testi piksel testi ölü piksel takılı piksel çoklu dokunma'],
   ['07.12','Sensör paneli','Sensor panel','sensör'],
@@ -67,10 +68,10 @@ const RAW = [
   ['08.05','Metin karşılaştırma','Text diff','fark diff'],
   ['08.08','Kod dönüştürücü','Code converter','ascii unicode ikilik binary onaltılık hex mors alfabesi morse base64 sayı tabanı dönüştürücü karakter kodu utf-8'],
   ['08.11','Metin seslendirme','Text to speech','tts konuş'], ['08.12','Lorem Ipsum üretici','Lorem ipsum','dolgu metin'],
-  ['09.01','Konum merkezi','Location center','gps koordinatları konum enlem boylam koordinat dönüştürücü dms utm konum paylaşımı paylaş qr rastgele koordinat'], 
+  ['09.01','Konum merkezi','Location center','gps koordinatları konum enlem boylam koordinat dönüştürücü dms utm konum paylaşımı paylaş qr rastgele koordinat'],
   ['09.03','İki nokta arası mesafe','Distance','mesafe haversine'], ['09.04','Güneş merkezi','Sun center','güneş doğuş batış güneş açısı yükseklik azimut gölge uzunluğu gün uzunluğu gün ışığı astronomik alacakaranlık altın saat'],
   ['09.05','Ay merkezi','Moon center','ay evreleri dolunay ay takvimi ay doğuş batış ay aydınlanma oranı yeni ay dolunay takvimi hicri takvim kandil bayram ramazan'], ['09.06','Kıble yönü','Qibla direction','kıble'],
-  
+
   ['09.10','İrtifa farkı','Elevation difference','yükseklik'],
   ['10.01','Çift sarkaç','Double pendulum','kaos sarkaç'], ['10.02','Parçacık simülasyonu','Particle simulation','parçacık'],
   ['10.04','Newton beşiği','Newton\'s cradle','top'],
@@ -80,16 +81,16 @@ const RAW = [
   ['10.11','Dalga simülatörü','Wave simulator','girişim interference'],
   ['10.13','Yörünge laboratuvarı','Orbit lab','üç cisim yerçekimi simülatörü n-body kütle yörünge simülatörü kepler kaçış hızı roket kaos çekim sekiz figure eight lagrange'],
   ['11.02','Gökyüzü atlası','Sky atlas','canlı yıldız haritası yıldız takımyıldız atlası gezegen görünürlüğü gök cismi koordinatları ra dec gökyüzü zaman makinesi samanyolu galaksi katman'],
-  ['12.01','Güneş sistemi merkezi','Solar system center','güneş sistemi atlası gezegen yörünge gezegen ölçek boyut karşılaştırma gök cismi bilgi kartları yerçekimi karşılaştırma ağırlık atmosfer kütle'], 
+  ['12.01','Güneş sistemi merkezi','Solar system center','güneş sistemi atlası gezegen yörünge gezegen ölçek boyut karşılaştırma gök cismi bilgi kartları yerçekimi karşılaştırma ağırlık atmosfer kütle'],
   ['12.03','Yıldız renk atlası','Star color atlas','sıcaklık kelvin'],
   ['12.08','Kozmik ölçek','Cosmic scale','evren ölçeği uzay mesafe ölçeği ışık yılı dönüştürücü parsek au ışık seyahat süresi ışık hızı'],
   ['12.09','Astronomi takvimi','Astronomy calendar','meteor yağmuru takvimi meteor gözlem planlayıcı gözlem dolunay yeni ay ekinoks gündönümü gökyüzü olayları'],
   ['13.01','Sayaç','Counter','tık sayacı sonsuz sayaç say artır azalt hedef otomatik büyük sayı'], ['13.02','Alışkanlık sayacı','Habit tracker','alışkanlık'],
   ['13.03','Kişisel kontrol paneli','Dashboard','panel'], ['13.04','Kısa kontrol listesi','Checklist','yapılacak todo'],
   ['13.05','Zaman çizelgesi','Timeline','çizelge'], ['13.06','CSV görüntüleyici','CSV viewer','tablo'],
-  ['13.07','JSON biçimlendirici','JSON formatter','json'], ['13.08','UUID üretici','UUID generator','guid'],
+  ['13.07','JSON biçimlendirici','JSON formatter','json csv dönüştür çevir'], ['13.08','UUID üretici','UUID generator','guid'],
   ['13.09','Hash hesaplayıcı','Hash calculator','sha256'],
-  ['13.14','PDF merkezi','PDF center','pdf görselden pdf resimden pdf fotoğraftan pdf jpg pdf png pdf belge tarayıcı tarama tara scanner döküman perspektif düzeltme kırp pdf birleştir merge pdf ayır böl split sayfa ayıkla çıkar sil döndür'],
+  ['13.14','PDF merkezi','PDF center','fotoğrafı resmi yap pdf görselden pdf resimden pdf fotoğraftan pdf jpg pdf png pdf belge tarayıcı tarama tara scanner döküman perspektif düzeltme kırp pdf birleştir merge pdf ayır böl split sayfa ayıkla çıkar sil döndür'],
   ['13.13','Zikirmatik','Dhikr counter','zikir tesbih tespih zikirmatik sübhanallah elhamdülillah allahu ekber salavat estağfirullah tesbihat'], ['13.12','Basit grafik çizici','Function plotter','grafik plot'],
   ['14.01','Blok Yağmuru','Block Rain','oyun blok düşen parça satır bulmaca puzzle'], ['14.02','Yılancık','Little Snake','oyun yılan meyve kuyruk snake'],
   ['14.03','Ateşböceği','Firefly','oyun uç kanat dokun sazlık böcek'],
@@ -117,16 +118,16 @@ const USE = {
   '01.13': 'mutfak çay', '01.14': 'mutfak yemek alarm', '01.07': 'namaz ezan vakit', '01.08': 'kaç gün takvim',
   '02.01': 'uzunluk boy ölçü', '02.03': 'raf tablo düzlük rampa yokuş açı', '02.05': 'kamera uzunluk metre',
   '02.06': 'yön harita', '02.09': 'yol araba bisiklet koşu km yol yürüyüş koşu bisiklet', '02.08': 'dağ yükseklik hava',
-  '03.02': 'mikrofon gürültü ölçüm', '03.05': 'mikrofon müzik keman ukulele', '03.06': 'mikrofon ses kaydı',
+  '03.02': 'mikrofon gürültü ölçüm ses ölçer', '03.05': 'mikrofon müzik keman ukulele', '03.06': 'mikrofon ses kaydı',
   '03.04': 'müzik ritim', '03.11': 'müzik ritim', '03.03': 'müzik test',
   '03.08': 'uyku bebek odak',
-  '04.06': 'uzunluk ağırlık kilo sıcaklık metrekare hız', '04.11': 'metrekare arsa oda', '04.03': 'para fiyat alışveriş fatura',
-  '05.05': 'kamera küçük yazı kamera makyaj', '05.06': 'ışık karanlık ışık karanlık gece gözlem', 
-  '05.08': 'fotoğraf küçült fotoğraf boyutlandır', 
-  '06.11': 'oyun', '06.01': 'oyun oyun karar', '06.03': 'karar seçim çekiliş', '06.09': 'güvenlik',
-  '08.01': 'not al yaz', '08.11': 'oku sesli', '09.03': 'yol uzaklık km', '09.06': 'namaz yön',
-  '09.01': 'konum nerede konum gönder', '11.02': 'gökyüzü harita gece', 
-  '13.01': 'say', '13.13': 'tespih namaz', '13.04': 'alışveriş listesi yapılacaklar',
+  '04.06': 'uzunluk ağırlık kilo sıcaklık metrekare hız', '04.11': 'metrekare arsa oda', '04.03': 'para fiyat fatura',
+  '05.05': 'kamera küçük yazı kamera makyaj', '05.06': 'ışık karanlık ışık karanlık gece gözlem',
+  '05.08': 'fotoğraf küçült fotoğraf boyutlandır exif temizle metadata konum sil',
+  '06.11': 'oyun', '06.01': 'oyun oyun karar', '06.03': 'karar seçim çekiliş', '06.09': 'güvenlik oluştur üret',
+  '08.01': 'not al yaz çizim çiz kroki eskiz kalem', '08.11': 'oku sesli', '09.03': 'yol uzaklık km', '09.06': 'namaz yön',
+  '09.01': 'konum nerede konum gönder', '11.02': 'gökyüzü harita gece',
+  '13.01': 'say', '13.13': 'tespih namaz', '13.04': 'alışveriş listesi yapılacaklar market adet birim',
   '14.01': 'eğlence mola zeka', '14.02': 'eğlence mola refleks', '14.03': 'eğlence mola refleks',
   '14.04': 'eğlence mola refleks', '14.05': 'eğlence mola zamanlama', '14.06': 'eğlence mola hafıza zeka çocuk',
   '05.04': 'kamera tara okut',
@@ -208,7 +209,7 @@ export const MERGED = {
 };
 // A merged tool opened from a search opens on the tab the words asked for ("kdv" → Ticari hesaplayıcı › KDV).
 const TAB_WORDS = {
-  '03.02': [['desibel db dba seviye gurultu leq sound level', 'level'], ['spektrum spectrum frekans fft hz', 'spec'], ['osiloskop oscilloscope dalga wave', 'wave'], ['spektrogram spectrogram', 'gram']],
+  '03.02': [['desibel db dba seviye gurultu leq sound level', 'level'], ['spektrum spectrum frekans fft hz', 'spec'], ['osiloskop oscilloscope dalga wave', 'wave'], ['spektrogram spectrogram', 'gram'], ['ses', 'level']],
   '04.13': [['elektrik ohm akim gerilim volt amper watt guc direnc kablo kesit fatura kwh tuketim', 'elec'], ['olcek cizim mimari harita kagit', 'scale'], ['agirlik malzeme profil demir celik boru kutu lama sac ipe hea npu upn kg', 'mass']],
   '13.14': [['tara tarayici scanner belge kamera perspektif dokuman', 'scan'], ['gorsel resim foto fotograf jpg png goruntu', 'img'], ['birlestir merge', 'join'], ['ayir bol sayfa ayikla cikar sil dondur split', 'pages']],
   '04.03': [['yakit benzin mazot dizel lpg seyahat yolculuk yol masrafi tuketim sarj elektrikli', 'fuel'], ['kdv vat vergi tax', 'kdv'], ['indirim discount sale', 'disc'], ['kar marj profit margin', 'profit'], ['degisim artis azalis', 'chg'], ['yuzde percent oran', 'pct']],
@@ -225,7 +226,10 @@ const TAB_WORDS = {
   '08.08': [['sayi tabani taban radix base', 'base'], ['mors morse base64 ascii unicode', 'text']],
   '06.03': [['kura cekilis cekilisi kazanan', 'lots'], ['takim takimlar', 'teams'], ['karistir karistirici sirala sira shuffle', 'order']],
   '05.01': [['rgb hex hsl cmyk donusturucu', 'conv'], ['palet paleti uyum', 'pal'], ['kontrast wcag erisilebilirlik', 'con'], ['gradyan gradient', 'grad'], ['rastgele', 'rand']],
-  '05.08': [['oran en-boy aspect ratio', 'ratio']],
+  '13.07': [['csv cevir donustur', 'convert']],
+  '13.04': [['alisveris market adet birim', 'shop'], ['kontrol yapilacak', 'check']],
+  '08.01': [['cizim ciz kroki eskiz kalem', 'draw']],
+  '05.08': [['exif metadata konum temizle sil', 'exif'], ['oran en-boy aspect ratio', 'ratio']],
   '05.05': [['ayna selfie on kamera makyaj', 'user']],
   '09.01': [['donusturucu dms utm bicim', 'conv'], ['paylas paylasimi qr', 'share'], ['rastgele', 'rand']],
   '02.09': [['rota track gpx', 'route']],
@@ -247,7 +251,7 @@ export const toolById = Object.fromEntries(TOOLS.map(t => [t.id, t]));
 
 const fold = s => s.toLocaleLowerCase('tr-TR')
   .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[âà]/g, 'a').replace(/[îì]/g, 'i').replace(/[ûù]/g, 'u');
-const IDX = TOOLS.map(t => { const name = fold(t.name), hay = fold(t.keywords + ' ' + t.id); return { t, name, hay, words: [...new Set(hay.split(/[^a-z0-9.]+/).filter(Boolean))] }; });
+const IDX = TOOLS.map(t => { const name = fold(t.name), hay = fold([t.keywords, t.id, ...(TAB_WORDS[t.id] || []).map(([keys]) => keys)].join(' ')); return { t, name, hay, words: [...new Set(hay.split(/[^a-z0-9.]+/).filter(Boolean))] }; });
 
 // edit distance with swapped neighbours (optimal string alignment), stopping early past `max`
 function dist(a, b, max) {
@@ -287,15 +291,15 @@ export function search(q, available) {
     }
     return { t: x.t, score };
   }).filter(Boolean).sort((a, b) => b.score - a.score);
-  if (exact.length) { const r = exact.map(x => x.t); r.scores = exact.map(x => x.score); return r; }
+  if (exact.length) return exact.map(({t, score}) => ({ ...t, score }));
   const fuzzy = pool.filter(x => words.every(w => x.hay.includes(w) || near(w, x.words)))
     .map(x => ({ t: x.t, score: words.reduce((s, w) => s + (near(w, fold(x.t.name).split(/\s+/)) ? 2 : 1), 0) }))
     .sort((a, b) => b.score - a.score);
-  const r = fuzzy.map(x => x.t); r.fuzzy = true; r.scores = fuzzy.map(x => x.score); return r;
+  return fuzzy.map(({t, score}) => ({ ...t, score, fuzzy: true }));
 }
 // Enter opens the first result only when it is a clear winner, never a guess among many.
 export function clearWinner(r) {
-  if (!r.length || r.fuzzy && r.length > 1) return null;
+  if (!r.length || r[0].fuzzy) return null;
   if (r.length === 1) return r[0];
-  return r.scores[0] >= 5 && r.scores[0] >= r.scores[1] + 3 ? r[0] : null;
+  return r[0].score >= 5 && r[0].score >= r[1].score + 3 ? r[0] : null;
 }

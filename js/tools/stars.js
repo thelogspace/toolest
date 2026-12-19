@@ -15,7 +15,8 @@ css('stars', `
 .sky-info b{color:var(--ink);font-weight:650}
 .sky-loc{all:unset;cursor:pointer;font-size:14px;color:var(--muted);padding:6px 12px;min-height:36px;border-radius:12px;background:var(--fill2);white-space:nowrap;display:inline-flex;align-items:center;gap:5px;max-width:100%;box-sizing:border-box}.sky-loc .pb-t{overflow:hidden;text-overflow:ellipsis}.sky-loc .pb-c{color:var(--dim)}
 .sky-time{display:flex;align-items:center;gap:6px}.sky-time .btn{min-height:38px;padding:0 12px;font-size:14px}
-.sky-time span{font:600 14px var(--mono);min-width:7.5em;text-align:center}
+.sky-time span{font:600 14px var(--mono);min-width:5em;text-align:center}
+@media(max-width:380px){.sky-time .btn{padding:0 6px;min-width:0}.sky-time{gap:3px}}
 .con-pick{display:flex;gap:8px;align-items:center}.con-pick select{flex:1;min-width:0}
 .con-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
 .con-facts div{background:var(--fill2);border-radius:12px;padding:8px 10px}.con-facts small{display:block;font-size:12px;color:var(--dim)}.con-facts b{font-size:15px}

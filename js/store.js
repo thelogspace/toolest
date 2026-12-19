@@ -55,11 +55,27 @@ state.recents = [...new Set((state.recents || []).map(id => MERGED[id] ? MERGED[
 }
 delete state.settings.depth; delete state.settings.parallax;   // 1.0.40: no parallax
 
-let saveTimer = 0;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota / private mode */ } }, 120);
+let saveTimer = 0, dirty = false, failed = false;
+const saveListeners = new Set();
+export function onSave(fn) {
+  saveListeners.add(fn);
+  fn(failed);
+  return () => saveListeners.delete(fn);
 }
+export function flush() {
+  clearTimeout(saveTimer);
+  if (!dirty) return;
+  const was = failed;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); dirty = failed = false; }
+  catch { failed = true; }
+  if (failed !== was) saveListeners.forEach(fn => fn(failed));
+}
+function save() {
+  dirty = true; clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 120);
+}
+addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 const listeners = new Set();
 
 export const store = {

@@ -180,7 +180,7 @@ export function segmented(options, value, onChange) {
     thumb.style.width = b.offsetWidth + 'px'; thumb.style.transform = `translateX(${b.offsetLeft - 3}px)`;
   };
   const set = v => { value = v; btns.forEach(b => b.setAttribute('aria-checked', b.dataset.v === String(v))); place(); };
-  options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; const b = h('button', { type: 'button', role: 'radio', 'data-v': v }, t); btns.push(b); el.append(b); });
+  options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; const b = h('button', { type: 'button', role: 'radio', 'data-v': v, 'aria-label': typeof t === 'string' ? t : null }, t); btns.push(b); el.append(b); });
   let drag = null;
   const at = x => btns.find(b => { const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right; });
   el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; drag = { start: value, moved: false }; el.setPointerCapture(e.pointerId); el.classList.add('pressing'); if (b.dataset.v !== String(value)) { set(b.dataset.v); fb.tick(); } });
@@ -393,8 +393,8 @@ export function measInfo(ctx, o = {}) {
   const st = { src: '', unit: '', sensor: '', cal: '', acc: '', short: null, ...o }; let t = 0, live = false;
   const txt = h('span.mi-t'), age = h('span.mi-a');
   const el = h('button.mi', { type: 'button', 'aria-label': 'Ölçüm bilgisi' }, h('i.mi-dot', { 'aria-hidden': 'true' }), txt, age);
-  const ago = () => { if (!t) return 'bekleniyor'; const s = (Date.now() - t) / 1000;
-    return s < 2 ? 'canlı' : s < 60 ? `${Math.floor(s)} sn önce` : s < 3600 ? `${Math.floor(s / 60)} dk önce` : new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); };
+  const ago = () => { if (!t) return st.empty || 'bekleniyor'; const s = (Date.now() - t) / 1000;
+    return s < 2 ? (st.fresh || 'canlı') : s < 60 ? `${Math.floor(s)} sn önce` : s < 3600 ? `${Math.floor(s / 60)} dk önce` : new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); };
   const when = () => t ? `${new Date(t).toLocaleTimeString('tr-TR')} · ${ago()}` : 'Henüz ölçüm yok';
   let sheetAge = null;
   const paint = () => { live = !!t && Date.now() - t < 2000; el.classList.toggle('live', live);
@@ -406,7 +406,7 @@ export function measInfo(ctx, o = {}) {
     fb.tick && fb.tick();
   });
   ctx.every(paint, 1000); paint();
-  return { el, set(p) { Object.assign(st, p); paint(); }, warn(on) { el.classList.toggle('warn', !!on); }, stamp(at) { t = at || Date.now(); if (el.classList.contains('warn')) el.classList.remove('warn'); if (!live || at) paint(); } };
+  return { el, reset() { t=0; paint(); }, set(p) { Object.assign(st, p); paint(); }, warn(on) { el.classList.toggle('warn', !!on); }, stamp(at) { t = at || Date.now(); if (el.classList.contains('warn')) el.classList.remove('warn'); if (!live || at) paint(); } };
 }
 
 export function gate({ title, text, button = 'Başlat', run, unsupported }) {

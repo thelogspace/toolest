@@ -205,18 +205,24 @@ export default {
   // ——— Birleştir ———
   pdfjoin: { noDock: true, mount(ctx) {
     ctx.fit = true;
-    const files = [], pick = picker('application/pdf,.pdf', true, f => add(f));
+    const files = ctx.session.pdfJoin ??= [], pick = picker('application/pdf,.pdf', true, f => add(f));
     const list = h('div.pp-list'), none = empty(DOC_SVG, 'PDF’leri birleştir', 'İki ya da daha çok PDF seç, sırasını ayarla, tek dosya olsun. Dosyalar telefondan çıkmaz.'), sum = h('div.pp-sum');
     const main = h('div.pp-card.grow.fcg', none, list, sum);
     const out = outRow(ctx, 'Birleştir', async () => { if (files.length < 2) { toast('En az iki PDF seç'); return []; } return [assemble(files.flatMap(f => f.doc.pages.map((_, i) => ({ doc: f.doc, i })))), `birlesik-${stamp()}.pdf`, 'application/pdf']; });
-    out.el.prepend(btn('PDF ekle', () => pick.click(), 'ghost'));
+    const addButton = btn('PDF ekle', () => pick.click(), 'ghost');
+    const actions = [...out.el.querySelectorAll('button')];
+    out.el.prepend(addButton);
     const top = card(pick, main); top.classList.add('grow', 'fcg', 'pp-shrink'); ctx.el.append(top, card(out.el));
     dropZone(main, f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name), add);
     async function add(fs) {
       for (const f of fs) { try { const doc = await PdfDoc.open(await f.arrayBuffer()); files.push({ name: f.name, size: f.size, doc }); } catch (e) { toast(`${f.name}: ${e.message}`); } }
-      ctx.fb.success(); render();
+      if (files.length) ctx.fb.success(); render();
     }
     function render() {
+      addButton.textContent = files.length === 1 ? 'Bir PDF daha ekle' : 'PDF ekle';
+      addButton.classList.toggle('primary', files.length < 2);
+      addButton.classList.toggle('ghost', files.length >= 2);
+      actions.forEach(b => b.hidden = files.length < 2);
       list.replaceChildren(...files.map((f, i) => h('div.pp-row', h('span.ic', 'PDF'), h('div', h('b', f.name), h('small', `${f.doc.pages.length} sayfa · ${size(f.size)}`)),
         h('button', { type: 'button', 'aria-label': 'Yukarı', disabled: !i, onclick: () => { [files[i - 1], files[i]] = [files[i], files[i - 1]]; render(); ctx.fb.tick(); } }, '↑'),
         h('button', { type: 'button', 'aria-label': 'Aşağı', disabled: i === files.length - 1, onclick: () => { [files[i + 1], files[i]] = [files[i], files[i + 1]]; render(); ctx.fb.tick(); } }, '↓'),

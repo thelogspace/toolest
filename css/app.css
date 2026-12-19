@@ -151,9 +151,10 @@ html[data-skin="light"] .block.shine .cb-face::before { background: linear-gradi
 /* the head of every face, as on a widget (icon, title, actions): the tool's icon in a tinted tile, then its name.
    The same place and size on every cube; a long name takes a second line and is never shrunk */
 .cf-head { flex: 0 0 auto; display: flex; align-items: center; gap: 3.4cqmin; min-height: 13cqmin; min-width: 0; color: var(--ink); }
-.cf-ic { flex: none; width: 13cqmin; height: 13cqmin; border-radius: 4cqmin; display: grid; place-items: center; color: var(--gc);
-  background: color-mix(in oklab, var(--gc) 16%, transparent); box-shadow: inset 0 0 0 .45cqmin color-mix(in oklab, var(--gc) 24%, transparent); }
-.cf-ic .ico { width: 64%; height: 64%; stroke-width: 2.1; }
+.cf-ic { flex:none; width:18cqmin; height:18cqmin; border-radius:5.5cqmin; display:grid; place-items:center;
+  color:var(--gc); background:color-mix(in oklab,var(--gc) 12%,var(--well));
+  box-shadow:inset 0 0 0 .55cqmin color-mix(in oklab,var(--gc) 18%,transparent); }
+.cf-ic .ico { width:72%; height:72%; stroke-width:1.85; }
 .cf:has(> .cf-act) .cf-head { padding-right: 19cqmin; }
 /* editing: the remove button takes the corner; the name keeps one line beside it, so nothing under it moves */
 .stage.editing .cf:not(.still, :has(> .cf-act)) .cf-head { padding-right: 22cqmin; }
@@ -165,12 +166,15 @@ html[data-skin="light"] .block.shine .cb-face::before { background: linear-gradi
 .cf-cat { font-size: clamp(9px, 7.2cqmin, 22px); font-weight: 600; opacity: .62; margin-top: 2cqmin; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* a cube without a live face is an app tile: its icon large and lit at the top, its name and what it does at the foot.
    (One icon: the header's tile grows into it; the header and body boxes step aside so the three line up in one column.) */
-.cf.still :is(.cf-head, .cf-live) { display: contents; }
-.cf.still .cf-ic { width: 38cqmin; height: 38cqmin; border-radius: 11cqmin; color: var(--gc);
-  background: var(--well); box-shadow: inset 0 0 0 .5cqmin var(--well-line), 0 0 6cqmin var(--well-glow); }
-.cf.still .cf-ic .ico { width: 58%; height: 58%; stroke-width: 1.8; }
-.cf.still .cf-name { margin-top: auto; font-size: clamp(9px, 9.4cqmin, 28px); }
-.cf-blurb { margin-top: 1.4cqmin; font-size: clamp(8px, 7cqmin, 20px); font-weight: 560; line-height: 1.3; opacity: .7; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cf.still .cf-live { justify-content:flex-end; padding:4cqmin 10cqmin 1cqmin 0; }
+.cf.still .cf-blurb { font-size:clamp(10px,8.1cqmin,21px); line-height:1.3; opacity:.76; font-weight:550; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.cf-preview { display:flex; flex-direction:column; justify-content:center; gap:3cqmin; flex:1; min-height:0; padding:4cqmin 0 0; }
+.cf-preview svg { display:block; width:100%; height:29cqmin; color:var(--gc); }
+.cf-preview strong { color:var(--gc); font:650 18cqmin/1.1 var(--mono); letter-spacing:-.06em; }
+.cf-preview small { font-size:7.6cqmin; font-weight:600; opacity:.75; padding-right:9cqmin; line-height:1.2; }
+.cf-preview .cf-keys { display:grid; grid-template-columns:repeat(4,1fr); gap:2cqmin; }
+.cf-keys i { display:grid; place-items:center; font:600 12cqmin/1 var(--font); height:19cqmin; border-radius:5cqmin; background:var(--well); }
+.cf-keys i:last-child { color:var(--card); background:var(--gc); }
 .cf.live .cf-live { justify-content: center; }
 .cf.live .cf-cat { display: none; }
 .cf.full { padding: 0; }
@@ -246,7 +250,7 @@ html[data-theme="light"] .empty { opacity: .88; }
 .cf-q::before { content: ''; position: absolute; inset: -7px; }   /* a finger-sized target around a small mark */
 .cf-q.down { transform: scale(.88); opacity: .9; }
 .stage.editing .cf-q { display: none; }
-.cf.still .cf-blurb { padding-right: 11cqmin; } .stage.editing .cf.still .cf-blurb { padding-right: 0; }
+
 .howto-lead { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
 .howto-h { margin: 16px 0 6px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
 .howto-steps, .howto-tips { margin: 0 0 6px; padding-left: 22px; line-height: 1.5; font-size: 15px; } .howto-steps li, .howto-tips li { margin: 4px 0; }
@@ -516,7 +520,7 @@ html[data-theme="light"] .empty { opacity: .88; }
 html[data-skin="light"] .tile-cube { box-shadow: 0 1px 2px var(--soft-sh), 0 6px 14px -6px var(--card-sh); }
 html[data-skin="light"] .tile-cube { color: color-mix(in oklab, var(--c) 78%, #000); }
 .tile-sym { display: grid; place-items: center; }
-.tile-sym .ico { width: 32px; height: 32px; stroke-width: 1.75; }
+.tile-sym .ico { width: 34px; height: 34px; stroke-width: 1.85; }
 .tile-cube:active { transform: scale(.95); box-shadow: 0 1px 2px var(--soft-sh); }
 .tile-name { font-size: 12px; font-weight: 500; line-height: 1.22; text-align: center; letter-spacing: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 92px; }
 .tile-add { position: absolute; top: -7px; left: calc(50% + 20px); width: 26px; height: 26px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center;
@@ -528,6 +532,14 @@ html[data-skin="light"] .tile-cube { color: color-mix(in oklab, var(--c) 78%, #0
 .tile.on .tile-add .ico:first-child { opacity: 0; transform: scale(.4) rotate(90deg); }
 .tile.on .tile-add .ico:last-child { opacity: 1; transform: none; }
 .tile-add:active { transform: scale(.85); transition-duration: .06s; }
+.tiles.results { grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:9px }
+.tiles.results .tile {display:flex;align-items:center;gap:14px;padding:12px 52px 12px 12px;min-height:76px;background:var(--fill2);border-radius:18px;cursor:pointer}
+.tiles.results .tile-cube {width:48px;height:48px;border-radius:14px;flex:none;margin:0;color:var(--c)}
+.tiles.results .tile-sym .ico {width:27px;height:27px}
+.tiles.results .tile-name {display:flex;flex-direction:column;gap:3px;text-align:left;max-width:none;line-height:1.25}
+.tiles.results .tile-name b {font-size:16px}
+.tiles.results .tile-name small {font-size:13px;color:var(--muted)}
+.tiles.results .tile-add {left:auto;right:14px;top:calc(50% - 15px);width:30px;height:30px}
 .tile.pop .tile-cube { animation: tilePop .5s var(--pop); }
 @keyframes tilePop { 30% { transform: translateY(5px) scale(.96); } }
 
@@ -538,7 +550,7 @@ html[data-skin="light"] .tile-cube { color: color-mix(in oklab, var(--c) 78%, #0
 .alib-head h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 .alib-head small { display: block; margin-top: 4px; color: var(--dim); font-size: 14px; }
 .alib .lib-list > .tiles { margin-top: 22px; }
-.alib .tiles { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 18px 4px; }
+.alib .tiles:not(.results) { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 18px 4px; }
 .alib .tile-add { left: calc(50% + 15px); }
 body:has(.alib) .toast { bottom: calc(var(--safe-b) + 150px); }
 @media (max-height: 520px) {
@@ -671,6 +683,7 @@ input[type="color"] { width: 100%; height: 56px; border: 0; border-radius: 14px;
 .sky-bar .sky-date { flex: none; width: 148px; min-height: 48px; margin: 0; padding: 0 12px; border-radius: 14px; background: var(--fill2); border: 0; color: var(--ink); font: 600 15px var(--font); box-sizing: border-box; }
 .hub-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .hub-chip { min-height: 36px; border: 0; border-radius: 11px; background: var(--fill2); color: var(--ink); font: 550 13.5px var(--font); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+@media(max-width:390px){.hub-chips .hub-chip{white-space:normal;line-height:1.1;font-size:clamp(11px,3.45vw,13px);padding:4px;overflow-wrap:anywhere}}
 .hub-chip[aria-pressed="true"] { background: var(--thumb); font-weight: 700; box-shadow: 0 2px 6px var(--soft-sh), inset 0 -2px 0 var(--accent); }
 /* many options on a narrow phone: smaller type, a long label may take two lines instead of running off the edge */
 @media (max-width: 380px) { .seg button { flex: 1 1 auto; font-size: 12.5px; padding: 0 4px; white-space: normal; line-height: 1.15; } }   /* each at least its longest word wide */
@@ -700,7 +713,7 @@ html[data-skin="light"] .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh)
 .knob-mark { position: absolute; z-index: 1; top: 4%; left: 50%; width: 5px; height: 9%; margin-left: -2.5px; border-radius: 3px; background: var(--accent); }
 .knob.active .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh), 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), inset 0 1.5px 1px rgba(255, 255, 255, .2), inset 0 -4px 8px rgba(0, 0, 0, .5); }
 .knob.limit { animation: nudge .16s; }
-.knob-value { position: absolute; inset: 31%; z-index: 2; border-radius: 50%; display: grid; place-content: center; gap: 2px; background: none; border: 0; padding: 0; pointer-events: auto; }
+.knob-value { position: absolute; inset: 25%; z-index: 2; border-radius: 50%; display: grid; place-content: center; gap: 2px; background: none; border: 0; padding: 0; pointer-events: auto; }
 .knob-value span { font: 600 clamp(22px, calc(var(--size) * .13), 40px) var(--mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--knob-ink); }
 .knob-value .knob-cs { font-style: normal; font-size: .52em; color: var(--knob-dim); margin-left: .06em; letter-spacing: 0; }
 .knob-value small { font-size: 10.5px; letter-spacing: .06em; color: var(--knob-dim); font-weight: 600; text-transform: uppercase; }
@@ -732,6 +745,17 @@ html[data-skin="light"] .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh)
 .tbl th { font-size: 12px; letter-spacing: .03em; color: var(--muted); text-transform: uppercase; }
 .tbl td.num, .tbl th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .scroll-x { overflow-x: auto; }
+/* Keep small secondary actions usable on compact touch screens. */
+.tool-body .li > .ghost-btn { min-width:40px;min-height:40px;padding:6px 10px;border:0;border-radius:12px;background:var(--fill2);color:var(--ink);cursor:pointer }
+.tool-body .mt-tools button, .tool-body .gr-add, .tool-body .kr-cp { min-height:36px; min-width:40px; box-sizing:border-box }
+.tool-body .tb-pill { height:36px;border-radius:18px }
+.tool-body .biz-tabs button { min-width:32px }
+@media(max-width:365px){
+  .tool-body .biz-tabs button { padding:0 1px; font-size:12px }
+  .tool-body .pd-row { display:grid; grid-template-columns:1fr 1fr;gap:6px }
+  .tool-body .pd-row .btn { min-height:40px; font-size:14px }
+  .tool-body .hg-chips { gap:2px }
+}
 .swatch { height: 64px; border-radius: 14px; display: flex; align-items: flex-end; padding: 8px; font: 600 12px var(--mono); cursor: pointer; box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--fill2); font-size: 13px; color: var(--muted); }
 .big-emoji { font-size: 72px; text-align: center; line-height: 1.1; }

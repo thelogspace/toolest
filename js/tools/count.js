@@ -12,7 +12,10 @@ css('count', `.sy-card{display:flex;flex-direction:column;align-items:center;jus
 .sy-set .seg{margin:0}
 .sy-line{display:flex;align-items:center;gap:10px;min-height:40px}.sy-line>span{flex:1;font-size:15px}
 .sy-line input{width:110px;text-align:right;background:var(--fill2);border:0;border-radius:10px;color:var(--ink);font:600 16px var(--font);padding:8px 10px}
-.sy-line .seg{flex:none}.sy-line .seg button{padding:0 8px;min-height:32px;font-size:13px}
+.sy-set>.seg button{padding:0 2px;min-width:0;font-size:clamp(12px,3.6vw,14px)}.sy-line .seg{flex:1;min-width:0}.sy-line .seg button{flex:1 1 0;padding:0 3px;min-width:0;min-height:36px;font-size:13px}
+.sy-line .switch{flex:1;min-width:0;gap:6px;font-size:14px}
+.tv-scroll.fit .tool-body>.sy-card.grow{min-height:170px}
+@media(max-width:365px){.sy-line{gap:6px}.sy-line .seg button{padding:0 1px;font-size:12px}.sy-line .seg{flex:1.12}}
 .sy-set .switch{min-height:36px}
 
 .zk-top{display:flex;justify-content:center}

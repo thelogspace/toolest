@@ -3,7 +3,7 @@
 // a new control, tab or gesture belongs here too. Technical notes (method, accuracy, sources) stay in the
 // tool's own help (p.note), which the ⓘ sheet shows under “Notlar”.
 // Tools that show the standard measurement line (ui.js measInfo); their how-to ends with a note about it.
-export const MEASURED = new Set(['02.01', '02.02', '02.03', '02.05', '02.06', '02.08', '02.09', '02.10', '02.11', '02.12', '03.02', '03.05', '07.04', '09.01', '09.06']);
+export const MEASURED = new Set(['02.01', '02.02', '02.03', '02.05', '02.06', '02.08', '02.09', '02.10', '02.11', '02.12', '03.02', '03.05', '07.04', '07.12', '07.13', '03.11', '09.03', '09.10', '09.01', '09.06']);
 export const HOWTO = {
   // ── Zaman ──────────────────────────────────────────────────────────────
   '01.01': { steps: [
@@ -386,6 +386,10 @@ export const HOWTO = {
     ], ['Gökyüzü gözleminde kullan; sistem parlaklığını da en aza indir.']],
   ] },
   '05.08': { parts: [
+    ['EXIF temizle', [
+      'JPEG, PNG veya WebP seç. Konum, kamera modeli ve tarih kayıtlarını incele.',
+      'EXIF temizle ve indir ile yalnızca görüntüyü içeren yeni kopyayı al. Kaynak fotoğraf korunur.',
+    ], ['Düzenle ile aynı fotoğrafı kullanabilirsin. Yeniden kodlama kaliteyi değiştirebilir.']],
     ['Düzenle', [
       'Görüntü seç’e dokun ya da dosyayı buraya sürükle.',
       'Genişlik ya da yükseklik yaz veya %25–%100 seç; Oranı koru açık kalsın.',
@@ -478,6 +482,8 @@ export const HOWTO = {
 
   // ── Metin ─────────────────────────────────────────────────────────────
   '08.01': { steps: [
+    'Çizim sekmesinde renk ve kalınlık seçip parmağınla çiz. Silgiyle düzelt veya Geri al ile son hareketi kaldır.',
+    'Çizim notla saklanır. PNG indir ile ayrı bir kopya al.',
     'Alana dokun ve yaz; not kendiliğinden kaydedilir.',
     '+ yeni not açar, ‹ › notlar arasında geçer.',
     'Kopyala, İndir, Paylaş ya da Sil ile notu yönet.',
@@ -719,6 +725,7 @@ export const HOWTO = {
     'Bir aracı eklemek için araç ekranındaki ＋ ile küpünü ana ekrana koy.',
   ] },
   '13.04': { steps: [
+    'Alışveriş sekmesinde ürün, miktar ve birimi gir. İşaretli ürünler alta taşınır. Sık alınan ürüne dokununca miktarı eklenir.',
     'Yeni madde alanına yaz ve Ekle’ye dokun (ya da Enter).',
     'Biten maddeyi işaretle; hepsi bitince kutlanır.',
     '↑ ile maddeyi yukarı al, Sil ile kaldır.',
@@ -738,6 +745,7 @@ export const HOWTO = {
     'Virgül, noktalı virgül ve sekme ayraçları otomatik algılanır; dosya cihazdan çıkmaz.',
   ] },
   '13.07': { steps: [
+    'CSV ↔ JSON sekmesinde yönü, ayracı ve başlığı seç. CSV hücreleri metin olarak korunur. JSON için nesne veya satır dizisi kullan.',
     'JSON metnini yapıştır.',
     'Geçerliyse biçimlenir; hata varsa nerede olduğu yazılır.',
     'Girintiyi seç (2, 4 boşluk ya da sekme) veya Sıkıştır; sonucu kopyala ya da indir.',

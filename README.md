@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.71
+
+- 05.08 EXIF önizleme ve temiz kopya, 08.01 not içinde çizim, 13.04 miktarlı alışveriş listesi, 13.07 CSV ↔ JSON.
+- Ortak küp başlıkları, yerel tercihlerle güncellenen önizlemeler, işlem bazlı arama ve altı ölçüm ekranında kaynak bilgisi.
+- PDF seçimi sekmeler arasında korunur. Geçersiz JSON eski çıktıyı göstermez. Not kaydı başarısız olursa uyarı görünür.
+- `python tests/revision.py` için Playwright, Pillow ve Chrome gerekir. Testler geçici bir tarayıcı profilinde çalışır.
+
 ## 1.0.70: Ses analizörü ve ölçüm bilgisi
 
 - 03.02 Ses analizörü: 03.01, 03.07, 03.12 `MERGED` ile `level`, `wave`, `gram` görünümlerine gider; görünüm `store('03.02').view`, kalibrasyon `cal` (03.01'den taşınır, store.js). Tek `openMic` (FFT 8192), kare başına tek analiz. Seviye: son 2048 örneğin RMS'i, A ağırlığı spektrumun ağırlıklı payıyla (IEC 61672 Ra(f), +2,0 dB), üstel zaman sabiti 125 ms / 1 sn, Leq enerji ortalaması. Spektrogram ekran dışı bir tuvalde her karede bir sütun.

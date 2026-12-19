@@ -1,5 +1,5 @@
 // 01.14 Multi timer and 07.13 Device centre.
-import { h, card, btn, row, note, css, roller, toast, stat, segmented, fmt, copy, startTab } from '../ui.js';
+import { measInfo, h, card, btn, row, note, css, roller, toast, stat, segmented, fmt, copy, startTab } from '../ui.js';
 import { multi } from '../timers.js';
 import { battery, cpuWatch, readAll, refreshStorage, measureHz, METRIC_KEYS, cpuHistory } from '../lib/device.js';
 
@@ -24,7 +24,7 @@ css('extra', `
 .mt-add button{min-width:0;height:50px;border-radius:16px;border:0;background:var(--surface2);color:var(--ink);font:650 16px var(--font);display:grid;place-items:center;line-height:1.05;padding:0 4px}
 .mt-add button small{display:block;font-size:10.5px;font-weight:500;color:var(--muted)}
 .mt-add button:active{transform:scale(.94)}
-.dc-card{gap:10px}.dc-tabs{margin:0}.dc-tabs button{padding:0 3px;font-size:13px}
+.dc-card{gap:10px}.dc-tabs{margin:0}.dc-tabs button{padding:0 2px;font-size:clamp(11px,3.4vw,13px);min-width:0}
 .dc-card .dc-grid{flex:none;overflow:visible}.dc-fill{flex:1 1 0;min-height:0}.dc-chosen{margin:0;text-align:center}
 .dc-extra{display:flex;flex-direction:column;gap:8px}.dc-extra .row{justify-content:center}
 .stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat-row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -140,6 +140,7 @@ export default {
       mem: () => [],
       perf: () => [],
     };
+    const mi = measInfo(ctx,{src:'Tarayıcı bilgileri ve uygulamanın yerel örnekleri',short:'Cihaz · tarayıcı verileri',unit:'Pil ve tahmini yük %, kapasite MB/GB',sensor:'Pil, bellek ve donanım bilgileri tarayıcı tarafından gizlenebilir.',cal:'Depolama sadece uygulama kotasıdır. Zaman, panelin son yenilemesini gösterir.',acc:'İşlemci yükü dolaylı tahmindir. Bellek bilgisi yuvarlanabilir.'});
     const tabs = segmented(TABS, tab, v => { tab = v; S.set('sec', v); build(); }); tabs.el.classList.add('dc-tabs');
     function build() { gridEl.replaceChildren(...OF[tab].map(k => cards[k])); extra.replaceChildren(...DETAIL[tab]()); if (tab === 'store') refreshStore(); paint(); }
     const spark = () => {
@@ -153,7 +154,7 @@ export default {
     };
     let bt = null;
     function paint() {
-      const m = readAll();
+      mi.stamp(); const m = readAll();
       for (const k of METRIC_KEYS) {
         const v = m[k], el = cards[k]; if (!v) continue;
         el.children[0].textContent = v.label; el.children[1].textContent = v.value; el.children[2].textContent = v.sub;
@@ -168,7 +169,7 @@ export default {
     cpuWatch(true); ctx.cleanup(() => cpuWatch(false));
     battery().then(b => { bt = b || null; paint(); }); refreshStorage().then(paint); measureHz().then(paint);
     ctx.every(paint, 1000); ctx.every(refreshStorage, 30000);
-    const main = card(tabs.el, gridEl, extra, h('div.dc-fill'), chosen);
+    const main = card(tabs.el, gridEl, extra, h('div.dc-fill'), mi.el, chosen);
     main.classList.add('mt-card', 'grow', 'dc-card');
     ctx.el.append(main, card(note('Değerler tarayıcının verdiği kadardır: model, tam bellek ve GPU gizli ya da yuvarlanmış olabilir. İşlemci yükü kısa bir ölçüm döngüsünün ne kadar hızlı koştuğundan tahmin edilir; şarj hızı pil yüzdesi değiştikçe ölçülür. Web uygulamaları diskin toplamını göremez: depolama, tarayıcının Toolest’e ayırdığı kotadır.')));
     build();

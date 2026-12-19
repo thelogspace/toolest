@@ -5,7 +5,7 @@ export const WHERE = {
   metric: '02.01 02.02 02.03 02.06 02.10 02.11',
   pulse: '03.02 03.03 03.04 03.05 03.06 03.08 03.10 03.11',
   logic: '04.01 04.03 04.06 04.07 04.08 04.09 04.10 04.11 04.12',
-  optic: 'x05.01 05.02 05.03 x05.04 05.05 x05.06 05.07 x05.08 05.10 05.11',
+  optic: 'x05.01 05.02 05.03 x05.04 05.05 x05.06 05.07 x05.08 exif 05.10 05.11',
   chaos: 'x06.01 06.02 x06.03 06.04 06.05 06.06 06.07 06.08 x06.09 06.10 06.11 06.12',
   system: '07.04 07.07 07.08 07.09 x07.10 07.11 07.12',
   script: '08.01 08.02 08.04 08.05 x08.08 08.11 08.12',
@@ -23,6 +23,6 @@ export const WHERE = {
   paper: 'pdfscan pdfimg pdfjoin pdfpages',
   tech: 'elec tscale tmass',
   count: '13.01 13.13',
-  forge: '13.02 13.03 13.04 13.05 13.06 13.07 13.08 13.09 13.10 13.11 13.12',
+  forge: '13.02 13.03 13.04 checklist shopping 13.05 13.06 13.07 jsonfmt csvjson 13.08 13.09 13.10 13.11 13.12',
 };
 export const MODULE_OF = Object.fromEntries(Object.entries(WHERE).flatMap(([m, s]) => s.split(' ').map(id => [id, m])));

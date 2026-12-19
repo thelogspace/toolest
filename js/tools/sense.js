@@ -233,8 +233,7 @@ export default {
       cal: 'Kullanıcı ayarı yok; ölçek, kameranın hareketinden ve sensörlerden kendiliğinden bulunur.',
       acc: 'İyi ışıkta ve desenli yüzeyde ≈ ±1–3 cm (1 m’de); uzak noktalarda, parlak, düz renkli ya da hareketli yüzeylerde sapma artar.' });
     if (can) navigator.xr.isSessionSupported('immersive-ar').then(ok => mi.set({ sensor: ok ? 'WebXR ve AR oturumu destekleniyor' : 'WebXR var ama bu cihazda AR oturumu açılamıyor (ARCore yok)' })).catch(() => {});
-    resCard.append(mi.el);
-    ctx.el.append(resCard, g, status, card(note('Mesafeler telefonun AR takibiyle (ARCore) ölçülür; iyi ışıkta ve dokulu yüzeylerde birkaç santimetre doğrulukla çalışır. Parlak, düz renkli ya da hareketli yüzeylerde sapma artar.')));
+    ctx.el.append(resCard, g, mi.el, status, card(note('Mesafeler telefonun AR takibiyle (ARCore) ölçülür; iyi ışıkta ve dokulu yüzeylerde birkaç santimetre doğrulukla çalışır. Parlak, düz renkli ya da hareketli yüzeylerde sapma artar.')));
     ctx.share = () => results.length && ({ value: fmtLen(results[results.length - 1]), sub: 'AR mesafe ölçümü', rows: results.slice(-4).map((d, i) => [`Ölçüm ${i + 1}`, fmtLen(d)]) });
   } },
 };
