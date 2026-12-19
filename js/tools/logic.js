@@ -2,12 +2,15 @@
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, css, num, fmt, copy, toast, startTab } from '../ui.js';
 import { compile, clean, fmtNum, factorial } from '../lib/expr.js';
 
-css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(clamp(54px,12svh,150px),1fr) auto auto;row-gap:8px;padding-bottom:14px}
+css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(clamp(70px,13svh,170px),1fr) auto auto;row-gap:10px;padding-bottom:14px}
+.calc-histw{min-height:0;display:flex;flex-direction:column;border-radius:14px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line);padding:6px 2px 4px}
+.calc-hl{flex:none;padding:0 10px 2px;font:700 10.5px var(--font);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.calc-hist b{font-weight:500;color:var(--ink);opacity:.85}
 .calc-card .calc-mode{margin:0}.calc-card .calc-mode button{min-height:32px}
-.calc-hist{min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:14px var(--mono);color:var(--muted);-webkit-mask:linear-gradient(to bottom,transparent,#000 46px);mask:linear-gradient(to bottom,transparent,#000 46px)}
+.calc-hist{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:14px var(--mono);color:var(--muted);-webkit-mask:linear-gradient(to bottom,transparent,#000 30px);mask:linear-gradient(to bottom,transparent,#000 30px)}
 .calc-hist button{all:unset;cursor:pointer;text-align:right;padding:3px 8px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px}.calc-hist button:hover,.calc-hist button:focus-visible{color:var(--ink);background:rgba(255,255,255,.06)}
 .calc-hist .empty{text-align:right;padding:3px 8px;opacity:.78;font-family:var(--font);font-size:13px}
-.calc-card .screen{cursor:copy;padding:0 8px 6px;--res-fs:clamp(40px,13vw,72px)}.calc-card .screen .expr{display:flex;justify-content:flex-end;white-space:nowrap;overflow:hidden;overflow-wrap:normal;height:24px;min-height:0;line-height:24px}
+.calc-card .screen{cursor:copy;padding:8px 12px 4px;border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--well-line);--res-fs:clamp(40px,12vw,68px)}.calc-card .screen .expr{color:var(--ink);font-size:19px}.calc-card .screen .expr .caret{flex:none;width:2px;height:20px;margin:2px 0 0 3px;border-radius:1px;background:var(--accent);animation:cblink 1.06s steps(1) infinite}@keyframes cblink{50%{opacity:0}}.calc-card .screen .expr{display:flex;justify-content:flex-end;white-space:nowrap;overflow:hidden;overflow-wrap:normal;height:24px;min-height:0;line-height:24px}
 /* the display never changes height: a long number is set smaller inside the same box, so nothing below it moves */
 .calc-card .screen .res{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--res-fs);height:calc(var(--res-fs) * 1.15);line-height:calc(var(--res-fs) * 1.15)}
 .calc-card .kbd{min-height:0;grid-auto-rows:minmax(34px,min(72px,7.4svh))}.calc-card .kbd button{min-height:0}
@@ -40,12 +43,12 @@ function calculator(ctx) {
   const prep = s => s.replace(/(\d+(?:\.\d+)?|\))%/g, '($1/100)').replace(/ans/gi, `(${ans})`);
   const pretty = s => s.replace(/\./g, ',').replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
   const show = () => {
-    exprEl.textContent = pretty(expr) || ' ';
+    exprEl.replaceChildren(pretty(expr), h('i.caret'));   // the line being typed has the caret: never mistaken for the history above
     try { const v = compile(prep(expr), { deg })({}); resEl.textContent = expr ? fmtNum(v) : '0'; resEl.style.opacity = .55; } catch { resEl.style.opacity = .35; }
     fitRes();
   };
   // newest line sits right above the display; older ones climb up and fade out (no scrolling, at most 12 kept)
-  const renderHist = () => histEl.replaceChildren(...(hist.length ? hist.slice(0, 12).reverse().map(([e, r]) => h('button', { type: 'button', title: 'Tekrar kullan', onclick: () => { expr = e; justEval = false; show(); } }, `${pretty(e)} = ${r}`)) : [h('div.empty', sci ? 'Örtük çarpım: 2π, 3(4+1) · Sonuca dokun: kopyala' : 'Sonuca dokunarak kopyala · klavye de çalışır')]));
+  const renderHist = () => histEl.replaceChildren(...(hist.length ? hist.slice(0, 12).reverse().map(([e, r]) => h('button', { type: 'button', title: 'Tekrar kullan', onclick: () => { expr = e; justEval = false; show(); } }, pretty(e), h('b', ` = ${r}`))) : [h('div.empty', sci ? 'Örtük çarpım: 2π, 3(4+1) · Sonuca dokun: kopyala' : 'Sonuca dokunarak kopyala · klavye de çalışır')]));
   // measured, not guessed from the length: the number is made smaller only when it really does not fit the width
   const fitRes = () => {
     resEl.style.fontSize = ''; const w = resEl.clientWidth, sw = resEl.scrollWidth; if (!w || sw <= w) return;
@@ -102,7 +105,7 @@ function calculator(ctx) {
   screen.addEventListener('click', () => copy(resEl.textContent));
   ctx.fit = true;
   ctx.share = () => ({ value: resEl.textContent, sub: exprEl.textContent.trim(), rows: hist.slice(0, 4).map(([e, r]) => [pretty(e), r]) });
-  const c = card(modeSeg.el, histEl, screen, keys); c.classList.add('calc-card', 'grow');
+  const c = card(modeSeg.el, h('div.calc-histw', h('div.calc-hl', 'Geçmiş'), histEl), screen, keys); c.classList.add('calc-card', 'grow');
   return [c];
 }
 

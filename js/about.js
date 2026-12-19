@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.64';
+export const APP_VERSION = '1.0.65';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.65', date: '2026-12-19', title: 'Daha net küpler ve hesap makinesi', notes: [
+    'Uygulama küplerinde ikonlar yine koyu çerçeve içinde açık renkli; büyük boyutları kaldı.',
+    'Analog saat küpünde başlık yok, kadran küpü dolduruyor; tarih yılıyla birlikte yazıyor. Namaz vakitleri küpünde de başlık yok.',
+    'Pusula iğnesi artık mavi ve beyaz: mavi uç kuzeyi gösterir (küpte ve araçta).',
+    'Hesap makinesi: geçmiş, başlıklı ayrı bir panelde; yazdığın ifade çerçeveli ekranda, yanıp sönen imleçle. Hangisinin geçmiş, hangisinin şu an yazdığın olduğu karışmıyor.',
+    'Kıble yönü tek ekrana sığıyor, kaydırma yok. Kâbe’ye uzaklık derecenin altında; yön tutunca kadranın tepesinde Kâbe çizimi beliriyor.',
+  ] },
   { v: '1.0.64', date: '2026-12-19', title: 'Teknik hesaplar ve yakıt', notes: [
     'Yeni araç, Teknik hesaplar (Hesap). Elektrik: dört değerden (gerilim, akım, direnç, güç) ikisini yaz, ötekiler hesaplansın; kablo kesiti (gerilim düşümüne ve taşıyabileceği akıma göre, bakır ya da alüminyum, tek ya da üç faz); bir cihazın aylık elektrik maliyeti.',
     'Ölçek: çizimden gerçeğe, gerçekten çizime, iki uzunluktan ölçeği bul, bir yapıyı A4–A0 kâğıda sığdıran standart ölçek.',

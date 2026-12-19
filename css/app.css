@@ -166,10 +166,9 @@ html[data-skin="light"] .block.shine .cb-face::before { background: linear-gradi
 /* a cube without a live face is an app tile: its icon large and lit at the top, its name and what it does at the foot.
    (One icon: the header's tile grows into it; the header and body boxes step aside so the three line up in one column.) */
 .cf.still :is(.cf-head, .cf-live) { display: contents; }
-.cf.still .cf-ic { width: 38cqmin; height: 38cqmin; border-radius: 11cqmin; color: var(--card);
-  background: linear-gradient(150deg, color-mix(in oklab, var(--gc) 76%, #fff), var(--gc) 55%, color-mix(in oklab, var(--gc) 80%, #000));
-  box-shadow: 0 1.8cqmin 5.5cqmin color-mix(in oklab, var(--gc) 34%, transparent), inset 0 .5cqmin 0 rgba(255, 255, 255, .35); }
-.cf.still .cf-ic .ico { width: 58%; height: 58%; stroke-width: 2.2; }
+.cf.still .cf-ic { width: 38cqmin; height: 38cqmin; border-radius: 11cqmin; color: var(--gc);
+  background: var(--well); box-shadow: inset 0 0 0 .5cqmin var(--well-line), 0 0 6cqmin var(--well-glow); }
+.cf.still .cf-ic .ico { width: 58%; height: 58%; stroke-width: 1.8; }
 .cf.still .cf-name { margin-top: auto; font-size: clamp(9px, 9.4cqmin, 28px); }
 .cf-blurb { margin-top: 1.4cqmin; font-size: clamp(8px, 7cqmin, 20px); font-weight: 560; line-height: 1.3; opacity: .7; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .cf.live .cf-live { justify-content: center; }
@@ -238,8 +237,15 @@ html[data-theme="light"] .empty { opacity: .88; }
 .cf-clock .ss circle { fill: var(--gc); }
 .cf-clock .pin, .cf-compass .pin { fill: var(--gc); stroke: var(--dial); stroke-width: 1; }
 .cf-compass text { fill: currentColor; font: 700 9px var(--font); text-anchor: middle; }
-.cf-compass .n { fill: var(--gc); }
+.cf-compass .nb { fill: #4a95ff; } .cf-compass .nb2 { fill: #2f6fe0; } .cf-compass .nw { fill: #f4f7fc; } .cf-compass .nw2 { fill: #c8d1e0; }
+.cf-compass .pin { fill: #fff; stroke: #2f6fe0; }
 /* no reading yet: no needle, a dimmed dial and the reason */
+/* Kıble: the dial is as big as the screen leaves it; the Kaaba sits at the arrow's tip when the phone points to it */
+.qibla { position: relative; flex: 1 1 auto; min-height: 150px; container-type: size; display: grid; place-items: center; }
+.qibla > svg { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); transition: none; }
+.qibla .kaaba { position: absolute; left: 50%; top: calc(50% - min(50cqw, 50cqh) - 2px); width: max(30px, min(11cqw, 11cqh)); transform: translate(-50%, 0); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.qibla .kaaba svg { display: block; width: 100%; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.tool-body .qibla + .readout { margin-top: 6px; }
 .rose.wait svg path { display: none; } .rose.wait svg { opacity: .45; }
 .cf-compass.wait .n, .cf-compass.wait .pin { display: none; } .cf-compass.wait .rose { opacity: .35; }
 .cf-compass-msg { position: absolute; left: 50%; top: 59cqmin; transform: translate(-50%, -50%); white-space: nowrap; padding: 2.4cqmin 5cqmin; border-radius: 99px; background: var(--well); box-shadow: inset 0 0 0 1px var(--well-line); text-align: center; font-size: 6.6cqmin; font-weight: 650; }
@@ -839,6 +845,7 @@ html[data-skin="field"] :is(.cf-sub:not(.up), .cf-dv-l, .cf-cat, .cf-row span) {
 .cf.size-w .cf-live.split { flex-direction: row; align-items: flex-end; gap: 9cqmin; }
 .cf.size-w .cf-live.split > * { flex: 1 1 0; min-width: 0; }
 .cf.size-t .cf-live.split { gap: 8cqmin; }
+.cf.bare.size-w .cf-live.split { align-items: center; } .cf.bare.size-t .cf-live.split { justify-content: center; }
 .cf.size-w .cf-pray { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6cqmin; align-content: end; flex: 1.4 1 0 !important; }
 .cf-pt .cf-row { margin-top: .9cqmin; } .cf-pray .cf-row span { opacity: .8; } .split:has(> .cf-pray) .cf-sub:not(.up) { opacity: .75; } .cf-pt .cf-row.on { color: var(--gc); } .cf-pt .cf-row.on span { opacity: 1; }
 .cf-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4cqmin 1.4cqmin; text-align: center; font-size: 5.6cqmin; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; align-self: center; }
@@ -852,6 +859,12 @@ html[data-skin="field"] :is(.cf-sub:not(.up), .cf-dv-l, .cf-cat, .cf-row span) {
 .cf.size-t .cf-note { -webkit-line-clamp: 14; } .cf.size-w .cf-note { -webkit-line-clamp: 4; }
 .cf.size-w .cf-dv { grid-template-columns: 1fr 1fr; column-gap: 9cqmin; }
 /* analog clock: the dial on the left and the time beside it (wide), or the time under it (tall) */
+/* no title on the clock: the dial fills the cube */
+.cf.bare .cf-head { display: none; }
+.cf.bare .cf-clock { top: 0; bottom: 0; width: 86cqmin; height: 86cqmin; }
+.cf-clock .dt { fill: currentColor; font: 650 6.2px var(--font); text-anchor: middle; opacity: .62; }
+.cf.full.bare.size-w .cf-clock { left: 7cqmin; top: 7cqmin; width: 86cqmin; height: 86cqmin; }
+.cf.full.bare.size-t .cf-clock { top: 7cqmin; width: 86cqmin; height: 86cqmin; }
 .cf.full.size-w .cf-clock { left: 10cqmin; right: auto; top: 22cqmin; bottom: auto; margin: 0; width: 70cqmin; height: 70cqmin; }
 .cf.full.size-t .cf-clock { top: 24cqmin; bottom: auto; margin: 0 auto; width: 76cqmin; height: 76cqmin; }
 .cf-side { position: absolute; right: 11cqmin; top: 50%; transform: translateY(-62%); text-align: right; }

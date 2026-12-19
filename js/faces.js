@@ -75,17 +75,18 @@ function animLoop(api, fps, fn) {
 
 export const FACES = {
   // ——— Zaman ———
-  '01.05': { full: true, mount(el, api) { // analog clock (big: with the time in digits and the date beside or under it)
+  '01.05': { full: true, bare: true, mount(el, api) { // analog clock, no title: the dial says what it is (small: the date in the dial; big: the time in digits and the date beside or under it)
     let ticks = '';
     for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, big = i % 5 === 0, r0 = big ? 38 : 41.5; ticks += `<line x1="${50 + Math.sin(a) * r0}" y1="${50 - Math.cos(a) * r0}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" class="${big ? 'big' : ''}"/>`; }
-    const s = svgEl(`<svg viewBox="0 0 100 100" class="cf-clock"><circle cx="50" cy="50" r="47" class="dial"/>${ticks}<line class="hh" x1="50" y1="50" x2="50" y2="27"/><line class="mm" x1="50" y1="50" x2="50" y2="14"/><g class="ss"><line x1="50" y1="58" x2="50" y2="10"/><circle cx="50" cy="50" r="2.2"/></g><circle cx="50" cy="50" r="1" class="pin"/></svg>`);
+    const s = svgEl(`<svg viewBox="0 0 100 100" class="cf-clock"><circle cx="50" cy="50" r="47" class="dial"/>${ticks}${sizeOf(api) === 's' ? '<text x="50" y="71" class="dt"></text>' : ''}<line class="hh" x1="50" y1="50" x2="50" y2="27"/><line class="mm" x1="50" y1="50" x2="50" y2="14"/><g class="ss"><line x1="50" y1="58" x2="50" y2="10"/><circle cx="50" cy="50" r="2.2"/></g><circle cx="50" cy="50" r="1" class="pin"/></svg>`);
     el.append(s);
-    const [hh, mm, ss] = ['.hh', '.mm', '.ss'].map(q => s.querySelector(q));
+    const [hh, mm, ss, dtx] = ['.hh', '.mm', '.ss', '.dt'].map(q => s.querySelector(q));
     const side = sizeOf(api) === 's' ? null : dh('cf-side', '<div class="cf-big mono"></div><div class="cf-sub"></div><div class="cf-sub"></div>');
     if (side) el.append(side);
     const set = () => { const d = new Date(), sec = d.getSeconds(), m = d.getMinutes() + sec / 60, h = (d.getHours() % 12) + m / 60;
       hh.style.transform = `rotate(${h * 30}deg)`; mm.style.transform = `rotate(${m * 6}deg)`; ss.style.transform = `rotate(${sec * 6}deg)`;
-      if (side) { const [t, w, dt] = side.children; t.innerHTML = `${pad(d.getHours())}<i>:</i>${pad(d.getMinutes())}`; w.textContent = d.toLocaleDateString('tr-TR', { weekday: 'long' }); dt.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }); } };
+      if (side) { const [t, w, dt] = side.children; t.innerHTML = `${pad(d.getHours())}<i>:</i>${pad(d.getMinutes())}`; w.textContent = d.toLocaleDateString('tr-TR', { weekday: 'long' }); dt.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }); }
+      if (dtx) dtx.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }); };
     set(); return { update: set };
   } },
   '01.06': { mount(el, api) { // flip clock (big: with the seconds and the full date)
@@ -176,7 +177,7 @@ export const FACES = {
     const set = () => { const n = new Date(); Z.forEach(([, z], i) => { try { rows[i].textContent = n.toLocaleTimeString('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit' }); } catch { rows[i].textContent = '—'; } }); };
     set(); return { update: set };
   } },
-  '01.07': { place: true, src: 'Seçili yöntemle hesaplanır (varsayılan Diyanet).', mount(el, api) { // next prayer
+  '01.07': { place: true, bare: true, src: 'Seçili yöntemle hesaplanır (varsayılan Diyanet).', mount(el, api) { // next prayer
     const N = [['fajr', 'İmsak'], ['sunrise', 'Güneş'], ['dhuhr', 'Öğle'], ['asr', 'İkindi'], ['maghrib', 'Akşam'], ['isha', 'Yatsı']];
     const lab = dh('cf-sub up'), t = dh('cf-count mono'), left = dh('cf-sub'), big = sizeOf(api) !== 's';
     const main = big ? dh('cf-col') : el, list = big ? dh('cf-pt cf-pray') : null, well = dh('cf-well cf-pwell');
@@ -218,7 +219,7 @@ export const FACES = {
   '02.06': { full: true, mount(el, api) { // compass: the live heading when the sensor already reports one, never a made-up north
     let ticks = '';
     for (let i = 0; i < 72; i++) { const a = i * 5 * Math.PI / 180, big = i % 18 === 0, r0 = big ? 36 : i % 2 ? 41 : 39; ticks += `<line x1="${50 + Math.sin(a) * r0}" y1="${50 - Math.cos(a) * r0}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" class="${big ? 'big' : ''}"/>`; }
-    const svg = svgEl(`<svg viewBox="0 0 100 100" class="cf-compass wait"><circle cx="50" cy="50" r="47" class="dial"/><g class="rose">${ticks}<text x="50" y="27">K</text><path class="n" d="M50 30 54.5 52Q50 49.5 45.5 52z"/></g><circle cx="50" cy="50" r="2.4" class="pin"/></svg>`);
+    const svg = svgEl(`<svg viewBox="0 0 100 100" class="cf-compass wait"><circle cx="50" cy="50" r="47" class="dial"/><g class="rose">${ticks}<text x="50" y="27">K</text><g class="n"><path class="nb" d="M50 30.5 54.6 50H45.4z"/><path class="nb2" d="M50 30.5V50H45.4z"/><path class="nw" d="M45.4 50H54.6L50 69.5z"/><path class="nw2" d="M50 50H54.6L50 69.5z"/></g></g><circle cx="50" cy="50" r="2.4" class="pin"/></svg>`);
     const rose = svg.querySelector('.rose'), msg = dh('cf-compass-msg', 'Başlatmak için dokun'), deg = dh('cf-compass-deg mono');
     const word = sizeOf(api) !== 's' ? dh('cf-compass-word') : null, W8 = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
     el.append(svg, msg, deg); if (word) el.append(word);

@@ -4,6 +4,14 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.65: Daha net küpler ve hesap makinesi
+
+- `.cf.still .cf-ic` yine `--well` zemin, `--gc` glif, `--well-line` çerçeve (38cqmin kaldı).
+- Yüz seçeneği `bare: true`: küpün başlığı gizlenir (01.05 analog saat, 01.07 namaz). Küçük saatte tarih kadranın içinde, büyükte yılıyla yanda.
+- Pusula iğnesi iki renk (mavi kuzey, beyaz güney), K işareti mavi; küp ve 02.06 aracı.
+- 04.01: geçmiş `.calc-histw` panelinde, ekran `--well` kutusunda, ifadede imleç.
+- 09.06: `ctx.fit`, kadran container query ile kalan alana göre boyutlanır; uzaklık kartı ana karta taşındı; Kâbe emojisi yerine SVG.
+
 ## 1.0.64: Teknik hesaplar ve yakıt
 
 - Yeni 04.13 Teknik hesaplar (hub: `elec`, `tscale`, `tmass` in `js/tools/tech.js`). Ohm: son yazılan iki değer bilinen sayılır. Kablo: ΔU = k·L·I·ρ/S (k = 2 tek faz, √3 üç faz), standart kesitlerden düşüme ve akım taşıma değerine uyan en küçüğü. Ağırlık: kesit alanı × yoğunluk; IPE/HEA/UPN EN 10365 kg/m tablosu.
