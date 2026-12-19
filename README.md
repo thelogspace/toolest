@@ -1,8 +1,12 @@
 # Toolest
 
-**The Best Toolset.** Gerçekten çalışan 151 araç ve altı oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
+**The Best Toolset.** Gerçekten çalışan 95 araç ve sekiz oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
+
+## 1.0.61: Uygulama açıklaması
+
+- manifest.webmanifest, index.html `description` ve README girişi güncel sayıyı söyler: 95 araç + 8 oyun (103 küp; 06.11 ve 10.05 Oyun kategorisinde).
 
 ## 1.0.60: Küplerde tek düzen
 
@@ -426,7 +430,7 @@ Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hız�
 |---|---|
 | Küpe dokun | Küp tepsiye gömülür, sonra araç küpün içinden büyüyerek açılır |
 | Sola / sağa kaydır | Bütün ekran büyük bir küp gibi bir sonraki yüzüne döner |
-| Aşağı çek | Kitaplık açılır: arama, kategoriler, 151 aracın ve 6 oyunun tamamı |
+| Aşağı çek | Kitaplık açılır: arama, kategoriler, 95 aracın ve 8 oyunun tamamı |
 | Küpe basılı tut | Düzenleme modu açılır |
 | Düzenlemede sürükle | Küpün yerini değiştirir. Ekranın kenarına götürürsen sayfa da değişir |
 | Düzenlemede dokun | Renk seçilir, modül değiştirilir ya da küp kaldırılır |
