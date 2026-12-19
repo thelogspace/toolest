@@ -378,11 +378,12 @@ export class Board {
     faceEl.replaceChildren();
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : '') + (live && data.id.startsWith('14.') ? ' game' : '') + (live && F.bare ? ' bare' : '') + ' size-' + (b.size || 's'));
     // Live and static faces share the same header.
-    const head = div('cf-head', `<span class="cf-ic">${toolMarkup(t)}</span><div class="cf-name">${esc(t.name)}</div>`), body = div('cf-live'), foot = div('cf-foot');
+    const head = div('cf-head', `<span class="cf-ic">${toolMarkup(t)}</span><div class="cf-name">${esc(data.label || t.name)}</div>`), body = div('cf-live'), foot = div('cf-foot');
     const plc = live && F.place ? placeOf() : null;
     if (plc) { cf.classList.add('placed'); foot.append(div('cf-cat place', esc(plc.short))); }
     else if (!live) { cf.classList.add('still'); body.append(div('cf-blurb', esc(t.blurb))); }
-    if (plc) { faceEl.setAttribute('aria-label', `${t.name}, ${plc.long}. ${F.src || ''}`.trim()); faceEl.title = `${plc.long}\n${F.src || ''}`.trim(); }
+    if (data.tab) faceEl.setAttribute('aria-label', t.name + ' · ' + data.label);
+    else if (plc) { faceEl.setAttribute('aria-label', `${t.name}, ${plc.long}. ${F.src || ''}`.trim()); faceEl.title = `${plc.long}\n${F.src || ''}`.trim(); }
     else { faceEl.setAttribute('aria-label', live ? t.name : `${t.name}. ${t.blurb}`); faceEl.removeAttribute('title'); }
     cf.append(head, body, foot);
     cf.append(div('cf-q', '?'));   // how to use it: a sheet, the tool stays closed (main.js showHowto)
@@ -391,6 +392,7 @@ export class Board {
     let inst = null;
     if (live) {
       const api = {
+        target: data.tab ? t.name : null, tab:data.tab,
         ink: () => (b.ink ||= getComputedStyle(faceEl).color),
         accent: () => (b.acc ||= cssColor(faceEl, 'var(--gc)')),
         active: () => this.visible && b.page.index === this.page && !this.angle.moving && !(this.g && this.g.mode === 'page'),
@@ -748,10 +750,10 @@ export class Board {
     this.updateWells(p);
   }
   // Put a tool on the first free slot (current page first). Returns {page, slot}.
-  pin(id) {
+  pin(id, target = {}) {
     const L = this.layout, order = [this.page, ...L.map((_, i) => i).filter(i => i !== this.page)];
-    for (const pg of order) { const s = L[pg].findIndex(x => !x); if (s >= 0) { this.setSlot(pg, s, { id }); return { page: pg, slot: s }; } }
-    L.push(emptyPage()); L[L.length - 1][0] = { id }; this.save();
+    for (const pg of order) { const s = L[pg].findIndex(x => !x); if (s >= 0) { this.setSlot(pg, s, { id, ...target }); return { page: pg, slot: s }; } }
+    L.push(emptyPage()); L[L.length - 1][0] = { id, ...target }; this.save();
     if (Math.abs(L.length - 1 - this.page) <= 1 && !this.pages.has(L.length - 1)) this.buildPage(L.length - 1);
     this.cb.onPage && this.cb.onPage(this.page, this.count);
     return { page: L.length - 1, slot: 0 };
@@ -766,8 +768,8 @@ export class Board {
     this.save(); fb.tick(true);
     return L[toPage].indexOf(e) >= 0 ? { page: toPage, slot: L[toPage].indexOf(e) } : true;
   }
-  unpin(id) {   // every place it stands; each looked up again, since removing a big cube shifts the page
-    for (let pi = 0; pi < this.layout.length; pi++) { let si; while ((si = this.layout[pi].findIndex(s => s && s.id === id)) >= 0) this.setSlot(pi, si, null); }
+  unpin(id) {   // Remove general cards only. Tab shortcuts have their own controls.
+    for (let pi = 0; pi < this.layout.length; pi++) { let si; while ((si = this.layout[pi].findIndex(s => s && s.id === id && !s.tab)) >= 0) this.setSlot(pi, si, null); }
   }
 
   recolor(page, slot) {

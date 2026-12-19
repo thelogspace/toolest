@@ -1,4 +1,5 @@
 // 12 Voyager — solar system & space science. Physical data: NASA Planetary Fact Sheets (nssdc.gsfc.nasa.gov).
+import { pageResults } from '../ui.js';
 import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, toast, locationCard, canvasBox, num, list, li, select } from '../ui.js';
 import { helio, PLANETS, sunTimes, moonTimes, moonIllumination, moonPhases, PHASE_NAMES, PHASE_ICONS, sun, planetHorizontal, moonHorizontal, sunHorizontal, fmtTime, fmtDate, fmtDur, compass, localMidnight, moon } from '../lib/astro.js';
 import { drawMoon } from '../lib/sky.js';
@@ -128,6 +129,7 @@ export default {
         return h('div.li', h('span', { style: { width: '26px', height: '26px', borderRadius: '50%', background: sphere(b.c), flex: 'none' } }), h('div.grow', h('div', b.n), h('small', `${fmt(b.g, 1)} m/s² · zıplama ${j > 0 ? fmt(j / f, 2) + ' m' : '—'}`), bar), h('b.mono', `${fmt(m * f, 1)} kg`)); })); };
     [w, jump].forEach(f => f.input.addEventListener('input', calc)); calc();
     ctx.el.append(card(grid(2, w.el, jump.el)), card(label('TARTININ GÖSTERECEĞİ DEĞER'), out), card(note('Kütle her yerde aynıdır; değişen ağırlıktır. Burada Dünya’ya göre ayarlı bir tartının yüzeyde göstereceği değer verilir. Gaz devlerinde katı yüzey yoktur; değerler 1 bar basınç seviyesi içindir. Kaynak: NASA Gezegen Bilgi Sayfaları.')));
+    pageResults(ctx,out,5);
   } },
 
   '12.07': { mount(ctx) { // Işık seyahat süresi

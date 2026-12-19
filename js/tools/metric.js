@@ -237,6 +237,7 @@ export default {
       if (document.activeElement !== diagF.input) diagF.value = fmtFixed(Math.hypot(det.sw, det.sl) / sc.pxin, 2);
       autoB.disabled = !cal; devRows(); all();
     }
+    ctx.currentTab = () => ({tab,label:tab==='rule'?'Cetvel':'Cetvel ayarı'});
     const tabs = segmented([['rule', 'Cetvel'], ['set', 'Ayar']], tab, v => show(v));
     function show(k) { tab = k; S.set('sec', k); tabs.set(k); ruleCard.hidden = k !== 'rule'; setCard.hidden = k !== 'set'; (k === 'rule' ? ruleCard : setCard).prepend(tabs.el); if (k === 'rule') requestAnimationFrame(all); }
     ctx.el.append(ruleCard, setCard); show(tab); syncBars(); refresh();

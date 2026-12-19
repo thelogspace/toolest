@@ -102,6 +102,7 @@ function noiseTool(ctx, kinds) {
   const vol = h('input', { type: 'range', min: 0, max: 1, step: .01, value: S.get('vol', .35), oninput: () => { S.set('vol', +vol.value); if (gainN) gainN.gain.setTargetAtTime(+vol.value * .6, ac().currentTime, .05); } });
   if (!kinds.some(x => x[0] === kind)) kind = kinds[0][0];
   const about = h('p.note.center.keep.nz-about'), tell = () => { about.textContent = NOISE_ABOUT[kind] || ''; };
+  ctx.currentTab = () => ({tab:kind,label:kinds.find(t=>t[0]===kind)[1]});
   const seg = segmented(kinds, kind, v => { kind = v; S.set('kind', v); tell(); if (node) { stop(); start(); } }); seg.el.classList.add('nz-seg'); tell();
   const play = btn('Çal', () => node ? stop() : start(), 'primary big'), tLeft = note('');
   const cv = canvasBox(ctx, .35);
@@ -156,6 +157,7 @@ export default {
     // the spectrogram keep running while another view is shown, so switching views never loses what was measured.
     ctx.fit = true;
     const S = ctx.store, VIEWS = ['level', 'spec', 'wave', 'gram'], FFT = 8192;
+    ctx.currentTab = () => ({tab:view,label:({level:'Seviye',spec:'Spektrum',wave:'Dalga',gram:'Spektrogram'})[view]});
     let view = startTab(S, 'view', 'level', VIEWS);
     let cal = S.get('cal', 100), wA = S.get('wA', true), slowT = S.get('slow', false), span = S.get('span', 1024), trig = true, hold = false, frozen = false;
     let mic = null, sr = 48000, binHz = 1, td = null, fd = null, aw = null, ph = null;

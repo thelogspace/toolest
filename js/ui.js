@@ -171,6 +171,31 @@ function scrubNumber(el, input) {
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('click', e => { if (performance.now() - block < 350) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
+// Limit long result lists without truncating a row or trapping touch scrolling.
+export function pageResults(ctx,list,limit) {
+  let first = 0, count = 1;
+  const status = h('span.grow.center',{'aria-live':'polite'});
+  const prev = btn('Önceki',()=>{ first=Math.max(0,first-count); draw(); },'ghost');
+  const next = btn('Sonraki',()=>{ first+=count; draw(); },'ghost');
+  const nav = row(prev,status,next);
+  list.after(nav);
+  function draw() {
+    const items = [...list.children];
+    count = Math.max(1,limit - (innerHeight<660 ? 2 : 0) + Math.floor(Math.max(0,innerHeight-780)/110));
+    first = Math.floor(Math.min(first,Math.max(0,items.length-1))/count)*count;
+    items.forEach((item,i)=>item.hidden=i<first || i>=first+count);
+    nav.hidden = items.length<=count;
+    prev.disabled = !first;
+    next.disabled = first+count>=items.length;
+    status.textContent = (first+1)+'–'+Math.min(first+count,items.length)+' / '+items.length;
+  }
+  const observer = new MutationObserver(draw);
+  observer.observe(list,{childList:true});
+  window.addEventListener('resize',draw);
+  ctx.cleanup(()=>{observer.disconnect();window.removeEventListener('resize',draw);});
+  draw();
+}
+
 export function select(labelText, options, value, onChange) {
   const s = h('select.input', { onchange: () => onChange && onChange(s.value) }, options.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return h('option', { value: v, selected: String(v) === String(value) }, t); }));
   const el = h('label.field', h('span.field-l', labelText), h('span.field-box', s));

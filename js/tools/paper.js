@@ -30,6 +30,7 @@ css('paper', `
 .pp-pg.land{height:46px;margin-top:6px}
 .pp-pg.on{background:color-mix(in oklab,var(--accent) 22%,transparent);border-color:var(--accent);color:var(--ink)}
 .pp-pg i{position:absolute;right:4px;bottom:3px;font:600 9px var(--font);font-style:normal;color:var(--accent)}
+@media(max-height:660px){.tv-scroll.fit .tool-body[data-view="pdfimg"]>.card.pp-shrink{min-height:150px}}
 .pp-opts{display:grid;gap:8px}.pp-opts .seg{width:100%}
 .ps-wrap{position:relative;flex:1 1 auto;min-height:180px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .ps-wrap .cv-wrap{position:absolute;inset:0;aspect-ratio:auto!important}
@@ -94,14 +95,24 @@ async function picturesPdf(cvs, paper, margin) {
 function outRow(ctx, label, make) {
   const save = btn(label, () => busy(save, async () => { const [d, n, t] = await make(); if (d) await give(d, n, t, 'save'); }), 'primary');
   const share = canShareFiles() ? btn('Paylaş', () => busy(share, async () => { const [d, n, t] = await make(); if (d) await give(d, n, t, 'share'); }), 'ghost') : null;
-  return { el: row(...[share, save].filter(Boolean)), save, share };
+  const merge = ctx.id === '13.14' || ctx.id === '13.14i' ? btn('Birleştirmeye ekle', () => busy(merge, async () => {
+    const [data,name] = await make();
+    if (!data || !merge.isConnected) return;
+    const buffer = await new Blob([data]).arrayBuffer();
+    const doc = await PdfDoc.open(buffer);
+    if (!merge.isConnected) return;
+    (ctx.session.pdfJoin ??= []).push({doc,name,size:buffer.byteLength});
+    await ctx.showTab('join');
+  }), 'ghost') : null;
+  const el = row(...[share, save].filter(Boolean));
+  return {el, save, share, merge};
 }
 
 export default {
   // ——— Tara: the camera's photo of a sheet, its corners found, straightened and cleaned ———
   pdfscan: { noDock: true, mount(ctx) {
     ctx.fit = true;
-    const pages = [], queue = []; let mode = 'empty', src = null, quad = null, straight = null, result = null, kind = ctx.store.get('look', 'doc'), drag = null;
+    const pages = ctx.session.scanPages ??= [], queue = []; let mode = 'empty', src = null, quad = null, straight = null, result = null, kind = ctx.store.get('look', 'doc'), drag = null;
     const wrap = h('div.ps-wrap'), cvs = canvasBox(ctx, 1.3); wrap.append(cvs.wrap);
     const hint = empty(CAM_SVG, 'Belgeyi tara', 'Kâğıdı düz, aydınlık ve kâğıttan koyu bir yüzeye koy. Fotoğrafını çek; köşeleri bulur, düzeltir.'); wrap.append(hint);
     const shoot = picker('image/*', false, f => take(f), true), gallery = picker('image/*', true, f => take(f));
@@ -119,12 +130,12 @@ export default {
       give(zip(files), `tarama-${stamp()}.zip`, 'application/zip', 'save'); }), 'ghost');
     out.el.prepend(bJpg);
     const tools = h('div.ps-tools');
-    const top = card(shoot, gallery, h('div.pp-card.fcg', wrap, tools), strip, sum, out.el); top.classList.add('grow', 'fcg', 'pp-card', 'pp-shrink'); ctx.el.append(top);
+    const top = card(shoot, gallery, h('div.pp-card.fcg', wrap, tools), strip, sum, out.el, out.merge); top.classList.add('grow', 'fcg', 'pp-card', 'pp-shrink'); ctx.el.append(top);
 
     function sync() {
       hint.hidden = mode !== 'empty';
       tools.replaceChildren(mode === 'empty' ? rowStart : mode === 'crop' ? rowCrop : rowDone);
-      out.el.hidden = !pages.length || mode !== 'empty';
+      out.merge.hidden = out.el.hidden = !pages.length || mode !== 'empty';
       setText(sum, ''); sum.hidden = !pages.length || mode !== 'empty';
       if (pages.length && mode === 'empty') sum.replaceChildren(h('span', 'Taranan'), h('b', `${pages.length} sayfa`));
       bShoot.textContent = pages.length ? 'Sonraki sayfa' : 'Fotoğraf çek';
@@ -169,13 +180,13 @@ export default {
       strip.replaceChildren(...pages.map((p, i) => h('div.pp-th', p.th, h('span.n', String(i + 1)), h('button.x', { type: 'button', 'aria-label': `${i + 1}. sayfayı sil`, onclick: () => { pages.splice(i, 1); renderStrip(); sync(); ctx.fb.tick(); } }, '✕'))));
       strip.scrollLeft = strip.scrollWidth;
     }
-    sync();
+    renderStrip(); sync();
   } },
 
   // ——— Görselden PDF ———
   pdfimg: { noDock: true, mount(ctx) {
     ctx.fit = true;
-    const S = ctx.store, items = []; let paper = S.get('paper', 'a4'), margin = S.get('margin', 'thin');
+    const S = ctx.store, items = ctx.session.imagePages ??= []; let paper = S.get('paper', 'a4'), margin = S.get('margin', 'thin');
     const pick = picker('image/*', true, f => add(f));
     const grid = h('div.pp-grid'), none = empty(DOC_SVG, 'Görsellerden PDF', 'Fotoğrafları ya da ekran görüntülerini seç; sırasını değiştir, tek PDF olsun. Bilgisayarda dosyaları buraya sürükleyebilirsin.');
     const sum = h('div.pp-sum');
@@ -185,7 +196,7 @@ export default {
     const main = h('div.pp-card.grow.fcg', none, grid, sum);
     const out = outRow(ctx, 'PDF oluştur', async () => { if (!items.length) { toast('Önce görsel seç'); return []; } return [await picturesPdf(items.map(x => x.cv), paper, margin), `gorseller-${stamp()}.pdf`, 'application/pdf']; });
     out.el.prepend(btn('Görsel ekle', () => pick.click(), 'ghost'));
-    const top = card(pick, main); top.classList.add('grow', 'fcg', 'pp-shrink'); ctx.el.append(top, card(opts, out.el));
+    const top = card(pick, main); top.classList.add('grow', 'fcg', 'pp-shrink'); ctx.el.append(top, card(opts, out.el, out.merge));
     dropZone(main, f => f.type.startsWith('image/'), add);
     async function add(files) {
       for (const f of files) { try { const cv = await loadPicture(f, 2600); items.push({ cv, th: thumbOf(cv, 240), name: f.name }); } catch (e) { toast(`${f.name}: ${e.message}`); } }
@@ -198,7 +209,7 @@ export default {
         h('button', { type: 'button', 'aria-label': 'Sona al', onclick: () => { if (i < items.length - 1) { [items[i + 1], items[i]] = [items[i], items[i + 1]]; render(); ctx.fb.tick(); } } }, '›')))));
       sync();
     }
-    function sync() { none.hidden = !!items.length; grid.hidden = !items.length; sMargin.el.hidden = paper === 'img'; sum.hidden = !items.length; if (items.length) sum.replaceChildren(h('span', 'Sayfa'), h('b', String(items.length))); }
+    function sync() { out.merge.hidden = !items.length; none.hidden = !!items.length; grid.hidden = !items.length; sMargin.el.hidden = paper === 'img'; sum.hidden = !items.length; if (items.length) sum.replaceChildren(h('span', 'Sayfa'), h('b', String(items.length))); }
     render();
   } },
 

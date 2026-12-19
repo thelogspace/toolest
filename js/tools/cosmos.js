@@ -1,5 +1,6 @@
 // 11 Cosmos — real-sky astronomy. Only bodies computed by lib/astro.js (Sun, Moon, planets; validated vs PyEphem).
 // Star map / constellation atlas / Milky Way explorer are intentionally NOT shipped until a verified star catalogue is bundled.
+import { pageResults } from '../ui.js';
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, css, fmt, toast, locationCard, canvasBox, num, list, li } from '../ui.js';
 import { sun, sunHorizontal, moon, moonHorizontal, moonIllumination, moonTimes, moonPhases, PHASE_NAMES, PHASE_ICONS, PLANETS, planetHorizontal, planetTimes, sunTimes, fmtTime, fmtDate, fmtDur, raStr, decStr, compass, localMidnight, phaseName } from '../lib/astro.js';
 import { drawMoon, refraction, moonInfo } from '../lib/sky.js';
@@ -90,7 +91,7 @@ export default {
           return h('div.d' + (isT ? '.today' : '') + (p ? '.ph' : ''), { title: `%${fmt(moonIllumination(d).fraction * 100, 0)} aydınlık (21:00)` }, h('b', String(i + 1)), miniMoon(d), p ? h('i', PHASE_ICONS[p.type]) : null); }));
       info.replaceChildren(...ph.map(p => li(`${PHASE_ICONS[p.type]} ${PHASE_NAMES[p.type]}`, fmtDate(p.date, { weekday: 'long', day: 'numeric', month: 'long' }), h('b.mono', fmtTime(p.date))))); };
     render();
-    ctx.el.append(card(row(btn('‹', () => { off--; render(); ctx.fb.tick(); }, 'ghost'), h('div.grow.center', title), btn('›', () => { off++; render(); ctx.fb.tick(); }, 'ghost')), h('div.spacer'), cal, row(btn('Bugün', () => { off = 0; render(); }, 'ghost'))), card(label('BU AYIN EVRELERİ'), info), card(note('Her gün için Ay’ın 21:00’deki görünümü gerçek aydınlanma oranıyla çizilir. Evre anları Meeus yöntemiyle, dakikadan iyi doğrulukla hesaplanır.')));
+    ctx.el.append(card(row(btn('‹', () => { off--; render(); ctx.fb.tick(); }, 'ghost'), h('div.grow.center', title), btn('›', () => { off++; render(); ctx.fb.tick(); }, 'ghost')), h('div.spacer'), cal, row(btn('Bugün', () => { off = 0; render(); }, 'ghost'))), ctx.extra('Bu ayın evreleri',info), card(note('Her gün için Ay’ın 21:00’deki görünümü gerçek aydınlanma oranıyla çizilir. Evre anları Meeus yöntemiyle, dakikadan iyi doğrulukla hesaplanır.')));
   } },
 
   '11.04': { mount(ctx) { // Gezegen görünürlüğü
@@ -106,6 +107,7 @@ export default {
           h('div.grow', h('div', p.name), h('small', best.alt > 0 ? `En yüksek ${fmt(best.alt, 0)}° · ${fmtTime(best.t)} · ${compass(q.az)} · Güneş’ten ${fmt(q.elongation, 0)}°` : `Gece boyunca ufkun altında · Güneş’ten ${fmt(q.elongation, 0)}°`), h('small', `Doğuş ${fmtTime(tt.rise)} · Batış ${fmtTime(tt.set)}`)), badge); })); };
     ctx.every(calc, 5 * 60000);
     ctx.el.append(card(label('BU GECE GEZEGENLER'), when, out), locationCard(ctx, v => { loc = v; calc(); }), card(note('“Görünür”: karanlıkta ufkun 10° üzerine çıkar ve Güneş’e en az 12° uzaktadır. Uranüs ve Neptün çıplak gözle görülmez (dürbün/teleskop gerekir). Konumlar JPL yörünge elemanlarından hesaplanır; doğruluk ≈ 0,1°.')));
+    pageResults(ctx,out,3);
   } },
 
   '11.05': { mount(ctx) { // Ay doğuş-batış
@@ -132,13 +134,14 @@ export default {
 
   '11.07': { mount(ctx) { // Yeni ay - dolunay takvimi
     let showQ = false; const out = h('div.list'); const yr = new Date().getFullYear();
-    const render = () => { const L = moonPhases(new Date(), 60).filter(p => showQ || p.type % 2 === 0).slice(0, 26); let lastY = null;
-      out.replaceChildren(...L.flatMap(p => { const y = p.date.getFullYear(), items = []; if (y !== lastY) { items.push(h('div.label', { style: { marginTop: '8px' } }, String(y))); lastY = y; }
+    const render = () => { const L = moonPhases(new Date(), 60).filter(p => showQ || p.type % 2 === 0).slice(0, 26);
+      out.replaceChildren(...L.flatMap(p => { const items = [];
         const full = p.type === 2, d = moonIllumination(p.date).distance, sup = full && d < 360000 ? ' · Süper Ay' : full && d > 405000 ? ' · Mini Ay' : '';
-        items.push(h('div.li', h('span', { style: { fontSize: '24px' } }, PHASE_ICONS[p.type]), h('div.grow', h('div', PHASE_NAMES[p.type] + sup), h('small', fmtDate(p.date, { weekday: 'long', day: 'numeric', month: 'long' }))), h('b.mono', fmtTime(p.date)))); return items; })); };
+        items.push(h('div.li', h('span', { style: { fontSize: '24px' } }, PHASE_ICONS[p.type]), h('div.grow', h('div', PHASE_NAMES[p.type] + sup), h('small', fmtDate(p.date, { weekday: 'short', day: 'numeric', month: 'short', year:'numeric' }))), h('b.mono', fmtTime(p.date)))); return items; })); };
     render();
     ctx.el.append(card(row(h('span.grow', 'Dördünleri de göster'), (() => { const t = h('label.switch', h('input', { type: 'checkbox', onchange: e => { showQ = e.target.checked; render(); } }), h('span.switch-track', h('span.switch-knob'))); return t; })()), h('div.spacer'), out),
       card(note(`Gelecek yaklaşık bir yılın yeni ay ve dolunay anları (${yr}–${yr + 1}), cihazının saat diliminde. “Süper Ay”: Dünya’ya 360 000 km’den yakın dolunay (yaygın tanımlardan biri).`)));
+    pageResults(ctx,out,5);
   } },
 
   '11.08': { mount(ctx) { // Alacakaranlık
@@ -165,6 +168,7 @@ export default {
     ctx.every(() => live && calc(), 2000);
     ctx.el.append(card(row(h('label.switch', lv, h('span.switch-track', h('span.switch-knob')), h('span', 'Canlı')), h('div.grow')), h('label.field', h('span.field-l', 'Zaman'), h('span.field-box', ti))), card(out), locationCard(ctx, v => { loc = v; calc(); }),
       card(note('RA/Dec: tarihin gerçek ekinoksuna göre görünür ekvatoral koordinatlar (Ay için yer-merkezli). Yükseklik kırılma dahildir. AB = astronomik birim (149,6 milyon km).')));
+    pageResults(ctx,out,2);
   } },
 
   '11.10': { mount(ctx) { // Gökyüzü zaman makinesi

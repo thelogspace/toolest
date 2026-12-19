@@ -202,7 +202,8 @@ export default {
       cal: 'Gerekmez. ±35 m’den kötü noktalar atlanır; en yüksek hız yalnızca ±30 m’den iyi noktalardan alınır.',
       acc: 'Hız ≈ ±1 km/sa (cihaz Doppler hızı verdiğinde); mesafe yaklaşık ±%2–5, sık dönemeçlerde ve binalar arasında daha kötü. Ekran kapanınca tarayıcı konumu durdurabilir.' });
     ctx.fit = true;
-    const S = ctx.store; let unit = S.get('unit', 'kmh'), view = startTab(S, 'view', 'speed', ['speed', 'route']);
+    const S = ctx.store; ctx.currentTab = () => ({tab:view,label:view==='speed'?'Hız':'Rota'});
+    let unit = S.get('unit', 'kmh'), view = startTab(S, 'view', 'speed', ['speed', 'route']);
     const U = { kmh: [3.6, 'km/sa', 200], mph: [2.236936, 'mph', 130], ms: [1, 'm/s', 60], kn: [1.943844, 'knot', 110] };
     // the track: [lat, lon, alt, time] points; null marks a pause, so stopped time and the jump after it do not count
     let pts = S.get('track', null), top = S.get('top', 0), rec = false, wid = null, now = NaN, prev = null;

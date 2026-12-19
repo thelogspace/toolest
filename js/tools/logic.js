@@ -47,7 +47,8 @@ const KEYS_STD = ['AC', '⌫', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '�
 const KEYS_SCI = ['DEG', '(', ')', 'AC', '⌫', 'sin', 'cos', 'tan', 'ln', 'log', 'sin⁻¹', 'cos⁻¹', 'tan⁻¹', 'eˣ', '√', 'x²', 'xʸ', 'n!', 'π', 'e', '7', '8', '9', '÷', '1/x', '4', '5', '6', '×', 'Ans', '1', '2', '3', '−', 'EE', '0', ',', '%', '+', '='];
 // One calculator, two key sets (Standart / Bilimsel). The expression, the answer and the history carry over a switch.
 function calculator(ctx) {
-  const S = ctx.store; let sci = startTab(S, 'mode', 'std', ['std', 'sci']) === 'sci';
+  const S = ctx.store; ctx.currentTab = () => sci ? {tab:'sci',label:'Bilimsel'} : {tab:'std',label:'Standart'};
+  let sci = startTab(S, 'mode', 'std', ['std', 'sci']) === 'sci';
   let expr = '', ans = S.get('ans', 0), deg = S.get('deg', true), hist = S.get('hist', []), justEval = false;
   const exprEl = h('div.expr'), resEl = h('div.res', '0'), histEl = h('div.calc-hist');
   const prep = s => s.replace(/(\d+(?:\.\d+)?|\))%/g, '($1/100)').replace(/ans/gi, `(${ans})`);
@@ -151,6 +152,7 @@ export default {
     // Search words ("kdv", "indirim", "kâr"…) and the old tools' links open it at the matching tab (startTab).
     const S = ctx.store, TABS = [['pct', 'Yüzde'], ['chg', 'Değişim'], ['disc', 'İndirim'], ['kdv', 'KDV'], ['profit', 'Kâr'], ['fuel', 'Yakıt']];
     let sec = startTab(S, 'sec', 'pct', TABS.map(t => t[0]));
+    ctx.currentTab = () => ({tab:sec,label:TABS.find(t=>t[0]===sec)[1]});
     const panes = {};
     const tabs = segmented(TABS, sec, v => { sec = v; S.set('sec', v); showPane(); ctx.fb.tick(); }); tabs.el.classList.add('biz-tabs');
     const showPane = () => { for (const [k, els] of Object.entries(panes)) for (const e of els) e.hidden = k !== sec; };

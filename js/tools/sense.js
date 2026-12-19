@@ -53,6 +53,7 @@ export default {
     const s1 = stat('Deniz seviyesine indirgenmiş'), s2 = stat('Suyun kaynama noktası'), s3 = stat('Hava yoğunluğu'), s4 = stat('Oksijen (deniz seviyesine göre)');
     const cv = canvasBox(ctx, .5, '', 2);
     const gps = btn('GPS', async () => { try { const p = await getPosition({ maximumAge: 0 }); if (p.coords.altitude == null) throw new Error('Bu cihaz GPS yüksekliği vermiyor.'); hIn.i.value = Math.round(p.coords.altitude); S.set('h', hIn.i.value); calc(); ctx.fb.success(); toast(`GPS yüksekliği ±${Math.round(p.coords.altitudeAccuracy || 0) || '?'} m`); } catch (e) { toast(errorText(e)); ctx.fb.error(); } }, 'ghost');
+    ctx.currentTab = () => ({tab:mode,label:({gps:'GPS rakımı',p2h:'Basınçtan',h2p:'Basınç tahmini'})[mode]});
     const seg = segmented([['gps', 'GPS rakımı'], ['p2h', 'Basınçtan'], ['h2p', 'Basınç tahmini']], mode, v => { mode = v; S.set('mode', v); layout(); calc(); });
     // GPS: the satellites' own altitude, started only when this tab is first shown (the browser asks once)
     const gAlt = readout('—', 'm', 'huge'), gAcc = stat('Dikey doğruluk'), gN = stat('Örnek sayısı'), gLo = stat('En düşük'), gHi = stat('En yüksek');

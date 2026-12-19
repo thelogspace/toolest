@@ -170,7 +170,7 @@ export default {
   } },
 
   '13.06': { mount(ctx) { // CSV görüntüleyici
-    let data = null, sortC = -1, asc = true, hasHeader = true; const box = h('div.csv'), info = h('p.note'), ta = textarea({ rows: 5, placeholder: 'CSV metnini yapıştır veya dosya seç…', value: 'şehir;nüfus;bölge\nİstanbul;15655924;Marmara\nAnkara;5803482;İç Anadolu\nİzmir;4479525;Ege\nBursa;3214571;Marmara\nAntalya;2696249;Akdeniz' }), stats = h('div.list');
+    let data = null, sortC = -1, asc = true, hasHeader = ctx.transferOptions.head ?? true; const box = h('div.csv'), info = h('p.note'), ta = textarea({ rows: 5, placeholder: 'CSV metnini yapıştır veya dosya seç…', value: ctx.incoming ?? 'şehir;nüfus;bölge\nİstanbul;15655924;Marmara\nAnkara;5803482;İç Anadolu\nİzmir;4479525;Ege\nBursa;3214571;Marmara\nAntalya;2696249;Akdeniz' }), stats = h('div.list');
     const coll = new Intl.Collator('tr-TR', { numeric: true });
     const render = () => { if (!data?.rows.length) { info.textContent = 'CSV verisi bekleniyor'; box.replaceChildren(); stats.replaceChildren(); return; } const head = hasHeader ? data.rows[0] : data.rows[0].map((_, i) => `S${i + 1}`), body = hasHeader ? data.rows.slice(1) : data.rows.slice();
       if (sortC >= 0) body.sort((a, b) => { const x = a[sortC] ?? '', y = b[sortC] ?? '', nx = num(x), ny = num(y); const r = Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : coll.compare(x, y); return asc ? r : -r; });
@@ -178,18 +178,23 @@ export default {
       box.replaceChildren(h('table', h('thead', h('tr', head.map((c, i) => h('th', { onclick: () => { asc = sortC === i ? !asc : true; sortC = i; render(); ctx.fb.tick(); } }, c + (sortC === i ? (asc ? ' ▲' : ' ▼') : ''))))), h('tbody', shown.map(r => h('tr', head.map((_, i) => h('td', r[i] ?? '')))))));
       info.textContent = `${fmt(body.length, 0)} satır × ${head.length} sütun · ayraç “${data.delim === '\t' ? 'TAB' : data.delim}”${body.length > 1000 ? ' · ilk 1000 satır gösteriliyor' : ''}`;
       stats.replaceChildren(...head.map((c, i) => { const v = body.map(r => num(r[i] ?? '')).filter(Number.isFinite); if (v.length < body.length * .8 || !v.length) return null; const s = v.reduce((a, b) => a + b, 0); return li(c, `min ${fmt(Math.min(...v))} · maks ${fmt(Math.max(...v))}`, h('div.mono', { style: { textAlign: 'right', fontSize: '13px' } }, h('div', `Σ ${fmt(s)}`), h('div', `ort ${fmt(s / v.length)}`))); }).filter(Boolean)); };
-    const load = t => { data = parseCSV(t.replace(/^﻿/, '')); sortC = -1; render(); };
+    let source;
+    const load = t => { source = t; data = parseCSV(t.replace(/^﻿/, '')); sortC = -1; render(); };
     const file = h('input', { type: 'file', accept: '.csv,.tsv,.txt,text/csv', hidden: true, onchange: async () => { const f = file.files[0]; if (!f) return; setText(fpick.lastChild, f.name); if (f.size > 2e7) return toast('Dosya çok büyük (20 MB sınırı)'); ta.value = (await f.text()).slice(0, 2e5); load(await f.text()); } });
     const fpick = btn('CSV dosyası aç', () => file.click(), 'ghost'); fpick.append(h('small.fp-name'));
     ta.addEventListener('input', () => load(ta.value)); load(ta.value);
-    ctx.el.append(card(file, row(fpick), ta, toggle('İlk satır başlık', true, v => { hasHeader = v; render(); }).el), card(info, box), card(label('SAYISAL SÜTUNLAR'), stats), card(note('Ayraç (virgül, noktalı virgül, sekme, dikey çizgi) otomatik algılanır; tırnak içindeki ayraçlar ve satır sonları doğru işlenir. Başlığa dokunarak sırala. Dosya cihazdan çıkmaz.')));
+    const convert = btn('JSON’a çevir',()=> {
+      if (source.length > 2000000) return toast('Dönüşüm için en fazla 2 milyon karakter seç');
+      ctx.sendText('13.07',source,{tab:'convert',sep:data?.delim,head:hasHeader});
+    });
+    ctx.el.append(card(file, row(fpick,convert), ta, toggle('İlk satır başlık', hasHeader, v => { hasHeader = v; render(); }).el), card(info, box), card(label('SAYISAL SÜTUNLAR'), stats), card(note('Ayraç (virgül, noktalı virgül, sekme, dikey çizgi) otomatik algılanır; tırnak içindeki ayraçlar ve satır sonları doğru işlenir. Başlığa dokunarak sırala. Dosya cihazdan çıkmaz.')));
   } },
 
   '13.07': { mount(ctx) {
     ctx.hub([['format', 'Biçimlendir', 'jsonfmt', '13.07'], ['convert', 'CSV ↔ JSON', 'csvjson', '13.07']]);
   } },
   csvjson: { noDock: true, mount(ctx) {
-    const draft = ctx.session.table ??= { csv: '', json: '', dir: 'csv', sep: ';', head: true };
+    const draft = ctx.session.table ??= { csv: ctx.incoming ?? '', json: '', dir: 'csv', sep: ctx.transferOptions.sep || ';', head: ctx.transferOptions.head ?? true };
     const input = textarea({ rows: 6, class: 'mono', 'aria-label': 'Kaynak veri' });
     const output = textarea({ rows: 6, class: 'mono', readOnly: true, 'aria-label': 'Dönüşüm sonucu' });
     const status = h('p.note.keep', { role: 'status' });
@@ -197,6 +202,7 @@ export default {
     const sep = select('Ayraç', [[';', 'Noktalı virgül (;)'], [',','Virgül (,)'], ['\t','Sekme'], ['|','Dikey çizgi (|)']], draft.sep, v => { draft.sep = v; run(); });
     const head = toggle('İlk satır başlık', draft.head, v => { draft.head = v; run(); });
     const cp = btn('Kopyala', () => copy(output.value), 'primary');
+    const view = btn('Tablo',()=>ctx.sendText('13.06',output.value,{head:draft.head}));
     const dl = btn('İndir', () => draft.dir === 'csv' ? download(output.value, 'veri.json','application/json') : download('\uFEFF'+output.value, 'veri.csv','text/csv;charset=utf-8'));
     const file = h('input', { type:'file', hidden:true, onchange:async () => {
       const f = file.files[0], dir = draft.dir; file.value = '';
@@ -216,6 +222,7 @@ export default {
         status.classList.remove('warn');
       } catch (e) { status.textContent = e instanceof SyntaxError ? 'Geçersiz JSON · ' + e.message : e.message; status.classList.add('warn'); }
       cp.disabled = dl.disabled = !output.value;
+      view.hidden = draft.dir !== 'json' || !output.value;
     }
     function show() {
       const csv = draft.dir === 'csv';
@@ -226,7 +233,7 @@ export default {
     }
     input.oninput = run;
     input.classList.add('table-editor'); output.classList.add('table-editor');
-    ctx.el.append(card(direction.el, sep.el, head.el, file, row(btn('Dosya seç', () => file.click(), 'ghost'),btn('Temizle', () => { input.value = ''; run(); },'ghost')),input,status), card(output,row(cp,dl)));
+    ctx.el.append(card(direction.el, sep.el, head.el, file, row(btn('Dosya seç', () => file.click(), 'ghost'),btn('Temizle', () => { input.value = ''; run(); },'ghost')),input,status), card(output,row(cp,dl,view)));
     show();
   } },
   jsonfmt: { noDock:true, mount(ctx) { // JSON
@@ -253,16 +260,24 @@ export default {
   } },
 
   '13.09': { mount(ctx) { // Hash
-    const ta = textarea({ rows: 5, value: ctx.store.get('t', 'Toolest') }), out = h('div.list'), info = h('p.note'); let bytes = null, fname = null; const cmp = field('Karşılaştır (beklenen hash)', { inputmode: 'text', autocapitalize: 'off' });
-    const run = async () => { const b = bytes || new TextEncoder().encode(ta.value); if (!bytes) ctx.store.set('t', ta.value); info.textContent = fname ? `${fname} · ${fmt(b.length, 0)} bayt` : `${fmt(b.length, 0)} bayt (UTF-8)`;
+    const alg = select('Algoritma',crypto.subtle ? ['SHA-256','SHA-384','SHA-512','SHA-1','MD5','CRC32'] : ['MD5','CRC32'],crypto.subtle?'SHA-256':'MD5',()=>paint());
+    let results = [], turn = 0;
+    const ta = textarea({ rows: 2, value: ctx.store.get('t', 'Toolest') }), out = h('div.list'), info = h('p.note'); let bytes = null, fname = null; const cmp = field('Karşılaştır (beklenen hash)', { inputmode: 'text', autocapitalize: 'off' });
+    const run = async () => { const ticket = ++turn; const b = bytes || new TextEncoder().encode(ta.value); if (!bytes) ctx.store.set('t', ta.value); info.textContent = fname ? `${fname} · ${fmt(b.length, 0)} bayt` : `${fmt(b.length, 0)} bayt (UTF-8)`;
       const R = [['MD5', md5(b), 'yalnızca bütünlük kontrolü, güvenli değil'], ['CRC32', crc32(b), 'sağlama toplamı']];
       if (crypto.subtle) for (const a of ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512']) { const d = await crypto.subtle.digest(a, b); R.push([a, [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join(''), a === 'SHA-1' ? 'eski, çakışma bulundu' : 'güvenli']); }
+      if (ticket !== turn) return;
+      results = R; paint();
+    };
+    function paint() {
       const c = cmp.value.trim().toLowerCase();
-      out.replaceChildren(...R.map(([n, v, s]) => h('div.li', { style: { cursor: 'pointer', outline: c && v === c ? '1.5px solid #86efac' : '' }, onclick: () => copy(v) }, h('div.grow', h('small', `${n} · ${s}${c && v === c ? ' · ✓ EŞLEŞTİ' : ''}`), h('div.mono', { style: { wordBreak: 'break-all', fontSize: '12.5px' } }, v))))); };
+      const match = results.find(r=>r[1]===c);
+      if (match && document.activeElement !== alg.input) alg.value = match[0];
+      out.replaceChildren(...results.filter(r=>r[0]===alg.value).map(([n, v, s]) => h('div.li', { style: { cursor: 'pointer', outline: c && v === c ? '1.5px solid #86efac' : '' }, onclick: () => copy(v) }, h('div.grow', h('small', `${n} · ${s}${c && v === c ? ' · ✓ EŞLEŞTİ' : ''}`), h('div.mono', { style: { wordBreak: 'break-all', fontSize: '12.5px' } }, v))))); };
     const file = h('input', { type: 'file', hidden: true, onchange: async () => { const f = file.files[0]; if (!f) return; setText(fpick2.lastChild, f.name); if (f.size > 2e8) return toast('En fazla 200 MB'); info.textContent = 'Okunuyor…'; bytes = new Uint8Array(await f.arrayBuffer()); fname = f.name; run(); } });
     const fpick2 = btn('Dosya seç', () => file.click(), 'ghost'); fpick2.append(h('small.fp-name'));
-    ta.addEventListener('input', () => { bytes = null; fname = null; setText(fpick2.lastChild, ''); run(); }); cmp.input.addEventListener('input', run); run();
-    ctx.el.append(card(ta, h('div.spacer'), label('VEYA DOSYA'), file, row(fpick2), info), card(out), card(cmp.el, note('SHA ailesi tarayıcının Web Crypto API’siyle hesaplanır. Dosyalar cihazdan çıkmaz. İndirdiğin bir dosyanın yayımlanan hash’ini yukarıya yapıştırarak doğrulayabilirsin.')));
+    ta.addEventListener('input', () => { bytes = null; fname = null; setText(fpick2.lastChild, ''); run(); }); cmp.input.addEventListener('input', paint); run();
+    ctx.el.append(card(ta, h('div.spacer'), label('VEYA DOSYA'), file, row(fpick2), info), card(alg.el,out), card(cmp.el, note('SHA ailesi tarayıcının Web Crypto API’siyle hesaplanır. Dosyalar cihazdan çıkmaz. İndirdiğin bir dosyanın yayımlanan hash’ini yukarıya yapıştırarak doğrulayabilirsin.')));
   } },
 
   '13.10': { mount(ctx) { // Gradyan (the Gradyan tab of 05.01 Renk stüdyosu: its first stop is the studio's colour)

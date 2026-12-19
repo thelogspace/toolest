@@ -4,6 +4,14 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.79
+
+- Kart ekle veya Kart ayarları üzerinden desteklenen araçların açık sekmesi ayrı bir kart olarak kaydedilir. Genel kartı kaldırmak sekme kartlarını korur.
+- PDF merkezinde tarama ve görseller birleştirme listesine aktarılır. Dosyalar araçtan çıkılana kadar bellekte kalır.
+- Not, sonuç metni ve CSV aktarımı geçici bir kopyayla çalışır. Analiz ve düzenleme araçlarının kayıtlı metinleri korunur.
+- Araçlara özgü hareketler ve izinsiz kart çizimleri eklendi. Uzun astronomi listeleri sayfalara ayrıldı. Hash ekranında algoritma seçilebilir.
+- Chrome ve Playwright ile `python tests/phase8.py` kart, aktarım ve küçük ekran akışlarını sınar.
+
 ## 1.0.78
 
 Analog ve paletli saatlerin açılışı 00.00’dan başlar. Kart, araç ve sekme açılışları ayrı ayrı 30 saniye bekler. Uygulama yeniden yüklendiğinde bekleme sıfırlanır.

@@ -7,6 +7,7 @@ import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
 import { store, flush, onSave } from './store.js';
+import { shortcut } from './store.js';
 import { claimEntrance, revealTool } from './entrance.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
@@ -70,6 +71,13 @@ const ACCENTS = ['#0A84FF', '#5AC8FA', '#30D158', '#FFD60A', '#FF9F0A', '#FF453A
 
 const homeEl = $('home'), stage = $('stage'), dim = $('homeDim');
 let board, tv, editStart;
+let transfer = null;
+function sendText(id,text,options = {}) {
+  if (!text.trim()) return toast('Önce metin ekle');
+  transfer = {id,text,options};
+  libBack = null;
+  back();
+}
 let active = null; // mounted tool { id, cleanups }
 
 // ——— layers & history: every overlay is a history entry, so Android back closes it ———
@@ -128,7 +136,10 @@ async function boot() {
   store.layout = sanitize(store.layout);
 
   board = new Board(stage, {
-    onOpen: info => openTool(info.id, info),
+    onOpen: info => {
+      if (info.block.data.tab) store.tool(info.id).set('tab',info.block.data.tab);
+      openTool(info.id, info);
+    },
     onHelp: id => showHowto(id),
     onEditSlot: editSlot,
     onRemoved: (page, slot, data) => removedToast(page, slot, data),
@@ -156,6 +167,12 @@ async function boot() {
     onInfo: () => showHelp(),
     onProgress: p => { homeEl.style.transform = `scale(${1 - p * .06})`; dim.style.opacity = p * .7; },
     onSettled: () => board.setVisible(false),
+    onClosed: () => {
+      if (transfer) {
+        if (transfer.options.tab) store.tool(transfer.id).set('tab',transfer.options.tab);
+        openTool(transfer.id);
+      }
+    },
   });
 
   const initial = parseHash(), wantLib = location.hash === '#/lib';
@@ -211,7 +228,7 @@ function sanitize(L) {
   for (const p of L) {
     // a cube of a tool that was merged into another stands for that one (once: a second copy leaves its place empty)
     let a = (Array.isArray(p) ? p : []).slice(0, 8).map(s => { if (!s) return s; const id = MERGED[s.id] ? MERGED[s.id][0] : s.id; if (id !== s.id) s = seen.has(id) ? null : { ...s, id }; if (s) seen.add(s.id); return s; })
-      .map(s => s && available.has(s.id) ? { id: s.id, ...(s.color ? { color: s.color } : {}), ...(SIZES[s.size] ? { size: s.size } : {}) } : null);
+      .map(s => s && available.has(s.id) ? { id: s.id, ...shortcut(s), ...(s.color ? { color: s.color } : {}), ...(SIZES[s.size] ? { size: s.size } : {}) } : null);
     // exactly 8 cells: empty cells give way first, then the last cubes go on to a page of their own right after
     for (;;) {
       const carry = [];
@@ -397,6 +414,8 @@ function openShare(t, data, opts, canvas) {
       button.textContent = flush() ? 'Hızlı Nota eklendi' : 'Not eklendi · Kayıt bekliyor';
       board.tickFaces();
     }) : document.createDocumentFragment(),
+    ...[['08.02','Metni analiz et'],['08.04','Metni düzenle']].filter(([id])=>id!==t.id)
+      .map(([id,label])=>btn(label,()=>backThen(()=>sendText(id,text)),'ghost')),
     h('div.sub-l', 'Metin olarak'), h('pre.sh-text', text),
     linkRow(t),
     hist,
@@ -418,6 +437,30 @@ function openLinkShare(t) {
 function syncPin(id = active && active.id) { tv.setPinned(store.pinned().includes(id)); }
 function togglePin() {
   const id = active && active.id; if (!id) return;
+  const target = active.ctx?.currentTab?.();
+  if (target) {
+    const s = sheet({title:'Kart ayarları',detent:'half'});
+    const option = (tab,title) => {
+      const find = () => spotsOf(id).find(p => p.data.tab === tab.tab);
+      const sp = find();
+      const action = btn(sp ? title+' kartını kaldır' : title+' kartını ekle', () => backThen(() => {
+        if (!sp) return pinTool(id,tab);
+        const pos = find();
+        if (!pos) return;
+        board.setSlot(pos.page,pos.slot,null);
+        removedToast(pos.page,pos.slot,pos.data);
+      }),sp ? 'ghost' : 'primary');
+      if (!sp) return action;
+      const sizes = segmented([['s','Tek'],['w','Yatay'],['t','Dikey']],sp.data.size || 's',v=>{
+        const pos = find();
+        if (pos) board.setSize(pos.page,pos.slot,v==='s'?null:v);
+      });
+      return h('div.group',h('div.group-l',title+' · Kart boyutu'),sizes.el,action);
+    };
+    s.body.append(option(target,target.label), h('p.note','Bu kart her zaman seçtiğin sekmeyi açar.'),
+      option({},toolById[id].name), h('p.note','Genel kart son kullanılan sekmeyi açar.'));
+    return;
+  }
   if (store.pinned().includes(id) && FACES[id]) return cubeSheet(id);   // a live cube: its size can be set from here
   if (store.pinned().includes(id)) unpinTool(id); else pinTool(id);
   syncPin(id);
@@ -446,24 +489,24 @@ function restoreSpots(spots) {
     const L = store.layout;
     if (L[page] && !L[page][slot]) board.setSlot(page, slot, data);
     else {
-      const r = board.pin(data.id); if (data.color && store.layout[r.page][r.slot]) { store.layout[r.page][r.slot].color = data.color; store.saveLayout(); board.recolor(r.page, r.slot); }
+      const r = board.pin(data.id,shortcut(data)); if (data.color && store.layout[r.page][r.slot]) { store.layout[r.page][r.slot].color = data.color; store.saveLayout(); board.recolor(r.page, r.slot); }
       if (data.size && SIZES[data.size]) board.setSize(r.page, r.slot, data.size);   // a big cube comes back big
     }
   }
   fb.thock(); cubesChanged();
 }
-function pinTool(id) {
-  const r = board.pin(id); fb.thock();
-  toast(`${toolById[id].name} eklendi · Sayfa ${r.page + 1}`, 4500, { label: 'Geri al', run: () => {
+function pinTool(id, target = {}) {
+  const r = board.pin(id,target); fb.thock();
+  toast(`${target.label || toolById[id].name} eklendi · Sayfa ${r.page + 1}`, 4500, { label: 'Geri al', run: () => {
     const d = store.layout[r.page] && store.layout[r.page][r.slot];
-    if (d && d.id === id) { board.setSlot(r.page, r.slot, null); fb.drop(); if (!board.edit) setTimeout(() => board.trimPages(), 450); }
+    if (d && d.id === id && d.tab === target.tab) { board.setSlot(r.page, r.slot, null); fb.drop(); if (!board.edit) setTimeout(() => board.trimPages(), 450); }
     cubesChanged();
   } });
   cubesChanged();
   return r;
 }
 function unpinTool(id) {
-  const spots = spotsOf(id); board.unpin(id); fb.drop();
+  const spots = spotsOf(id).filter(p=>!p.data.tab); board.unpin(id); fb.drop();
   toast(`${toolById[id].name} kaldırıldı\nAracın verileri silinmedi`, 4500, { label: 'Geri al', run: () => restoreSpots(spots) });
   cubesChanged();
 }
@@ -507,8 +550,12 @@ function mountTool(id, body) {
       cleanups.push(() => body.removeEventListener(type,advance));
     }
   }
+  body.dataset.view = id;
   const ctx = {
     id, tool: t, el: body, color: t.sys.color, fb,
+    transferOptions: transfer?.id === id ? transfer.options : {},
+    incoming: transfer?.id === id ? transfer.text : undefined,
+    sendText,
     animateEntry: claimEntrance('tool:'+id),
     store: store.tool(id),
     ...runners(cleanups),
@@ -531,6 +578,7 @@ function mountTool(id, body) {
   let docked = false;
   ctx.dock = (...els) => { if (!dock) return; docked = true; dock.append(...els); };
   ctx.hub = (tabs, opt) => { docked = true; return hub(ctx, body, dock, cleanups, tabs, opt); };
+  transfer = null;
   active = { id, cleanups, ctx };
   stats.open(id);
   try { impl.mount(ctx); }
@@ -545,6 +593,7 @@ function mountTool(id, body) {
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
   active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
   tv.setInfo(!!active.help || !!HOWTO[active.id]);
+  if (ctx.incoming !== undefined) toast('Geçici kopya açıldı · Çıkmadan önce sonucu kaydet',3500);
   if (!ctx.session) revealTool(body,id,ctx.animateEntry);
   // Collapse the header only when the page needs the space. Never disable
   // scrolling: enlarged text, keyboards and long lists must stay reachable.
@@ -608,6 +657,8 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
   ctx.session = {};
   const S = ctx.store, key = opt.key || 'hub', keys = tabs.map(t => t[0]);
   let cur = startTab(S, key, opt.def || keys[0], keys), sub = null, token = 0;
+  ctx.currentTab = () => ({tab:cur,label:tabs.find(t=>t[0]===cur)[1]});
+  ctx.showTab = show;
   const bar = h('div.hub-bar' + (tabs.length > 4 ? '.many' : ''));
   const seg = tabs.length <= 4 ? segmented(tabs.map(t => [t[0], t[1]]), cur, v => show(v)) : null;
   const chips = seg ? null : h('div.hub-chips', tabs.map(([k, label]) => h('button.hub-chip', { type: 'button', 'data-k': k, onclick: () => show(k) }, label)));
@@ -630,12 +681,13 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
     try { impl.mount(s); } catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu bölüm başlatılamadı'), h('p.note', String(e.message || e)))); }
     if (CV_FIT.has(t[2]) && !s.fit) canvasFit(body, s);
     body.parentElement && body.parentElement.classList.toggle('fit', !!s.fit);
+    body.dataset.view = t[2];
     if (!s.fit) { const hero = s.hero || [...body.children].find(c => c !== bar && c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
     if (dock && !impl.noDock && !dock.children.length) autoDock(body, dock, cl);
     if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); tv.setInfo(!!active.help || !!HOWTO[active.id]); }
     body.parentElement?.classList.remove('compact');
     opt.onShow && opt.onShow(k, s);
-    revealTool(body,t[2].replace(/^x/,''),claimEntrance('tab:'+ctx.id+':'+k));
+    revealTool(body,t[2].replace(/^x/,''),claimEntrance('tab:'+ctx.id+':'+k),ctx.id);
   }
   show(cur);
   cleanups.push(dispose);
@@ -878,7 +930,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   const list = h('div.lib-list.st-' + store.settings.style);
   s.body.append(box, ...(seg ? [seg.el] : []), info, chips, list);
   chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); centerChip(chips, b); });
-  const isOn = id => store.pinned().includes(id);
+  const isOn = id => spotsOf(id).some(p=>!p.data.tab);
   const keep = t => filter === 'all' || (filter === 'on') === isOn(t.id);
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color;
@@ -888,7 +940,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
       pick ? null : h('button.tile-add', { type: 'button', 'aria-label': on ? 'Ana ekrandan kaldır' : 'Ana ekrana ekle' }, icon('plus'), icon('check')));
   };
   function summary() {
-    const pinned = new Set(store.pinned()), all = [...available], off = all.filter(id => !pinned.has(id)).length;
+    const pinned = new Set([...available].filter(isOn)), all = [...available], off = all.filter(id => !pinned.has(id)).length;
     info.textContent = pick ? (filter === 'off' ? `${off} araç eklenebilir` : 'Bir araç seç.') : `${pinned.size} kart ana ekranda · ${off} kart eklenmemiş`;
   }
   // sections are built a few at a time, so the sheet opens without a hitch
@@ -959,7 +1011,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   const el = h('div.alib', { role: 'dialog', 'aria-label': 'Tüm araçlar' }, scroll, bar);
   document.body.append(el);
   if (focus) input.focus({ preventScroll: true });
-  const isOn = id => store.pinned().includes(id);
+  const isOn = id => spotsOf(id).some(p=>!p.data.tab);
   const keep = t => !editing || filter === 'all' || (filter === 'on') === isOn(t.id);
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color, quick = editing || !!input.value.trim();
@@ -968,7 +1020,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
       h('span.tile-name', t.name),
       h('button.tile-add', { type: 'button', tabindex: quick ? 0 : -1, 'aria-label': `${t.name}: ${on ? 'ana ekrandan kaldır' : 'ana ekrana ekle'}` }, icon('plus'), icon('check')));
   };
-  const summary = () => { const p = store.pinned().length; count.textContent = editing ? `${p} kart ana ekranda · dokun: ekle / kaldır` : `${available.size} araç · basılı tut: düzenle`; };
+  const summary = () => { const p = store.layout.flat().filter(Boolean).length; count.textContent = editing ? `${p} kart ana ekranda · dokun: ekle / kaldır` : `${available.size} araç · basılı tut: düzenle`; };
   function render(sync = false) {
     const my = ++job, q = input.value.trim();
     [...chips.children].forEach(b => b.classList.toggle('on', +b.dataset.k === cat));

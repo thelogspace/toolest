@@ -100,6 +100,7 @@ export default {
     ctx.fit = true;
     const S = ctx.store, TABS = [['bat', 'Batarya'], ['hw', 'Donanım'], ['store', 'Depolama'], ['mem', 'Bellek'], ['perf', 'Performans']];
     const OF = { bat: ['battery', 'rate'], hw: ['cores', 'screen'], store: ['storage'], mem: ['ram', 'heap'], perf: ['cpu', 'net'] };
+    ctx.currentTab = () => ({tab,label:TABS.find(t=>t[0]===tab)[1]});
     let tab = startTab(S, 'sec', 'bat', TABS.map(t => t[0])), pick = S.get('face', ['battery', 'rate', 'cpu']);
     const cards = {}, chosen = h('p.note.dc-chosen.keep');
     for (const k of METRIC_KEYS) {

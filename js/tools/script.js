@@ -32,7 +32,10 @@ css('script', `
 .chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.chars>div{background:var(--fill2);border-radius:10px;padding:8px;text-align:center}.chars b{display:block;font-size:26px}.chars small{font-family:var(--mono);color:var(--dim)}`);
 
 const TR = 'tr-TR';
-const persistArea = (ctx, key, def, attrs = {}) => { const t = textarea({ value: ctx.store.get(key, def), ...attrs }); t.addEventListener('input', () => ctx.store.set(key, t.value)); return t; };
+const persistArea = (ctx, key, def, attrs = {}) => {
+  // A transferred result is a temporary draft. Leave the local draft intact.
+  if (key === 'text' && ctx.incoming !== undefined) return textarea({value:ctx.incoming,...attrs});
+  const t = textarea({ value: ctx.store.get(key, def), ...attrs }); t.addEventListener('input', () => ctx.store.set(key, t.value)); return t; };
 const words = s => (s.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu) || []);
 const sentences = s => (s.replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || []).filter(x => x.trim());
 
@@ -96,8 +99,9 @@ export default {
       query.oninput = render;
       panel.body.append(query,results); render();
     }
-    const textActions = row(btn('Kopyala', () => copy(ta.value)), btn('İndir', () => download(ta.value, 'not.txt')), navigator.share ? btn('Paylaş', () => navigator.share({ text:ta.value }).catch(() => {})) : null,del);
-    const initial = S.get('tab',null) === 'draw' || (!get().text && get().ink?.length) ? 'draw':'text';
+    const textActions = row(btn('Analiz',()=>ctx.sendText('08.02',ta.value),'ghost'), btn('Kopyala', () => copy(ta.value)), btn('İndir', () => download(ta.value, 'not.txt')), navigator.share ? btn('Paylaş', () => navigator.share({ text:ta.value }).catch(() => {})) : null,del);
+    const initial = S.get('tab',null) || ((!get().text && get().ink?.length) ? 'draw':'text');
+    ctx.currentTab = () => ta.hidden ? {tab:'draw',label:'Çizim'} : {tab:'text',label:'Metin'};
     S.set('tab',null);
     const modes = segmented([['text','Metin'],['draw','Çizim']], initial, show);
     function show(mode) {
@@ -174,9 +178,9 @@ export default {
     const groups = ['Harf', 'Biçim', 'Satır'];
     pick.append(...groups.map(g => h('div.te-g', h('small', g), h('div.te-ops', Object.entries(OPS).filter(([, o]) => o[1] === g).map(([k, o]) => h('button.hub-chip', { type: 'button', onclick: () => { if (steps.length >= 12) return toast('En çok 12 işlem'); steps.push(k); renderChain(); run(); ctx.fb.tick(); } }, o[0]))))));
     ta.addEventListener('input', run); renderChain(); run();
-    ctx.el.append(card(h('div.cd-l', h('span', 'Metin'), btn('Temizle', () => { ta.value = ''; S.set('text', ''); run(); }, 'ghost')), ta),
+    ctx.el.append(card(h('div.cd-l', h('span', 'Metin'), btn('Temizle', () => { ta.value = ''; if (ctx.incoming===undefined) S.set('text', ''); run(); }, 'ghost')), ta),
       card(h('div.cd-l', h('span', 'İşlemler (sırayla)'), steps.length ? btn('Hepsini kaldır', () => { steps = []; renderChain(); run(); }, 'ghost') : null), chain, pick),
-      card(h('div.cd-l', h('span', 'Sonuç'), st), out, row(btn('Kopyala', () => copy(out.value), 'primary'), btn('Sonucu metne al', () => { ta.value = out.value; S.set('text', ta.value); steps = []; renderChain(); run(); toast('Sonuç metne alındı; yeni işlemler ekleyebilirsin'); }))));
+      card(h('div.cd-l', h('span', 'Sonuç'), st), out, row(btn('Kopyala', () => copy(out.value), 'primary'), btn('Sonucu metne al', () => { ta.value = out.value; if (ctx.incoming===undefined) S.set('text', ta.value); steps = []; renderChain(); run(); toast('Sonuç metne alındı; yeni işlemler ekleyebilirsin'); }))));
   } },
 
   '08.05': { mount(ctx) { // Metin karşılaştırma

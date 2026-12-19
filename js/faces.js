@@ -99,7 +99,8 @@ function preview(id, content, caption) {
     el.append(wrap);
     const data = api.store(id), text = wrap.querySelector('small');
     const update = () => {
-      const value = caption(data, wrap);
+      const current = caption(data, wrap);
+      const value = api.target || current;
       if (text.textContent !== value) text.textContent = value;
     };
     update(); return { update };
@@ -124,7 +125,60 @@ function eventPreview(id, timeline) {
     return next?.name || 'Etkinlik ekle';
   });
 }
+// Static miniatures use only local artwork. They never start sensors, audio or a camera.
+const diagrams = {
+  '02.01':['M5 30H103M6 30V8m12 22V18m12 12V13m12 17V18m12 12V8m12 22V18m12 12V13m12 17V18m12 12V8','mm · cm'],
+  '02.02':['M12 34a42 31 0 0 1 84 0H12M54 34L81 9M54 4v6M28 11l4 5','0° — 180°'],
+  '02.03':['M16 9H92a11 11 0 0 1 0 22H16a11 11 0 0 1 0-22M40 9v22M68 9v22M46 20a8 8 0 1 0 16 0a8 8 0 1 0-16 0','Yatay · Dikey'],
+  '02.05':['M9 7v26M99 7v26M9 20h90M17 13l-8 7 8 7M91 13l8 7-8 7','Kamera kapalı'],
+  '02.08':['M4 34L33 9l18 16L72 4l32 30M23 18l10 4 9-5M62 14l10 4 9-5','m · hPa'],
+  '02.09':['M6 31Q12 3 33 17T67 17T100 10M6 31h1M100 10h1','Hız · Rota'],
+  '02.10':['M3 20h23l7-11 11 24L56 4l8 24 6-8h35','X · Y · Z'],
+  '02.12':['M26 5v8a28 24 0 0 0 56 0V5H69v9a15 12 0 0 1-30 0V5ZM26 11h13M69 11h13','Manyetik akı · µT'],
+  '03.03':['M2 20Q15-11 28 20T54 20T80 20T106 20','Sinüs · Hz'],
+  '03.08':['M4 21l5-3 4 15 5-25 5 18 4-8 5 5 5-14 5 21 6-26 6 32 5-23 6 15 5-11 5 7 6-12 5 20 6-24 4 18 7-5','Beyaz · Pembe'],
+  '03.10':['M9 13h7l10-8v30l-10-8H9zM34 13q7 7 0 14M99 13h-7L82 5v30l10-8h7zM74 13q-7 7 0 14','Sol · Sağ'],
+  '04.10':['M18 34L53 4l37 30H18M53 4v30h7v-6h-7','Açı · Kenar'],
+  '04.11':['M26 12l28-9 28 9v19l-28 6-28-6zM26 12l28 8 28-8M54 20v17','m² · m³'],
+  '05.05':['M10 14V4h18M80 4h18v10M98 26v10H80M28 36H10V26M44 20h20M54 10v20','Kamera kapalı'],
+  '05.06':['M44 35l-6-29h32l-6 29zM42 25h24M23 13l7 5M85 13l-7 5M18 28h11M90 28H79','Fener · Ekran'],
+  '06.03':['M37 20a17 17 0 1 1 34 0a17 17 0 1 1-34 0M37 20h34M54 3v34M42 8l24 24M42 32L66 8M76 15l-6 5 6 5','Çark · Kura'],
+  '07.08':['M37 20a17 17 0 1 1 34 0a17 17 0 1 1-34 0M46 20a8 8 0 1 1 16 0a8 8 0 1 1-16 0M54 20L77 5','Tarama kapalı'],
+  '07.10':['M10 4h88v32H10zM32 4v32M54 4v32M76 4v32M10 20h88','Piksel · Renk'],
+  '07.12':['M16 31V16m15 15V5m15 26V20m15 11V9m15 22V14m15 17V6','Sensörler kapalı'],
+  '08.05':['M5 6h38M5 15h25M5 24h35M5 33h18M65 6h38M65 15h35M65 24h22M65 33h18M54 4v32','Satır farkları'],
+  '08.11':['M8 8h37M8 19h25M8 30h32M57 14h8l9-8v28l-9-8h-8zM82 13q6 7 0 14M90 7q12 13 0 26','Metin → Ses'],
+  '09.01':['M54 37Q27 5 54 4Q81 5 54 37M50 16a4 4 0 1 1 8 0a4 4 0 1 1-8 0M28 35h12M68 35h12','Enlem · Boylam'],
+  '09.03':['M14 29a5 5 0 1 0 10 0a5 5 0 1 0-10 0M84 11a5 5 0 1 0 10 0a5 5 0 1 0-10 0M24 27Q55 1 84 11','A → B'],
+  '09.06':['M36 20a18 18 0 1 0 36 0a18 18 0 1 0-36 0M44 31L63 8l-4 17z','Mekke yönü'],
+  '09.10':['M8 34h18L38 22h19L75 5h24M90 6v28M85 29l5 5 5-5','Δh · metre'],
+  '10.02':['M15 6l28 13-25 15M43 19L68 5l26 16-22 14zM43 19h51M68 5l4 30','Parçacık ağı'],
+  '10.04':['M16 3h75M29 3L14 21M42 3v21M55 3v21M68 3v21M81 3v21M36 30a6 6 0 1 0 12 0a6 6 0 1 0-12 0m13 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0m13 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0m13 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M5 26a6 6 0 1 0 12 0a6 6 0 1 0-12 0','Momentum'],
+  '10.05':['M10 22a12 12 0 1 0 24 0a12 12 0 1 0-24 0M44 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M68 22a14 14 0 1 0 28 0a14 14 0 1 0-28 0M75 20q1-5 6-5','Dokun ve patlat'],
+  '10.06':['M4 12Q25 0 48 14T104 12M4 21Q25 9 48 23T104 21M4 30Q25 18 48 32T104 30','Akış'],
+  '10.07':['M6 35l23-12 8 3 17-13 34 17 14 5zM54 4v1M48 9v1M60 7v1','Kum tepeleri'],
+  '10.08':['M14 36L54 4l40 32zM34 20h40L54 36zM44 12h20L54 20zM24 28h20L34 36zM64 28h20L74 36z','Fraktal'],
+  '10.11':['M4 20Q29-10 54 20T104 20M4 20Q29 50 54 20T104 20M4 20h100','Girişim'],
+  '11.02':['M9 12l20 7 17-7 17 11 14-15 20 21M63 23l-9 12M7 12h4M75 8h4M95 29h4','Yıldız haritası'],
+  '12.08':['M7 20h94M8 16v8M20 12v16M43 8v24M99 3v34','Atom → Evren'],
+  '12.09':['M10 30L50 7M25 33L64 9M72 22a12 12 0 1 0 18-13a14 14 0 0 1-18 13','Gök olayları'],
+  '13.06':['M8 4h92v32H8zM8 14h92M8 25h92M38 4v32M70 4v32','Satır · Sütun'],
+  '13.12':['M8 3v33h92M15 28l21-13 22 9 32-19','Veri → Grafik'],
+};
+const samples = {
+  '01.09':['+1 yıl','Doğum günü'], '04.07':['a:b = c:x','Oran'],
+  '04.08':['½ + ¼','Kesirler'], '04.12':['ax² + b','Kökler'],
+  '04.13':['V = I·R','Ohm yasası'], '06.09':['A7 • z4','Örnek'],
+  '06.11':['✊ ✋ ✌','Hamleni seç'], '07.07':['?a=1&b=2','Parametreler'],
+  '08.04':['Aa → AA','Harf dönüşümü'], '08.08':['A → 41','Hex'],
+  '08.12':['Lorem…','Örnek metin'], '13.08':['8-4-4-4-12','UUID v4'],
+  '13.09':['SHA-256','Metin · Dosya']
+};
 export const FACES = {
+  ...Object.fromEntries(Object.entries(diagrams).map(([id,[path,label]])=>[id,preview(id,
+    '<svg viewBox="0 0 108 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path pathLength="1" d="'+path+'"/></svg>',()=>label)])),
+  ...Object.fromEntries(Object.entries(samples).map(([id,[sample,label]])=>[id,preview(id,'<strong class="sample">'+sample+'</strong>',()=>label)])),
+  '12.03':preview('12.03','<div class="star-band"></div>',()=> 'Sıcaklık · K'),
   '01.10': eventPreview('01.10',false),
   '13.05': eventPreview('13.05',true),
   '01.11': preview('01.11','<strong></strong><i class="cf-period"></i>', (s,el) => {
@@ -554,7 +608,7 @@ export const FACES = {
     const rb = dh('cf-ringbox'); rb.append(ring, v); main.append(rb);
     if (items) { el.classList.add('split'); el.append(main, items); }
     const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const set = () => { const S=api.store('13.04'), shop=S.get('hub','check')==='shop', L = shop ? [...S.get('shopping',[])].sort((a,b)=>Number(a.d)-Number(b.d)) : S.get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : '+'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`;
+    const set = () => { const S=api.store('13.04'), shop=(api.tab || S.get('hub','check'))==='shop', L = shop ? [...S.get('shopping',[])].sort((a,b)=>Number(a.d)-Number(b.d)) : S.get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : '+'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`;
       if (items) items.innerHTML = L.slice(0, size === 't' ? 9 : 5).map(x => `<div class="${x.d ? 'done' : ''}">${x.d ? '✓' : '○'} ${esc(x.t)}${shop ? ' · '+esc(String(x.qty)+' '+x.unit) : ''}</div>`).join(''); };
     set(); return { update: set };
   } },

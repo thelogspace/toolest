@@ -23,6 +23,10 @@ function readBoards(source) {
   });
   return {activeBoard,otherBoards};
 }
+export function shortcut(s) {
+  return typeof s.tab === 'string' && /^[a-zA-Z0-9_-]{1,32}$/.test(s.tab) &&
+    typeof s.label === 'string' && s.label.length <= 60 ? {tab:s.tab,label:s.label} : {};
+}
 const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
 
 let state, unreadable = false;
@@ -145,7 +149,7 @@ export const store = {
     if (!isObj(o) || o.kind !== 'layout-backup' || !Array.isArray(o.layout)) throw new Error('Bu bir Toolest düzen yedeği değil.');
     if (o.v != null && !(typeof o.v === 'number' && o.v <= BACKUP_V)) throw new Error('Bu yedek daha yeni bir Toolest sürümüyle alınmış. Önce uygulamayı güncelle.');
     const parseLayout = pages => follow(pages.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
-      ? { id: s.id, ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}), ...(s.size === 'w' || s.size === 't' ? { size: s.size } : {}) } : null) : []));
+      ? { id: s.id, ...shortcut(s), ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}), ...(s.size === 'w' || s.size === 't' ? { size: s.size } : {}) } : null) : []));
     const layout = parseLayout(o.layout);
     const cubes = layout.flat().filter(Boolean).length;
     let boards = null;
