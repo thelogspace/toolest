@@ -1,8 +1,15 @@
 # Toolest
 
-**The Best Toolset.** Gerçekten çalışan 95 araç ve sekiz oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
+**The Best Toolset.** Gerçekten çalışan 96 araç ve sekiz oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
+
+## 1.0.63: PDF merkezi
+
+- Yeni 13.14 PDF merkezi (hub: `pdfscan`, `pdfimg`, `pdfjoin`, `pdfpages` in `js/tools/paper.js`).
+- `js/lib/pdf.js`: kendi PDF okuyucu/yazıcı. Klasik ve akış xref, nesne akışları (DecompressionStream + PNG öngörücü), artımlı güncellemeler, bozuk tabloda dosya taraması, şifreli dosya reddi. `assemble()` sayfaları (kaynaklarıyla, dışarıda kalan sayfa bağlantıları null) yeni PDF'e kopyalar, `/Rotate` ekler; `imagesPdf()` JPEG'lerden (DCTDecode) PDF; `parseRanges()`; `zip()` (sıkıştırmasız, UTF-8 adlar).
+- `js/lib/scan.js`: Otsu + en büyük parlak bölge ile kâğıt köşeleri, homografi ile bilineer düzeltme, ışık dengeleme (küçült, max filtre, bulanıklaştır, böl) ile Belge/Gri/S-B görünümleri.
+- Test: pikepdf/pypdf ile üretilen nesne akışlı, klasik, artımlı, doğrusallaştırılmış, bozuk xref'li, şifreli ve Chrome PDF'leri; çıktılar pypdf strict ile doğrulandı.
 
 ## 1.0.62: Yeni küp tasarımı
 
@@ -437,7 +444,7 @@ Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hız�
 |---|---|
 | Küpe dokun | Küp tepsiye gömülür, sonra araç küpün içinden büyüyerek açılır |
 | Sola / sağa kaydır | Bütün ekran büyük bir küp gibi bir sonraki yüzüne döner |
-| Aşağı çek | Kitaplık açılır: arama, kategoriler, 95 aracın ve 8 oyunun tamamı |
+| Aşağı çek | Kitaplık açılır: arama, kategoriler, 96 aracın ve 8 oyunun tamamı |
 | Küpe basılı tut | Düzenleme modu açılır |
 | Düzenlemede sürükle | Küpün yerini değiştirir. Ekranın kenarına götürürsen sayfa da değişir |
 | Düzenlemede dokun | Renk seçilir, modül değiştirilir ya da küp kaldırılır |

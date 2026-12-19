@@ -88,6 +88,7 @@ const RAW = [
   ['13.05','Zaman çizelgesi','Timeline','çizelge'], ['13.06','CSV görüntüleyici','CSV viewer','tablo'],
   ['13.07','JSON biçimlendirici','JSON formatter','json'], ['13.08','UUID üretici','UUID generator','guid'],
   ['13.09','Hash hesaplayıcı','Hash calculator','sha256'],
+  ['13.14','PDF merkezi','PDF center','pdf görselden pdf resimden pdf fotoğraftan pdf jpg pdf png pdf belge tarayıcı tarama tara scanner döküman perspektif düzeltme kırp pdf birleştir merge pdf ayır böl split sayfa ayıkla çıkar sil döndür'],
   ['13.13','Zikirmatik','Dhikr counter','zikir tesbih tespih zikirmatik sübhanallah elhamdülillah allahu ekber salavat estağfirullah tesbihat'], ['13.12','Basit grafik çizici','Function plotter','grafik plot'],
   ['14.01','Blok Yağmuru','Block Rain','oyun blok düşen parça satır bulmaca puzzle'], ['14.02','Yılancık','Little Snake','oyun yılan meyve kuyruk snake'],
   ['14.03','Ateşböceği','Firefly','oyun uç kanat dokun sazlık böcek'],
@@ -203,6 +204,7 @@ export const MERGED = {
 };
 // A merged tool opened from a search opens on the tab the words asked for ("kdv" → Ticari hesaplayıcı › KDV).
 const TAB_WORDS = {
+  '13.14': [['tara tarayici scanner belge kamera perspektif dokuman', 'scan'], ['gorsel resim foto fotograf jpg png goruntu', 'img'], ['birlestir merge', 'join'], ['ayir bol sayfa ayikla cikar sil dondur split', 'pages']],
   '04.03': [['kdv vat vergi tax', 'kdv'], ['indirim discount sale', 'disc'], ['kar marj profit margin', 'profit'], ['degisim artis azalis', 'chg'], ['yuzde percent oran', 'pct']],
   '03.08': [['pembe pink', 'pink'], ['kahverengi brown', 'brown'], ['mavi blue', 'blue'], ['mor violet', 'violet'], ['beyaz white', 'white']],
   '07.13': [['batarya pil sarj battery', 'bat'], ['depolama storage', 'store'], ['bellek ram memory', 'mem'], ['islemci cpu performans', 'perf'], ['donanim bilgi ekran gpu', 'hw']],

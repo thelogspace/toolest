@@ -36,7 +36,7 @@ export const BLURB = {
   '13.01': 'Tıkla, say, hedefe ulaş', '13.02': 'Her gün işaretle', '13.03': 'Kendi panelini kur',
   '13.04': 'Yapılacakları işaretle', '13.05': 'Olayları sıraya diz', '13.06': 'Tabloyu aç, sırala',
   '13.07': 'JSON güzelleştir, doğrula', '13.08': 'Benzersiz kimlik üret', '13.09': 'SHA ve dosya özeti',
-  '13.12': 'Fonksiyonu çiz', '13.13': 'Zikir say, hedef koy',
+  '13.12': 'Fonksiyonu çiz', '13.14': 'Tara, birleştir, sayfa ayıkla', '13.13': 'Zikir say, hedef koy',
   '14.01': 'Düşen blokları diz', '14.02': 'Meyveleri topla, uza', '14.03': 'Sazlıkta kanat çırp',
   '14.04': 'Tuğlaları topla kır', '14.05': 'Katları üst üste koy', '14.06': 'Kartların eşini bul',
 };

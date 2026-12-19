@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.62';
+export const APP_VERSION = '1.0.63';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.63', date: '2026-12-19', title: 'PDF merkezi', notes: [
+    'Yeni araç, PDF merkezi (Üretkenlik). Tara: belgenin fotoğrafını çek; köşelerini kendisi bulur (büyüteçle elle de ayarlanır), perspektifi düzeltir, gölgeyi silip kâğıdı beyazlatır (Belge, Renkli, Gri, S/B). Sayfaları PDF ya da JPEG olarak kaydet.',
+    'Görselden: fotoğrafları sırala, A4 ya da görsel boyutunda, kenarlı ya da kenarsız tek PDF yap.',
+    'Birleştir: birden çok PDF’i istediğin sırayla tek dosya yap. Sayfalar: sayfa ayıkla (seçtiğin sırayla), sil, döndür ya da her sayfayı ayrı PDF yap (ZIP).',
+    'Hepsi telefonda olur, dosyalar hiçbir yere gönderilmez. PDF okuma ve yazma Toolest’in kendi kodu; şifreli PDF’ler açılmaz.',
+  ] },
   { v: '1.0.62', date: '2026-12-19', title: 'Yeni küp tasarımı', notes: [
     'Canlı yüzü olmayan küpler artık birer uygulama karosu: üstte büyük, ışıklı simge; altta kalın isim ve aracın ne yaptığını söyleyen kısa bir satır.',
     'Canlı küplerin başlığında aracın simgesi renkli küçük bir karoda, adının yanında durur.',

@@ -71,6 +71,9 @@ export default {
     ctx.hub([['pick', 'Seç', 'x05.01', '05.01'], ['conv', 'Dönüştür', '05.02', '05.01'], ['pal', 'Palet', '05.10', '05.01'],
       ['con', 'Kontrast', '05.11', '05.01'], ['grad', 'Gradyan', '13.10', '05.01'], ['rand', 'Rastgele', '06.05', '05.01']]);
   } },
+  '13.14': { mount(ctx) { // PDF merkezi: scan a sheet with the camera, pictures to a PDF, join PDFs, pages out of one
+    ctx.hub([['scan', 'Tara', 'pdfscan', '13.14'], ['img', 'Görselden', 'pdfimg', '13.14i'], ['join', 'Birleştir', 'pdfjoin', '13.14j'], ['pages', 'Sayfalar', 'pdfpages', '13.14p']]);
+  } },
   '05.08': { mount(ctx) { // Görüntü düzenleyici: size, format and quality in one step; the aspect ratio calculator beside it
     ctx.hub([['edit', 'Düzenle', 'x05.08', '05.08'], ['ratio', 'En-boy oranı', '13.11']]);
   } },
