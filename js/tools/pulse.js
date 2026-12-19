@@ -4,6 +4,42 @@ import { h, card, row, grid, btn, readout, stat, segmented, note, label, gate, g
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 function noteOf(f, a4 = 440) { if (!(f > 0)) return null; const n = 12 * Math.log2(f / a4) + 69, r = Math.round(n); return { name: NOTES[(r % 12 + 12) % 12], oct: Math.floor(r / 12) - 1, cents: (n - r) * 100, midi: r, target: a4 * Math.pow(2, (r - 69) / 12) }; }
 
+// Tuner presets: notes low → high as the strings sit (a kalimba: left → right on the board). Bağlama: alt · orta · üst.
+const NIX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, SOLF = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+const SOLF_N = Object.fromEntries(NOTES.map(n => [n, SOLF[n[0]] + (n[1] || '')]));
+const midiOf = s => { const m = /^([A-G])([#b]?)(-?\d)$/.exec(s); return 12 * (+m[3] + 1) + NIX[m[1]] + (m[2] === '#' ? 1 : m[2] ? -1 : 0); };
+const nice = s => s.replace('#', '♯').replace(/^([A-G])b/, '$1♭');
+const solf = s => SOLF[s[0]] + (s[1] === '#' ? '♯' : s[1] === 'b' ? '♭' : '');
+const TUNERS = {
+  chrom: { name: 'Kromatik' },
+  guitar: { name: 'Gitar', sets: [['std', 'Standart (EADGBE)', 'E2 A2 D3 G3 B3 E4'], ['dropd', 'Drop D', 'D2 A2 D3 G3 B3 E4'], ['half', 'Yarım ton pes', 'Eb2 Ab2 Db3 Gb3 Bb3 Eb4'], ['dadgad', 'DADGAD', 'D2 A2 D3 G3 A3 D4'], ['openg', 'Open G', 'D2 G2 D3 G3 B3 D4']] },
+  bass: { name: 'Bas', sets: [['b4', '4 telli (EADG)', 'E1 A1 D2 G2'], ['b5', '5 telli (BEADG)', 'B0 E1 A1 D2 G2'], ['dropd', 'Drop D', 'D1 A1 D2 G2']] },
+  uke: { name: 'Ukulele', sets: [['std', 'Standart (GCEA)', 'G4 C4 E4 A4'], ['lowg', 'Low G', 'G3 C4 E4 A4'], ['bari', 'Bariton (DGBE)', 'D3 G3 B3 E4']] },
+  bow: { name: 'Yaylı', sets: [['vn', 'Keman', 'G3 D4 A4 E5'], ['va', 'Viyola', 'C3 G3 D4 A4'], ['vc', 'Çello', 'C2 G2 D3 A3']] },
+  saz: { name: 'Bağlama', solf: true, courses: ['Alt', 'Orta', 'Üst'], sets: [['bozuk', 'Bozuk / kara düzen (La-Re-Sol)', 'A3 D3 G3'], ['baglama', 'Bağlama düzeni (La-Re-Mi)', 'A3 D3 E3'], ['misket', 'Misket (La-Re-Fa♯)', 'A3 D3 F#3'], ['mustezat', 'Müstezat (La-Re-Fa)', 'A3 D3 F3'], ['abdal', 'Abdal (La-La-Sol)', 'A3 A2 G3']] },
+  kalimba: { name: 'Kalimba', tines: true, sets: [['k17', '17 tuş, Do majör', 'D6 B5 G5 E5 C5 A4 F4 D4 C4 E4 G4 B4 D5 F5 A5 C6 E6']] },
+};
+
+css('tuner', `.tu-card{gap:0}.tu-disp{flex:1 1 auto;min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tu-note{font:700 clamp(56px,min(19vw,11svh),104px)/1 var(--font);letter-spacing:-.02em;transition:color .2s,opacity .3s,text-shadow .2s;text-shadow:0 0 28px color-mix(in oklab,var(--accent) 45%,transparent)}.tu-note.good{color:var(--good-text);text-shadow:0 0 30px color-mix(in oklab,var(--good-text) 50%,transparent)}.tu-note.dim{opacity:.35}
+.tu-sub{margin-top:4px;font-size:14px;font-weight:600;color:var(--muted);min-height:18px}
+.tu-meter svg{display:block;width:100%;max-height:74px}.tu-meter line{stroke:var(--ink);stroke-opacity:.28;stroke-width:1.4;stroke-linecap:round}.tu-meter line.b{stroke-opacity:.55;stroke-width:2}.tu-meter line.z{stroke:var(--good-text);stroke-opacity:.9;stroke-width:2.6}
+.tu-meter text{fill:var(--muted);font:600 9px var(--mono);text-anchor:middle}.tu-meter .fl,.tu-meter .sh{font:700 18px var(--font);fill:var(--ink);opacity:.5;dominant-baseline:middle}
+.tu-meter .ok{fill:var(--good-text);fill-opacity:.1;transition:fill-opacity .2s}.tu-meter.good .ok{fill-opacity:.3}
+.tu-meter .nd{fill:var(--accent);filter:drop-shadow(0 0 5px var(--accent));transition:transform .12s linear,fill .2s}.tu-meter.good .nd{fill:var(--good-text);filter:drop-shadow(0 0 7px var(--good-text))}.tu-meter.idle .nd{opacity:.25}
+.tu-hint{text-align:center;font-size:17px;font-weight:650;min-height:22px;margin-top:2px}.tu-hint.good{color:var(--good-text)}
+.tu-hz{text-align:center;font-size:12.5px;color:var(--dim);min-height:16px;margin-top:2px}
+.tu-str{display:flex;gap:6px;margin-top:12px}.tu-s{flex:1 1 0;min-width:0;min-height:52px;border:0;border-radius:12px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:linear-gradient(180deg,var(--btn-hi),var(--btn-lo));box-shadow:inset 0 1px 0 var(--card-rim),0 0 0 .5px var(--line);color:var(--ink);transition:box-shadow .15s,transform .08s}
+.tu-s b{font:700 17px var(--font)}.tu-s small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.tu-s:active{transform:scale(.95)}
+.tu-s.on{box-shadow:inset 0 0 0 2px var(--accent),0 0 12px var(--well-glow)}.tu-s.good{box-shadow:inset 0 0 0 2px var(--good-text)}.tu-s.good b{color:var(--good-text)}.tu-s.lock{background:var(--well)}
+.tu-str.tines svg{display:block;width:100%;max-height:min(130px,16svh)}.tu-str .board{fill:var(--fill2);stroke:var(--line)}.tu-str .bridge{fill:var(--ink);opacity:.35}
+.tu-str .tine{cursor:pointer}.tu-str .tine rect{fill:color-mix(in oklab,var(--ink) 62%,var(--card));transition:fill .15s}.tu-str .tine text{fill:var(--muted);font:700 8.5px var(--font);text-anchor:middle}.tu-str .tine tspan{font-size:7px}
+.tu-str .tine.on rect{fill:var(--accent)}.tu-str .tine.good rect{fill:var(--good-text)}.tu-str .tine.lock rect{stroke:var(--accent);stroke-width:1.6}.tu-str .tine.on text{fill:var(--ink)}
+.tu-lock{text-align:center;font-size:12px;color:var(--dim);margin-top:6px;min-height:15px}
+.tu-inst{display:flex;flex-wrap:wrap;gap:6px}.tu-inst .chip{min-height:34px;padding:0 11px;font-size:14px}
+.tu-row{display:flex;margin-top:10px}.tu-row[hidden]{display:none}.tu-set{flex:1 1 auto;min-width:0;min-height:40px}
+.tu-a4{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}.tu-a4 .btn{min-height:40px;min-width:40px;padding:0;font-size:20px}.tu-a4 b{font-size:14px;min-width:66px;text-align:center;cursor:pointer}`);
+
 async function openMic(ctx, fft = 2048) {
   const ac = ctx.fb.ctx; if (!ac) throw new Error('Web Audio desteklenmiyor.');
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Mikrofon erişimi için uygulama HTTPS üzerinden açılmalı.');
@@ -187,29 +223,72 @@ export default {
     ctx.el.append(card(dots, k.el, row(tap, go)), card(seg.el, note('Zamanlama Web Audio saatiyle önceden planlanır (look-ahead), bu yüzden ekran takılsa bile vuruşlar kaymaz.')));
   } },
 
-  '03.05': { mount(ctx) { // Akort cihazı
-    const S = ctx.store; let a4 = S.get('a4', 440), mic = null, inst = S.get('inst', 'chrom');
-    const GUITAR = [['E2', 82.41], ['A2', 110], ['D3', 146.83], ['G3', 196], ['B3', 246.94], ['E4', 329.63]];
-    const UKE = [['G4', 392], ['C4', 261.63], ['E4', 329.63], ['A4', 440]];
-    const nm = h('div.center', { style: { font: '700 clamp(64px,20vw,110px)/1 var(--mono)', textShadow: '0 0 30px var(--accent)' } }, '—');
-    const gg = gauge({ min: -50, max: 50, unit: 'CENT', ticks: 10, format: v => (v > 0 ? '+' : '') + Math.round(v) });
-    const fq = h('p.center.note', ''), strings = h('div.row.center');
-    const seg = segmented([['chrom', 'Kromatik'], ['guitar', 'Gitar'], ['uke', 'Ukulele']], inst, v => { inst = v; S.set('inst', v); drawStr(); });
-    const drawStr = () => strings.replaceChildren(...(inst === 'guitar' ? GUITAR : inst === 'uke' ? UKE : []).map(([n]) => h('span.pill', { 'data-n': n }, n)));
-    const af = field('A4 referansı', { value: a4, inputmode: 'numeric' }, 'Hz'); af.input.addEventListener('change', () => { a4 = Math.min(460, Math.max(415, num(af.value) || 440)); af.value = a4; S.set('a4', a4); });
+  '03.05': { mount(ctx) { // Akort cihazı: chromatic, or an instrument's strings (tap one: hear it, and tune only that one)
+    const S = ctx.store; let a4 = S.get('a4', 440), mic = null, inst = TUNERS[S.get('inst', 'chrom')] ? S.get('inst', 'chrom') : 'chrom', lock = null;
+    const setOf = () => { const T = TUNERS[inst]; if (!T.sets) return null; const k = S.get('set.' + inst, T.sets[0][0]); return T.sets.find(s => s[0] === k) || T.sets[0]; };
+    const hz = n => a4 * Math.pow(2, (midiOf(n) - 69) / 12);
+    // the reading
+    const big = h('div.tu-note', '—'), sub = h('div.tu-sub'), hint = h('div.tu-hint', 'Bir tel çal'), fq = h('div.tu-hz mono');
+    const meter = h('div.tu-meter', { html: `<svg viewBox="-160 0 320 64" aria-hidden="true"><rect class="ok" x="-10.4" y="8" width="20.8" height="38" rx="4"/>${Array.from({ length: 21 }, (_, i) => { const c = i * 5 - 50, x = c * 2.6, b = c % 25 === 0; return `<line x1="${x}" x2="${x}" y1="${b ? 10 : 18}" y2="${b ? 44 : 36}" class="${c === 0 ? 'z' : b ? 'b' : ''}"/>${b ? `<text x="${x}" y="60">${c > 0 ? '+' + c : c}</text>` : ''}`; }).join('')}<text x="-152" y="32" class="fl">♭</text><text x="152" y="32" class="sh">♯</text><rect class="nd" x="-3.5" y="4" width="7" height="46" rx="3.5"/></svg>` });
+    const nd = meter.querySelector('.nd');
+    // the instrument
+    const strings = h('div.tu-str'), lockNote = h('div.tu-lock');
+    const instRow = h('div.tu-inst', ...Object.entries(TUNERS).map(([k, T]) => h('button.chip', { type: 'button', 'data-k': k, onclick: () => { inst = k; S.set('inst', k); lock = null; build(); ctx.fb.tick(); } }, T.name)));
+    const setSel = h('select.input.tu-set', { 'aria-label': 'Akort düzeni', onchange: () => { S.set('set.' + inst, setSel.value); lock = null; build(); } }), setRow = h('div.tu-row', setSel);
+    const a4v = h('b.mono'), a4Set = v => { a4 = Math.min(466, Math.max(415, v)); S.set('a4', a4); a4v.textContent = `A4 ${a4}`; build(); };
+    const a4Row = h('div.tu-a4', h('button.btn.ghost', { type: 'button', 'aria-label': 'A4 bir Hz pes', onclick: () => a4Set(a4 - 1) }, '−'), a4v, h('button.btn.ghost', { type: 'button', 'aria-label': 'A4 bir Hz tiz', onclick: () => a4Set(a4 + 1) }, '+'));
+    a4v.addEventListener('click', () => a4Set(a4 === 440 ? 432 : 440)); a4v.title = 'Dokun: 440 ↔ 432';
+    // a reference tone: a soft pluck, so you can tune by ear too
+    const ping = f => { const ac = ctx.fb.ctx; if (!ac) return; const t = ac.currentTime, g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.32, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + 1.8); g.connect(ac.destination);
+      [[1, 'triangle', 1], [2, 'sine', .28]].forEach(([m, type, v]) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = f * m; og.gain.value = v; o.connect(og).connect(g); o.start(t); o.stop(t + 1.9); }); };
+    const pick = n => { lock = lock === n ? null : n; if (lock) ping(hz(n)); mark(lock); ctx.fb.select(); lockNote.textContent = lock ? `${label(n)} kilitli · tekrar dokun: otomatik` : 'Otomatik: en yakın tel'; };
+    const label = n => TUNERS[inst].solf ? `${solf(n)} (${nice(n)})` : nice(n);
+    let notes = [], marks = [];
+    function build() {
+      const T = TUNERS[inst], st = setOf();
+      instRow.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === inst));
+      setSel.hidden = !st || T.sets.length < 2; setRow.hidden = setSel.hidden; if (st) setSel.replaceChildren(...T.sets.map(([k, t]) => h('option', { value: k, selected: k === st[0] }, t)));
+      a4v.textContent = `A4 ${a4}`;
+      notes = st ? st[2].split(' ') : [];
+      if (T.tines) {   // a kalimba: its tines as they sit on the board, the longest (lowest) in the middle
+        const n = notes.length, w = 300 / n, mid = (n - 1) / 2;
+        strings.className = 'tu-str tines'; strings.innerHTML = `<svg viewBox="0 0 300 118"><rect class="board" x="0" y="0" width="300" height="118" rx="14"/><rect class="bridge" x="6" y="16" width="288" height="7" rx="3"/>${notes.map((nt, i) => { const len = 86 - Math.abs(i - mid) * 7.2, x = i * w + w * .18; return `<g data-n="${nt}" class="tine"><rect x="${x}" y="10" width="${w * .64}" height="${len}" rx="${w * .3}"/><text x="${x + w * .32}" y="${10 + len + 11}">${nt[0]}${nt.length > 2 ? '♯' : ''}<tspan dy="-3">${nt.slice(-1) === '4' ? '' : nt.slice(-1) === '5' ? '•' : '••'}</tspan></text></g>`; }).join('')}</svg>`;
+        marks = [...strings.querySelectorAll('.tine')]; marks.forEach(g => g.addEventListener('click', () => pick(g.dataset.n)));
+      } else {
+        strings.className = 'tu-str'; marks = notes.map((nt, i) => h('button.tu-s', { type: 'button', 'data-n': nt, onclick: () => pick(nt) }, h('b', T.solf ? solf(nt) : nice(nt)), h('small', T.courses ? `${T.courses[i]} · ${nice(nt)}` : solf(nt))));
+        strings.replaceChildren(...marks);
+      }
+      strings.hidden = lockNote.hidden = !notes.length;
+      if (lock && !notes.includes(lock)) lock = null;
+      mark(lock); lockNote.textContent = lock ? `${label(lock)} kilitli · tekrar dokun: otomatik` : 'Otomatik: en yakın tel · dokun: sesini dinle ve kilitle';
+    }
+    const mark = (n, ok) => marks.forEach(m => { m.classList.toggle('on', m.dataset.n === n); m.classList.toggle('good', !!ok && m.dataset.n === n); m.classList.toggle('lock', m.dataset.n === lock); });
     const g = micGate(ctx, m => { mic = m; }, 4096);
-    const buf = new Float32Array(4096); let sm = 0, hist = [], inTune = false;
+    const buf = new Float32Array(4096); let sm = 0, hist = [], inTune = false, quiet = 0;
     ctx.loop(() => {
       if (!mic) return; mic.an.getFloatTimeDomainData(buf); const f = pitch(buf, mic.ac.sampleRate);
-      if (f < 30 || f > 2000) { nm.style.opacity = .35; return; }
-      hist.push(f); if (hist.length > 5) hist.shift(); const med = [...hist].sort((a, b) => a - b)[hist.length >> 1]; sm = sm ? sm * .6 + med * .4 : med;
-      let n = noteOf(sm, a4), cents = n.cents, label2 = `${n.name}${n.oct}`;
-      if (inst !== 'chrom') { const set = inst === 'guitar' ? GUITAR : UKE, [tn, tf] = set.reduce((a, b) => Math.abs(Math.log(b[1] * a4 / 440 / sm)) < Math.abs(Math.log(a[1] * a4 / 440 / sm)) ? b : a); cents = 1200 * Math.log2(sm / (tf * a4 / 440)); label2 = tn; [...strings.children].forEach(s => s.style.borderColor = s.dataset.n === tn ? 'var(--accent)' : ''); }
-      nm.style.opacity = 1; nm.textContent = label2; gg.set(Math.max(-50, Math.min(50, cents))); fq.textContent = `${fmt(sm, 1)} Hz`;
-      const ok = Math.abs(cents) < 4; nm.style.color = ok ? 'var(--good-text)' : ''; if (ok && !inTune) ctx.fb.tick(true); inTune = ok;
+      if (f < 27 || f > 2100) { if (++quiet > 40) { meter.classList.add('idle'); big.classList.add('dim'); } return; }
+      quiet = 0; meter.classList.remove('idle'); big.classList.remove('dim');
+      hist.push(f); if (hist.length > 5) hist.shift(); const med = [...hist].sort((a, b) => a - b)[hist.length >> 1];
+      sm = sm && Math.abs(Math.log2(med / sm)) < .03 ? sm * .6 + med * .4 : med;
+      let n = noteOf(sm, a4), cents = n.cents, tgt = null;
+      if (notes.length) {
+        tgt = lock || notes.reduce((a, b) => Math.abs(Math.log(hz(b) / sm)) < Math.abs(Math.log(hz(a) / sm)) ? b : a);
+        cents = 1200 * Math.log2(sm / hz(tgt));
+        big.textContent = TUNERS[inst].solf ? solf(tgt) : nice(tgt).replace(/\d+$/, ''); sub.textContent = TUNERS[inst].solf ? nice(tgt) : `${solf(tgt)} · ${tgt.slice(-1)}. oktav`;
+      } else { big.textContent = n.name; sub.textContent = `${SOLF_N[n.name]} · ${n.oct}. oktav`; }
+      const c = Math.max(-50, Math.min(50, cents)), ok = Math.abs(cents) < 4;
+      nd.setAttribute('transform', `translate(${(c * 2.6).toFixed(1)} 0)`); meter.classList.toggle('good', ok); big.classList.toggle('good', ok);
+      const far = Math.abs(cents) > 50;
+      hint.textContent = ok ? 'Akort tamam' : far ? (cents < 0 ? `Çok pes · ${tgt ? 'teli epey ger' : 'yukarı'}` : `Çok tiz · ${tgt ? 'teli epey gevşet' : 'aşağı'}`) : `${cents > 0 ? '+' : '−'}${Math.round(Math.abs(cents))} cent · ${cents < 0 ? (tgt ? 'biraz ger' : 'pes') : (tgt ? 'biraz gevşet' : 'tiz')}`;
+      hint.classList.toggle('good', ok); fq.textContent = `${fmt(sm, 1)} Hz${tgt ? ` / ${fmt(hz(tgt), 1)}` : ''}`;
+      mark(tgt, ok); if (ok && !inTune) ctx.fb.tick(true); inTune = ok;
     });
-    drawStr();
-    ctx.el.append(card(nm, fq, gg.el, strings), g, card(seg.el, af.el, note('Perde tespiti otokorelasyonla yapılır. ±4 cent içinde nota yeşile döner. Sessiz bir ortamda, teli tek tek çal.')));
+    build(); meter.classList.add('idle');
+    ctx.fit = true;
+    const main = card(h('div.tu-disp', big, sub), meter, hint, fq, strings, lockNote); main.classList.add('grow', 'fcg', 'tu-card');
+    instRow.append(a4Row);
+    ctx.el.append(main, g, card(instRow, setRow), card(note('Perde otokorelasyonla bulunur; ±4 cent içinde gösterge yeşile döner. Bir tele dokunursan sesini çalar ve yalnızca o teli dinler; yine dokununca en yakın teli kendisi seçer. A4 değerine dokunmak 440 ile 432 arasında geçiş yapar. Bağlama düzenleri alt · orta · üst sırasıyla, La = A3 kabul edilerek verilir; bağlamanı daha pes akort ediyorsan Kromatik’i kullan. Sessiz bir ortamda teli tek tek çal.')));
   } },
 
   '03.06': { mount(ctx) { // Ses kaydedici

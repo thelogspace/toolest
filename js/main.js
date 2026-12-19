@@ -549,7 +549,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
   return { show, get value() { return cur; }, bar };
 }
 // Canvas tools that need no scrolling: the first canvas takes whatever height the screen has left.
-const CV_FIT = new Set(['03.02', '03.07', '03.12', '07.09', '10.01', '10.02', '10.03', '10.07', '10.08', '10.09', '10.11', '13.12']);
+const CV_FIT = new Set(['03.02', '03.07', '03.12', '07.09', '10.01', '10.02', '10.03', '10.07', '10.08', '10.09', '10.11', '10.12', '13.12']);
 function canvasFit(body, ctx) {
   const wrap = body.querySelector('.cv-wrap'), card = wrap && wrap.closest('.card'); if (!card || card.parentNode !== body) return;
   ctx.fit = true; card.classList.add('grow', 'fcg'); wrap.classList.add('cv-flex');

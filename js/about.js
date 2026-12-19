@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.65';
+export const APP_VERSION = '1.0.66';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.66', date: '2026-12-19', title: 'Akort, fraktal, baloncuk ve kozmik ölçek', notes: [
+    'Fraktal üretici: görüntü parmağını anında izler (sürükle, iki parmakla sıkıştır, tekerlek), sonra önce kaba, ardından tam çözünürlükte yeniden hesaplanır. Sıkıştırma parmakların ortasına doğru; çift dokunma oraya 3× yakınlaşır. Görüntünün üstünde + / − / ↶ geri / ⌂ tamamı düğmeleri; klavyede oklar ve + / −. Yeni konum: Şimşek.',
+    'Akort cihazı yeniden: Kromatik, Gitar, Bas, Ukulele, Yaylı (keman, viyola, çello), Bağlama ve Kalimba. Her birinin hazır düzenleri var: gitarda Standart, Drop D, yarım ton pes, DADGAD, Open G; bağlamada Bozuk, Bağlama, Misket, Müstezat, Abdal düzenleri (alt · orta · üst); 17 tuşlu kalimba tahtası tuşlarıyla çizili.',
+    'Bir tele ya da kalimba tuşuna dokun: sesini çalar ve yalnızca onu dinler; yine dokununca en yakın teli kendisi seçer. Yatay cent göstergesi, “biraz ger / gevşet” ipucu, A4 için −/+ (dokun: 440 ↔ 432). Hepsi tek ekranda, kaydırma yok.',
+    'Baloncuk patlatma: her patlama yedi efektten birini rastgele seçer (kıvılcım, şok halkası, konfeti, sıçrama, yıldız, duman, PAT! yazısı), renkler temadan. Sayaç ve “Yeni tabaka” aynı kartta, kaydırma yok.',
+    'Kozmik ölçek: emojiler yerine her nesnenin kendi vektör çizimi (kuarklar, DNA, virüs, karınca, balina, Türkiye, galaksiler, kozmik arka plan…). Nesneler artık birden kaybolmuyor; çemberleriyle birlikte bir noktaya dek küçülüp sönüyor. Ölçek sekmesi tek ekrana sığıyor.',
+  ] },
   { v: '1.0.65', date: '2026-12-19', title: 'Daha net küpler ve hesap makinesi', notes: [
     'Uygulama küplerinde ikonlar yine koyu çerçeve içinde açık renkli; büyük boyutları kaldı.',
     'Analog saat küpünde başlık yok, kadran küpü dolduruyor; tarih yılıyla birlikte yazıyor. Namaz vakitleri küpünde de başlık yok.',

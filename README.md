@@ -4,6 +4,14 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.66: Akort, fraktal, baloncuk ve kozmik ölçek
+
+- 10.08: önizleme canvas'ın CSS dönüşümü (k, tx, ty); girdi dönüşmeyen `.cv-wrap` üzerinden (canvas kutusundan okumak geri besleme yapıyordu). `commit()` eski görüntüyü yeni konumuna çizer, ardından 6 px ve 1 px geçişlerle zaman dilimli (12 ms) hesap.
+
+- 03.05: `TUNERS` ön ayar tablosu (pulse.js; notalar bilimsel adla, `midiOf`). Bağlama oktavları Wikipedia “Bağlama” Tunings bölümünden (alt · orta · üst, La = A3). Kilit: dokunulan tel hedef olur ve referans tonu (üçgen + 2. harmonik, 1,8 sn) çalar.
+- 10.05: kendi parçacık katmanı (`.bub-fx` canvas, yalnızca parçacık varken rAF); vurgu rengi `--accent`'ten hue olarak okunur.
+- 10.12: nesne başına `draw(g, r)`; gövde ve çember `smoothstep` ile söner (kesik yok); `CV_FIT`'e eklendi.
+
 ## 1.0.65: Daha net küpler ve hesap makinesi
 
 - `.cf.still .cf-ic` yine `--well` zemin, `--gc` glif, `--well-line` çerçeve (38cqmin kaldı).
