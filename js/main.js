@@ -2,7 +2,7 @@
 import { SYSTEMS, TOOLS, toolById, search, clearWinner, NEEDS, MERGED, tabFor } from './registry.js';
 import { Board, emptyPage, luminance, inkPair, accentText, SIZES, pageCells, walls } from './cubes.js';
 import { FACES } from './faces.js';
-import { HOWTO } from './howto.js';
+import { HOWTO, MEASURED } from './howto.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
@@ -471,6 +471,7 @@ function mountTool(id, body) {
     pickPlace: cur => import('./worldpick.js').then(m => m.pickPlace(sheet, cur)),
     showPlace: (p, opts = {}) => import('./worldpick.js').then(m => m.pickPlace(sheet, p, { view: true, title: 'Kürede', ...opts })),
     favorites: () => store.pinned(),
+    sheet: opts => sheet(opts),
   };
   const dock = body.nextElementSibling && body.nextElementSibling.classList.contains('tool-dock') ? body.nextElementSibling : null;
   let docked = false;
@@ -551,7 +552,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
   return { show, get value() { return cur; }, bar };
 }
 // Canvas tools that need no scrolling: the first canvas takes whatever height the screen has left.
-const CV_FIT = new Set(['03.02', '03.07', '03.12', '07.09', '10.01', '10.02', '10.03', '10.07', '10.08', '10.09', '10.11', '10.12', '13.12']);
+const CV_FIT = new Set(['07.09', '10.01', '10.02', '10.03', '10.07', '10.08', '10.09', '10.11', '10.12', '13.12']);
 function canvasFit(body, ctx) {
   const wrap = body.querySelector('.cv-wrap'), card = wrap && wrap.closest('.card'); if (!card || card.parentNode !== body) return;
   ctx.fit = true; card.classList.add('grow', 'fcg'); wrap.classList.add('cv-flex');
@@ -594,6 +595,7 @@ function howtoBlock(id) {
     if (steps && steps.length) box.append(steps.length > 1 ? h('ol.howto-steps', ...steps.map(s => h('li', s))) : h('p.howto-one', steps[0]));
     if (tips && tips.length) box.append(h('ul.howto-tips', ...tips.map(s => h('li', s))));
   }
+  if (MEASURED.has(id)) box.append(h('p.howto-mi', 'Ölçüm bilgisi: ölçüm ekranının altındaki satır verinin kaynağını, birimini ve belirsizliğini gösterir; yeşil nokta veri geldiğini, sarı nokta bir sorun olduğunu söyler. Dokununca sensör desteği, kalibrasyon durumu ve son güncelleme zamanıyla birlikte ayrıntılar açılır.'));
   return box;
 }
 function showHowto(id) {

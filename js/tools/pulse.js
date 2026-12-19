@@ -1,5 +1,5 @@
 // 03 Pulse — audio. Web Audio API; mic data never leaves the device and is not stored unless the user records.
-import { h, card, row, grid, btn, readout, stat, segmented, note, label, gate, gauge, knob, canvasBox, css, fmt, fmtFixed, toast, field, num, download, errorText, startTab } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, segmented, note, label, gate, gauge, knob, canvasBox, css, fmt, fmtFixed, toast, field, num, download, errorText, startTab, setText, measInfo } from '../ui.js';
 
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 function noteOf(f, a4 = 440) { if (!(f > 0)) return null; const n = 12 * Math.log2(f / a4) + 69, r = Math.round(n); return { name: NOTES[(r % 12 + 12) % 12], oct: Math.floor(r / 12) - 1, cents: (n - r) * 100, midi: r, target: a4 * Math.pow(2, (r - 69) / 12) }; }
@@ -131,44 +131,219 @@ css('pulse', `.beatdots{display:flex;justify-content:center;gap:12px;margin:8px 
 .tapbig{width:min(70vw,260px);aspect-ratio:1;border-radius:50%;margin:10px auto;display:grid;place-items:center;font:700 18px var(--font);letter-spacing:.2em;color:#f5f5f7;border:1px solid var(--line2);background:radial-gradient(circle at 40% 35%,#2a3348,#0e1320);box-shadow:0 20px 40px -18px #000,inset 0 2px 1px rgba(255,255,255,.12);transition:transform .08s}.tapbig:active,.tapbig.hit{transform:scale(.95);box-shadow:0 0 40px -8px var(--accent)}
 .spk{display:grid;grid-template-columns:1fr 1fr;gap:12px}.spk button{min-height:110px;border-radius:22px;font-size:18px}`);
 
-export default {
-  '03.01': { mount(ctx) { // Desibel tahmini
-    const S = ctx.store; let cal = S.get('cal', 100), mic = null, mn = Infinity, mx = -Infinity, sum = 0, n = 0;
-    const gg = gauge({ min: 20, max: 120, unit: 'dB (TAHMİNİ)', ticks: 10, format: v => fmt(v, 0) });
-    const dbfs = stat('dBFS (ham)'), sMin = stat('En düşük'), sMax = stat('En yüksek'), sLeq = stat('Ortalama (Leq)'), desc = h('div.label.center');
-    const lv = [[30, 'Fısıltı'], [45, 'Sessiz oda'], [60, 'Konuşma'], [75, 'Kalabalık'], [85, 'Trafik — uzun süre riskli'], [100, 'Motosiklet / matkap'], [200, 'Konser — işitme riski']];
-    const cs = h('input', { type: 'range', min: 60, max: 140, step: 1, value: cal, oninput: () => { cal = +cs.value; S.set('cal', cal); calN.textContent = `Ofset: +${cal} dB`; } }), calN = note(`Ofset: +${cal} dB`);
-    const g = micGate(ctx, m => { mic = m; }, 2048);
-    const buf = new Float32Array(2048); let sm = -100;
-    ctx.loop(() => {
-      if (!mic) return; mic.an.getFloatTimeDomainData(buf); const d = rmsDb(buf); sm = sm * .8 + d * .2;
-      const spl = sm + cal; gg.set(spl); dbfs.set(fmtFixed(sm, 1)); mn = Math.min(mn, spl); mx = Math.max(mx, spl); sum += Math.pow(10, spl / 10); n++;
-      sMin.set(fmt(mn, 0)); sMax.set(fmt(mx, 0)); sLeq.set(fmt(10 * Math.log10(sum / n), 0)); desc.textContent = lv.find(([l]) => spl < l)[1].toUpperCase();
-    });
-    ctx.el.append(card(gg.el, desc, grid(2, dbfs.el, sLeq.el, sMin.el, sMax.el), h('div.spacer'), row(btn('Sıfırla', () => { mn = Infinity; mx = -Infinity; sum = 0; n = 0; }, 'ghost'))), g,
-      card(label('KALİBRASYON'), cs, calN, note('Telefon mikrofonları kalibre değildir ve tarayıcı tam ölçekte dBFS verir. dB SPL değeri ofset ile tahmin edilir, ölçüm cihazı yerine geçmez. Ofseti bilinen bir ses ölçere göre ayarlayabilirsin.')));
-  } },
+css('sa', `.sa-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 2px 10px}
+.sa-big{font:700 44px/1 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.sa-u{font-size:15px;color:var(--muted);margin-left:6px;font-weight:600}
+.sa-d{display:block;color:var(--muted);font-size:11.5px;margin-top:5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa-l{min-width:0}.sa-r{text-align:right;flex:none}
+.sa-f{font:700 22px/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.sa>.seg{margin-bottom:10px;flex:none}
+.sa .cv-wrap{min-height:150px}
+.sa-gate{position:absolute;inset:0;margin:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px;background:color-mix(in srgb,var(--screen) 82%,transparent);border-radius:inherit;box-shadow:none;color:#e9edf5;padding:18px}
+.sa-gate h3{margin:0}.sa-gate p{margin:0 0 6px;color:rgba(233,237,245,.7);max-width:30ch}
+.sa-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 0;flex:none}
+.sa-stats .stat{padding:7px 4px;text-align:center}.sa-stats .stat-l{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sa-stats .stat-v{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;letter-spacing:-.04em}
+.sa-ctl{display:flex;flex-direction:column;gap:8px;margin-top:10px;flex:none}
+.sa-cr{display:flex;gap:8px;align-items:center}.sa-cr>*{flex:1 1 0;min-width:0}.sa-cr .seg{margin:0}
+.sa-cr>.btn{min-height:44px;padding:0 12px}.sa-cr>.sa-step~.btn,.sa-cr>.btn:has(~.sa-step){flex:0 1 auto}
+.sa-step{display:flex;align-items:center;border-radius:14px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line);padding:0 2px;flex:1.5 1 0;min-height:46px}
+.sa-step .btn{min-height:40px;min-width:40px;padding:0;flex:none;background:none;box-shadow:none;font-size:20px}
+.sa-sv{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;line-height:1.1}.sa-sv small{color:var(--muted);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}.sa-sv b{font:600 14px var(--mono);white-space:nowrap}`);
 
-  '03.02': { mount(ctx) { // Frekans analizörü
-    let mic = null, hold = false; const cv = canvasBox(ctx, .6), pk = readout('—', 'Hz', 'mid'), nt = stat('Nota'), lvl = stat('Seviye (dBFS)');
-    const g = micGate(ctx, m => { mic = m; }, 8192);
-    let peakHold = null;
-    ctx.loop(() => {
-      const G = cv.g, W = cv.w, H = cv.h; G.clearRect(0, 0, W, H);
-      G.strokeStyle = 'rgba(170,195,255,.1)'; G.fillStyle = 'rgba(200,210,235,.5)'; G.font = '10px ui-monospace,monospace';
-      for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = logX(f, W); G.beginPath(); G.moveTo(x, 0); G.lineTo(x, H); G.stroke(); G.fillText(f >= 1000 ? f / 1000 + 'k' : f, x + 3, H - 4); }
-      if (!mic) return; const an = mic.an, d = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(d); const sr = mic.ac.sampleRate, bin = sr / an.fftSize;
-      if (!peakHold) peakHold = new Float32Array(d.length).fill(-140);
-      const grd = G.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, ctx.color); grd.addColorStop(1, 'rgba(255,122,144,.05)');
-      G.beginPath(); G.moveTo(0, H);
-      let best = -1, bv = -200;
-      for (let i = 1; i < d.length; i++) { const f = i * bin; if (f < 20) continue; if (f > 20000) break; const x = logX(f, W), y = H - (d[i] + 120) / 110 * H; G.lineTo(x, y); if (d[i] > bv) { bv = d[i]; best = i; } peakHold[i] = hold ? Math.max(peakHold[i], d[i]) : d[i]; }
-      G.lineTo(W, H); G.fillStyle = grd; G.globalAlpha = .55; G.fill(); G.globalAlpha = 1; G.strokeStyle = ctx.color; G.lineWidth = 1.5; G.stroke();
-      if (hold) { G.strokeStyle = 'rgba(255,255,255,.5)'; G.beginPath(); for (let i = 1; i < d.length; i++) { const f = i * bin; if (f < 20) continue; if (f > 20000) break; const x = logX(f, W), y = H - (peakHold[i] + 120) / 110 * H; G.lineTo(x, y); } G.stroke(); }
-      if (best > 0 && bv > -85) { const a = d[best - 1], b = d[best], c = d[best + 1], p = .5 * (a - c) / (a - 2 * b + c || 1), f = (best + p) * bin; pk.set(fmt(f, 1)); const nn = noteOf(f); nt.set(nn ? `${nn.name}${nn.oct} ${nn.cents >= 0 ? '+' : ''}${Math.round(nn.cents)}¢` : '—'); lvl.set(fmtFixed(bv, 1)); }
+export default {
+  '03.02': { mount(ctx) { // Ses analizörü (1.0.70): seviye, spektrum, dalga ve spektrogram; Desibel (03.01), Osiloskop (03.07) ve Ses spektrumu (03.12) buraya katıldı
+    // One microphone, one analyser, one analysis per frame. Every view reads that frame, and the level history and
+    // the spectrogram keep running while another view is shown, so switching views never loses what was measured.
+    ctx.fit = true;
+    const S = ctx.store, VIEWS = ['level', 'spec', 'wave', 'gram'], FFT = 8192;
+    let view = startTab(S, 'view', 'level', VIEWS);
+    let cal = S.get('cal', 100), wA = S.get('wA', true), slowT = S.get('slow', false), span = S.get('span', 1024), trig = true, hold = false, frozen = false;
+    let mic = null, sr = 48000, binHz = 1, td = null, fd = null, aw = null, ph = null;
+    let pS = 0, pZ = 0, L = NaN, Lmin = Infinity, Lmax = -Infinity, eSum = 0, eT = 0, warm = 0, hist = [], histAcc = 0, fs = NaN, peakF = NaN, peakDb = -200;
+    const HIST = 600; // 60 s at 10 samples a second
+    // A-weighting (IEC 61672) as a power factor; the +2.0 dB makes it 0 dB at 1 kHz
+    const aWeight = f => { const f2 = f * f, r = 148693636 * f2 * f2 / ((f2 + 424.36) * Math.sqrt((f2 + 11599.29) * (f2 + 544496.41)) * (f2 + 148693636)); return r * r * 1.5849; };
+
+    // ── head: the level and the strongest frequency, whatever the view ──
+    const lv = h('b.sa-big', '—'), lu = h('span.sa-u', 'dB(A)'), ld = h('small.sa-d', 'Mikrofon kapalı');
+    const fq = h('b.sa-f', '—'), fn = h('small.sa-d', 'en güçlü frekans');
+    const head = h('div.sa-head', h('div.sa-l', h('div', lv, lu), ld), h('div.sa-r', fq, fn));
+    const seg = segmented([['level', 'Seviye'], ['spec', 'Spektrum'], ['wave', 'Dalga'], ['gram', 'Spektrogram']], view, v => { view = v; S.set('view', v); sync(); ctx.fb.tick(); });
+
+    // ── the screen ──
+    const cv = canvasBox(ctx, .75, 'sa-cv');
+    const g = micGate(ctx, m => {
+      mic = m; sr = m.ac.sampleRate; binHz = sr / FFT; td = new Float32Array(FFT); fd = new Float32Array(m.an.frequencyBinCount); ph = new Float32Array(fd.length).fill(-200);
+      aw = new Float32Array(fd.length); for (let i = 1; i < fd.length; i++) aw[i] = aWeight(i * binHz);
+      info(); ctx.fb.success && ctx.fb.success();
+    }, FFT);
+    g.classList.add('sa-gate'); cv.wrap.append(g);
+
+    // ── four figures under the screen, relabelled per view ──
+    const st = [stat(''), stat(''), stat(''), stat('')];
+    const stats = h('div.sa-stats', ...st.map(x => x.el));
+    const setLabels = ls => st.forEach((x, i) => setText(x.el.firstChild, ls[i]));
+
+    // ── controls, one set per view ──
+    const freezeB = () => { const b = btn(frozen ? 'Sürdür' : 'Dondur', () => { frozen = !frozen; ctl.querySelectorAll('.sa-frz').forEach(e => { e.textContent = frozen ? 'Sürdür' : 'Dondur'; e.classList.toggle('on', frozen); }); ctx.fb.tick(); }, 'ghost sa-frz'); b.classList.toggle('on', frozen); return b; };
+    const step = (cap, labelOf, dec, inc) => { const v = h('b'); const el = h('div.sa-step', { role: 'group', 'aria-label': cap }, btn('−', () => { dec(); v.textContent = labelOf(); ctx.fb.tick(); }, 'ghost'), h('span.sa-sv', h('small', cap), v), btn('+', () => { inc(); v.textContent = labelOf(); ctx.fb.tick(); }, 'ghost')); v.textContent = labelOf(); return el; };
+    const resetLevel = () => { Lmin = Infinity; Lmax = -Infinity; eSum = 0; eT = 0; hist = []; warm = 0; };
+    const ctl = h('div.sa-ctl');
+    function controls() {
+      if (view === 'level') {
+        const wS = segmented([['A', 'dB(A)'], ['Z', 'dB(Z)']], wA ? 'A' : 'Z', v => { wA = v === 'A'; S.set('wA', wA); resetLevel(); info(); });
+        const tS = segmented([['F', 'Hızlı'], ['S', 'Yavaş']], slowT ? 'S' : 'F', v => { slowT = v === 'S'; S.set('slow', slowT); });
+        const calS = step('Ofset', () => `${cal >= 0 ? '+' : ''}${cal} dB`, () => { cal = Math.max(40, cal - 1); S.set('cal', cal); resetLevel(); info(); }, () => { cal = Math.min(160, cal + 1); S.set('cal', cal); resetLevel(); info(); });
+        ctl.replaceChildren(h('div.sa-cr', wS.el, tS.el), h('div.sa-cr', btn('Sıfırla', () => { resetLevel(); ctx.fb.tick(); }, 'ghost'), calS, freezeB()));
+      } else if (view === 'spec') {
+        const hb = btn(hold ? 'Tepe tut: açık' : 'Tepe tut', () => { hold = !hold; ph && ph.fill(-200); hb.textContent = hold ? 'Tepe tut: açık' : 'Tepe tut'; hb.classList.toggle('on', hold); ctx.fb.tick(); }, 'ghost'); hb.classList.toggle('on', hold);
+        ctl.replaceChildren(h('div.sa-cr', hb, freezeB()));
+      } else if (view === 'wave') {
+        const ms = () => `${fmtFixed(span / sr * 1000, span / sr < .01 ? 1 : 0)} ms`;
+        const SP = [128, 256, 512, 1024, 2048, 4096];
+        const tb = step('Pencere', ms, () => { span = SP[Math.max(0, SP.indexOf(span) - 1)] || 1024; S.set('span', span); }, () => { span = SP[Math.min(SP.length - 1, SP.indexOf(span) + 1)] || 1024; S.set('span', span); });
+        const tg = btn(trig ? 'Tetik: açık' : 'Tetik: kapalı', () => { trig = !trig; tg.textContent = trig ? 'Tetik: açık' : 'Tetik: kapalı'; tg.classList.toggle('on', trig); ctx.fb.tick(); }, 'ghost'); tg.classList.toggle('on', trig);
+        ctl.replaceChildren(h('div.sa-cr', tb, tg, freezeB()));
+      } else {
+        ctl.replaceChildren(h('div.sa-cr', btn('Temizle', () => { gc && gx.clearRect(0, 0, gc.width, gc.height); ctx.fb.tick(); }, 'ghost'), freezeB()));
+      }
+    }
+
+    // ── measurement info (the standard block) ──
+    const mi = measInfo(ctx);
+    function info() {
+      const calOk = cal !== 100;
+      mi.set({
+        src: 'Mikrofon', unit: wA ? 'dB(A) · tahmini ses basınç düzeyi' : 'dB(Z) · tahmini ses basınç düzeyi',
+        short: `Mikrofon · ${wA ? 'dB(A)' : 'dB(Z)'} · ${calOk ? '≈ ±3 dB' : '±10 dB'}${mic ? ` · ${fmt(sr / 1000, 1)} kHz` : ''}`,
+        sensor: mic ? `Mikrofon açık · ${fmt(sr / 1000, 1)} kHz örnekleme · yankı ve gürültü bastırma kapalı` : (navigator.mediaDevices?.getUserMedia ? 'Mikrofon var · izin bekleniyor' : 'Bu tarayıcı mikrofonu açamıyor'),
+        cal: calOk ? `Kullanıcı ofseti ${cal >= 0 ? '+' : ''}${cal} dB (bilinen bir ses ölçere göre ayarlandı)` : 'Kalibre edilmedi · varsayılan ofset +100 dB. Bilinen bir ses ölçerle aynı sesi ölçüp Ofset’i eşitle.',
+        acc: `Seviye: ${calOk ? 'kalibreli ≈ ±3 dB (100 Hz – 8 kHz)' : 'kalibresiz ±10 dB'}; telefon mikrofonu çok yüksek seslerde (≈ 100 dB üstü) doyar. Frekans: FFT ${FFT} nokta, ${fmt(binHz, 1)} Hz çözünürlük, tepe ≈ ±1 Hz.`,
+      });
+    }
+    info();
+
+    // ── analysis ──
+    function analyse(dt) {
+      const an = mic.an; an.getFloatTimeDomainData(td); an.getFloatFrequencyData(fd);
+      let s = 0; for (let i = FFT - 2048; i < FFT; i++) s += td[i] * td[i]; pZ = s / 2048 + 1e-12;
+      let tot = 0, wt = 0, best = -1, bv = -200;
+      for (let i = 1; i < fd.length - 1; i++) { const f = i * binHz; if (f < 20) continue; if (f > 20000) break; const d = fd[i], p = 10 ** (d / 10); tot += p; wt += p * aw[i]; if (f >= 30 && d > bv && d >= fd[i - 1] && d >= fd[i + 1]) { bv = d; best = i; } if (hold) ph[i] = Math.max(ph[i], d); }
+      const pi = wA && tot > 0 ? pZ * wt / tot : pZ;
+      pS = pS ? pS + (pi - pS) * (1 - Math.exp(-dt / (slowT ? 1 : .125))) : pi;
+      L = Math.max(0, 10 * Math.log10(pS) + cal); fs = Math.max(-120, 10 * Math.log10(pZ));
+      warm += dt; eSum += pi * dt; eT += dt;
+      if (warm > .5) { Lmin = Math.min(Lmin, L); Lmax = Math.max(Lmax, L); }
+      if (warm > .3) histAcc += dt; while (histAcc >= .1) { histAcc -= .1; hist.push(L); if (hist.length > HIST) hist.shift(); }
+      if (best > 0 && bv > -85) { const a = fd[best - 1], b = fd[best], c = fd[best + 1], p = Math.max(-.5, Math.min(.5, .5 * (a - c) / (a - 2 * b + c || 1))); peakF = (best + p) * binHz; peakDb = bv; } else { peakF = NaN; peakDb = bv; }
+      gramColumn();
+      mi.stamp();
+    }
+
+    // ── spectrogram: an off-screen strip at CSS pixels, one column a frame ──
+    let gc = null, gx = null, col = null;
+    const GF0 = 30, GF1 = 16000;
+    function gramColumn() {
+      const W = Math.floor(cv.w), H = Math.floor(cv.h); if (W < 2 || H < 2) return;
+      if (!gc || gc.width !== W || gc.height !== H) { const old = gc; gc = document.createElement('canvas'); gc.width = W; gc.height = H; gx = gc.getContext('2d'); if (old) gx.drawImage(old, 0, 0, W, H); col = gx.createImageData(1, H); }
+      gx.drawImage(gc, -1, 0);
+      for (let y = 0; y < H; y++) { const f = GF0 * Math.pow(GF1 / GF0, 1 - y / H), i = Math.min(fd.length - 1, Math.max(1, Math.round(f / binHz))), [r, gg, b] = inferno((fd[i] + 110) / 90), o = y * 4; col.data[o] = r; col.data[o + 1] = gg; col.data[o + 2] = b; col.data[o + 3] = 255; }
+      gx.putImageData(col, W - 1, 0);
+    }
+
+    // ── drawing ──
+    const INK = a => `rgba(214,224,245,${a})`;
+    const FONT = () => `600 10px ${getComputedStyle(document.body).fontFamily}`;
+    const LV0 = 20, LV1 = 120;
+    function drawLevel(G, W, H) {
+      const top = 14, bh = Math.max(16, H * .11), x0 = 30, x1 = W - 12, X = v => x0 + (Math.max(LV0, Math.min(LV1, v)) - LV0) / (LV1 - LV0) * (x1 - x0);
+      // bar meter with zones: under 70 calm, 70–85 loud, over 85 harmful with long exposure
+      G.fillStyle = INK(.07); G.beginPath(); G.roundRect(x0, top, x1 - x0, bh, bh / 2); G.fill();
+      if (L === L) { const gr = G.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, '#3ddc97'); gr.addColorStop((70 - LV0) / (LV1 - LV0), '#3ddc97'); gr.addColorStop((78 - LV0) / (LV1 - LV0), '#ffc145'); gr.addColorStop((88 - LV0) / (LV1 - LV0), '#ff5a5f'); gr.addColorStop(1, '#ff5a5f');
+        G.save(); G.beginPath(); G.roundRect(x0, top, x1 - x0, bh, bh / 2); G.clip(); G.fillStyle = gr; G.fillRect(x0, top, X(L) - x0, bh); G.restore();
+        if (Lmax > -Infinity) { G.fillStyle = INK(.9); G.fillRect(X(Lmax) - 1, top - 3, 2, bh + 6); } }
+      G.font = FONT(); G.fillStyle = INK(.5); G.textAlign = 'center';
+      for (let v = 20; v <= 120; v += 20) G.fillText(v, X(v), top + bh + 13);
+      // history: the last 60 s
+      const hy0 = top + bh + 28, hy1 = H - 16, Y = v => hy1 - (Math.max(LV0, Math.min(LV1, v)) - LV0) / (LV1 - LV0) * (hy1 - hy0);
+      G.textAlign = 'right'; G.strokeStyle = INK(.08); G.lineWidth = 1;
+      for (let v = 40; v <= 120; v += 20) { const y = Y(v); G.beginPath(); G.moveTo(x0, y); G.lineTo(x1, y); G.stroke(); G.fillStyle = INK(.45); G.fillText(v, x0 - 5, y + 3); }
+      G.setLineDash([4, 4]); G.strokeStyle = 'rgba(255,90,95,.45)'; G.beginPath(); G.moveTo(x0, Y(85)); G.lineTo(x1, Y(85)); G.stroke(); G.setLineDash([]);
+      G.textAlign = 'left'; G.fillStyle = INK(.45); G.fillText('60 sn', x0, H - 3); G.textAlign = 'right'; G.fillText('şimdi', x1, H - 3);
+      if (hist.length > 1) {
+        const n = hist.length, dx = (x1 - x0) / (HIST - 1), xs = x1 - (n - 1) * dx;
+        const gr = G.createLinearGradient(0, hy0, 0, hy1); gr.addColorStop(0, ctx.color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        G.beginPath(); G.moveTo(xs, hy1); for (let i = 0; i < n; i++) G.lineTo(xs + i * dx, Y(hist[i])); G.lineTo(x1, hy1); G.closePath(); G.globalAlpha = .35; G.fillStyle = gr; G.fill(); G.globalAlpha = 1;
+        G.beginPath(); for (let i = 0; i < n; i++) i ? G.lineTo(xs + i * dx, Y(hist[i])) : G.moveTo(xs, Y(hist[0])); G.strokeStyle = ctx.color; G.lineWidth = 1.6; G.stroke();
+        if (eT > 0) { const leq = 10 * Math.log10(eSum / eT) + cal, y = Y(leq); G.setLineDash([2, 3]); G.strokeStyle = INK(.6); G.beginPath(); G.moveTo(x0, y); G.lineTo(x1, y); G.stroke(); G.setLineDash([]); G.fillStyle = INK(.7); G.textAlign = 'left'; G.fillText('Leq', x0 + 4, y - 4); }
+      }
+    }
+    const DB0 = -120, DB1 = -20;
+    function drawSpec(G, W, H) {
+      const b = 14, Y = d => (H - b) - (Math.max(DB0, Math.min(DB1, d)) - DB0) / (DB1 - DB0) * (H - b);
+      G.font = FONT(); G.lineWidth = 1;
+      for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = logX(f, W); G.strokeStyle = INK(.08); G.beginPath(); G.moveTo(x, 0); G.lineTo(x, H - b); G.stroke(); G.fillStyle = INK(.5); G.textAlign = 'center'; G.fillText(f >= 1000 ? f / 1000 + 'k' : f, x, H - 3); }
+      G.textAlign = 'left'; for (let d = -100; d <= -40; d += 20) { const y = Y(d); G.strokeStyle = INK(.06); G.beginPath(); G.moveTo(0, y); G.lineTo(W, y); G.stroke(); G.fillStyle = INK(.4); G.fillText(d, 4, y - 3); }
+      if (!fd) return;
+      const path = arr => { G.beginPath(); let first = true; for (let i = 1; i < arr.length; i++) { const f = i * binHz; if (f < 20) continue; if (f > 20000) break; const x = logX(f, W), y = Y(arr[i]); if (first) { G.moveTo(x, y); first = false; } else G.lineTo(x, y); } };
+      const gr = G.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, ctx.color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      path(fd); G.lineTo(W, H - b); G.lineTo(logX(20, W), H - b); G.closePath(); G.globalAlpha = .4; G.fillStyle = gr; G.fill(); G.globalAlpha = 1;
+      path(fd); G.strokeStyle = ctx.color; G.lineWidth = 1.5; G.stroke();
+      if (hold) { path(ph); G.strokeStyle = INK(.55); G.lineWidth = 1; G.stroke(); }
+      if (peakF === peakF) { const x = logX(peakF, W), y = Y(peakDb); G.fillStyle = '#fff'; G.beginPath(); G.arc(x, y, 3.5, 0, 7); G.fill(); G.fillStyle = INK(.9); G.textAlign = x > W - 70 ? 'right' : 'left'; G.fillText(`${fmt(peakF, peakF < 1000 ? 1 : 0)} Hz`, x + (x > W - 70 ? -7 : 7), Math.max(12, y - 6)); }
+    }
+    function drawWave(G, W, H) {
+      G.strokeStyle = INK(.07); G.lineWidth = 1;
+      for (let i = 1; i < 10; i++) { G.beginPath(); G.moveTo(i * W / 10, 0); G.lineTo(i * W / 10, H); G.stroke(); }
+      for (let i = 1; i < 8; i++) { G.beginPath(); G.moveTo(0, i * H / 8); G.lineTo(W, i * H / 8); G.stroke(); }
+      G.strokeStyle = INK(.18); G.beginPath(); G.moveTo(0, H / 2); G.lineTo(W, H / 2); G.stroke();
+      G.font = FONT(); G.fillStyle = INK(.5); G.textAlign = 'right'; G.fillText(`${fmtFixed(span / sr * 100, span / sr < .01 ? 2 : 1)} ms/bölme`, W - 6, H - 6);
+      if (!td) return;
+      let s0 = FFT - span; if (trig) for (let i = FFT - span - 1; i > FFT - span - 4096 && i > 0; i--) if (td[i - 1] < 0 && td[i] >= 0) { s0 = i; break; }
+      let peak = .02; for (let i = s0; i < s0 + span; i++) peak = Math.max(peak, Math.abs(td[i])); const gain = Math.min(20, .42 / peak);
+      G.strokeStyle = ctx.color; G.lineWidth = 2; G.shadowColor = ctx.color; G.shadowBlur = 8; G.beginPath();
+      for (let i = 0; i < span; i++) { const x = i / (span - 1) * W, y = H / 2 - td[s0 + i] * gain * H; i ? G.lineTo(x, y) : G.moveTo(x, y); } G.stroke(); G.shadowBlur = 0;
+      G.textAlign = 'left'; G.fillStyle = INK(.5); G.fillText(`kazanç ×${fmt(gain, 1)}`, 6, 13);
+    }
+    function drawGram(G, W, H) {
+      if (gc) G.drawImage(gc, 0, 0, W, H);
+      G.font = FONT(); G.textAlign = 'left';
+      for (const f of [100, 1000, 10000]) { const y = H * (1 - Math.log(f / GF0) / Math.log(GF1 / GF0)); G.fillStyle = 'rgba(0,0,0,.45)'; G.fillRect(0, y - 7, 30, 14); G.fillStyle = INK(.85); G.fillText(f >= 1000 ? f / 1000 + 'k' : f, 4, y + 3); G.strokeStyle = INK(.15); G.beginPath(); G.moveTo(30, y); G.lineTo(W, y); G.stroke(); }
+    }
+
+    // ── figures ──
+    const D = v => v === v && v > -Infinity && v < Infinity ? fmt(v, 1) : '—';
+    const LBL = { level: ['Leq', 'En düşük', 'En yüksek', 'dBFS'], spec: ['Nota', 'Tepe', 'Adım', 'Aralık'], wave: ['Frekans', 'Nota', 'Tepe', 'Örnekleme'], gram: ['Frekans', 'Nota', 'Geçmiş', 'Aralık'] };
+    function figures() {
+      const nn = peakF === peakF ? noteOf(peakF) : null, note_ = nn ? `${nn.name}${nn.oct} ${nn.cents >= 0 ? '+' : ''}${Math.round(nn.cents)}¢` : '—', hz = peakF === peakF ? `${fmt(peakF, 0)} Hz` : '—';
+      setText(lv, L === L ? fmt(L, 1) : '—'); setText(lu, wA ? 'dB(A)' : 'dB(Z)');
+      setText(ld, !mic ? 'Mikrofon kapalı' : frozen ? 'Donduruldu' : LEVELS.find(([l]) => L < l)[1]);
+      setText(fq, peakF === peakF ? `${fmt(peakF, peakF < 1000 ? 1 : 0)} Hz` : '—'); setText(fn, peakF === peakF ? note_ : 'en güçlü frekans');
+      const v = view === 'level' ? [D(eT ? 10 * Math.log10(eSum / eT) + cal : NaN), D(Lmin), D(Lmax), D(fs)]
+        : view === 'spec' ? [note_, peakDb > -200 && peakF === peakF ? `${fmt(peakDb, 0)} dB` : '—', `${fmt(binHz, 1)} Hz`, '20–20k']
+        : view === 'wave' ? [hz, note_, td ? `${fmt(20 * Math.log10(Math.max(1e-6, maxAbs())), 0)} dB` : '—', `${fmt(sr / 1000, 1)} kHz`]
+        : [hz, note_, gc ? `${fmt(gc.width / 60, 0)} sn` : '—', '30–16k'];
+      st.forEach((x, i) => x.set(v[i]));
+    }
+    const maxAbs = () => { let m = 0; for (let i = FFT - span; i < FFT; i++) m = Math.max(m, Math.abs(td[i])); return m; };
+    const LEVELS = [[30, 'Fısıltı'], [45, 'Sessiz oda'], [60, 'Konuşma'], [75, 'Kalabalık'], [85, 'Trafik · uzun süre riskli'], [100, 'Motosiklet, matkap'], [Infinity, 'İşitme riski']];
+
+    function sync() { seg.set(view); setLabels(LBL[view]); controls(); figures(); }
+
+    let fig = 0;
+    ctx.loop(dt => {
+      if (mic && !frozen) analyse(dt);
+      const G = cv.g, W = cv.w, H = cv.h; if (W < 2) return;
+      G.clearRect(0, 0, W, H);
+      (view === 'level' ? drawLevel : view === 'spec' ? drawSpec : view === 'wave' ? drawWave : drawGram)(G, W, H);
+      if ((fig += dt) > .12) { fig = 0; figures(); }
+      return mic ? true : false;
     });
-    const hb = btn('Tepe tut: kapalı', () => { hold = !hold; hb.textContent = `Tepe tut: ${hold ? 'açık' : 'kapalı'}`; hb.classList.toggle('on', hold); peakHold = null; }, 'ghost');
-    ctx.el.append(card(cv.wrap, h('div.spacer'), pk.el, grid(2, nt.el, lvl.el), h('div.spacer'), row(hb)), g, card(note('FFT 8192 nokta, logaritmik frekans ekseni. En güçlü tepe parabolik enterpolasyonla bulunur. dBFS değerleri dijital tam ölçeğe göredir.')));
+
+    const main = card(head, seg.el, cv.wrap, stats, ctl, mi.el); main.classList.add('grow', 'fcg', 'sa'); cv.wrap.classList.add('cv-flex');
+    ctx.el.append(main,
+      card(note('Seviye, mikrofonun ham sinyalinden (dBFS) bir ofsetle tahmin edilir; A ağırlığı kulağın duyarlılığını izler (IEC 61672), Hızlı 125 ms, Yavaş 1 sn zaman sabitidir. Leq ölçüm boyunca enerjinin ortalamasıdır. Spektrum 8192 noktalı FFT, logaritmik eksen; en güçlü tepe parabolik enterpolasyonla bulunur. Dalga sıfır geçişinde tetiklenir ve otomatik kazançla ölçeklenir. Spektrogramda dikey eksen 30 Hz – 16 kHz, zaman sağdan sola akar. Ses kaydedilmez ve cihazdan çıkmaz.')));
+    sync();
   } },
 
   '03.03': { mount(ctx) { // Ton üreteci
@@ -235,7 +410,7 @@ export default {
     const strings = h('div.tu-str'), lockNote = h('div.tu-lock');
     const instRow = h('div.tu-inst', ...Object.entries(TUNERS).map(([k, T]) => h('button.chip', { type: 'button', 'data-k': k, onclick: () => { inst = k; S.set('inst', k); lock = null; build(); ctx.fb.tick(); } }, T.name)));
     const setSel = h('select.input.tu-set', { 'aria-label': 'Akort düzeni', onchange: () => { S.set('set.' + inst, setSel.value); lock = null; build(); } }), setRow = h('div.tu-row', setSel);
-    const a4v = h('b.mono'), a4Set = v => { a4 = Math.min(466, Math.max(415, v)); S.set('a4', a4); a4v.textContent = `A4 ${a4}`; build(); };
+    const a4v = h('b.mono'), a4Set = v => { a4 = Math.min(466, Math.max(415, v)); S.set('a4', a4); a4v.textContent = `A4 ${a4}`; build(); miCal(); };
     const a4Row = h('div.tu-a4', h('button.btn.ghost', { type: 'button', 'aria-label': 'A4 bir Hz pes', onclick: () => a4Set(a4 - 1) }, '−'), a4v, h('button.btn.ghost', { type: 'button', 'aria-label': 'A4 bir Hz tiz', onclick: () => a4Set(a4 + 1) }, '+'));
     a4v.addEventListener('click', () => a4Set(a4 === 440 ? 432 : 440)); a4v.title = 'Dokun: 440 ↔ 432';
     // a reference tone: a soft pluck, so you can tune by ear too
@@ -263,12 +438,17 @@ export default {
       mark(lock); lockNote.textContent = lock ? `${label(lock)} kilitli · tekrar dokun: otomatik` : 'Otomatik: en yakın tel · dokun: sesini dinle ve kilitle';
     }
     const mark = (n, ok) => marks.forEach(m => { m.classList.toggle('on', m.dataset.n === n); m.classList.toggle('good', !!ok && m.dataset.n === n); m.classList.toggle('lock', m.dataset.n === lock); });
-    const g = micGate(ctx, m => { mic = m; }, 4096);
+    const mi = measInfo(ctx, { src: 'Mikrofon: sesin perdesi (otokorelasyon)', unit: 'Hertz (Hz), nota ve cent (yarım ses = 100 cent)', short: 'Mikrofon · cent · ±1 cent',
+      sensor: navigator.mediaDevices?.getUserMedia ? 'Mikrofon var · izin bekleniyor' : 'Bu tarayıcı mikrofonu açamıyor',
+      acc: 'Sabit, temiz bir tonda ≈ ±1 cent; yeşil gösterge ±4 cent. Çok pes tellerde (< 60 Hz) ve gürültülü ortamda okuma oynar.' });
+    const miCal = () => mi.set({ cal: `Referans A4 = ${a4} Hz${a4 === 440 ? ' (standart)' : ''}. Mikrofon için kalibrasyon gerekmez: frekans, cihazın saatine göre ölçülür.` });
+    miCal();
+    const g = micGate(ctx, m => { mic = m; mi.set({ sensor: `Mikrofon açık · ${fmt(m.ac.sampleRate / 1000, 1)} kHz örnekleme` }); }, 4096);
     const buf = new Float32Array(4096); let sm = 0, hist = [], inTune = false, quiet = 0;
     ctx.loop(() => {
       if (!mic) return; mic.an.getFloatTimeDomainData(buf); const f = pitch(buf, mic.ac.sampleRate);
       if (f < 27 || f > 2100) { if (++quiet > 40) { meter.classList.add('idle'); big.classList.add('dim'); } return; }
-      quiet = 0; meter.classList.remove('idle'); big.classList.remove('dim');
+      quiet = 0; meter.classList.remove('idle'); big.classList.remove('dim'); mi.stamp();
       hist.push(f); if (hist.length > 5) hist.shift(); const med = [...hist].sort((a, b) => a - b)[hist.length >> 1];
       sm = sm && Math.abs(Math.log2(med / sm)) < .03 ? sm * .6 + med * .4 : med;
       let n = noteOf(sm, a4), cents = n.cents, tgt = null;
@@ -286,7 +466,7 @@ export default {
     });
     build(); meter.classList.add('idle');
     ctx.fit = true;
-    const main = card(h('div.tu-disp', big, sub), meter, hint, fq, strings, lockNote); main.classList.add('grow', 'fcg', 'tu-card');
+    const main = card(h('div.tu-disp', big, sub), meter, hint, fq, strings, lockNote, mi.el); main.classList.add('grow', 'fcg', 'tu-card');
     instRow.append(a4Row);
     ctx.el.append(main, g, card(instRow, setRow), card(note('Perde otokorelasyonla bulunur; ±4 cent içinde gösterge yeşile döner. Bir tele dokunursan sesini çalar ve yalnızca o teli dinler; yine dokununca en yakın teli kendisi seçer. A4 değerine dokunmak 440 ile 432 arasında geçiş yapar. Bağlama düzenleri alt · orta · üst sırasıyla, La = A3 kabul edilerek verilir; bağlamanı daha pes akort ediyorsan Kromatik’i kullan. Sessiz bir ortamda teli tek tek çal.')));
   } },
@@ -316,23 +496,6 @@ export default {
       G.strokeStyle = rec ? '#ff6b6b' : ctx.color; G.lineWidth = 2; G.beginPath(); for (let i = 0; i < buf.length; i += 4) { const x = i / buf.length * W, y = H / 2 + buf[i] * H * .9; i ? G.lineTo(x, y) : G.moveTo(x, y); } G.stroke();
     });
     ctx.el.append(card(cv.wrap, h('div.spacer'), time.el, row(go)), g, card(label('KAYITLAR (BU OTURUM)'), listEl, note('Kayıtlar yalnızca bu oturumda bellekte tutulur ve araçtan çıkınca silinir. Saklamak için ⇩ ile indir.')));
-  } },
-
-  '03.07': { mount(ctx) { // Osiloskop
-    let mic = null, span = 1024, trig = true; const cv = canvasBox(ctx, .62), g = micGate(ctx, m => { mic = m; }, 8192);
-    const sl = h('input', { type: 'range', min: 128, max: 4096, step: 64, value: span, oninput: () => { span = +sl.value; tb.textContent = `Zaman tabanı: ${fmtFixed(span / (mic?.ac.sampleRate || 48000) * 1000, 1)} ms`; } }), tb = note('');
-    const tg = btn('Tetik: açık', () => { trig = !trig; tg.textContent = `Tetik: ${trig ? 'açık' : 'kapalı'}`; }, 'ghost');
-    const buf = new Float32Array(8192);
-    ctx.loop(() => {
-      const G = cv.g, W = cv.w, H = cv.h; G.fillStyle = 'rgba(5,7,13,.35)'; G.fillRect(0, 0, W, H);
-      G.strokeStyle = 'rgba(110,231,210,.08)'; G.lineWidth = 1; for (let i = 1; i < 10; i++) { G.beginPath(); G.moveTo(i * W / 10, 0); G.lineTo(i * W / 10, H); G.stroke(); } for (let i = 1; i < 8; i++) { G.beginPath(); G.moveTo(0, i * H / 8); G.lineTo(W, i * H / 8); G.stroke(); }
-      if (!mic) return; mic.an.getFloatTimeDomainData(buf);
-      let s = 0; if (trig) for (let i = 1; i < buf.length - span; i++) if (buf[i - 1] < 0 && buf[i] >= 0) { s = i; break; }
-      let peak = .02; for (let i = s; i < s + span; i++) peak = Math.max(peak, Math.abs(buf[i])); const gain = Math.min(20, .45 / peak);
-      G.strokeStyle = ctx.color; G.lineWidth = 2; G.shadowColor = ctx.color; G.shadowBlur = 10; G.beginPath();
-      for (let i = 0; i < span; i++) { const x = i / span * W, y = H / 2 - buf[s + i] * gain * H; i ? G.lineTo(x, y) : G.moveTo(x, y); } G.stroke(); G.shadowBlur = 0;
-    });
-    ctx.el.append(card(cv.wrap, h('div.spacer'), label('ZAMAN TABANI'), sl, tb, row(tg)), g, card(note('Dalga formu otomatik kazançla ölçeklenir; sıfır geçişinde tetiklenir. Islık çal veya bir nota söyle.')));
   } },
 
   '03.08': { mount(ctx) { // Gürültü üreteci (beyaz ve pembe gürültü bir araçta, kahverengi, mavi ve mor da)
@@ -369,22 +532,5 @@ export default {
     };
     pad.addEventListener('pointerdown', tap); ctx.listen(window, 'keydown', e => { if (e.code === 'Space') { e.preventDefault(); tap(); } });
     ctx.el.append(card(out.el, pad, st.el, info, h('div.spacer'), row(btn('Sıfırla', () => { taps = []; out.set('—'); }, 'ghost'))));
-  } },
-
-  '03.12': { mount(ctx) { // Ses spektrumu (spektrogram)
-    let mic = null; const cv = canvasBox(ctx, 1.1), g = micGate(ctx, m => { mic = m; }, 4096);
-    let img = null;
-    ctx.loop(() => {
-      const G = cv.g, W = Math.floor(cv.w), H = Math.floor(cv.h); if (!mic || W < 2) return;
-      const an = mic.an, d = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(d); const sr = mic.ac.sampleRate;
-      // scroll left by 2px using the canvas itself
-      G.save(); G.setTransform(1, 0, 0, 1, 0, 0); const c = cv.c; G.drawImage(c, -2 * cv.dpr, 0); G.restore();
-      if (!img || img.height !== H) img = G.createImageData(2, H);
-      for (let y = 0; y < H; y++) { const f = 30 * Math.pow(16000 / 30, 1 - y / H), i = Math.min(d.length - 1, Math.round(f / (sr / 2) * d.length)), [r, gg, b] = inferno(d[i] / 255); for (let x = 0; x < 2; x++) { const o = (y * 2 + x) * 4; img.data[o] = r; img.data[o + 1] = gg; img.data[o + 2] = b; img.data[o + 3] = 255; } }
-      const tmp = G.getTransform(); G.setTransform(1, 0, 0, 1, 0, 0); const scaled = G.createImageData(Math.ceil(2 * cv.dpr), Math.round(H * cv.dpr));
-      for (let y = 0; y < scaled.height; y++) { const sy = Math.min(H - 1, Math.floor(y / cv.dpr)); for (let x = 0; x < scaled.width; x++) { const si = (sy * 2) * 4, o = (y * scaled.width + x) * 4; scaled.data[o] = img.data[si]; scaled.data[o + 1] = img.data[si + 1]; scaled.data[o + 2] = img.data[si + 2]; scaled.data[o + 3] = 255; } }
-      G.putImageData(scaled, c.width - scaled.width, 0); G.setTransform(tmp);
-    });
-    ctx.el.append(card(cv.wrap, note('Dikey eksen 30 Hz – 16 kHz (logaritmik), sağdan sola akan zaman. Parlaklık enerji yoğunluğunu gösterir.')), g);
   } },
 };

@@ -12,13 +12,20 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.69';
+export const APP_VERSION = '1.0.70';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.70', date: '2026-12-19', title: 'Ses analizörü ve ölçüm bilgisi', notes: [
+    'Yeni Ses analizörü: Desibel tahmini, Frekans analizörü, Osiloskop ve Ses spektrumu tek araçta. Tek mikrofon dört görünümü (Seviye, Spektrum, Dalga, Spektrogram) birden besler; görünüm değiştirmek ölçümü kesmez, seviye geçmişi ve spektrogram arkada sürer.',
+    'Seviye artık profesyonel ses ölçer gibi: dB(A) ya da dB(Z) ağırlık, Hızlı (125 ms) ya da Yavaş (1 sn) zaman sabiti, Leq, en düşük ve en yüksek değer, son 60 saniyenin grafiği ve 85 dB çizgisi. Üstte her görünümde düzey ile en güçlü frekans ve notası yazar; Dondur hepsini sabitler.',
+    'Eski Desibel, Osiloskop ve Spektrum küpleri ve bağlantıları yeni aracın ilgili görünümüne açılır; desibel kalibrasyonun korunur.',
+    'Her ölçüm aracında standart ölçüm bilgisi: ekranın altındaki satır veri kaynağını, birimi ve belirsizliği gösterir (yeşil nokta: veri geliyor). Dokununca sensör desteği, kalibrasyon durumu, hassasiyet ve son güncelleme zamanı açılır. Cetvel, açıölçer, su terazisi, AR mesafe, pusula, irtifa, hareket takipçisi, ivmeölçer, jiroskop, manyetik alan, ses analizörü, akort, ağ, konum ve kıblede.',
+    'Sensör izni verilmediğinde ya da veri gelmediğinde uzun uyarı yazısı yerine bu satır sarıya döner; ayrıntı bir dokunuş uzakta, ekran kaymaz.',
+  ] },
   { v: '1.0.69', date: '2026-12-19', title: 'Her küpte “?” ile nasıl kullanılır', notes: [
     'Her küpün sağ alt köşesinde küçük bir “?” var. Dokununca o aracın nasıl kullanıldığı adım adım anlatılır; “Aracı aç” ile doğrudan araca geçersin. Düzenleme modunda “?” gizlenir.',
     'Aracın içindeki ⓘ sayfası da aynı anlatımla başlar; sekmeli araçlarda her sekme ayrı başlık altında anlatılır. Ölçüm yöntemi ve doğruluk gibi teknik bilgiler “Notlar” başlığında kalır.',

@@ -250,6 +250,21 @@ html[data-theme="light"] .empty { opacity: .88; }
 .howto-lead { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
 .howto-h { margin: 16px 0 6px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
 .howto-steps, .howto-tips { margin: 0 0 6px; padding-left: 22px; line-height: 1.5; font-size: 15px; } .howto-steps li, .howto-tips li { margin: 4px 0; }
+/* measurement info (ui.js measInfo): one line in every measuring tool, a tap opens the six fields */
+.mi { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--fill2); box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; color: var(--muted); cursor: pointer; flex: none; }
+.mi:active { background: var(--fill); }
+.mi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mi-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .45; flex: none; }
+.mi.live .mi-dot { background: #3ddc97; opacity: 1; box-shadow: 0 0 6px #3ddc97; }
+.mi.warn .mi-dot { background: #ffc145; opacity: 1; }
+.mi.warn { color: var(--ink); }
+.mi-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-a { flex: none; font-variant-numeric: tabular-nums; }
+.mi::after { content: 'ⓘ'; flex: none; opacity: .7; }
+.mi-dl { display: grid; grid-template-columns: minmax(92px, 34%) 1fr; gap: 12px 14px; margin: 0 0 8px; font-size: 15px; line-height: 1.45; }
+.mi-dl dt { color: var(--muted); font-size: 13px; font-weight: 600; padding-top: 1px; }
+.mi-dl dd { margin: 0; }
+.howto-mi { margin: 14px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--fill2); font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .howto-one { margin: 0 0 6px; line-height: 1.5; font-size: 15px; }
 .howto-tips { color: var(--muted); font-size: 14px; } .howto-tips li::marker { content: '• '; }
 /* attitude indicator (lib/attitude.js): the gyroscope tool and its cube */

@@ -1,8 +1,13 @@
 # Toolest
 
-**The Best Toolset.** Gerçekten çalışan 97 araç ve sekiz oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
+**The Best Toolset.** Gerçekten çalışan 94 araç ve sekiz oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
+
+## 1.0.70: Ses analizörü ve ölçüm bilgisi
+
+- 03.02 Ses analizörü: 03.01, 03.07, 03.12 `MERGED` ile `level`, `wave`, `gram` görünümlerine gider; görünüm `store('03.02').view`, kalibrasyon `cal` (03.01'den taşınır, store.js). Tek `openMic` (FFT 8192), kare başına tek analiz. Seviye: son 2048 örneğin RMS'i, A ağırlığı spektrumun ağırlıklı payıyla (IEC 61672 Ra(f), +2,0 dB), üstel zaman sabiti 125 ms / 1 sn, Leq enerji ortalaması. Spektrogram ekran dışı bir tuvalde her karede bir sütun.
+- `ui.js measInfo(ctx, {src, unit, sensor, cal, acc, short})` → `{ el, set, stamp(at?), warn(on) }`. Tek satır özet + altı alanlı sayfa (`ctx.sheet`, geri tuşuyla kapanır). `metric.js sensors(ctx, handlers, mi, name)` ve `geoWatch(ctx, onPos, onErr, mi)` her veride `stamp()` çağırır, sensör satırını (ölçüm/sn, doğruluk) ve hata durumunu (`warn`) kendisi doldurur. `howto.js MEASURED` bu araçların yardımına ortak notu ekler.
 
 ## 1.0.69: Her küpte “?” ile nasıl kullanılır
 
@@ -479,7 +484,7 @@ Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hız�
 |---|---|
 | Küpe dokun | Küp tepsiye gömülür, sonra araç küpün içinden büyüyerek açılır |
 | Sola / sağa kaydır | Bütün ekran büyük bir küp gibi bir sonraki yüzüne döner |
-| Aşağı çek | Kitaplık açılır: arama, kategoriler, 97 aracın ve 8 oyunun tamamı |
+| Aşağı çek | Kitaplık açılır: arama, kategoriler, 94 aracın ve 8 oyunun tamamı |
 | Küpe basılı tut | Düzenleme modu açılır |
 | Düzenlemede sürükle | Küpün yerini değiştirir. Ekranın kenarına götürürsen sayfa da değişir |
 | Düzenlemede dokun | Renk seçilir, modül değiştirilir ya da küp kaldırılır |

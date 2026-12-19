@@ -2,6 +2,8 @@
 // { steps: [...], tips: [...] } or, for hubs, { parts: [[tab, steps, tips], ...] }. Update it with the tool:
 // a new control, tab or gesture belongs here too. Technical notes (method, accuracy, sources) stay in the
 // tool's own help (p.note), which the ⓘ sheet shows under “Notlar”.
+// Tools that show the standard measurement line (ui.js measInfo); their how-to ends with a note about it.
+export const MEASURED = new Set(['02.01', '02.02', '02.03', '02.05', '02.06', '02.08', '02.09', '02.10', '02.11', '02.12', '03.02', '03.05', '07.04', '09.01', '09.06']);
 export const HOWTO = {
   // ── Zaman ──────────────────────────────────────────────────────────────
   '01.01': { steps: [
@@ -191,20 +193,28 @@ export const HOWTO = {
   ] },
 
   // ── Ses ───────────────────────────────────────────────────────────────
-  '03.01': { steps: [
-    'Mikrofonu aç’a dokun ve izin ver.',
-    'Ortamın ses seviyesi dB olarak canlı yazar; en düşük, ortalama ve en yüksek değer saklanır.',
-    'Sıfırla ile ölçümü baştan al.',
-  ], tips: [
-    'Telefon mikrofonları ölçüm cihazı değildir; değer tahmindir.',
-    'Elinde bir ses ölçer varsa Kalibrasyon ile farkı ayarlayabilirsin.',
-  ] },
-  '03.02': { steps: [
-    'Mikrofonu aç’a dokun ve izin ver.',
-    'Sesin frekans dağılımı çizilir; en güçlü frekans Hz ve nota olarak yazar.',
-    'Tepe tut açıkken en yüksek değerler ekranda kalır.',
-  ], tips: [
-    'Islık, diyapazon ya da tek nota en net sonucu verir.',
+  '03.02': { parts: [
+    [null, [
+      'Mikrofonu aç’a dokun ve izin ver. Tek mikrofon dört görünümü birden besler; görünüm değiştirmek ölçümü kesmez.',
+      'Üstte her görünümde ses düzeyi (dB) ve en güçlü frekans ile notası yazar.',
+    ], ['Dondur tüm göstergeleri o anda sabitler; Sürdür ile devam et.']],
+    ['Seviye', [
+      'Çubuk anlık düzeyi, beyaz çizgi en yükseği gösterir; altta son 60 saniye çizilir.',
+      'dB(A) kulağın duyduğuna yakın ölçer (gürültü ölçümü için), dB(Z) ağırlıksızdır. Hızlı ya da Yavaş zaman sabitini seç.',
+      'Leq ölçüm süresince ortalama, En düşük ve En yüksek değerleri gösterir; Sıfırla ile baştan al.',
+    ], ['Telefon mikrofonu kalibre değildir. Elinde bir ses ölçer varsa aynı sesi ölçüp Ofset’i − ve + ile eşitle; ayar saklanır.', 'Kırmızı kesikli çizgi 85 dB: uzun süre bu düzeyin üstünde kalmak işitmeye zarar verebilir.']],
+    ['Spektrum', [
+      'Sesin frekans dağılımı çizilir; en güçlü tepe beyaz noktayla işaretlenir.',
+      'Tepe tut açıkken her frekansta ulaşılan en yüksek düzey ince çizgiyle kalır.',
+    ], ['Islık, diyapazon ya da tek nota en net sonucu verir.']],
+    ['Dalga', [
+      'Islık çal ya da bir nota söyle; dalga biçimi ekranda durur.',
+      'Pencere’yi − ve + ile değiştirerek daha kısa ya da uzun bir zaman dilimini gör.',
+    ], ['Tetik açıkken dalga sabit durur; kapatırsan serbest akar. Kazanç otomatik ayarlanır.']],
+    ['Spektrogram', [
+      'Ses sağdan sola akan renkli bir harita olarak çizilir: altta pes, üstte tiz sesler.',
+      'Parlak bölgeler o frekansta enerjinin çok olduğunu gösterir; Temizle ile sil.',
+    ], ['Diğer görünümlerdeyken de kayıt sürer; geri döndüğünde son saniyeleri görürsün.']],
   ] },
   '03.03': { steps: [
     'Kadranı çevirerek frekansı seç ya da Hassas frekans’a sayıyı yaz.',
@@ -239,13 +249,6 @@ export const HOWTO = {
   ], tips: [
     'Kayıtlar yalnızca bu oturumda tutulur; araçtan çıkmadan önce sakla.',
   ] },
-  '03.07': { steps: [
-    'Mikrofonu aç’a dokun ve izin ver.',
-    'Islık çal ya da bir nota söyle; dalga biçimi ekranda durur.',
-    'Zaman tabanı ile yatay ölçeği değiştir.',
-  ], tips: [
-    'Tetik açıkken dalga sabit durur; kapatırsan serbest akar.',
-  ] },
   '03.08': { steps: [
     'Gürültü rengini seç: Beyaz, Pembe, Kahverengi, Mavi ya da Mor.',
     'Çal’a dokun ve ses seviyesini ayarla.',
@@ -267,13 +270,6 @@ export const HOWTO = {
     'Yeni şarkı için Sıfırla ya da 3 saniye bekle; ölçüm kendiliğinden baştan başlar.',
   ], tips: [
     'Klavyede Boşluk tuşu da vuruş sayılır.',
-  ] },
-  '03.12': { steps: [
-    'Mikrofonu aç’a dokun ve izin ver.',
-    'Ses sağdan sola akan renkli bir harita olarak çizilir: altta pes, üstte tiz sesler.',
-    'Parlak bölgeler o frekansta ses enerjisinin çok olduğunu gösterir.',
-  ], tips: [
-    'Konuşma, kuş sesi ya da müzikte notaların izlerini görebilirsin.',
   ] },
 
   // ── Hesap ─────────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 // DesignSystem — shared components. Model-independent: every control takes values + callbacks.
 import { fb } from './feedback.js';
+import { openSheet } from './sheet.js';
 
 export function h(tag, props, ...kids) {
   const [t, ...cls] = tag.split('.');
@@ -383,6 +384,31 @@ export function canvasBox(ctx, aspect = .75, cls = '', maxDpr = 2) {
 }
 
 // ——— capability / permission gate ———
+// Measurement info, the same in every measuring tool: where the value comes from, its unit, whether the
+// device has the sensor, the calibration, the uncertainty and when the value last changed. One line on the
+// page (source · unit · uncertainty, then the age); a tap opens all six. set({...}) updates the fields,
+// stamp() marks a fresh reading (cheap enough to call every frame); stamp(time) a reading made earlier.
+const MI_ROWS = [['src', 'Veri kaynağı'], ['unit', 'Ölçüm birimi'], ['sensor', 'Sensör desteği'], ['cal', 'Kalibrasyon'], ['acc', 'Hassasiyet / belirsizlik']];
+export function measInfo(ctx, o = {}) {
+  const st = { src: '', unit: '', sensor: '', cal: '', acc: '', short: null, ...o }; let t = 0, live = false;
+  const txt = h('span.mi-t'), age = h('span.mi-a');
+  const el = h('button.mi', { type: 'button', 'aria-label': 'Ölçüm bilgisi' }, h('i.mi-dot', { 'aria-hidden': 'true' }), txt, age);
+  const ago = () => { if (!t) return 'bekleniyor'; const s = (Date.now() - t) / 1000;
+    return s < 2 ? 'canlı' : s < 60 ? `${Math.floor(s)} sn önce` : s < 3600 ? `${Math.floor(s / 60)} dk önce` : new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); };
+  const when = () => t ? `${new Date(t).toLocaleTimeString('tr-TR')} · ${ago()}` : 'Henüz ölçüm yok';
+  let sheetAge = null;
+  const paint = () => { live = !!t && Date.now() - t < 2000; el.classList.toggle('live', live);
+    setText(txt, st.short || [st.src, st.unit, st.acc].filter(Boolean).join(' · ')); setText(age, ago());
+    if (sheetAge && sheetAge.isConnected) setText(sheetAge, when()); };
+  el.addEventListener('click', () => {
+    const o = { title: 'Ölçüm bilgisi', detent: 'half' }, s = ctx.sheet ? ctx.sheet(o) : openSheet(o); sheetAge = h('dd', when());
+    s.body.append(h('dl.mi-dl', ...MI_ROWS.flatMap(([k, l]) => [h('dt', l), h('dd', st[k] || '—')]), h('dt', 'Son güncelleme'), sheetAge));
+    fb.tick && fb.tick();
+  });
+  ctx.every(paint, 1000); paint();
+  return { el, set(p) { Object.assign(st, p); paint(); }, warn(on) { el.classList.toggle('warn', !!on); }, stamp(at) { t = at || Date.now(); if (el.classList.contains('warn')) el.classList.remove('warn'); if (!live || at) paint(); } };
+}
+
 export function gate({ title, text, button = 'Başlat', run, unsupported }) {
   const msg = h('p.note');
   const b = btn(button, async () => { b.disabled = true; msg.textContent = ''; try { await run(); el.remove(); } catch (e) { b.disabled = false; msg.textContent = errorText(e); fb.error(); } }, 'primary');

@@ -47,6 +47,9 @@ state.recents = [...new Set((state.recents || []).map(id => MERGED[id] ? MERGED[
   if (vat) { const b = to('04.03'); if (!('rate' in b) && 'rate' in vat) b.rate = vat.rate; if (!('vat' in b) && vat.mode) b.vat = vat.mode; }
   const pink = T['03.09'];
   if (pink && !T['03.08'] && pink.vol != null) to('03.08').vol = pink.vol;
+  // 1.0.70: Desibel tahmini (03.01) became the Seviye view of Ses analizörü (03.02); its calibration comes along
+  const db = T['03.01'];
+  if (db && db.cal != null && !(T['03.02'] && 'cal' in T['03.02'])) to('03.02').cal = db.cal;
   // the first merges (1.0.36) copied what mattered above; later merges keep each old tool's data (it runs as a tab)
   for (const id of ['07.01', '07.02', '07.03', '02.04', '02.07', '03.09', '04.02', '04.04', '04.05']) delete T[id];
 }

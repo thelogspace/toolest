@@ -1,5 +1,5 @@
 // 02 Metric — sensors. Every reading shows its uncertainty / source; permission denial keeps the tool alive.
-import { h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast, setText, startTab, field, num, clamp } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast, setText, startTab, field, num, clamp, measInfo } from '../ui.js';
 import { SCREENS, GROUPS, screenById, screenInfo, detectScreen, pxinOf, estimate } from '../lib/screens.js';
 import { lineChart } from '../lib/chart.js';
 import { haversine } from '../lib/astro.js';
@@ -21,22 +21,35 @@ export function motionStart(ctx, start, status) {
   });
   go();
 }
-export function sensors(ctx, handlers) {
-  const status = note(''); let got = false, on = false;
+// mi (optional, ui.js measInfo): every event marks a fresh reading, and the sensor line tells whether data
+// comes and how often (events a second, counted over the last second).
+export function sensors(ctx, handlers, mi, name = 'Sensör') {
+  if (mi && typeof mi.set !== 'function') mi = null;
+  const status = note(''); let got = false, on = false, n = 0, t0 = 0;
+  const has = ['devicemotion', 'deviceorientation', 'deviceorientationabsolute'].some(ev => ('on' + ev) in window);
+  if (mi) mi.set({ sensor: has ? `${name}: tarayıcı destekliyor · izin ya da veri bekleniyor` : `${name}: bu tarayıcı hareket sensörlerini sunmuyor` });
   const start = async () => {
     await requestMotion();
     if (on) return; on = true;
-    for (const [ev, fn] of Object.entries(handlers)) ctx.listen(window, ev, e => { got = true; fn(e); });
-    ctx.later(() => { if (!got) status.textContent = 'Sensör verisi gelmiyor. Bu cihazda uygun sensör yok olabilir (masaüstü bilgisayarlarda normaldir) ya da tarayıcı engelliyor. Uygulama HTTPS üzerinden açılmalıdır.'; }, 1800);
+    for (const [ev, fn] of Object.entries(handlers)) ctx.listen(window, ev, e => { got = true; fn(e); if (mi) { mi.stamp(); n++; const now = performance.now(); if (!t0) t0 = now; else if (now - t0 >= 1000) { mi.set({ sensor: `${name}: var · veri geliyor (≈ ${Math.round(n * 1000 / (now - t0))} ölçüm/sn)` }); n = 0; t0 = now; } } });
+    // no data: with a measurement line the message goes there (a warning dot, the details a tap away), else a note
+    ctx.later(() => { if (got) return; const why = 'Bu cihazda uygun sensör yok olabilir (masaüstü bilgisayarlarda normaldir) ya da tarayıcı engelliyor. Uygulama HTTPS üzerinden açılmalıdır.';
+      if (mi) { mi.set({ sensor: `${name}: veri gelmiyor. ${why}`, short: 'Sensör verisi gelmiyor · ayrıntı için dokun' }); mi.warn(true); }
+      else status.textContent = 'Sensör verisi gelmiyor. ' + why; }, 1800);
   };
-  motionStart(ctx, start, status);
+  // with a measurement line, a refusal or an error goes there too; only the “tap once” instruction stays on the page
+  const sink = !mi ? status : { get textContent() { return status.textContent; }, set textContent(t) {
+    if (!t || /dokun/.test(t)) { status.textContent = t || ''; return; }
+    status.textContent = ''; mi.set({ sensor: `${name}: ${t}`, short: 'Sensör kapalı · ayrıntı için dokun' }); mi.warn(true); } };
+  motionStart(ctx, start, sink);
   return status;
 }
-export function geoWatch(ctx, onPos, onErr) {
+export function geoWatch(ctx, onPos, onErr, mi) {
   // starts on arrival (the browser asks once if it has to); the position is used on this screen only, never stored
   const status = note('Konum aranıyor… Konum yalnızca bu ekranda işlenir, saklanmaz.');
-  if (!navigator.geolocation) { status.textContent = 'Konum servisi desteklenmiyor.'; return status; }
-  const id = navigator.geolocation.watchPosition(p => { status.textContent = ''; onPos(p); }, e => { status.textContent = errorText(e); onErr && onErr(e); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  if (!navigator.geolocation) { status.textContent = 'Konum servisi desteklenmiyor.'; mi && mi.set({ sensor: 'Konum servisi bu tarayıcıda yok' }); return status; }
+  mi && mi.set({ sensor: 'Konum servisi var · konum aranıyor' });
+  const id = navigator.geolocation.watchPosition(p => { status.textContent = ''; if (mi) { mi.stamp(); mi.set({ sensor: `Konum servisi açık · son doğruluk ±${fmt(p.coords.accuracy, 0)} m` }); } onPos(p); }, e => { status.textContent = errorText(e); mi && mi.set({ sensor: `Konum alınamadı: ${errorText(e)}` }); onErr && onErr(e); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   ctx.cleanup(() => navigator.geolocation.clearWatch(id));
   return status;
 }
@@ -185,7 +198,8 @@ export default {
     const fullB = btn('Tam ekran', () => openFs(), 'ghost');
     const bar = h('div.rl-bar', scaleB, fullB), calBar = h('div.rl-bar', btn('Vazgeç', () => endCal(), 'ghost'), btn('Kaydet', () => saveCal(), 'primary'));
     function syncBars() { bar.hidden = calib; calBar.hidden = !calib; fsSave.hidden = fsCancel.hidden = !calib; fsClose.hidden = calib; }
-    const ruleCard = h('section.card.grow.rl-card', cv.wrap, bar, calBar);
+    const mi = measInfo(ctx, { src: 'Ekranın piksel yoğunluğu (PPI) ve tarayıcının piksel oranı', unit: 'Santimetre, milimetre ve inç', sensor: 'Sensör gerekmez; ekran boyutu ayardan ya da modelden gelir' });
+    const ruleCard = h('section.card.grow.rl-card', cv.wrap, bar, calBar, mi.el);
 
     // ——— the settings tab ———
     const dl = h('div.rl-dev');
@@ -210,6 +224,10 @@ export default {
       dl.replaceChildren(...rows.map(([k, v]) => h('div', h('span', k), h('b', v))));
     }
     function refresh() {
+      const card_ = cal?.k === 'card', known = cal?.k === 'preset' || (!cal && !sc.rough);
+      mi.set({ cal: `${sc.how}: ${sc.src} · ${fmt(sc.ppi, 0)} PPI`, short: `Ekran · cm/inç · ${card_ ? '±0,5 mm' : sc.rough ? '±%8' : '±%1'}`,
+        acc: card_ ? 'Banka kartıyla ayar: ≈ ±0,5 mm (10 cm’de). Ölçerken nesneyi ekrana tam yasla, karşıdan bak.' : sc.rough ? 'Genel tahmin: ±%8 (10 cm’de ±8 mm). Kesin ölçüm için Ayar’dan modelini seç ya da banka kartıyla ayarla.' : known ? 'Model ya da cihazdan tanınan PPI: ≈ ±%1. En kesini banka kartıyla ayar (≈ ±0,5 mm).' : 'Girilen değere göre; değer doğruysa ≈ ±%1.' });
+      mi.stamp();
       sc = scale(); setText(scaleB.firstChild, sc.src); setText(scaleB.lastChild, `${fmt(sc.ppi, 0)} ppi · ayarla`);
       sel.value = cal?.k === 'preset' ? cal.id : cal ? 'custom' : 'auto';
       if (document.activeElement !== ppiF.input) ppiF.value = String(Math.round(sc.ppi));
@@ -239,8 +257,12 @@ export default {
     cv.onResize = draw;
     cv.c.addEventListener('pointerdown', e => { cv.c.setPointerCapture(e.pointerId); const d = angAt(e); drag = Math.abs(d - a1) < Math.abs(d - a2) ? 1 : 2; });
     cv.c.addEventListener('pointermove', e => { if (!drag) return; const d = Math.round(angAt(e) * 2) / 2, prev = drag === 1 ? a1 : a2; if (drag === 1) a1 = d; else a2 = d; if (Math.floor(prev) !== Math.floor(d)) ctx.fb.tick(Math.round(d) % 10 === 0); draw(); });
-    cv.c.addEventListener('pointerup', () => { drag = null; });
-    ctx.el.append(card(cv.wrap, h('div.spacer'), out.el, note('Kolların uçlarını sürükle. Nesneyi ekranın üzerine koyup kolları kenarlarına hizala.')));
+    cv.c.addEventListener('pointerup', () => { drag = null; mi.stamp(); });
+    const mi = measInfo(ctx, { src: 'Dokunmatik ekran: iki kolun konumu', unit: 'Derece (°), 0,5° adımla', short: 'Dokunmatik · derece · ±0,5°',
+      sensor: 'Sensör gerekmez; dokunmatik ekran yeter', cal: 'Gerekmez: açı ekranın boyutundan ve piksel yoğunluğundan bağımsızdır',
+      acc: '±0,5° okuma adımı; asıl belirsizlik kolları nesnenin kenarına hizalamaktır (≈ ±1°). Kollar uzun tutulursa hizalama kolaylaşır.' });
+    mi.stamp();
+    ctx.el.append(card(cv.wrap, h('div.spacer'), out.el, mi.el, note('Kolların uçlarını sürükle. Nesneyi ekranın üzerine koyup kolları kenarlarına hizala.')));
   } },
 
   '02.03': { mount(ctx) { // Su terazisi: yüzeyde dairesel kabarcık, kenarında tüp; açı, % eğim ya da mm/m; 180° kalibrasyon, referans, tut
@@ -297,12 +319,13 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     };
     // gravity on the screen: x right, y down the screen, z out of it (lying face up: z ≈ −1)
     let raw = null, sm = null, fresh = false, view = 'flat', wasLevel = false;
+    const mi = measInfo(ctx, { src: 'Yönelim sensörü: yerçekiminin telefona göre yönü (ivmeölçer)', unit: 'Derece (°), % eğim ya da mm/m', short: 'İvmeölçer · eğim · ±0,5°' });
     const sens = sensors(ctx, { deviceorientation: e => {
       if (e.beta == null) return;
       const b = e.beta / R2D, g = (e.gamma || 0) / R2D, o = ((screen.orientation && screen.orientation.angle) || 0) / R2D;
       const dx = Math.sin(g) * Math.cos(b), dy = Math.sin(b), dz = -Math.cos(g) * Math.cos(b);   // device frame, y pointing down the screen
       raw = [dx * Math.cos(o) + dy * Math.sin(o), -dx * Math.sin(o) + dy * Math.cos(o), dz]; fresh = true;
-    } });
+    } }, mi, 'Yönelim');
     // the uncalibrated angles of the current pose: flat → x (right side higher +), y (top higher +); edge → e (right end higher +), lean
     function pose(v) {
       const [x, y, z] = v, n = Math.hypot(x, y, z) || 1, sx = x / n, sy = y / n, sz = z / n, az = Math.abs(sz);
@@ -388,7 +411,9 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     }
     function endCal() { calStep = 0; capture = null; calBox.hidden = true; calB.disabled = false; calGo.disabled = false; }
     // ——— settings ———
-    const calNote = note(''), calInfo = () => { const on = cal.fx || cal.fy || cal.e; calNote.textContent = on ? `Kalibrasyon: yüzey ${fmtFixed(z(cal.fx), 2)}° / ${fmtFixed(z(cal.fy), 2)}°, kenar ${fmtFixed(z(cal.e), 2)}°` : 'Kalibre edilmedi: sensörün fabrika ayarı kullanılıyor.'; clr.hidden = !on; };
+    const calNote = note(''), calInfo = () => { const on = cal.fx || cal.fy || cal.e; calNote.textContent = on ? `Kalibrasyon: yüzey ${fmtFixed(z(cal.fx), 2)}° / ${fmtFixed(z(cal.fy), 2)}°, kenar ${fmtFixed(z(cal.e), 2)}°` : 'Kalibre edilmedi: sensörün fabrika ayarı kullanılıyor.'; clr.hidden = !on;
+      mi.set({ cal: on ? `${calNote.textContent}. İki yönlü (180° çevirerek) ölçümle bulundu; bu cihazda saklanır.` : 'Kalibre edilmedi: sensörün fabrika ayarı kullanılıyor. “Kalibre et” ile kamera çıkıntısı ve sensör payını sil.',
+        short: `İvmeölçer · eğim · ${on ? '±0,1°' : '±0,5°'}`, acc: on ? '≈ ±0,1° (kalibreli). Ekranda 0,1° adımla gösterilir; titreşim ve ölçüm sırasında dokunmak değeri oynatır.' : '≈ ±0,5° (kalibresiz: kamera çıkıntısı ve fabrika sensör payı). Kalibre edince ≈ ±0,1°.' }); };
     const clr = btn('Kalibrasyonu sil', () => { cal = { fx: 0, fy: 0, e: 0 }; S.set('cal', cal); calInfo(); toast('Kalibrasyon silindi'); }, 'ghost');
     const set = (k, v) => { pref[k] = v; S.set(k, v); hist.length = 0; if (sm && !held) render(); };
     const unit = segmented([['deg', 'Derece'], ['pct', '% eğim'], ['mm', 'mm/m']], pref.unit, v => set('unit', v));
@@ -396,7 +421,7 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     const tol = segmented([['0.1', '0,1°'], ['0.25', '0,25°'], ['0.5', '0,5°'], ['1', '1°']], String(pref.tol), v => set('tol', +v));
     const buzz = toggle('Terazide titret', pref.buzz, v => set('buzz', v));
     calInfo();
-    ctx.hero = card(kind, svg, grid(3, sa.el, sb.el, sc.el), calBox, sens);
+    ctx.hero = card(kind, svg, grid(3, sa.el, sb.el, sc.el), calBox, mi.el, sens);
     ctx.dock(row(holdB, refB, calB));   // the three actions in the dock; the calibration steps stay in the card
     ctx.el.append(ctx.hero,
       h('details.card.fold', h('summary', h('span', 'Ayarlar'), h('small', 'birim · kip · hassasiyet')),
@@ -410,15 +435,18 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     const card4 = [['K', 0, '#5b9dff'], ['D', 90, '#dfe6f6'], ['G', 180, '#dfe6f6'], ['B', 270, '#dfe6f6']].map(([t, d, c]) => { const a = d * Math.PI / 180; return `<text x="${100 + Math.sin(a) * 66}" y="${100 - Math.cos(a) * 66 + 5}" fill="${c}" font-size="15" font-weight="700" text-anchor="middle" font-family="system-ui">${t}</text>`; }).join('');
     const rose = h('div.rose', { html: `<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="97" fill="rgba(10,14,26,.8)" stroke="rgba(255,255,255,.12)"/>${ticks.join('')}${card4}<path d="M100 30 L109.5 100 H90.5Z" fill="#4a95ff"/><path d="M100 30 V100 H90.5Z" fill="#2f6fe0"/><path d="M90.5 100 H109.5 L100 170Z" fill="#f4f7fc"/><path d="M100 100 H109.5 L100 170Z" fill="#c8d1e0"/><circle cx="100" cy="100" r="5.5" fill="#fff" stroke="#2f6fe0" stroke-width="2"/></svg><div class="lubber"></div>` });
     rose.classList.add('wait');   // no needle until the sensor has spoken
-    const deg = readout('—', '°', 'mid'), dir = h('div.label.center', 'SENSÖR BEKLENİYOR'), src = note('');
+    const deg = readout('—', '°', 'mid'), dir = h('div.label.center', 'SENSÖR BEKLENİYOR');
+    const mi = measInfo(ctx, { src: 'Manyetometre ve yönelim sensörü', unit: 'Derece (°), manyetik kuzeyden saat yönünde', short: 'Manyetometre · derece · ±5°',
+      cal: 'Cihazın kendi kalibrasyonu. Sapıyorsa telefonla havada birkaç kez “8” çiz. Manyetik sapma (Türkiye’de ≈ 5–6° doğu) düzeltilmez: gösterilen manyetik kuzeydir.',
+      acc: 'Tipik ±5°; metal eşya, mıknatıslı kılıf ve hoparlör yakınında çok daha kötü olabilir.' });
     const names = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
     // one reading source, bad and stray readings dropped, eased once per frame (lib/heading.js headingTracker):
     // the dial turns by the unwrapped angle, so crossing north never spins it the long way (a ghost needle)
     const hdg = headingTracker(); let lastTick = -1, lastTurn = null, lastHow = '';
     const take = kind => e => { if (!hdg.read(e, kind)) return;
-      const how = hdg.how === 'ios' ? `Kaynak: iOS manyetik pusula${hdg.accuracy >= 0 ? ` · doğruluk ±${Math.round(hdg.accuracy)}°` : ''}` : 'Kaynak: mutlak yönelim sensörü (manyetik kuzey), eğime göre düzeltilmiş.';
-      if (how !== lastHow) { lastHow = how; src.textContent = how; } };
-    const sens = sensors(ctx, { deviceorientation: take('dev'), deviceorientationabsolute: take('abs') });
+      const how = hdg.how === 'ios' ? `iOS manyetik pusulası${hdg.accuracy >= 0 ? ` (cihazın bildirdiği doğruluk ±${Math.round(hdg.accuracy)}°)` : ''}` : 'Mutlak yönelim sensörü (manyetometre + ivmeölçer), eğime göre düzeltilmiş';
+      if (how !== lastHow) { lastHow = how; mi.set({ src: how, short: `Manyetometre · derece · ±${hdg.how === 'ios' && hdg.accuracy >= 0 ? Math.round(hdg.accuracy) : 5}°` }); } };
+    const sens = sensors(ctx, { deviceorientation: take('dev'), deviceorientationabsolute: take('abs') }, mi, 'Pusula');
     ctx.loop(dt => {
       const r = hdg.step(dt); if (!r) return false;
       if (lastTurn == null) rose.classList.remove('wait');
@@ -426,19 +454,22 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
       deg.set(Math.round(r.deg) % 360); setText(dir, names[Math.round(r.deg / 45) % 8].toUpperCase());
       const t = Math.round(r.deg / 15) % 24; if (t !== lastTick) { if (lastTick >= 0) ctx.fb.tick(t % 6 === 0); lastTick = t; }
     });
-    ctx.el.append(card(rose, deg.el, dir, src, sens), card(note('Gösterilen yön manyetik kuzeydir; coğrafi kuzeyle farkı (sapma) Türkiye’de yaklaşık 5–6° doğudur. Metal nesneler ve mıknatıslar ölçümü bozar. Kalibrasyon için telefonu havada “8” çiz.')));
+    ctx.el.append(card(rose, deg.el, dir, mi.el, sens), card(note('Gösterilen yön manyetik kuzeydir; coğrafi kuzeyle farkı (sapma) Türkiye’de yaklaşık 5–6° doğudur. Metal nesneler ve mıknatıslar ölçümü bozar. Kalibrasyon için telefonu havada “8” çiz.')));
   } },
 
   '02.10': { mount(ctx) { // İvmeölçer
     const ch = lineChart(ctx, { series: [{ name: 'x', color: '#ff7a90' }, { name: 'y', color: '#86efac' }, { name: 'z', color: '#8ab4ff' }], min: -15, max: 15, unit: '' });
     const tot = readout('0,00', 'm/s²', 'mid'), pk = stat('Tepe'), gs = stat('g cinsinden'); let peak = 0, inc = false;
     const seg = segmented([['lin', 'Doğrusal (yerçekimsiz)'], ['grav', 'Yerçekimi dahil']], 'lin', v => { inc = v === 'grav'; peak = 0; });
+    const mi = measInfo(ctx, { src: 'İvmeölçer (cihazın hareket olayı, devicemotion)', unit: 'm/s² ve g (1 g = 9,80665 m/s²)', short: 'İvmeölçer · m/s² · ±0,05',
+      cal: 'Fabrika kalibrasyonu; kullanıcı ayarı yok. Doğrusal ivmede yerçekimini cihazın kendisi ayırır.',
+      acc: 'Gürültü ≈ ±0,05 m/s²; ölçüm sıklığı tarayıcıya göre değişir (çoğunlukla 60 ölçüm/sn), bu yüzden çok kısa darbelerin tepesi kaçabilir.' });
     const sens = sensors(ctx, { devicemotion: e => {
       const a = (!inc && e.acceleration && e.acceleration.x != null) ? e.acceleration : e.accelerationIncludingGravity; if (!a || a.x == null) return;
       ch.push([a.x, a.y, a.z]); const m = Math.hypot(a.x, a.y, a.z); peak = Math.max(peak, m);
       tot.set(fmtFixed(m, 2)); pk.set(fmtFixed(peak, 2) + ' m/s²'); gs.set(fmtFixed(m / 9.80665, 3) + ' g');
-    } });
-    ctx.el.append(card(seg.el, tot.el, h('div.spacer'), ch.el, h('div.spacer'), grid(2, pk.el, gs.el), h('div.spacer'), row(btn('Tepeyi sıfırla', () => { peak = 0; }, 'ghost')), sens));
+    } }, mi, 'İvmeölçer');
+    ctx.el.append(card(seg.el, tot.el, h('div.spacer'), ch.el, h('div.spacer'), grid(2, pk.el, gs.el), h('div.spacer'), row(btn('Tepeyi sıfırla', () => { peak = 0; }, 'ghost')), mi.el, sens));
   } },
 
   '02.11': { mount(ctx) { // Jiroskop: an attitude indicator (pitch β, roll γ), heading α, the rotation rate; “Sıfırla” takes the present pose as level
@@ -446,11 +477,15 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     let tgt = null, cur = null, zero = S.get('zero', [0, 0]), rate = 0;
     const yaw = stat('Yön'), pit = stat('Yunuslama'), rol = stat('Yatış'), spd = h('span.gy-rate mono', '0 °/s');
     const dial = h('div.gy-dial', att.el), state = h('div.gy-state', 'Sensör bekleniyor');
-    const zb = btn(zero[0] || zero[1] ? 'Mutlak' : 'Sıfırla', () => { if (zero[0] || zero[1]) zero = [0, 0]; else if (tgt) zero = [tgt[1], tgt[2]]; S.set('zero', zero); zb.textContent = zero[0] || zero[1] ? 'Mutlak' : 'Sıfırla'; ctx.fb.tick(true); }, 'ghost');
+    const mi = measInfo(ctx, { src: 'Yönelim sensörü (açılar) ve jiroskop (dönüş hızı)', unit: 'Derece (°) ve derece/saniye (°/s)', short: 'Jiroskop · ° ve °/s · ±1°',
+      acc: 'Açılar ≈ ±1° (yerçekimine göre, uzun sürede kaymaz); dönüş hızı gürültüsü ≈ ±0,1 °/s. Yön (α) manyetometre yoksa başlangıca göredir ve zamanla kayabilir.' });
+    const calInfo = () => mi.set({ cal: zero[0] || zero[1] ? `Göreli: o anki duruş düz kabul edildi (yunuslama ${fmt(zero[0], 1)}°, yatış ${fmt(zero[1], 1)}° çıkarılıyor). Mutlak ile gerçek açılara dön.` : 'Mutlak: telefon masada düz yatarken 0°. Sıfırla ile bir yüzeye göre ölçebilirsin.' });
+    calInfo();
+    const zb = btn(zero[0] || zero[1] ? 'Mutlak' : 'Sıfırla', () => { if (zero[0] || zero[1]) zero = [0, 0]; else if (tgt) zero = [tgt[1], tgt[2]]; S.set('zero', zero); zb.textContent = zero[0] || zero[1] ? 'Mutlak' : 'Sıfırla'; calInfo(); ctx.fb.tick(true); }, 'ghost');
     const sens = sensors(ctx, {
       devicemotion: e => { const r = e.rotationRate; if (r && r.alpha != null) { ch.push([r.alpha, r.beta, r.gamma]); rate = Math.hypot(r.alpha, r.beta, r.gamma); } },
       deviceorientation: e => { if (e.beta == null) return; tgt = [e.alpha || 0, e.beta, e.gamma || 0]; },
-    });
+    }, mi, 'Yönelim ve jiroskop');
     const wrapD = (a, b) => ((a - b + 540) % 360) - 180;
     ctx.loop(dt => {
       if (!tgt) return false;
@@ -464,7 +499,7 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     });
     dial.classList.add('wait');
     ctx.fit = true;
-    const main = card(dial, state, grid(3, yaw.el, pit.el, rol.el), h('div.spacer'), sens); main.classList.add('grow', 'fcg');
+    const main = card(dial, state, grid(3, yaw.el, pit.el, rol.el), mi.el, sens); main.classList.add('grow', 'fcg');
     ctx.el.append(main, card(h('div.gy-head', label('DÖNÜŞ HIZI (°/s)'), spd, zb), ch.el), card(note('Yapay ufuk, telefonun yönelim sensöründen gelen β (öne-arkaya eğim) ve γ (sağa-sola yatış) açılarını gösterir; telefon masada düz yatarken ufuk ortadadır. Sıfırla, o anki duruşu düz kabul eder (bir yüzeyin eğimini ölçmek için); Mutlak, gerçek açılara döner. Dönüş hızı jiroskoptan gelir (°/s). α, yön sensörü varsa pusula yönüdür, yoksa başlangıca göredir.')));
   } },
 };

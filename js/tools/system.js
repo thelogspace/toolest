@@ -1,5 +1,5 @@
 // 07 System — device & network diagnostics. Shows only what the browser actually exposes; never invents values.
-import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, fmtFixed, toast, copy, gate, requestMotion, errorText, gauge, canvasBox, list, li } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, fmtFixed, toast, copy, gate, requestMotion, errorText, gauge, canvasBox, list, li, measInfo } from '../ui.js';
 import { motionStart } from './metric.js';
 
 css('system', `
@@ -66,6 +66,11 @@ export default {
     const TYPES = { wifi: 'Wi-Fi', cellular: 'Hücresel', ethernet: 'Kablolu', none: 'Yok', bluetooth: 'Bluetooth' };
     const up = () => { s.on.set(navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'); s.ty.set(c ? [c.type ? TYPES[c.type] || c.type : null, c.effectiveType ? c.effectiveType.toUpperCase() : null].filter(Boolean).join(' · ') || '—' : '—'); };
     up(); ctx.listen(window, 'online', up); ctx.listen(window, 'offline', up); if (c) ctx.listen(c, 'change', up);
+    const mi = measInfo(ctx, { src: 'Toolest’in kendi sunucusuna HTTPS istekleri (başka hiçbir yere bağlanılmaz)', unit: 'Gecikme ms, indirme Mbps (megabit/saniye)', short: 'HTTPS ölçümü · ms, Mbps · ±%10',
+      sensor: c ? 'Ağ bilgisi (Network Information API) var: bağlantı türü tarayıcıdan' : 'Bağlantı türünü bu tarayıcı bildirmiyor; ölçüm yine çalışır',
+      cal: 'Gerekmez. İlk istek bağlantıyı kurduğu için sayılmaz; gecikme 15 ölçümün ortancasıdır.',
+      acc: 'Gecikme ≈ ±5 ms (cihazın saati ve sunucu yükü); indirme ≈ ±%10, en çok 8 sn ya da 36 MB. Sonuç sunucuya olan yolu ölçer, internetin tamamını değil.' });
+    if (last) mi.stamp(last.t);
     if (last) { s.lat.set(`${fmt(last.lat, 0)} ms`); s.jit.set(`${fmt(last.jit, 1)} ms`); s.loss.set(`%${fmt(last.loss, 0)}`); s.dl.set(fmt(last.dl, 1)); }
     const scale = v => { const m = v < 50 ? 100 : v < 200 ? 500 : 1000; g.el.querySelectorAll('.g-num').forEach((t, i, a) => { t.textContent = fmt(m * i / (a.length - 1), 0); }); return m; };
     const showV = v => { if (v > max * .95 || (max > 100 && v < max * .15)) max = scale(v); g.set(v / max * 500); g.el.querySelector('.g-val').textContent = fmt(v, 1); };
@@ -83,7 +88,7 @@ export default {
     async function ping1(sig) {
       sent++;
       const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 3000), stopIt = () => ctl.abort(); sig?.addEventListener('abort', stopIt);
-      try { const { ms } = await timed(`${OWN.ping}?r=${Math.random()}`, { signal: ctl.signal }); data.push(ms); if (data.length > 200) data.shift(); ctx.fb.tick(); }
+      try { const { ms } = await timed(`${OWN.ping}?r=${Math.random()}`, { signal: ctl.signal }); data.push(ms); if (data.length > 200) data.shift(); ctx.fb.tick(); mi.stamp(); }
       catch (e) { if (sig?.aborted) throw e; lost++; }
       finally { clearTimeout(to); sig?.removeEventListener('abort', stopIt); }
       pstats();
@@ -120,7 +125,7 @@ export default {
         info.textContent = 'İndirme ölçülüyor…'; ctx.fb.tick(true);
         const r = await down(abort.signal); s.dl.set(fmt(r.mbps, 1)); showV(r.mbps);
         S.set('last', { t: Date.now(), dl: r.mbps, lat: median(data), jit: jitter(), loss: lost / sent * 100 });
-        info.textContent = `Tamamlandı · ${bytes(r.total)} indirildi`; ctx.fb.success();
+        info.textContent = `Tamamlandı · ${bytes(r.total)} indirildi`; ctx.fb.success(); mi.stamp();
       } catch (e) { info.textContent = e.name === 'AbortError' ? 'Durduruldu.' : 'Test başarısız: ' + (navigator.onLine ? 'sunucuya ulaşılamadı.' : 'çevrimdışısın.'); if (e.name !== 'AbortError') ctx.fb.error(); }
       running = false; goB.textContent = 'Testi başlat';
     }
@@ -133,7 +138,7 @@ export default {
     }
     const goB = btn('Testi başlat', test, 'primary big'), watchB = btn('Gecikmeyi izle', watch, 'ghost');
     ctx.cleanup(() => { watching = false; abort?.abort(); });
-    ctx.el.append(h('section.card.grow.nt-main', h('div.nt-g', g.el), ch.wrap, info), card(h('div.nt-st', ...Object.values(s).map(x => x.el))), row(watchB, goB),
+    ctx.el.append(h('section.card.grow.nt-main', h('div.nt-g', g.el), ch.wrap, info), card(h('div.nt-st', ...Object.values(s).map(x => x.el)), mi.el), row(watchB, goB),
       card(note('Tarayıcılar ICMP ping gönderemez: gecikme, Toolest’in kendi sunucusuna (uygulamanın yüklendiği adres) yapılan HTTPS isteklerinin süresidir; ilk istek bağlantıyı kurduğu için sayılmaz. Dalgalanma ardışık ölçümler arasındaki ortalama farktır, kayıp 3 saniyede yanıt gelmeyen isteklerin oranıdır. İndirme testi sıkıştırılamayan bir dosyayı dört paralel akışla en çok 8 saniye ya da 36 MB indirir. Üçüncü taraf bir servise bağlanılmaz, genel IP adresin gösterilmez. Tür bilgisi tarayıcının Network Information API’sinden gelir; her tarayıcı sunmaz.')));
   } },
 

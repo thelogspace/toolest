@@ -1,5 +1,5 @@
 // 09 Terra — geography & sun/moon on Earth. All astronomy from lib/astro.js (validated against PyEphem).
-import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, fmtFixed, toast, copy, download, locationCard, canvasBox, getPosition, errorText, num, list, li, toggle, gauge, hms, startTab } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, fmtFixed, toast, copy, download, locationCard, canvasBox, getPosition, errorText, num, list, li, toggle, gauge, hms, startTab, measInfo } from '../ui.js';
 import { store } from '../store.js';
 import { sunTimes, sunHorizontal, moonTimes, moonPhases, PHASE_NAMES, PHASE_ICONS, haversine, bearing, vincenty, KAABA, fmtTime, fmtDate, fmtDur, compass, localMidnight } from '../lib/astro.js';
 import { toUTM, fromUTM, fmtLat, fmtLon, ddm, parseAngle } from '../lib/geo.js';
@@ -44,10 +44,13 @@ export default {
   'x09.01': { mount(ctx) { // GPS koordinatları (the Konum tab of 09.01 Konum merkezi)
     const c = h('div.coord', '—'), dmsEl = h('p.note.center'), s = { acc: stat('Yatay doğruluk'), alt: stat('Rakım'), aacc: stat('Dikey doğruluk'), hd: stat('Yön'), sp: stat('Hız'), t: stat('Zaman damgası') }; let last = null;
     const links = row(btn('Kopyala', () => last && copy(posStr(last.latitude, last.longitude)), 'primary'), btn('Haritada aç', () => last && open(osm(last.latitude, last.longitude), '_blank', 'noopener')));
-    const gw = geoWatch(ctx, p => { const k = p.coords; last = k; c.textContent = posStr(k.latitude, k.longitude); dmsEl.textContent = `${fmtLat(k.latitude)}  ·  ${fmtLon(k.longitude)}`;
+    const mi = measInfo(ctx, { src: 'GPS / konum servisi (uydu, Wi-Fi ve baz istasyonu)', unit: 'Enlem-boylam derece (WGS-84), metre', short: 'GPS · WGS-84 · ±3–10 m',
+      cal: 'Gerekmez; cihaz konumu kendisi düzeltir. Açık gökyüzünde birkaç saniye beklemek doğruluğu artırır.',
+      acc: 'Yatay doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir (cihazın bildirdiği). Açık havada tipik ±3–10 m, kapalı alanda ±20–100 m.' });
+    const gw = geoWatch(ctx, p => { const k = p.coords; last = k; mi.set({ short: `GPS · WGS-84 · ±${fmt(k.accuracy, 0)} m` }); c.textContent = posStr(k.latitude, k.longitude); dmsEl.textContent = `${fmtLat(k.latitude)}  ·  ${fmtLon(k.longitude)}`;
       s.acc.set(`±${fmt(k.accuracy, 0)} m`); s.alt.set(k.altitude != null ? `${fmt(k.altitude, 1)} m` : '—'); s.aacc.set(k.altitudeAccuracy != null ? `±${fmt(k.altitudeAccuracy, 0)} m` : '—');
-      s.hd.set(k.heading != null && !isNaN(k.heading) ? `${fmt(k.heading, 0)}° ${compass(k.heading)}` : '—'); s.sp.set(k.speed != null ? `${fmt(k.speed * 3.6, 1)} km/sa` : '—'); s.t.set(new Date(p.timestamp).toLocaleTimeString('tr-TR')); ctx.fb.tick(); });
-    ctx.el.append(card(c, dmsEl, links, gw), card(grid(2, ...Object.values(s).map(x => x.el))), card(note('Koordinatlar WGS-84 datumundadır. Doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir. Kapalı alanda ve binalar arasında hata büyür.')));
+      s.hd.set(k.heading != null && !isNaN(k.heading) ? `${fmt(k.heading, 0)}° ${compass(k.heading)}` : '—'); s.sp.set(k.speed != null ? `${fmt(k.speed * 3.6, 1)} km/sa` : '—'); s.t.set(new Date(p.timestamp).toLocaleTimeString('tr-TR')); ctx.fb.tick(); }, null, mi);
+    ctx.el.append(card(c, dmsEl, links, gw), card(grid(2, ...Object.values(s).map(x => x.el)), mi.el), card(note('Koordinatlar WGS-84 datumundadır. Doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir. Kapalı alanda ve binalar arasında hata büyür.')));
   } },
 
   '09.02': { mount(ctx) { // Koordinat dönüştürücü
@@ -111,13 +114,15 @@ export default {
     const render = () => { if (!loc) return; const qa = svgEl.querySelector('#qa'); qa.style.transformOrigin = '100px 100px'; qa.style.transform = `rotate(${q}deg)`;
       if (heading != null) { svgEl.style.transform = `rotate(${(-(turn ?? heading)).toFixed(2)}deg)`; const diff = Math.abs(((q - heading + 540) % 360) - 180); const on = diff < 3; if (on && !dial.classList.contains('on')) ctx.fb.success(); dial.classList.toggle('on', on); dial.querySelector('.kaaba').style.opacity = on ? 1 : .25; st.textContent = on ? 'Kıble yönündesin' : `Telefonu ${(((q - heading + 540) % 360) - 180) > 0 ? 'sağa' : 'sola'} çevir · ${fmt(diff, 0)}°`; }
       else dial.querySelector('.kaaba').style.opacity = 0; };
-    const calc = v => { loc = v; q = bearing(v.lat, v.lon, KAABA.lat, KAABA.lon); deg.set(fmt(q, 1)); dd.textContent = (`${fmt((vincenty(v.lat, v.lon, KAABA.lat, KAABA.lon) ?? haversine(v.lat, v.lon, KAABA.lat, KAABA.lon)) / 1000, 0)} km`); render(); };
+    const mi = measInfo(ctx, { src: 'Hesap: konumundan Kâbe’ye büyük daire yönü; canlı gösterge için pusula', unit: 'Derece (°), kuzeyden saat yönünde · uzaklık km', short: 'Hesap + pusula · derece · ±5°',
+      acc: 'Hesaplanan yön ±0,1° (konum doğruysa; uzaklık Vincenty ile milimetre düzeyinde). Canlı göstergede pusulanın ±5° payı ve manyetik sapma (Türkiye’de ≈ 5–6° doğu) vardır; telefonun yönü bu kadar kayabilir.' });
+    const calc = v => { loc = v; mi.set({ cal: `Konum: ${v.name || `${fmt(v.lat, 4)}°, ${fmt(v.lon, 4)}°`}. Pusulanın kalibrasyonu cihazındır: sapıyorsa havada “8” çiz.` }); mi.stamp(); q = bearing(v.lat, v.lon, KAABA.lat, KAABA.lon); deg.set(fmt(q, 1)); dd.textContent = (`${fmt((vincenty(v.lat, v.lon, KAABA.lat, KAABA.lon) ?? haversine(v.lat, v.lon, KAABA.lat, KAABA.lon)) / 1000, 0)} km`); render(); };
     // one source, stray readings dropped, eased per frame (lib/heading.js); the dial turns by the unwrapped angle
     const hdg = headingTracker(); let turn = null;
     ctx.loop(dt => { const r = hdg.step(dt); if (!r) return false; heading = r.deg; if (turn == null || Math.abs(r.turn - turn) > .05) { turn = r.turn; render(); } });
-    const sens = sensors(ctx, { deviceorientation: e => hdg.read(e, 'dev'), deviceorientationabsolute: e => hdg.read(e, 'abs') }, 'Canlı yön için pusula sensörü gerekir.');
+    const sens = sensors(ctx, { deviceorientation: e => hdg.read(e, 'dev'), deviceorientationabsolute: e => hdg.read(e, 'abs') }, mi, 'Pusula');
     // one screen: the dial takes what the readout, the location and the sensor line leave
-    ctx.fit = true; const main = card(dial, deg.el, h('p.note.center', 'Kuzeyden saat yönünde · Kâbe’ye ', dd), st, sens); main.classList.add('grow', 'fcg');
+    ctx.fit = true; const main = card(dial, deg.el, h('p.note.center', 'Kuzeyden saat yönünde · Kâbe’ye ', dd), st, mi.el, sens); main.classList.add('grow', 'fcg');
     ctx.el.append(main, locationCard(ctx, calc), card(note('Yön, konumundan Kâbe’ye (21,4225° K, 39,8262° D) olan büyük daire başlangıç açısıdır. Pusula manyetik kuzeyi gösterir; Türkiye’de manyetik sapma ≈ 5–6° doğudur, bu nedenle canlı gösterge birkaç derece kayabilir. Metal ve mıknatıslardan uzak tut.')));
   } },
 
@@ -182,6 +187,10 @@ export default {
   } },
 
   '02.09': { mount(ctx) { // Hareket takipçisi: speed now, average and top, time, distance, climb and the route, in one recording
+    const mi = measInfo(ctx, { src: 'GPS / konum servisi: ardışık konumlar ve cihazın bildirdiği hız', unit: 'km/sa (ya da mph, m/s, knot) · km · m', short: 'GPS · km/sa · ±5–30 m',
+      sensor: navigator.geolocation ? 'Konum servisi var · kayıt başlayınca izin istenir' : 'Konum servisi bu tarayıcıda yok',
+      cal: 'Gerekmez. ±35 m’den kötü noktalar atlanır; en yüksek hız yalnızca ±30 m’den iyi noktalardan alınır.',
+      acc: 'Hız ≈ ±1 km/sa (cihaz Doppler hızı verdiğinde); mesafe yaklaşık ±%2–5, sık dönemeçlerde ve binalar arasında daha kötü. Ekran kapanınca tarayıcı konumu durdurabilir.' });
     ctx.fit = true;
     const S = ctx.store; let unit = S.get('unit', 'kmh'), view = startTab(S, 'view', 'speed', ['speed', 'route']);
     const U = { kmh: [3.6, 'km/sa', 200], mph: [2.236936, 'mph', 130], ms: [1, 'm/s', 60], kn: [1.943844, 'knot', 110] };
@@ -228,7 +237,7 @@ export default {
       rec = true; goB.textContent = 'Durdur'; info.textContent = 'GPS bekleniyor…'; prev = null;
       if (pts.length && pts[pts.length - 1]) pts.push(null);
       wid = navigator.geolocation.watchPosition(p => {
-        const c = p.coords; st.a.set(`±${fmt(c.accuracy, 0)} m`);
+        const c = p.coords; st.a.set(`±${fmt(c.accuracy, 0)} m`); mi.stamp(); mi.set({ sensor: `Konum servisi açık · son doğruluk ±${fmt(c.accuracy, 0)} m`, short: `GPS · km/sa · ±${fmt(c.accuracy, 0)} m` });
         let v = c.speed;
         if (prev) { const d = haversine(prev.lat, prev.lon, c.latitude, c.longitude), dt = (p.timestamp - prev.t) / 1000; if ((v == null || isNaN(v)) && dt > 0 && c.accuracy < 30) v = d / dt; }
         prev = { lat: c.latitude, lon: c.longitude, t: p.timestamp };
@@ -257,7 +266,7 @@ export default {
     cv.onResize = draw;
     stats(); show();
     ctx.el.append(h('section.card.grow.mt-main', viewSeg.el, gWrap, cv.wrap, unitBox, info),
-      card(h('div.mt-st', ...Object.values(st).map(x => x.el)), h('div.mt-tools', h('button', { type: 'button', onclick: gpx }, 'GPX indir'), h('button', { type: 'button', onclick: reset }, 'Sıfırla'))),
+      card(h('div.mt-st', ...Object.values(st).map(x => x.el)), mi.el, h('div.mt-tools', h('button', { type: 'button', onclick: gpx }, 'GPX indir'), h('button', { type: 'button', onclick: reset }, 'Sıfırla'))),
       row(goB));
   } },
 

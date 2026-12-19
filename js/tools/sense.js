@@ -1,6 +1,6 @@
 // 02 Measure, the harder three: AR distance (WebXR), pressure ↔ altitude (standard atmosphere, offline),
 // magnetic field (WMM2025 model + the live sensor where the browser exposes one).
-import { h, card, row, btn, readout, stat, segmented, note, css, fmt, canvasBox, gate, errorText, requestMotion, toast, num, getPosition, field, grid, startTab } from '../ui.js';
+import { h, card, row, btn, readout, stat, segmented, note, css, fmt, canvasBox, gate, errorText, requestMotion, toast, num, getPosition, field, grid, startTab, measInfo } from '../ui.js';
 import { geoWatch } from './metric.js';
 import { placeChip } from './stars.js';
 import { magField, decimalYear } from '../lib/wmm.js';
@@ -59,17 +59,31 @@ export default {
     const gBox = h('div.baro-gps', h('div.label.center', 'GPS İLE ÖLÇÜLEN RAKIM'), gAlt.el, h('div.stat-grid', gAcc.el, gN.el, gLo.el, gHi.el),
       h('p.note.center.keep', 'Uydulardan ölçülür; basınçtan hesaplanmaz. Tipik belirsizlik ±10–30 m.'));
     let gOn = false, lo = Infinity, hi = -Infinity, n = 0, gLast = null;
+    const mi = measInfo(ctx);
+    const miMode = () => mi.set(mode === 'gps' ? {
+      src: 'GPS / konum servisi: uydulardan ölçülen rakım', unit: 'Metre (m)', short: `GPS · m · ${gAccV != null ? '±' + gAccV + ' m' : '±10–30 m'}`,
+      cal: 'Kullanıcı ayarı yok. Bazı cihazlar (çoğu Android) rakımı WGS-84 elipsoidine göre verir; Türkiye’de bu, deniz seviyesinden ≈ 30–40 m yüksek görünebilir.',
+      acc: `Dikey doğruluk${gAccV != null ? ` şu an ±${gAccV} m (cihazın bildirdiği)` : ' tipik ±10–30 m'}; açık gökyüzünde ve birkaç dakika bekleyince iyileşir. Kapalı alanda büyür.`,
+    } : {
+      src: mode === 'p2h' ? 'Elle girilen basınç + Uluslararası Standart Atmosfer modeli' : 'Girilen yükseklik + Uluslararası Standart Atmosfer modeli',
+      unit: mode === 'p2h' ? 'Metre (m)' : `${unit} (basınç)`, short: `Hesap (ISA) · ${mode === 'p2h' ? 'm · 1 hPa ≈ 8 m' : unit + ' · ±%3'}`,
+      sensor: 'Tarayıcılar telefonun basınç sensörünü web uygulamalarına açmaz; değer elle girilir.',
+      cal: `Deniz seviyesi basıncı ${qIn.i.value || '—'} ${unit}${Math.abs(fromU(num(qIn.i.value)) - 1013.25) < .01 ? ' (standart değer; o günün değeri girilmedi)' : ' (girilen)'} · sıcaklık ${tIn.i.value || '—'} °C`,
+      acc: mode === 'p2h' ? 'Basınçtaki 1 hPa hata ≈ 8 m. Deniz seviyesi basıncı (hava raporundaki QNH) bilinmezse günlük hava değişimi sonucu ±100 m kaydırabilir.' : 'Modelin verdiği değerdir; gerçek basınç havaya göre ±%2–3 değişir.',
+    });
+    let gAccV = null;
     const gpsStart = () => { if (gOn) return; gOn = true; gBox.append(geoWatch(ctx, p => {
       const a = p.coords.altitude; if (a == null) { gAlt.set('—'); gAcc.set('Cihaz rakım vermiyor'); return; }
-      n++; lo = Math.min(lo, a); hi = Math.max(hi, a); gLast = a; gAlt.set(fmt(a, 0)); gAcc.set(p.coords.altitudeAccuracy != null ? `±${Math.round(p.coords.altitudeAccuracy)} m` : 'bilinmiyor'); gLo.set(fmt(lo, 0) + ' m'); gHi.set(fmt(hi, 0) + ' m'); gN.set(n);
-    })); };
+      n++; lo = Math.min(lo, a); hi = Math.max(hi, a); gLast = a; gAlt.set(fmt(a, 0)); gAccV = p.coords.altitudeAccuracy != null ? Math.round(p.coords.altitudeAccuracy) : null; if (mode === 'gps') miMode(); gAcc.set(p.coords.altitudeAccuracy != null ? `±${Math.round(p.coords.altitudeAccuracy)} m` : 'bilinmiyor'); gLo.set(fmt(lo, 0) + ' m'); gHi.set(fmt(hi, 0) + ' m'); gN.set(n);
+    }, null, mi)); };
     const useg = segmented(Object.keys(UNITS).map(k => [k, k]), unit, v => {
       const p = num(pIn.i.value), q = num(qIn.i.value); const P = Number.isFinite(p) ? fromU(p) : null, Q = Number.isFinite(q) ? fromU(q) : null;
       unit = v; S.set('unit', v); if (P != null) pIn.i.value = +toU(P).toFixed(UNITS[unit][1] + 1); if (Q != null) qIn.i.value = +toU(Q).toFixed(UNITS[unit][1] + 1);
       S.set('p', pIn.i.value); S.set('q', qIn.i.value); pIn.sfx.textContent = qIn.sfx.textContent = unit; calc(); });
     const primary = h('div.baro-in'), out = h('div.baro-out', cap, big.el), sg = h('div.stat-grid', s1.el, s2.el, s3.el, s4.el);
     const layout = () => {
-      const g = mode === 'gps'; if (g) gpsStart();
+      const g = mode === 'gps'; if (g) gpsStart(); miMode();
+      if (!g) mi.set({ sensor: 'Tarayıcılar telefonun basınç sensörünü web uygulamalarına açmaz; değer elle girilir.' });
       gBox.hidden = !g; for (const e of [primary, out, cv.wrap, sg, ctx.el.querySelector('details.fold')]) if (e) e.hidden = g;
       if (!g) primary.replaceChildren(...(mode === 'p2h' ? [pIn.el] : [hIn.el, gps]));
     };
@@ -81,7 +95,7 @@ export default {
       if (mode === 'gps') { cur = null; return; }
       if (mode === 'p2h') { p = fromU(num(pIn.i.value)); if (!(p > 100 && p < 1100)) { big.set('—'); cur = null; draw(); return; } hm = altFrom(p, q, t); big.set(fmt(hm, 0), 'm'); cap.textContent = 'BASINÇTAN HESAPLANAN TAHMİNİ RAKIM'; }
       else { hm = num(hIn.i.value); if (!(hm > -500 && hm < 11000)) { big.set('—'); cur = null; draw(); return; } p = pressAt(hm, q, t); big.set(fu(p), unit); cap.textContent = 'BEKLENEN BASINÇ'; }
-      cur = { p, hm };
+      cur = { p, hm }; miMode(); mi.stamp();
       s1.set(`${fu(seaLevel(p, hm, t))} ${unit}`); s2.set(`${fmt(boiling(p), 1)} °C`); s3.set(`${fmt(density(p, t), 3)} kg/m³`); s4.set(`%${fmt(p / 1013.25 * 100, 0)}`);
       draw();
     }
@@ -98,7 +112,7 @@ export default {
       if (cur) { const px = x(cur.p), py = y(Math.max(0, Math.min(top, cur.hm))); g.fillStyle = acc; g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill(); }
     }
     cv.onResize = draw;
-    const main = card(seg.el, gBox, primary, out, cv.wrap, sg); main.classList.add('baro-card', 'grow');
+    const main = card(seg.el, gBox, primary, out, cv.wrap, sg, mi.el); main.classList.add('baro-card', 'grow');
     ctx.el.append(main, h('details.card.fold', h('summary', h('span', 'Hava koşulları'), h('small', 'deniz seviyesi basıncı, sıcaklık, birim')), grid(2, qIn.el, tIn.el), h('div.spacer'), useg.el),
       card(note('Tarayıcılar telefonun basınç sensörünü web uygulamalarına açmaz; bu yüzden basıncı bir saatten, telefonun kendi uygulamasından ya da bir barometreden okuyup buraya yaz. Hesap Uluslararası Standart Atmosfer modeline (troposfer, 11 km’ye kadar) dayanır: yükseklik, deniz seviyesi basıncı (hava raporlarındaki QNH) ve havanın sıcaklığıyla düzeltilir. Deniz seviyesi basıncını bilmiyorsan 1013,25 hPa bırak; günlük hava değişimi yüksekliği ±100 m kadar etkileyebilir. Kaynama noktası Antoine denklemiyle, hava yoğunluğu kuru hava için hesaplanır. Hiçbir veri cihazdan çıkmaz.')));
     layout(); calc();
@@ -109,10 +123,13 @@ export default {
     const place = placeChip(ctx, () => model());
     const F = readout('—', 'µT', 'huge'), sub = h('p.note.center');
     const decl = stat('Sapma'), incl = stat('Eğim'), Hh = stat('Yatay'), Z = stat('Düşey'), dD = stat('Yıllık değişim'), north = stat('Gerçek kuzey');
-    let exp = null;
+    let exp = null, liveOn = false;
+    const mi = measInfo(ctx, { src: 'WMM2025 modeli (NOAA/BGS) seçilen konum için; varsa canlı manyetometre', unit: 'Mikrotesla (µT) ve derece (°)', short: 'WMM2025 modeli · µT · ±0,5 µT',
+      sensor: 'Manyetometre: denetleniyor…', cal: 'Model kalibrasyon gerektirmez (2025–2030 için geçerli). Canlı sensörün kalibrasyonu cihazındır.',
+      acc: 'Model: ana alan için ≈ ±0,5 µT ve sapma ±0,5°; yerel kayaçlar ve binalar gerçek değeri birkaç µT – onlarca µT saptırabilir. Canlı sensör: ±1–2 µT gürültü, cihaz içi parazit dahil.' });
     function model() {
       const loc = place.get(), y = decimalYear(new Date()), m = magField(loc.lat, loc.lon, 0, y), m1 = magField(loc.lat, loc.lon, 0, y + 1);
-      exp = m;
+      exp = m; mi.stamp();
       F.set(fmt(m.F / 1000, 1), 'µT');
       sub.textContent = `Dünya’nın ana manyetik alanı, ${fmt(loc.lat, 2)}°, ${fmt(loc.lon, 2)}° için (WMM2025 modeli).`;
       decl.set(`${fmt(Math.abs(m.decl), 1)}° ${m.decl >= 0 ? 'doğu' : 'batı'}`); incl.set(`${fmt(m.incl, 1)}° ${m.incl >= 0 ? 'aşağı' : 'yukarı'}`);
@@ -128,7 +145,8 @@ export default {
       try { const p = await navigator.permissions.query({ name: 'magnetometer' }); if (p.state === 'denied') throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); } catch (e) { if (e.name === 'NotAllowedError') throw e; }
       const s = new window.Magnetometer({ frequency: 10 }); let sm = null;
       s.addEventListener('reading', () => {
-        const b = Math.hypot(s.x, s.y, s.z); sm = sm == null ? b : sm + (b - sm) * .2; liveRead.set(fmt(sm, 1), 'µT');
+        const b = Math.hypot(s.x, s.y, s.z); sm = sm == null ? b : sm + (b - sm) * .2; liveRead.set(fmt(sm, 1), 'µT'); mi.stamp();
+        if (!liveOn) { liveOn = true; mi.set({ sensor: 'Manyetometre: var · canlı ölçüm 10 ölçüm/sn', short: 'Manyetometre + WMM2025 · µT' }); }
         if (exp) { const d = sm - exp.F / 1000; dev.textContent = Math.abs(d) > 25 ? `Beklenenden ${fmt(Math.abs(d), 0)} µT ${d > 0 ? 'güçlü' : 'zayıf'}: yakında mıknatıs, metal ya da elektronik var.` : 'Ölçüm, bölgenin doğal alanıyla uyumlu.'; }
       });
       s.addEventListener('error', e => { dev.textContent = errorText(e.error || e); });
@@ -136,9 +154,9 @@ export default {
       live.replaceChildren(liveRead.el, dev);
     };
     // starts on arrival: most browsers do not expose the magnetometer, and then they say so here
-    const liveMsg = h('p.note'); live.append(liveMsg); startLive().catch(e => { liveMsg.textContent = errorText(e); });
+    const liveMsg = h('p.note'); live.append(liveMsg); startLive().catch(e => { liveMsg.textContent = errorText(e); mi.set({ sensor: 'Manyetometre: bu tarayıcı ham veriyi sitelere açmıyor; yalnızca model değerleri gösteriliyor' }); });
     F.el.style.marginBottom = '14px';
-    ctx.el.append(card(h('div.row', place.el), F.el, sub, h('div.stat-grid', decl.el, incl.el, Hh.el, Z.el, dD.el, north.el)), card(h('div.label', 'CANLI ÖLÇÜM'), live),
+    ctx.el.append(card(h('div.row', place.el), F.el, sub, h('div.stat-grid', decl.el, incl.el, Hh.el, Z.el, dD.el, north.el), mi.el), card(h('div.label', 'CANLI ÖLÇÜM'), live),
       card(note('Model: NOAA/BGS World Magnetic Model 2025 (2025–2030 için geçerli; NOAA test değerleriyle doğrulandı). Yerel kayaçlar, binalar ve elektronik cihazlar gerçek değeri birkaç µT ile onlarca µT arasında saptırabilir.')));
     model();
     ctx.share = () => exp && ({ value: fmt(exp.F / 1000, 1), unit: 'µT', sub: 'Manyetik alan (WMM2025)', rows: [['Sapma', decl.el.lastChild.textContent], ['Eğim', incl.el.lastChild.textContent]] });
@@ -182,7 +200,7 @@ export default {
       };
       session.addEventListener('select', () => {
         if (!reticle) return; pts.push(reticle.slice()); ctx.fb.tick(true);
-        if (pts.length % 2 === 0) { results.push(dist(pts[pts.length - 2], pts[pts.length - 1])); show(); ctx.fb.success(); }
+        if (pts.length % 2 === 0) { results.push(dist(pts[pts.length - 2], pts[pts.length - 1])); show(); ctx.fb.success(); mi.stamp(); }
         label();
       });
       undo.onclick = e => { e.stopPropagation(); if (pts.length % 2 === 0 && pts.length) results.pop(); pts.pop(); show(); label(); };
@@ -210,6 +228,12 @@ export default {
       };
       session.requestAnimationFrame(frameCb);
     }
+    const mi = measInfo(ctx, { src: 'Kamera ve hareket sensörleriyle AR takibi (WebXR hit-test, ARCore)', unit: 'Santimetre ve metre', short: 'AR takibi · cm/m · ±1–3 cm',
+      sensor: !can ? 'Bu tarayıcı WebXR sunmuyor (iPhone Safari desteklemez)' : 'WebXR var; AR oturumu ARCore ister',
+      cal: 'Kullanıcı ayarı yok; ölçek, kameranın hareketinden ve sensörlerden kendiliğinden bulunur.',
+      acc: 'İyi ışıkta ve desenli yüzeyde ≈ ±1–3 cm (1 m’de); uzak noktalarda, parlak, düz renkli ya da hareketli yüzeylerde sapma artar.' });
+    if (can) navigator.xr.isSessionSupported('immersive-ar').then(ok => mi.set({ sensor: ok ? 'WebXR ve AR oturumu destekleniyor' : 'WebXR var ama bu cihazda AR oturumu açılamıyor (ARCore yok)' })).catch(() => {});
+    resCard.append(mi.el);
     ctx.el.append(resCard, g, status, card(note('Mesafeler telefonun AR takibiyle (ARCore) ölçülür; iyi ışıkta ve dokulu yüzeylerde birkaç santimetre doğrulukla çalışır. Parlak, düz renkli ya da hareketli yüzeylerde sapma artar.')));
     ctx.share = () => results.length && ({ value: fmtLen(results[results.length - 1]), sub: 'AR mesafe ölçümü', rows: results.slice(-4).map((d, i) => [`Ölçüm ${i + 1}`, fmtLen(d)]) });
   } },
