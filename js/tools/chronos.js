@@ -590,6 +590,10 @@ export default {
     }
     function conv2() { const d = new Date(dt.value); if (isNaN(d)) return; out2.replaceChildren(rowC('Saniye', Math.floor(d / 1000)), rowC('Milisaniye', d.getTime())); }
     inp.input.addEventListener('input', conv); dt.input.addEventListener('input', conv2); conv(); conv2();
-    ctx.el.append(card(label('ŞU AN'), grid(1, s1.el, s2.el, s3.el)), card(inp.el, h('div.spacer'), out), card(dt.el, h('div.spacer'), out2));
+    const panes = [card(grid(1,s1.el,s2.el,s3.el)),card(inp.el,h('div.spacer'),out),card(dt.el,h('div.spacer'),out2)];
+    const show = k => panes.forEach((pane,i) => { pane.hidden = i !== Number(k); });
+    const tabs = segmented([['0','Şu an'],['1','Damga → tarih'],['2','Tarih → damga']], '0', show);
+    show('0');
+    ctx.el.append(h('div.hub-bar',tabs.el),...panes);
   } },
 };

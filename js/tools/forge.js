@@ -22,7 +22,14 @@ css('forge', `
 .csv{overflow:auto;max-height:60vh;border-radius:12px;border:1px solid var(--line)}.csv table{border-collapse:collapse;font:13px var(--mono);min-width:100%}.csv th,.csv td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}.csv th{position:sticky;top:0;background:#141a2b;color:#f5f5f7;cursor:pointer}html[data-theme="light"] .csv th{background:#e5e5ea;color:var(--ink)}
 .jtree{font:13px/1.6 var(--mono);max-height:60vh;overflow:auto}.jtree details{padding-left:14px}.jtree summary{cursor:pointer;list-style:none}.jtree .k{color:#8ab4ff}.jtree .s{color:#a7f3d0}.jtree .n{color:#fbbf24}.jtree .b{color:#f472b6}
 html[data-theme="light"] .jtree .k{color:#1f5fbf}html[data-theme="light"] .jtree .s{color:#17803d}html[data-theme="light"] .jtree .n{color:#8a5a00}html[data-theme="light"] .jtree .b{color:#b0237a}
-.dash{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.dash>div{border-radius:18px;padding:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}.dash .wide{grid-column:span 2}.dash b{display:block;font:700 24px var(--mono)}.dash>div>small:first-child{display:block;font:700 10.5px var(--font);letter-spacing:.12em;color:var(--dim);margin-bottom:6px}.dash>div>small{display:block}
+.dash{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.dash>div{border-radius:18px;padding:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}.dash .wide{grid-column:span 2}
+.dash-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.dash-tools .chip{min-height:44px;padding:4px 6px;line-height:1.2;font-size:13px;white-space:normal;text-align:center;justify-content:center}
+.tv-scroll.compact .dash{gap:6px}
+.tv-scroll.compact .dash>div{padding:8px 10px;border-radius:14px}
+.tv-scroll.compact .dash>div>small:first-child{margin-bottom:3px}
+.tv-scroll.compact .dash small{font-size:12px}
+@media(min-width:650px){.dash-tools{grid-template-columns:repeat(5,minmax(0,1fr))}}.dash b{display:block;font:700 24px var(--mono)}.dash>div>small:first-child{display:block;font:700 10.5px var(--font);letter-spacing:.12em;color:var(--dim);margin-bottom:6px}.dash>div>small{display:block}
 .prog{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--accent)}`);
 
 const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -59,7 +66,7 @@ export default {
 
   '13.03': { mount(ctx) { // Kişisel kontrol paneli
     const g = h('div.dash'); const loc = ctx.globalLoc() || { lat: 41.0082, lon: 28.9784 };
-    const clock = h('b'), date = h('small'), dayP = h('i'), yearP = h('i'), dayT = h('small'), yearT = h('small'), sunE = h('div'), moonE = h('div'), weekE = h('div'), favs = h('div.row', { style: { flexWrap: 'wrap', gap: '6px', marginTop: '8px' } });
+    const clock = h('b'), date = h('small'), dayP = h('i'), yearP = h('i'), dayT = h('small'), yearT = h('small'), sunE = h('div'), moonE = h('div'), weekE = h('div'), favs = h('div.dash-tools');
     g.append(h('div.wide', h('small', 'ŞİMDİ'), clock, date), h('div', h('small', 'GÜN'), dayT, h('div.prog', dayP)), h('div', h('small', 'YIL'), yearT, h('div.prog', yearP)), h('div', h('small', 'GÜNEŞ'), sunE), h('div', h('small', 'AY'), moonE), h('div.wide', h('small', 'HAFTA'), weekE), h('div.wide', h('small', 'FAVORİLER'), favs));
     const tick = () => { const n = new Date(), m0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()), y0 = new Date(n.getFullYear(), 0, 1), y1 = new Date(n.getFullYear() + 1, 0, 1);
       clock.textContent = n.toLocaleTimeString('tr-TR'); date.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -68,7 +75,7 @@ export default {
       weekE.textContent = `ISO ${wk}. hafta · yılın ${Math.floor((n - y0) / 864e5) + 1}. günü`; };
     const slow = () => { const n = new Date(), t = sunTimes(n, loc.lat, loc.lon), mi = moonIllumination(n); sunE.replaceChildren(h('b', { style: { fontSize: '18px' } }, `↑ ${fmtTime(t.rise)}`), h('b', { style: { fontSize: '18px' } }, `↓ ${fmtTime(t.set)}`)); moonE.replaceChildren(h('b', { style: { fontSize: '18px' } }, `%${fmt(mi.fraction * 100, 0)}`), h('small', phaseName(mi.elongation)));
       const F = (ctx.favorites ? ctx.favorites() : JSON.parse(localStorage.getItem('uselessless.v1') || '{}').favorites || []).map(id => toolById[id]).filter(Boolean);
-      favs.replaceChildren(...(F.length ? F.slice(0, 10).map(t => h('a.chip', { href: `#/t/${t.id}`, style: { '--accent': t.sys.color, textDecoration: 'none', color: 'inherit' } }, h('span.chip-id', t.id), h('span.chip-n', t.name))) : [h('small', 'Araç ekranındaki ＋ ile küp ekle')])); };
+      favs.replaceChildren(...(F.length ? F.slice(0, 10).map(t => h('a.chip', { href: `#/t/${t.id}`, style: { '--accent': t.sys.color, textDecoration: 'none', color: 'inherit' } }, h('span.chip-n', t.name))) : [h('small', 'Araç ekranından küp ekle')])); };
     tick(); slow(); ctx.every(tick, 1000); ctx.every(slow, 60000);
     ctx.el.append(card(g), card(note(`Güneş ve Ay bilgileri ${ctx.globalLoc() ? 'kayıtlı konumuna' : 'İstanbul’a'} göredir; konumu herhangi bir Terra/Cosmos aracından değiştirebilirsin.`)));
   } },
@@ -218,6 +225,7 @@ export default {
       run();
     }
     input.oninput = run;
+    input.classList.add('table-editor'); output.classList.add('table-editor');
     ctx.el.append(card(direction.el, sep.el, head.el, file, row(btn('Dosya seç', () => file.click(), 'ghost'),btn('Temizle', () => { input.value = ''; run(); },'ghost')),input,status), card(output,row(cp,dl)));
     show();
   } },
@@ -231,7 +239,8 @@ export default {
     const sync = () => { run(); actions.querySelectorAll('button').forEach(b => b.disabled = !out.value); };
     const actions = row(btn('Kopyala', () => copy(out.value), 'primary'), btn('İndir', () => download(out.value, 'veri.json', 'application/json'), 'ghost'));
     ta.addEventListener('input', sync); sync();
-    ctx.el.append(card(ta, err), card(seg.el, h('div.spacer'), out, actions), card(label('AĞAÇ GÖRÜNÜMÜ'), tree));
+    ta.classList.add('json-editor'); out.classList.add('json-editor');
+    ctx.el.append(card(ta, err), card(seg.el, h('div.spacer'), out, actions), ctx.extra('Ağaç görünümü',tree));
   } },
 
   '13.08': { mount(ctx) { // UUID

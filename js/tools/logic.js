@@ -12,8 +12,6 @@ css('logic', `
 .ratio-output .ro-v{overflow-wrap:anywhere}
 .fraction-result{overflow-wrap:anywhere;font-size:22px;padding:8px 0}
 .unit-result small{color:var(--muted);display:block;text-align:center;margin-top:5px}
-.unit-row{width:100%;border:0;background:transparent;text-align:left;min-height:46px;gap:8px}
-.unit-row .mono{overflow-wrap:anywhere;text-align:right}
 .calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(clamp(70px,13svh,170px),1fr) auto auto;row-gap:10px;padding-bottom:14px}
 .calc-histw{min-height:0;display:flex;flex-direction:column;border-radius:14px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line);padding:6px 2px 4px}
 .calc-hl{flex:none;padding:0 10px 2px;font:700 10.5px var(--font);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
@@ -296,7 +294,7 @@ export default {
     units();
     val.input.addEventListener('input', () => { S.set('amount',val.value); run(); });
     run();
-    ctx.el.append(card(grid(2,catSel.el,val.el),pair,output),card(listEl,note('Sonuca dokunarak kopyala. Ay ve yıl ortalama Gregoryen değerlerdir.')));
+    ctx.el.append(card(grid(2,catSel.el,val.el),pair,output),ctx.extra('Diğer birimler',listEl,note('Sonuca dokunarak kopyala. Ay ve yıl ortalama Gregoryen değerlerdir.')));
   } },
 
   '04.07': { mount(ctx) { // Oran-orantı

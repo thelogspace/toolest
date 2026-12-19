@@ -516,6 +516,14 @@ function mountTool(id, body) {
     showPlace: (p, opts = {}) => import('./worldpick.js').then(m => m.pickPlace(sheet, p, { view: true, title: 'Kürede', ...opts })),
     favorites: () => store.pinned(),
     sheet: opts => sheet(opts),
+    // Supplementary lists stay expanded on roomy screens. Once the user
+    // opens or closes one, the layout must respect that choice.
+    extra: (title,...children) => {
+      const section = h('details.card.fold.extra', {open:true},
+        h('summary',title),...children);
+      section.firstChild.addEventListener('click', () => section.classList.remove('extra'));
+      return section;
+    },
   };
   const dock = body.nextElementSibling && body.nextElementSibling.classList.contains('tool-dock') ? body.nextElementSibling : null;
   let docked = false;
@@ -535,6 +543,37 @@ function mountTool(id, body) {
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
   active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
   tv.setInfo(!!active.help || !!HOWTO[active.id]);
+  // Collapse the header only when the page needs the space. Never disable
+  // scrolling: enlarged text, keyboards and long lists must stay reachable.
+  const page = body.parentElement;
+  if (page) {
+    let w = 0, height = 0;
+    const adapt = () => {
+      if (!page.isConnected || !page.clientHeight || page.classList.contains('kb')) return;
+      if (page.clientWidth !== w || page.clientHeight !== height) {
+        w = page.clientWidth; height = page.clientHeight;
+        page.classList.remove('compact');
+      }
+      if (page.scrollHeight > page.clientHeight + 2 || id === '02.03' || id === '01.12') page.classList.add('compact');
+      if (page.classList.contains('compact')) {
+        for (const section of [...body.querySelectorAll(':scope > details.extra[open]')].reverse()) {
+          if (page.scrollHeight <= page.clientHeight + 2) break;
+          if (!section.contains(document.activeElement)) section.open = false;
+        }
+      }
+    };
+    const observer = new ResizeObserver(adapt);
+    observer.observe(page); observer.observe(body);
+    if (dock) observer.observe(dock);
+    // Fit cards can overflow internally while the outer box stays the
+    // same size. Recheck after a hub swaps tabs or fills async results.
+    const content = new MutationObserver(adapt);
+    content.observe(body,{childList:true});
+    const tabs = body.querySelectorAll('.hub-bar,.dc-extra,.sky-card');
+    tabs.forEach(el => observer.observe(el));
+    cleanups.push(() => { observer.disconnect(); content.disconnect(); });
+    adapt();
+  }
 }
 // Timers and listeners that end with the tool (or with a hub's tab): each registers its own undo in cleanups.
 function runners(cleanups) {
@@ -591,6 +630,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
     if (!s.fit) { const hero = s.hero || [...body.children].find(c => c !== bar && c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
     if (dock && !impl.noDock && !dock.children.length) autoDock(body, dock, cl);
     if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); tv.setInfo(!!active.help || !!HOWTO[active.id]); }
+    body.parentElement?.classList.remove('compact');
     opt.onShow && opt.onShow(k, s);
   }
   show(cur);

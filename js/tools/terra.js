@@ -54,7 +54,7 @@ export default {
   } },
 
   '09.02': { mount(ctx) { // Koordinat dönüştürücü
-    const lat = field('Enlem', { value: '41.0082' }), lon = field('Boylam', { value: '28.9784' }), out = h('div.list'), err = note('');
+    const lat = field('Enlem', { value: '41.0082' }), lon = field('Boylam', { value: '28.9784' }), out = h('div.list.coord-list'), err = note('');
     const z = field('UTM dilim', { value: '', inputmode: 'numeric' }), hm = segmented([['N', 'Kuzey'], ['S', 'Güney']], 'N', () => {}), ue = field('Doğu (E)', { value: '' }, 'm'), un = field('Kuzey (N)', { value: '' }, 'm');
     const show = (la, lo) => { const u = toUTM(la, lo); const L = [['Ondalık derece', posStr(la, lo)], ['Derece-dakika-saniye', `${fmtLat(la)}, ${fmtLon(lo)}`], ['Derece-ondalık dakika', `${ddm(la, 'K', 'G')}, ${ddm(lo, 'D', 'B')}`],
         ['UTM (WGS-84)', u ? `${u.zone}${u.band} ${fmt(u.E, 1).replace(/\./g, ' ')} E  ${fmt(u.N, 1).replace(/\./g, ' ')} N` : 'Kutup bölgesi (UTM dışında, UPS kullanılır)'], ['Uluslararası (GPS)', `${la >= 0 ? 'N' : 'S'} ${Math.abs(la).toFixed(5)}° ${lo >= 0 ? 'E' : 'W'} ${Math.abs(lo).toFixed(5)}°`]];
@@ -64,7 +64,7 @@ export default {
     const fromU = () => { const zz = +z.value, E = num(ue.value), N = num(un.value); if (!(zz >= 1 && zz <= 60 && E > 100000 && E < 900000 && N >= 0 && N <= 10000000)) { err.textContent = 'Geçersiz UTM değeri.'; return; } const r = fromUTM(zz, hm.value, E, N); lat.value = r.lat.toFixed(7); lon.value = r.lon.toFixed(7); err.textContent = ''; show(r.lat, r.lon); };
     [lat, lon].forEach(f => f.input.addEventListener('input', fromLL));
     ctx.el.append(card(label('ENLEM / BOYLAM (her biçim kabul edilir)'), grid(2, lat.el, lon.el), row(btn('Konumumu kullan', async () => { try { const p = await getPosition(); lat.value = p.coords.latitude.toFixed(6); lon.value = p.coords.longitude.toFixed(6); fromLL(); } catch (e) { err.textContent = errorText(e); } })), err),
-      card(out, note('Dokun: kopyala.')), card(label('UTM → ENLEM/BOYLAM'), grid(2, z.el, h('div', h('span.field-l', 'Yarıküre'), hm.el)), grid(2, ue.el, un.el), row(btn('Dönüştür', fromU, 'primary')), note('UTM dönüşümü WGS-84 elipsoidi üzerinde Krüger serisiyle yapılır; bağımsız referans kütüphanesine (PROJ) göre hata 1 mm’nin altındadır.')));
+      card(out, note('Dokun: kopyala.')), ctx.extra('UTM → enlem ve boylam', grid(2, z.el, h('div', h('span.field-l', 'Yarıküre'), hm.el)), grid(2, ue.el, un.el), row(btn('Dönüştür', fromU, 'primary')), note('UTM dönüşümü WGS-84 elipsoidi üzerinde Krüger serisiyle yapılır; bağımsız referans kütüphanesine (PROJ) göre hata 1 mm’nin altındadır.')));
     fromLL();
   } },
 
@@ -82,22 +82,24 @@ export default {
       const R = Math.PI / 180, [la1, lo1, la2, lo2] = v.map(x => x * R), Bx = Math.cos(la2) * Math.cos(lo2 - lo1), By = Math.cos(la2) * Math.sin(lo2 - lo1); const lm = Math.atan2(Math.sin(la1) + Math.sin(la2), Math.hypot(Math.cos(la1) + Bx, By)), om = lo1 + Math.atan2(By, Math.cos(la1) + Bx); s.m.set(`${(lm / R).toFixed(4)}, ${(((om / R) + 540) % 360 - 180).toFixed(4)}`); };
     [a1, o1, a2, o2].forEach(f => f.input.addEventListener('input', calc));
     const here = (A, O) => btn('Konumum', async () => { try { const p = await getPosition(); A.value = p.coords.latitude.toFixed(6); O.value = p.coords.longitude.toFixed(6); calc(); } catch (e) { toast(errorText(e)); } }, 'ghost');
-    ctx.el.append(card(big.el, h('p.note.center', 'Yüzey boyunca en kısa mesafe'),mi.el), card(label('A NOKTASI'), grid(2, a1.el, o1.el), here(a1, o1), h('div.spacer'), label('B NOKTASI'), grid(2, a2.el, o2.el), here(a2, o2)), card(grid(2, ...Object.values(s).map(x => x.el))), card(note('Varsayılan: İstanbul → Ankara. Vincenty yöntemi milimetre düzeyinde doğrudur; haversine küresel Dünya varsayar ve %0,5’e kadar sapabilir. Uçuş süresine 30 dk kalkış/iniş eklenir.')));
+    ctx.el.append(card(big.el, h('p.note.center', 'Yüzey boyunca en kısa mesafe'),mi.el), card(label('A NOKTASI'), grid(2, a1.el, o1.el), here(a1, o1), h('div.spacer'), label('B NOKTASI'), grid(2, a2.el, o2.el), here(a2, o2)), ctx.extra('Yön, orta nokta ve diğer ölçüler',grid(2, ...Object.values(s).map(x => x.el))), card(note('Varsayılan: İstanbul → Ankara. Vincenty yöntemi milimetre düzeyinde doğrudur; haversine küresel Dünya varsayar ve %0,5’e kadar sapabilir. Uçuş süresine 30 dk kalkış/iniş eklenir.')));
     calc();
   } },
 
   'x09.04': { mount(ctx) { // Güneş doğuş-batış (a tab of 09.04 Güneş merkezi)
-    let loc = null; const di = dateInput(ctx, () => calc()), cv = canvasBox(ctx, .5), out = h('div.grid', { style: { '--cols': 2 } }), gold = h('div.list');
+    let loc = null; const di = dateInput(ctx, () => calc()), cv = canvasBox(ctx, .5), out = h('div.grid', { style: { '--cols': 2 } }), gold = h('div.list'), twilight = grid(2);
     const calc = () => { if (!loc) return; const d = di.day(), t = sunTimes(d, loc.lat, loc.lon);
       const S = [['🌅 Doğuş', t.rise ? fmtTime(t.rise) : t.alwaysUp ? 'Batmıyor' : 'Doğmuyor'], ['🌇 Batış', t.set ? fmtTime(t.set) : '—'], ['☀️ Öğle (en yüksek)', `${fmtTime(t.noon)} · ${fmt(t.noonAlt, 1)}°`], ['⏱ Gün uzunluğu', fmtDur(t.dayLength)],
         ['Sivil alacakaranlık', `${fmtTime(t.civil.rise)} – ${fmtTime(t.civil.set)}`], ['Denizcilik', `${fmtTime(t.nautical.rise)} – ${fmtTime(t.nautical.set)}`], ['Astronomik', `${fmtTime(t.astronomical.rise)} – ${fmtTime(t.astronomical.set)}`], ['Doğuş yönü', t.rise ? `${fmt(sunHorizontal(t.rise, loc.lat, loc.lon).az, 0)}° ${compass(sunHorizontal(t.rise, loc.lat, loc.lon).az)}` : '—']];
-      out.replaceChildren(...S.map(([k, v]) => { const s = stat(k); s.set(v); return s.el; }));
+      const stats = S.map(([k,v]) => stat(k,v).el);
+      out.replaceChildren(...stats.slice(0,4));
+      twilight.replaceChildren(...stats.slice(4));
       // golden hour: sun between −4° and +6°; blue hour: −6° to −4°
       const gh = (lo, hi) => { const m0 = localMidnight(d).getTime(), segs = []; let st = null; for (let i = 0; i <= 1440; i += 2) { const a = sunHorizontal(new Date(m0 + i * 60000), loc.lat, loc.lon).alt, inn = a >= lo && a <= hi; if (inn && st == null) st = i; if (!inn && st != null) { segs.push([st, i]); st = null; } } if (st != null) segs.push([st, 1440]); return segs.map(([a, b]) => `${fmtTime(new Date(m0 + a * 60000))}–${fmtTime(new Date(m0 + b * 60000))}`).join(' · ') || '—'; };
       gold.replaceChildren(li('✨ Altın saat', gh(-4, 6)), li('🔷 Mavi saat', gh(-6, -4)));
       sunArc(ctx, cv, loc, d); };
     cv.onResize = calc; ctx.every(() => calc(), 60000);
-    ctx.el.append(card(cv.wrap), card(out), card(label('FOTOĞRAF IŞIĞI'), gold), locationCard(ctx, v => { loc = v; calc(); }), card(di.el, note('Doğuş/batış, güneşin üst kenarının ufka değdiği an (−0,833°, ortalama kırılma dahil). Hesap cihazda yapılır, internet gerekmez. Dağlık ufuk ve yükseklik birkaç dakika fark yaratabilir.')));
+    ctx.el.append(card(cv.wrap), card(out), ctx.extra('Alacakaranlık ve fotoğraf ışığı',twilight,gold), locationCard(ctx, v => { loc = v; calc(); }), ctx.sky ? card(note('Doğuş/batış ve gün uzunluğu seçili konum ve tarihe göre hesaplanır. Ufukta yükseltiler varsa sonuç değişebilir.')) : card(di.el, note('Doğuş/batış, güneşin üst kenarının ufka değdiği an (−0,833°, ortalama kırılma dahil). Hesap cihazda yapılır, internet gerekmez. Dağlık ufuk ve yükseklik birkaç dakika fark yaratabilir.')));
   } },
 
   'x09.05': { mount(ctx) { // Ay evreleri (a tab of 09.05 Ay merkezi)
@@ -109,7 +111,7 @@ export default {
       const nx = moonPhases(now, 1)[0]; s.n.set(`${PHASE_NAMES[nx.type]} · ${fmtDate(nx.date, { day: 'numeric', month: 'short' })}`); };
     up.replaceChildren(...moonPhases(new Date(), 8).map(p => li(`${PHASE_ICONS[p.type]} ${PHASE_NAMES[p.type]}`, fmtDate(p.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), h('b.mono', fmtTime(p.date)))));
     cv.onResize = draw; ctx.every(draw, 60000);
-    ctx.el.append(card(cv.wrap, name), card(grid(2, ...Object.values(s).map(x => x.el))), card(label('YAKLAŞAN EVRELER'), up), card(note('Evre anları Meeus (Astronomical Algorithms, böl. 49) yöntemiyle hesaplanır; PyEphem’e göre sapma 1 dakikanın altındadır. Saatler cihazının saat dilimindedir. Güney yarıkürede görünüm aynalanır.')));
+    ctx.el.append(card(cv.wrap, name), card(grid(2, ...Object.values(s).map(x => x.el))), ctx.extra('Yaklaşan evreler',up), card(note('Evre anları Meeus (Astronomical Algorithms, böl. 49) yöntemiyle hesaplanır; PyEphem’e göre sapma 1 dakikanın altındadır. Saatler cihazının saat dilimindedir. Güney yarıkürede görünüm aynalanır.')));
   } },
 
   '09.06': { mount(ctx) { // Kıble
@@ -159,7 +161,9 @@ export default {
       g.strokeStyle = 'rgba(255,230,140,.7)'; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(gx + L * sc, gy); g.lineTo(gx - 4 + (gx + L * sc - gx) * -.6, gy - hh * sc * 1.6); g.stroke(); g.setLineDash([]);
       g.fillStyle = '#ffe58a'; g.beginPath(); g.arc(Math.max(16, gx - L * sc * .6), Math.max(16, gy - hh * sc * 1.6), 10, 0, 7); g.fill(); }
     [ht, sl].forEach(f => f.input.addEventListener('input', calc)); tm.addEventListener('change', calc); cv.onResize = calc;
-    ctx.el.append(card(seg.el, h('div.spacer'), grid(2, ht.el, sl.el), h('label.field', h('span.field-l', 'Zaman'), h('span.field-box', tm)), row(btn('Şimdi', () => { tm.value = nowStr(); calc(); }, 'ghost'))), card(big.el, info, cv.wrap, grid(2, sa.el, dir.el)), locationCard(ctx, v => { loc = v; calc(); }), card(note('Düz ve yatay zemin varsayılır. Güneş alçaldıkça küçük açı hataları gölge uzunluğunu büyük ölçüde değiştirir. “Yüksekliği bul” modu ağaç, bina gibi ulaşılamayan cisimleri gölgeyle ölçmeni sağlar.')));
+    cv.wrap.classList.add('sun-shadow');
+    ctx.el.append(card(seg.el, h('div.spacer'), grid(2, ht.el, sl.el),
+      h('div.sun-time',h('label.field',h('span.field-l','Zaman'),h('span.field-box',tm)),btn('Şimdi',() => { tm.value=nowStr(); calc(); },'ghost'))), card(big.el, info, cv.wrap, grid(2, sa.el, dir.el)), locationCard(ctx, v => { loc = v; calc(); }), card(note('Düz ve yatay zemin varsayılır. Güneş alçaldıkça küçük açı hataları gölge uzunluğunu büyük ölçüde değiştirir. “Yüksekliği bul” modu ağaç, bina gibi ulaşılamayan cisimleri gölgeyle ölçmeni sağlar.')));
   } },
 
   '09.09': { mount(ctx) { // Gün uzunluğu

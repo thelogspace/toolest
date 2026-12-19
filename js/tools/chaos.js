@@ -616,7 +616,7 @@ export default {
       info.textContent = `${Math.round(bits)} bit entropi · ${bits < 50 ? 'zayıf' : bits < 80 ? 'orta' : bits < 110 ? 'güçlü' : 'çok güçlü'} · bilinen kalıp içermez`;
     }
     gen();
-    ctx.el.append(card(out, h('div.spacer'), h('div.strength', bar), info, h('div.spacer'), row(btn('Yeni', gen, 'primary'), btn('Kopyala', () => copy(out.textContent)))), card(seg.el, k.el), card(...tg.map(t => t.el), note('Parolalar crypto.getRandomValues ile cihazda üretilir, saklanmaz ve hiçbir yere gönderilmez.')));
+    ctx.el.append(card(out, h('div.spacer'), h('div.strength', bar), info, h('div.spacer'), row(btn('Yeni', gen, 'primary'), btn('Kopyala', () => copy(out.textContent)))), card(seg.el, k.el), ctx.extra('Karakter seçenekleri',...tg.map(t => t.el), note('Parolalar crypto.getRandomValues ile cihazda üretilir, saklanmaz ve hiçbir yere gönderilmez.')));
   } },
 
   '06.10': { mount(ctx) { // Rastgele koordinat

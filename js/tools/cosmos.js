@@ -1,6 +1,6 @@
 // 11 Cosmos — real-sky astronomy. Only bodies computed by lib/astro.js (Sun, Moon, planets; validated vs PyEphem).
 // Star map / constellation atlas / Milky Way explorer are intentionally NOT shipped until a verified star catalogue is bundled.
-import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, toast, locationCard, canvasBox, num, list, li } from '../ui.js';
+import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, css, fmt, toast, locationCard, canvasBox, num, list, li } from '../ui.js';
 import { sun, sunHorizontal, moon, moonHorizontal, moonIllumination, moonTimes, moonPhases, PHASE_NAMES, PHASE_ICONS, PLANETS, planetHorizontal, planetTimes, sunTimes, fmtTime, fmtDate, fmtDur, raStr, decStr, compass, localMidnight, phaseName } from '../lib/astro.js';
 import { drawMoon, refraction, moonInfo } from '../lib/sky.js';
 
@@ -115,7 +115,7 @@ export default {
         const az = t.rise ? moonHorizontal(t.rise, loc.lat, loc.lon).az : null;
         return h('div.li', miniMoon(day, 28), h('div.grow', h('div', fmtDate(day, { weekday: 'short', day: 'numeric', month: 'short' })), h('small', `%${fmt(mi.fraction * 100, 0)} · ${t.alwaysUp ? 'gün boyu ufkun üstünde' : t.alwaysDown ? 'gün boyu ufkun altında' : `doğuş ${az != null ? compass(az) : '—'}`}`)), h('div.mono', { style: { textAlign: 'right', fontSize: '13px' } }, h('div', `↑ ${fmtTime(t.rise)}`), h('div', `↓ ${fmtTime(t.set)}`))); })); };
     ctx.every(calc, 60000);
-    ctx.el.append(card(label('ŞU AN'), now_), card(label('10 GÜNLÜK TABLO'), out), locationCard(ctx, v => { loc = v; calc(); }), card(note('Ay yaklaşık her gün 50 dakika geç doğar; bu yüzden bazı günler doğuş veya batış olmaz (“—”). Paralaks ve kırılma dahil edilir; PyEphem’e göre fark 1 dakikanın altındadır.')));
+    ctx.el.append(card(label('ŞU AN'), now_), ctx.extra('10 günlük tablo',out), locationCard(ctx, v => { loc = v; calc(); }), card(note('Ay yaklaşık her gün 50 dakika geç doğar; bu yüzden bazı günler doğuş veya batış olmaz (“—”). Paralaks ve kırılma dahil edilir; PyEphem’e göre fark 1 dakikanın altındadır.')));
   } },
 
   '11.06': { mount(ctx) { // Ay aydınlanma oranı
@@ -127,7 +127,7 @@ export default {
       G.strokeStyle = ctx.color; G.lineWidth = 2; G.beginPath(); pts.forEach((v, i) => { const x = i / N * w, y = 8 + (1 - v) * (hh - 26); i ? G.lineTo(x, y) : G.moveTo(x, y); }); G.stroke();
       G.fillStyle = '#fff'; G.beginPath(); G.arc(w / 2, 8 + (1 - m.fraction) * (hh - 26), 5, 0, 7); G.fill(); G.fillStyle = 'rgba(255,255,255,.5)'; G.font = '10px system-ui'; G.fillText('−15 gün', 2, hh - 4); G.fillText('bugün', w / 2 - 14, hh - 4); G.fillText('+15 gün', w - 42, hh - 4); };
     cv.onResize = draw; ch.onResize = draw; ctx.every(draw, 30000);
-    ctx.el.append(card(cv.wrap, big.el, name), card(grid(2, ...Object.values(s).map(x => x.el))), card(label('30 GÜNLÜK AYDINLANMA'), ch.wrap), card(note('Aydınlanma oranı Ay ve Güneş’in gerçek konumlarından faz açısıyla hesaplanır (Meeus 48). PyEphem’e göre fark %0,1’den küçüktür.')));
+    ctx.el.append(card(cv.wrap, big.el, name), card(grid(2, ...Object.values(s).map(x => x.el))), ctx.extra('30 günlük aydınlanma',ch.wrap), card(note('Aydınlanma oranı Ay ve Güneş’in gerçek konumlarından faz açısıyla hesaplanır (Meeus 48). PyEphem’e göre fark %0,1’den küçüktür.')));
   } },
 
   '11.07': { mount(ctx) { // Yeni ay - dolunay takvimi
@@ -168,7 +168,7 @@ export default {
   } },
 
   '11.10': { mount(ctx) { // Gökyüzü zaman makinesi
-    let loc = null, t = Date.now(), playing = 0; const cv = canvasBox(ctx, 1), stamp = h('div.readout.mid', { style: { textAlign: 'center' } }), info = h('p.note.center');
+    let loc = null, t = Date.now(), playing = 0; const cv = canvasBox(ctx, 1, 'sky-time'), stamp = h('div.readout.mid', { style: { textAlign: 'center' } }), info = h('p.note.center');
     const slider = h('input', { type: 'range', min: -720, max: 720, step: 1, value: 0, oninput: () => { t = Date.now() + +slider.value * 60000 * (scale === 'day' ? 1 : 60 * 24 / 60); draw(); } }); let scale = 'day';
     const seg = segmented([['day', '±12 saat'], ['month', '±12 gün']], scale, v => { scale = v; slider.value = 0; t = Date.now(); draw(); });
     function draw() { if (!loc) return; const d = new Date(t), g = cv.g, W = cv.w, H = cv.h, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 18; if (R < 20) return;
@@ -193,15 +193,26 @@ export default {
 
   '11.12': { mount(ctx) { // Işık yılı dönüştürücü
     const U = [['ly', 'Işık yılı', 9.4607304725808e15], ['pc', 'Parsek', 3.0856775814913673e16], ['au', 'Astronomik birim', 1.495978707e11], ['km', 'Kilometre', 1e3], ['lm', 'Işık dakikası', 1.798754748e10], ['ls', 'Işık saniyesi', 2.99792458e8], ['kpc', 'Kiloparsek', 3.0856775814913673e19], ['Mpc', 'Megaparsek', 3.0856775814913673e22]];
-    const S = ctx.store; let from = S.get('from', 'ly'); const v = field('Değer', { value: S.get('v', '4.2465') }), seg = segmented(U.slice(0, 4).map(u => [u[0], u[1]]), from, x => { from = x; S.set('from', x); calc(); }), out = h('div.list');
+    const S = ctx.store; let from = S.get('from', 'ly'); const v = field('Değer', { value: S.get('v', '4.2465') }), source = select('Birim',U.map(u => [u[0],u[1]]),from,x => { from=x; calc(); });
+    const out = h('div.list'), extra = h('div.list');
+    const change = (value,unit) => { v.value = String(value); source.value = from = unit; calc(); };
     const sci = x => Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-3 && x) ? x.toExponential(4).replace(/0+e/, 'e').replace('.e', 'e').replace('.', ',').replace('e+', ' × 10^').replace('e-', ' × 10^−') : fmt(x, 6);
-    const calc = () => { const n = num(v.value); S.set('v', v.value); if (!Number.isFinite(n)) return; const m = n * U.find(u => u[0] === from)[2];
-      out.replaceChildren(...U.filter(u => u[0] !== from).map(u => h('div.li', { style: { cursor: 'pointer' }, onclick: () => { v.value = String(+(m / u[2]).toPrecision(8)); from = u[0]; seg.set(u[0] === 'ly' || u[0] === 'pc' || u[0] === 'au' || u[0] === 'km' ? u[0] : from); calc(); } }, h('div.grow', h('small', u[1]), h('div.mono', sci(m / u[2]))))),
+    const calc = () => { const n = num(v.value);
+      S.set('v', v.value); S.set('from',from);
+      if (!Number.isFinite(n)) { out.replaceChildren(note('Sayı gir.')); extra.replaceChildren(); return; }
+      const m = n * U.find(u => u[0] === from)[2];
+      const results = U.filter(u => u[0] !== from).map(([key,name,scale]) => {
+        const result = m / scale;
+        return h('button.li.unit-row',{type:'button',onclick:() => change(+result.toPrecision(8),key)},
+          h('span.grow',name),h('span.mono',sci(result)));
+      });
+      out.replaceChildren(...results.slice(0,3));
+      extra.replaceChildren(...results.slice(3),
         li('Işığın bu yolu alma süresi', null, h('b.mono', (() => { const s = m / 2.99792458e8; return s < 60 ? `${fmt(s, 2)} sn` : s < 3600 ? `${fmt(s / 60, 2)} dk` : s < 86400 * 365.25 ? `${fmt(s / 3600, 2)} sa` : `${sci(s / 31557600)} yıl`; })())),
         li('Yolcu uçağıyla (900 km/sa)', null, h('b.mono', `${sci(m / 1000 / 900 / 8766)} yıl`)), li('Voyager 1 hızıyla (17 km/sn)', null, h('b.mono', `${sci(m / 1000 / 17 / 31557600)} yıl`))); };
     v.input.addEventListener('input', calc); calc();
     const ex = [['Proxima Centauri', 4.2465, 'ly'], ['Sirius', 8.6, 'ly'], ['Güneş', 1, 'au'], ['Samanyolu merkezi', 26000, 'ly'], ['Andromeda Galaksisi', 2.5e6, 'ly'], ['Ay', 384400, 'km']];
-    ctx.el.append(card(seg.el, h('div.spacer'), v.el), card(out), card(label('ÖRNEKLER'), h('div.row', { style: { flexWrap: 'wrap' } }, ex.map(([n, x, u]) => btn(n, () => { v.value = String(x); from = u; seg.set(u); calc(); }, 'ghost')))),
+    ctx.el.append(card(grid(2,source.el,v.el)), card(out), ctx.extra('Diğer birimler ve yolculuk süreleri',extra), ctx.extra('Örnekler', h('div.row', { style: { flexWrap: 'wrap' } }, ex.map(([n, x, u]) => btn(n, () => { change(x,u); }, 'ghost')))),
       card(note('Tanımlar: 1 AB = 149 597 870 700 m (IAU 2012), 1 ışık yılı = Jülyen yılında ışığın aldığı yol, 1 parsek = 648 000/π AB. Örnek uzaklıklar yaklaşıktır.')));
   } },
 };

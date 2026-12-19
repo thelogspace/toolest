@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.75
+
+- Su terazisi dikey ve yatay düzende kullanılabilir alanı doldurur. Ayarlar ayrı panelde açılır.
+- Taşan araçlarda başlık üst çubuğa geçer. Yardımcı listeler gerektiğinde katlanır. Uzun içerikler ve klavye kullanımı için kaydırma korunur.
+
 ## 1.0.74
 
 - Kozmik Ölçek için ekrana göre büyüyen kadran. Hesap alanlarında Enter ile ilerleme.

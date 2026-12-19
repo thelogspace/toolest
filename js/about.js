@@ -12,13 +12,17 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.74';
+export const APP_VERSION = '1.0.75';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.75', date: '2026-12-19', title: 'Tek ekranda ölçüm', notes: [
+    'Su terazisi yenilendi. Kadran ekrana uyum sağlar, ayarlar ayrı panelde açılır.',
+    'Dar alanlarda başlık üst çubuğa taşınır. Ek listeleri başlıklarına dokunarak açabilirsin.',
+  ] },
   { v: '1.0.74', date: '2026-12-19', title: 'Hızlı hesap ve sonuç aktarımı', notes: [
     'Kozmik Ölçek kadranı büyüdü. Birim dönüştürücü son seçimini hatırlar ve yönü tek dokunuşla değiştirir.',
     'Hesap alanlarında Enter ile ilerle. Paylaşım ekranından sonucu yeni bir hızlı nota ekle.',

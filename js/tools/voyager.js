@@ -81,7 +81,7 @@ export default {
       wrap.replaceChildren(...list_.map(k => { const b = B(k), s = px(b.d); return h('div', h('i', { style: { width: s + 'px', height: s + 'px', background: k === 'sun' ? 'radial-gradient(circle,#fff4c2,#ffb347 60%,#ff7a2f)' : sphere(b.c), boxShadow: k === ref ? `0 0 0 2px ${ctx.color}` : 'none' } }), h('small', b.n)); }));
       const r = B(ref); info.textContent = keys.filter(k => k !== ref && k !== 'sun').map(k => `${B(k).n} ${fmt(B(k).d / r.d, 2)}×`).join(' · ') + ` · Güneş ${fmt(B('sun').d / r.d, 0)}×`; };
     render();
-    ctx.el.append(card(wrap, h('label.switch', h('input', { type: 'checkbox', onchange: e => { withSun = e.target.checked; render(); } }), h('span.switch-track', h('span.switch-knob')), h('span', 'Güneş’i de göster'))), card(sel.el, h('div.spacer'), label('ÇAPLARIN ORANI'), info), card(list(keys.map(k => li(B(k).n, null, h('b.mono', `${fmt(B(k).d, 0)} km`))))), card(note('Çaplar NASA Gezegen Bilgi Sayfaları’ndan (ekvator çapı). Küreler birbirine göre gerçek ölçektedir; uzaklıklar ölçekli değildir. Dünya hacmi Güneş’e yaklaşık 1,3 milyon kez sığar.')));
+    ctx.el.append(card(wrap, h('label.switch', h('input', { type: 'checkbox', onchange: e => { withSun = e.target.checked; render(); } }), h('span.switch-track', h('span.switch-knob')), h('span', 'Güneş’i de göster'))), card(sel.el, h('div.spacer'), label('ÇAPLARIN ORANI'), info), ctx.extra('Gezegen çapları',list(keys.map(k => li(B(k).n, null, h('b.mono', `${fmt(B(k).d, 0)} km`))))), card(note('Çaplar NASA Gezegen Bilgi Sayfaları’ndan (ekvator çapı). Küreler birbirine göre gerçek ölçektedir; uzaklıklar ölçekli değildir. Dünya hacmi Güneş’e yaklaşık 1,3 milyon kez sığar.')));
   } },
 
   '12.03': { mount(ctx) { // Yıldız renk atlası
@@ -91,7 +91,7 @@ export default {
     const up = () => { const [r, g, b] = starRGB(T), c = `rgb(${r},${g},${b})`; sw.style.background = `radial-gradient(circle at 40% 35%, #fff, ${c} 45%, ${c})`; sw.style.boxShadow = `0 0 60px 10px rgba(${r},${g},${b},.45)`; big.set(fmt(T, 0)); const [s, n] = spec(T); cls.textContent = `${s} TÜRÜ · ${n.toUpperCase()} · rgb(${r}, ${g}, ${b}) · Wien tepe ${fmt(2.897771955e6 / T, 0)} nm`; };
     const STARS = [['Betelgeuse', 3600, 'M1–2 Ia'], ['Antares', 3570, 'M1.5 Iab'], ['Aldebaran', 3910, 'K5 III'], ['Arcturus', 4290, 'K1.5 III'], ['Güneş', 5772, 'G2 V'], ['Capella', 4970, 'G3 III'], ['Procyon', 6530, 'F5 IV–V'], ['Polaris', 6015, 'F7 Ib'], ['Altair', 7670, 'A7 V'], ['Vega', 9600, 'A0 V'], ['Sirius A', 9940, 'A1 V'], ['Rigel', 12100, 'B8 Ia']];
     up(); const grid_ = h('div.starsw', STARS.map(([n, t, s]) => { const [r, g, b] = starRGB(t); return h('div', { style: { cursor: 'pointer' }, onclick: () => { T = t; sl.value = Math.log(t); up(); ctx.fb.tick(); } }, h('i', { style: { background: `radial-gradient(circle at 40% 35%, #fff, rgb(${r},${g},${b}) 50%)`, boxShadow: `0 0 18px rgba(${r},${g},${b},.6)` } }), h('div', n), h('small', `${fmt(t, 0)} K · ${s}`)); }));
-    ctx.el.append(card(sw, big.el, cls, h('div.spacer'), sl, h('div.row.between', h('small', '2 000 K'), h('small', '40 000 K'))), card(label('BİLİNEN YILDIZLAR'), grid_), card(note('Renk, kara cisim ışımasının (Planck eğrisi) CIE 1931 renk uzayından sRGB’ye dönüştürülmesiyle elde edilir. Renk dönüşümü 1 000–15 000 K aralığında hassastır, daha sıcak yıldızlarda yaklaşıktır. Gerçek yıldızların görünen rengi atmosfer ve göz duyarlılığıyla biraz değişir. Sıcaklıklar yayımlanmış ortalama değerlerdir, yuvarlanmıştır.')));
+    ctx.el.append(card(sw, big.el, cls, h('div.spacer'), sl, h('div.row.between', h('small', '2 000 K'), h('small', '40 000 K'))), ctx.extra('Bilinen yıldızlar', grid_), card(note('Renk, kara cisim ışımasının (Planck eğrisi) CIE 1931 renk uzayından sRGB’ye dönüştürülmesiyle elde edilir. Renk dönüşümü 1 000–15 000 K aralığında hassastır, daha sıcak yıldızlarda yaklaşıktır. Gerçek yıldızların görünen rengi atmosfer ve göz duyarlılığıyla biraz değişir. Sıcaklıklar yayımlanmış ortalama değerlerdir, yuvarlanmıştır.')));
   } },
 
   '12.04': { mount(ctx) { // Yörünge simülatörü (vis-viva)
@@ -108,6 +108,7 @@ export default {
       g.strokeStyle = 'rgba(255,255,255,.08)'; g.setLineDash([3, 5]); g.beginPath(); g.arc(cx, cy, sc, 0, 7); g.stroke(); g.setLineDash([]);
       g.strokeStyle = ctx.color; g.lineWidth = 1.6; g.beginPath(); trail.forEach(([x, y], i) => { const X = cx + x * sc, Y = cy - y * sc; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
       g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + st.x * sc, cy - st.y * sc, 4, 0, 7); g.fill(); });
+    cv.wrap.classList.add('orbit-view');
     ctx.el.append(card(cv.wrap), card(vr.el, k, h('div.row.between', h('small', 'yavaş: merkeze düşer'), h('small', '√2 ≈ 1,414: kaçış')), h('div.spacer'), grid(2, ...Object.values(s).map(x => x.el)), row(btn('Yeniden fırlat', reset, 'primary'))), card(note('Uydu, kesikli çemberden yatay olarak fırlatılır. Newton’un kütle çekim yasası simplektik (leapfrog) yöntemle sayısal olarak çözülür; değerler vis-viva denklemiyle analitik olarak gösterilir. Hız dairesel yörünge hızına göre oranlanmıştır.')));
   } },
 
@@ -142,7 +143,7 @@ export default {
       const px = x0 + (x1 - x0) * anim; const gr = g.createLinearGradient(px - 60, 0, px, 0); gr.addColorStop(0, 'transparent'); gr.addColorStop(1, '#fff6c8'); g.strokeStyle = gr; g.lineWidth = 2; g.beginPath(); g.moveTo(Math.max(x0, px - 60), y); g.lineTo(px, y); g.stroke();
       g.fillStyle = 'rgba(255,255,255,.5)'; g.font = '10px system-ui'; g.fillText('Güneş → Dünya (4× hızlandırılmış)', x0 + 16, H - 4); });
     calc(); ctx.every(calc, 30000);
-    ctx.el.append(card(cv.wrap, big), card(out), card(note('Gezegen uzaklıkları bugünün gerçek konumlarından hesaplanır ve gün içinde değişir. Işık hızı 299 792,458 km/sn. Voyager 1 değeri yaklaşık bir tahmindir.')));
+    ctx.el.append(card(cv.wrap, big), ctx.extra('Gezegenlere ışık süresi',out), card(note('Gezegen uzaklıkları bugünün gerçek konumlarından hesaplanır ve gün içinde değişir. Işık hızı 299 792,458 km/sn. Voyager 1 değeri yaklaşık bir tahmindir.')));
   } },
 
   'x12.08': { mount(ctx) { // Uzay mesafe ölçeği (a tab of 12.08 Kozmik ölçek)
@@ -155,7 +156,7 @@ export default {
       lst.querySelectorAll('.li').forEach((e, i) => { e.style.opacity = Math.abs(Math.log10(O[i][1]) - L) < 1.2 ? 1 : .75; }); if (Math.round(L * 2) !== up.l) { up.l = Math.round(L * 2); ctx.fb.tick(); } };
     lst.append(...O.map(([n, m, e]) => h('div.li', { style: { cursor: 'pointer', transition: 'opacity .3s' }, onclick: () => { sl.value = Math.log10(m); up(); } }, h('span', { style: { fontSize: '22px' } }, e), h('div.grow', n), h('b.mono', fmtM(m)))));
     sl.addEventListener('input', up); up();
-    ctx.el.append(card(big, sl, h('div.row.between', h('small', '1 m'), h('small', '10²⁷ m'))), card(lst), card(note('Kaydırıcı logaritmiktir: her adım 10 katlık büyümedir. Galaksi ve evren boyutları yaklaşık değerlerdir.')));
+    ctx.el.append(card(big, sl, h('div.row.between', h('small', '1 m'), h('small', '10²⁷ m'))), ctx.extra('Uzaklık örnekleri',lst), card(note('Kaydırıcı logaritmiktir: her adım 10 katlık büyümedir. Galaksi ve evren boyutları yaklaşık değerlerdir.')));
   } },
 
   'acal': { mount(ctx) { // Astronomi takvimi (the Takvim tab of 12.09): meteor peaks, new and full moons, equinoxes and solstices in one list for the year ahead
@@ -226,7 +227,7 @@ export default {
       for (const p of PLANETS) { let best = -90, bi = 0; for (let i = 0; i <= N; i += 3) if (sunA[i] < -10) { const a = planetHorizontal(p.key, tt(i), loc.lat, loc.lon).alt; if (a > best) { best = a; bi = i; } } if (best > 10) { const q = planetHorizontal(p.key, tt(bi), loc.lat, loc.lon); items.push(li(`${p.name}${['uranus', 'neptune'].includes(p.key) ? ' (teleskop)' : ''}`, `En iyi ${fmtTime(tt(bi))} · ${fmt(best, 0)}° yükseklik · ${compass(q.az)}`)); } }
       plan.replaceChildren(...items); };
     ctx.every(calc, 5 * 60000);
-    ctx.el.append(card(label('BU GECE KARANLIK GÖKYÜZÜ (AY YOKKEN)'), sum, tl, h('p.note', 'Üst şerit: gökyüzü (siyah = Ay’sız astronomik karanlık). Alt çizgi: Ay ufkun üstünde.')), card(label('GÖZLEM LİSTESİ'), plan), locationCard(ctx, v => { loc = v; calc(); }), card(note('Pencere: güneş ufkun 18° altında ve Ay batmış (ya da %25’ten az aydınlık). Hava durumu ve ışık kirliliği hesaba katılmaz.')));
+    ctx.el.append(card(label('BU GECE KARANLIK GÖKYÜZÜ (AY YOKKEN)'), sum, tl, h('p.note', 'Üst şerit: gökyüzü (siyah = Ay’sız astronomik karanlık). Alt çizgi: Ay ufkun üstünde.')), ctx.extra('Gözlem listesi',plan), locationCard(ctx, v => { loc = v; calc(); }), card(note('Pencere: güneş ufkun 18° altında ve Ay batmış (ya da %25’ten az aydınlık). Hava durumu ve ışık kirliliği hesaba katılmaz.')));
   } },
 
   '12.11': { mount(ctx) { // Gece görüş ekranı

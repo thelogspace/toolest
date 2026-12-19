@@ -123,7 +123,7 @@ function noiseTool(ctx, kinds) {
     for (let x = 0; x < W; x += 3) { const f = 20 * Math.pow(1000, x / W), i = Math.min(d.length - 1, Math.round(f / (sr / 2) * d.length)), v = d[i] / 255 * H; g.fillRect(x, H - v, 2, v); }
     g.globalAlpha = 1;
   });
-  return [card(seg.el, about, cv.wrap, h('div.spacer'), label('SES SEVİYESİ'), vol, h('div.spacer'), row(play), tLeft), card(label('UYKU ZAMANLAYICISI'), timers, note('Ses seviyesini düşük tut. Uzun süreli yüksek ses işitmeye zarar verir. Gürültü cihazda üretilir, internet gerekmez.'))];
+  return [card(seg.el, about, cv.wrap, h('div.spacer'), label('SES SEVİYESİ'), vol, h('div.spacer'), row(play), tLeft), ctx.extra('Uyku zamanlayıcısı', timers, note('Ses seviyesini düşük tut. Uzun süreli yüksek ses işitmeye zarar verir. Gürültü cihazda üretilir, internet gerekmez.'))];
 }
 
 css('pulse', `.beatdots{display:flex;justify-content:center;gap:12px;margin:8px 0 16px}.beatdots i{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.1);transition:background .05s,box-shadow .05s,transform .08s}.beatdots i.on{background:var(--accent);box-shadow:0 0 18px var(--accent);transform:scale(1.25)}.beatdots i.acc.on{background:#fff}
@@ -360,7 +360,7 @@ export default {
     function stop() { if (!osc) return; const c = ctx.fb.ctx, o = osc; gn.gain.setTargetAtTime(0, c.currentTime, .02); setTimeout(() => { try { o.stop(); } catch {} }, 150); osc = null; play.textContent = 'Çal'; play.classList.remove('on'); }
     ctx.cleanup(stop);
     const pre = row(...[[440, 'A4 440'], [1000, '1 kHz'], [50, '50 Hz'], [100, '100 Hz'], [10000, '10 kHz'], [15000, '15 kHz']].map(([f, t]) => btn(t, () => { k.set(toV(f)); S.set('f', f); if (osc) osc.frequency.setValueAtTime(f, ctx.fb.ctx.currentTime); ff.value = fmt(f, 1); nt.textContent = noteText(f); }, 'ghost')));
-    ctx.el.append(card(k.el, nt, row(play)), card(seg.el, label('SES SEVİYESİ'), vol, h('div.spacer'), ff.el), card(label('HAZIR'), pre, note('Kadran logaritmiktir: tam tur ≈ 5,6 kat frekans. Yüksek frekansları ve yüksek sesi dikkatli kullan; hoparlöre ve kulağa zarar verebilir.')));
+    ctx.el.append(card(k.el, nt, row(play)), card(seg.el, label('SES SEVİYESİ'), vol, h('div.spacer'), ff.el), ctx.extra('Hazır frekanslar', pre, note('Kadran logaritmiktir: tam tur ≈ 5,6 kat frekans. Yüksek frekansları ve yüksek sesi dikkatli kullan; hoparlöre ve kulağa zarar verebilir.')));
   } },
 
   '03.04': { mount(ctx) { // Metronom

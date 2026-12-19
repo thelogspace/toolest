@@ -31,7 +31,10 @@ export function sensors(ctx, handlers, mi, name = 'Sensör') {
   const start = async () => {
     await requestMotion();
     if (on) return; on = true;
-    for (const [ev, fn] of Object.entries(handlers)) ctx.listen(window, ev, e => { got = true; fn(e); if (mi) { mi.stamp(); n++; const now = performance.now(); if (!t0) t0 = now; else if (now - t0 >= 1000) { mi.set({ sensor: `${name}: var · veri geliyor (≈ ${Math.round(n * 1000 / (now - t0))} ölçüm/sn)` }); n = 0; t0 = now; } } });
+    for (const [ev, fn] of Object.entries(handlers)) ctx.listen(window, ev, e => {
+      if (fn(e) === false) return;
+      got = true;
+      if (mi) { mi.stamp(); n++; const now = performance.now(); if (!t0) t0 = now; else if (now - t0 >= 1000) { mi.set({ sensor: `${name}: var · veri geliyor (≈ ${Math.round(n * 1000 / (now - t0))} ölçüm/sn)` }); n = 0; t0 = now; } } });
     // no data: with a measurement line the message goes there (a warning dot, the details a tap away), else a note
     ctx.later(() => { if (got) return; const why = 'Bu cihazda uygun sensör yok olabilir (masaüstü bilgisayarlarda normaldir) ya da tarayıcı engelliyor. Uygulama HTTPS üzerinden açılmalıdır.';
       if (mi) { mi.set({ sensor: `${name}: veri gelmiyor. ${why}`, short: 'Sensör verisi gelmiyor · ayrıntı için dokun' }); mi.warn(true); }
@@ -269,7 +272,32 @@ export default {
     const S = ctx.store, R2D = 180 / Math.PI;
     css('level', `
 .lv-kind{align-self:center;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-text,var(--accent));text-align:center}
-.lv-inst{width:min(84vw,340px);aspect-ratio:1;margin:2px auto 4px;transition:transform .4s var(--ease)}
+.lv-panel{display:flex;flex-direction:column;gap:6px}
+.tv-scroll.fit .tool-body>.lv-panel.grow{min-height:min-content}
+.lv-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.lv-top .btn{min-height:42px;padding:0 10px;font-size:14px}
+.lv-display{position:relative;flex:1 0 155px;container-type:size}
+.lv-inst{position:absolute;inset:0;margin:auto;width:min(100%,100cqh,410px);aspect-ratio:1;transition:transform .4s var(--ease)}
+.lv-panel .mi{margin:0;min-height:38px}
+.lv-panel .note:empty{display:none}
+.lv-panel .grid{gap:6px}
+.lv-panel .stat-l{font-size:11px;text-transform:none;letter-spacing:0}
+.lv-panel .stat-v{font-size:clamp(13px,3.8vw,18px)}
+.lv-panel .stat{padding:8px}
+.lv-panel:has(.lv-cal:not([hidden])) :is(.lv-top,.grid,.mi){display:none}
+.lv-panel .lv-cal{margin:0}
+.tv-scroll.compact .tool-dock>.lv-actions.row{display:grid;grid-template-columns:.7fr 1.25fr 1fr;gap:6px}
+.tv-scroll.compact .tool-dock .lv-actions .btn{font-size:clamp(13px,3.8vw,16px);padding:4px;white-space:normal;line-height:1.15;border-radius:14px}
+@media(orientation:landscape) and (max-height:560px){
+  .lv-panel{display:grid;grid-template-columns:1fr 1.25fr;grid-template-rows:auto 1fr auto auto;align-items:center}
+  .lv-display{grid-column:1;grid-row:1/-1;align-self:stretch;min-height:145px}
+  .lv-panel>:not(.lv-display){grid-column:2}
+  .lv-panel .lv-cal{grid-row:1/-1}
+}
+.lv-dial{stroke:currentColor;opacity:.45;stroke-linecap:round}
+.lv-inst .lv-bub{filter:drop-shadow(0 2px 4px #001e2244)}
+.lv-inst svg.level .lv-dial{stroke:#36d789;opacity:.95}
+.lv-panel .lv-kind{font-size:12px}
 .lv-inst svg{width:100%;height:100%;overflow:visible;color:var(--ink)}
 .lv-glass{fill:color-mix(in srgb,#30D158 9%,transparent);stroke:color-mix(in srgb,currentColor 28%,transparent);stroke-width:1.6;transition:fill .25s,stroke .25s}
 .lv-ring{fill:none;stroke:currentColor;opacity:.26;stroke-width:1}.lv-ring.one{stroke:#30D158;opacity:.75;stroke-width:1.6}
@@ -277,6 +305,7 @@ export default {
 .lv-cross{stroke:currentColor;opacity:.14;stroke-width:1}
 .lv-b{fill:color-mix(in srgb,#d8ffd0 62%,transparent);stroke:rgba(255,255,255,.9);stroke-width:1.4}
 html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);stroke:#2f7a3a}
+.lv-inst svg .lv-bub .lv-b{fill:url(#lv-shine);stroke:#e2fff5;stroke-width:1.3}
 .lv-hi{fill:rgba(255,255,255,.75)}
 .lv-edge{display:none}.lv-inst svg.edge .lv-flat{display:none}.lv-inst svg.edge .lv-edge{display:inline}
 .lv-hz{stroke:var(--accent);stroke-width:1.6;stroke-dasharray:7 6;opacity:.75}
@@ -293,8 +322,14 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     // ——— the instrument (one SVG: the round vial lying flat, the tube standing on an edge) ———
     const ticks = [1, 2, 5, 10], rOf = a => 112 * Math.tanh(a / 8), xOf = a => 118 * Math.tanh(a / 8);
     const svg = h('div.lv-inst', { html: `<svg viewBox="-150 -150 300 300" aria-hidden="true">
+      <defs>
+        <radialGradient id="lv-shine" cx="35%" cy="24%" r="76%"><stop stop-color="#ecfffb"/><stop offset=".38" stop-color="#72efd3"/><stop offset="1" stop-color="#16a487"/></radialGradient>
+        <radialGradient id="lv-depth"><stop offset=".55" stop-color="#3bb6be" stop-opacity=".04"/><stop offset=".93" stop-color="#106379" stop-opacity=".19"/><stop offset="1" stop-color="#04161b" stop-opacity=".37"/></radialGradient>
+      </defs>
       <g class="lv-flat" transform="translate(0 -26) scale(.8)">
         <circle r="142" class="lv-glass"/>
+        <circle r="141" fill="url(#lv-depth)"/>
+        <g class="lv-dial">${Array.from({length:72},(_,i)=>`<path transform="rotate(${5*i})" d="M0 -135v${i%9===0?14:i%3===0?9:4}" stroke-width="${i%9===0?3:1.3}"/>`).join('')}</g>
         ${ticks.map(t => `<circle r="${rOf(t).toFixed(1)}" class="lv-ring${t === 1 ? ' one' : ''}"/><text x="${(rOf(t) * .707 + 3).toFixed(1)}" y="${(-rOf(t) * .707 - 3).toFixed(1)}" class="lv-tl">${t}°</text>`).join('')}
         <line x1="-142" x2="142" class="lv-cross"/><line y1="-142" y2="142" class="lv-cross"/>
         <g class="lv-bub"><circle r="17" class="lv-b"/><circle r="6" cx="-6" cy="-7" class="lv-hi"/></g>
@@ -308,7 +343,7 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
       <text y="124" class="lv-big">—</text><text y="146" class="lv-cap"></text>
     </svg>` });
     const S_ = svg.firstElementChild, [bubF, bubE] = S_.querySelectorAll('.lv-bub'), hz = S_.querySelector('.lv-hz'), big = S_.querySelector('.lv-big'), cap = S_.querySelector('.lv-cap');
-    const kind = h('div.lv-kind'), sa = stat('Sağ–sol'), sb = stat('Ön–arka'), sc = stat('Durum');
+    const kind = h('div.lv-kind','Ölçüm bekleniyor'), sa = stat('Sağ–sol'), sb = stat('Ön–arka'), sc = stat('Durum');
     // ——— the numbers ———
     // a stat whose label says which side is high, and the number
     const side = (st, a, still, hi) => { setText(st.el.firstChild, Math.abs(a) < .05 ? still : hi); st.set(fmtA(a)); };
@@ -321,7 +356,8 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     let raw = null, sm = null, fresh = false, view = 'flat', wasLevel = false;
     const mi = measInfo(ctx, { src: 'Yönelim sensörü: yerçekiminin telefona göre yönü (ivmeölçer)', unit: 'Derece (°), % eğim ya da mm/m', short: 'İvmeölçer · eğim · ±0,5°' });
     const sens = sensors(ctx, { deviceorientation: e => {
-      if (e.beta == null) return;
+      if (e.beta == null) return false;
+      if (!raw) calInfo();
       const b = e.beta / R2D, g = (e.gamma || 0) / R2D, o = ((screen.orientation && screen.orientation.angle) || 0) / R2D;
       const dx = Math.sin(g) * Math.cos(b), dy = Math.sin(b), dz = -Math.cos(g) * Math.cos(b);   // device frame, y pointing down the screen
       raw = [dx * Math.cos(o) + dy * Math.sin(o), -dx * Math.sin(o) + dy * Math.cos(o), dz]; fresh = true;
@@ -376,8 +412,10 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
       if (!held) render();
     });
     // ——— hold · reference · calibration ———
-    const holdB = btn('Tut', () => { held = !held; holdB.textContent = held ? 'Bırak' : 'Tut'; holdB.classList.toggle('on', held); if (held) sc.set('Tutuldu'); });
+    const holdB = btn('Tut', () => { if (!sm) return toast('Sensör verisi bekleniyor'); held = !held; holdB.textContent = held ? 'Bırak' : 'Tut'; holdB.classList.toggle('on', held); if (held) sc.set('Tutuldu'); else render(); });
     const refB = btn('Referans al', () => {
+      if (!sm) return toast('Sensör verisi bekleniyor');
+      if (held) holdB.click();
       if (ref) { ref = null; refB.textContent = 'Referans al'; toast('Referans kaldırıldı'); }
       else if (sm) { const p = pose(sm); ref = { view: p.view, x: p.x - cal.fx, y: p.y - cal.fy, e: p.e - cal.e }; refB.textContent = 'Referansı kaldır'; toast('Bu konum sıfır: ölçüm artık buna göre'); }
       if (sm && !held) render();
@@ -385,7 +423,7 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     const calTxt = h('p.lv-calt'), calGo = btn('Ölç', () => step(), 'primary'), calX = btn('Vazgeç', () => endCal(), 'ghost');
     const calBox = h('div.lv-cal', { hidden: true }, calTxt, row(calX, calGo));
     let calStep = 0, first = null;
-    const calB = btn('Kalibre et', () => { if (!sm) { toast('Sensör verisi yok'); return; } if (held) holdB.click(); calStep = 1; first = null; calBox.hidden = false; calB.disabled = true; showStep(); });
+    const calB = btn('Kalibre et', () => { if (!sm) { toast('Sensör verisi yok'); return; } if (held) holdB.click(); calStep = 1; first = null; calBox.hidden = false; calB.disabled = holdB.disabled = refB.disabled = true; showStep(); });
     function showStep() {
       const edge = pose(sm).view === 'edge';
       calTxt.textContent = calStep === 1
@@ -396,7 +434,8 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
       const acc = { n: 0, x: 0, y: 0, e: 0, view: null };
       capture = { add: p => { if (!acc.view) acc.view = p.view; if (p.view !== acc.view) return; acc.n++; acc.x += p.x; acc.y += p.y; acc.e += p.e; } };
       calGo.disabled = true; calTxt.textContent = 'Ölçülüyor… kıpırdatma';
-      ctx.later(() => { capture = null; calGo.disabled = false; if (acc.n < 5) { toast('Yeterli veri gelmedi, yeniden dene'); showStep(); return; } done({ view: acc.view, x: acc.x / acc.n, y: acc.y / acc.n, e: acc.e / acc.n }); }, 1200);
+      const sample = capture;
+      ctx.later(() => { if (sample !== capture) return; capture = null; calGo.disabled = false; if (acc.n < 5) { toast('Yeterli veri gelmedi, yeniden dene'); showStep(); return; } done({ view: acc.view, x: acc.x / acc.n, y: acc.y / acc.n, e: acc.e / acc.n }); }, 1200);
       fresh = true;
     }
     function step() {
@@ -409,7 +448,7 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
         S.set('cal', cal); ctx.fb.success(); endCal(); calInfo();
       });
     }
-    function endCal() { calStep = 0; capture = null; calBox.hidden = true; calB.disabled = false; calGo.disabled = false; }
+    function endCal() { calStep = 0; capture = null; calBox.hidden = true; calB.disabled = holdB.disabled = refB.disabled = false; calGo.disabled = false; }
     // ——— settings ———
     const calNote = note(''), calInfo = () => { const on = cal.fx || cal.fy || cal.e; calNote.textContent = on ? `Kalibrasyon: yüzey ${fmtFixed(z(cal.fx), 2)}° / ${fmtFixed(z(cal.fy), 2)}°, kenar ${fmtFixed(z(cal.e), 2)}°` : 'Kalibre edilmedi: sensörün fabrika ayarı kullanılıyor.'; clr.hidden = !on;
       mi.set({ cal: on ? `${calNote.textContent}. İki yönlü (180° çevirerek) ölçümle bulundu; bu cihazda saklanır.` : 'Kalibre edilmedi: sensörün fabrika ayarı kullanılıyor. “Kalibre et” ile kamera çıkıntısı ve sensör payını sil.',
@@ -421,11 +460,19 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     const tol = segmented([['0.1', '0,1°'], ['0.25', '0,25°'], ['0.5', '0,5°'], ['1', '1°']], String(pref.tol), v => set('tol', +v));
     const buzz = toggle('Terazide titret', pref.buzz, v => set('buzz', v));
     calInfo();
-    ctx.hero = card(kind, svg, grid(3, sa.el, sb.el, sc.el), calBox, mi.el, sens);
-    ctx.dock(row(holdB, refB, calB));   // the three actions in the dock; the calibration steps stay in the card
-    ctx.el.append(ctx.hero,
-      h('details.card.fold', h('summary', h('span', 'Ayarlar'), h('small', 'birim · kip · hassasiyet')),
-        label('Birim'), unit.el, label('Kip'), mode.el, label('Terazi sayılma payı'), tol.el, buzz.el, calNote, clr),
+    ctx.fit = true;
+    const settings = btn('Ayarlar', () => {
+      const panel = ctx.sheet({title:'Terazi ayarları',detent:'tall'});
+      panel.body.append(label('Birim'), unit.el, label('Kip'), mode.el,
+        label('Terazi sayılma payı'), tol.el, buzz.el, calNote, clr);
+      for (const control of [unit,mode,tol]) control.set(control.value);
+    });
+    const panel = card(h('div.lv-top',kind,settings),h('div.lv-display',svg),grid(3,sa.el,sb.el,sc.el),calBox,mi.el,sens);
+    panel.classList.add('grow','lv-panel');
+    const actions = row(holdB,refB,calB);
+    actions.classList.add('lv-actions');
+    ctx.dock(actions);
+    ctx.el.append(panel,
       card(note('Yüzey: telefonu sırtüstü koy; kabarcık yüksek tarafa kaçar, halkalar 1°, 2°, 5° ve 10°. Kenar: telefonu uzun ya da kısa kenarı üzerine dik koy (raf, çerçeve, kapı kasası); tüp alttaki kenarın eğimini, “Dikeylik” ekranın öne/arkaya yatmasını gösterir. Kamera çıkıntısı ve sensör payı için “Kalibre et”: aynı yerde iki ölçüm, arada 180° çevirerek. “Referans al” ölçümü bir yüzeye göre yapar (iki yüzey paralel mi?).')));
   } },
 

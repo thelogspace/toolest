@@ -210,7 +210,7 @@ export default {
     const start = (i0 = 0) => { let i = i0; const f = fullscreen(ctx, '', (e, close) => { if (e.clientY < 80 && e.clientX > innerWidth - 100) return close(); i++; if (i >= T.length) return close(); show(); ctx.fb.tick(); });
       const show = () => { f.el.style.background = T[i][1]; f.hint(`${i + 1}/${T.length} · ${T[i][0]} — dokun: sonraki · Esc/geri: çık`); }; show(); };
     ctx.el.append(card(h('p', 'Ekranı tam ekran renk ve ton desenleriyle sınar: renk doğruluğu, bantlanma, siyah/beyaz ayrıntısı ve tek renk tekdüzeliği (gölgelenme, ekran yanığı).'), row(btn('Testi başlat', () => start(), 'primary big'))),
-      card(label('TESTLER'), list(T.map(([n], i) => h('div.li', { style: { cursor: 'pointer' }, onclick: () => start(i) }, h('span.swatch', { style: { width: '28px', height: '28px', background: T[i][1], borderRadius: '8px', flex: 'none' } }), h('div.grow', n))))),
+      ctx.extra('Tek bir test seç', list(T.map(([n], i) => h('div.li', { style: { cursor: 'pointer' }, onclick: () => start(i) }, h('span.swatch', { style: { width: '28px', height: '28px', background: T[i][1], borderRadius: '8px', flex: 'none' } }), h('div.grow', n))))),
       card(note('Koyu tonlar testinde 10 şeridin tamamı ayırt edilebiliyorsa ekranın siyah ayrıntısı iyidir. OLED ekranlarda gri test ekran yanığını gösterir.')));
   } },
 
@@ -244,7 +244,7 @@ export default {
       ctx.listen(window, 'devicemotion', e => { const a = e.accelerationIncludingGravity || {}; if ([a.x,a.y,a.z].some(Number.isFinite)) mi.stamp(); A.x.set(fmt(a.x, 2)); A.y.set(fmt(a.y, 2)); A.z.set(fmt(a.z, 2)); const r = e.rotationRate; A.r.set(r ? `${fmt(Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0), 0)}°/s` : '—'); const now = performance.now(); if (last) A.i.set(`${fmt(e.interval || now - last, 0)} ms`); last = now; });
     };
     const liveMsg = note(''); live.append(liveMsg); motionStart(ctx, start, liveMsg);
-    ctx.el.append(card(label('DESTEKLENEN ÖZELLİKLER'), kv(avail.map(([k, v]) => [k, v ? '✓ var' : '✕ yok']))), card(label('MEDYA'), devs), live,
+    ctx.el.append(live, card(label('MEDYA'), devs), ctx.extra('Desteklenen özellikler', kv(avail.map(([k, v]) => [k, v ? '✓ var' : '✕ yok']))),
       card(note('“Var” tarayıcının API’yi sunduğunu gösterir; donanımın mevcut olduğu ancak izin verilince kesinleşir. İvme değerleri m/s² cinsindendir ve yerçekimini içerir.')));
   } },
 };
