@@ -12,13 +12,17 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.72';
+export const APP_VERSION = '1.0.73';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.73', date: '2026-12-19', title: 'Not arama ve kayıt kurtarma', notes: [
+    'Hızlı notta başlığa dokunarak notlarını ara.',
+    'Kayıt hatasında tekrar dene veya verilerini indir. Pano izni yoksa metni elle kopyala.',
+  ] },
   { v: '1.0.72', date: '2026-12-19', title: 'Kişisel ana ekran ve hızlı arama', notes: [
     'İlk açılışta doğrudan araçlara ulaş. Yedi pano şablonundan birini seç veya kendi düzenini koru.',
     'Küpü taşımak için hedefi seç. Vazgeç ile düzenlemelerini geri al.',

@@ -48,7 +48,15 @@ export function toast(msg, ms = 1800, action = null) {
 }
 export async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Kopyalandı'); fb.select(); }
-  catch { toast('Kopyalanamadı'); }
+  catch {
+    const area = h('textarea.input', { readOnly:true, value:text, rows:5, 'aria-label':'Kopyalanacak metin' });
+    const dialog = h('dialog.manual-copy', { 'aria-label':'Elle kopyala' },
+      h('b','Panoya erişilemedi'), h('p.note','Seçili metne basılı tutup Kopyala’yı seç veya Ctrl+C kullan.'),
+      area, btn('Kapat', () => dialog.close()));
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    document.body.append(dialog);
+    dialog.showModal(); area.focus(); area.select();
+  }
 }
 export function download(data, name, type = 'text/plain') {
   const blob = data instanceof Blob ? data : new Blob([data], { type });

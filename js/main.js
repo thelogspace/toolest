@@ -6,10 +6,10 @@ import { HOWTO, MEASURED } from './howto.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
-import { store } from './store.js';
+import { store, flush, onSave } from './store.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
-import { h, toast, segmented, startTab, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
+import { h, toast, download, segmented, startTab, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers, parkStray } from './timers.js';
 import { warmFonts } from './warm.js';
 import { WHERE, MODULE_OF } from './tools/index.js';
@@ -654,6 +654,33 @@ function unmountTool() {
 }
 
 // ——— sheets ———
+// Keep the recovery action available after leaving the affected tool.
+const saveAlert = h('button.save-alert', { type:'button', hidden:true, 'aria-live':'assertive', onclick:() => {
+  const panel = sheet({title:'Kaydedilemedi', cls:'recovery', detent:'tall', onClose:() => { saveAlert.hidden = !saveFailed; }});
+  const msg = h('p', {role:'status'}, store.unreadable
+    ? 'Önceki kayıt okunamadı. Üzerine yazmamak için kaydı durdurduk.'
+    : 'Cihazda yer açıp tekrar dene. Tarayıcının bu siteye veri kaydetme iznini de kontrol et.');
+  panel.body.append(msg,
+    h('p.note','Bu oturumdaki değişiklikler sayfa kapandığında kaybolabilir. Yedek dosyası notlar ve çizimler dahil kişisel veriler içerebilir.'),
+    btn('Tekrar dene', () => {
+      if (flush()) panel.close();
+      else msg.textContent = 'Kayıt hâlâ yapılamıyor. Kapatmadan önce bir yedek indir.';
+    }, 'primary'),
+    btn('Verilerle birlikte yedek indir', () => {
+      const data = JSON.stringify(store.exportState(true, VERSION));
+      download(data, 'toolest-yedek-'+new Date().toISOString().slice(0,10)+'.json', 'application/json');
+    }),
+    h('p.note','Geri yüklemek için Ayarlar › Düzen yedeği bölümünü kullan.'));
+  saveAlert.hidden = true;
+}}, 'Kaydedilemedi ▾');
+let saveFailed = false;
+document.body.append(saveAlert);
+onSave(failed => {
+  if (saveFailed && !failed) toast('Değişiklikler kaydedildi');
+  saveFailed = failed;
+  saveAlert.hidden = !failed;
+});
+
 function sheet(opts) {
   const s = openSheet(opts);
   s.onRequestClose = () => back();
@@ -1341,6 +1368,7 @@ addEventListener('devicemotion', e => {
 $('hhTitle').addEventListener('click', () => { if (!board || board.edit) return; board.wave(0, 0, 1); fb.lift(); });
 
 addEventListener('keydown', e => {
+  if (e.target.closest?.('dialog')) return;
   if (e.key === 'Escape' && layers.length) { e.preventDefault(); back(); }
   // ← → turn the cube pages on the home screen
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !layers.length && !tv.isOpen && board && !board.edit && !e.target.closest('input, textarea, select, [contenteditable]')) {

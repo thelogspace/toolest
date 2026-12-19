@@ -14,9 +14,9 @@ const SETTINGS = {
 const BACKUP_V = 2;
 const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
 
-let state;
+let state, unreadable = false;
 try { state = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
-catch { state = structuredClone(defaults); }
+catch { unreadable = true; state = structuredClone(defaults); }
 // v1 → v2 migration: boolean haptic/sound, galaxy settings dropped.
 const old = state.settings || {};
 state.settings = { ...SETTINGS, ...old };
@@ -64,11 +64,17 @@ export function onSave(fn) {
 }
 export function flush() {
   clearTimeout(saveTimer);
-  if (!dirty) return;
+  if (!dirty) return !failed;
   const was = failed;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); dirty = failed = false; }
+  try {
+    // Never overwrite an existing record if startup could not read it.
+    if (unreadable && localStorage.getItem(KEY) !== null) throw new Error('Unreadable local data');
+    localStorage.setItem(KEY, JSON.stringify(state));
+    unreadable = dirty = failed = false;
+  }
   catch { failed = true; }
   if (failed !== was) saveListeners.forEach(fn => fn(failed));
+  return !failed;
 }
 function save() {
   dirty = true; clearTimeout(saveTimer);
@@ -79,6 +85,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 const listeners = new Set();
 
 export const store = {
+  get unreadable() { return unreadable; },
   get settings() { return state.settings; },
   setSetting(k, v) { state.settings[k] = v; save(); listeners.forEach(fn => fn(k, v)); },
   onSetting(fn) { listeners.add(fn); return () => listeners.delete(fn); },

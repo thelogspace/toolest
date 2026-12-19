@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.73
+
+- Hızlı Not başlığından tüm notlara erişim ve Türkçe metin arama.
+- Ortak kayıt hatası uyarısı, tekrar deneme ve araç verileriyle yedek indirme. Okunamayan yerel kaydın üzerine otomatik yazma engellendi.
+- Pano erişimi reddedilirse sonuç elle kopyalanabilir.
+
 ## 1.0.72
 
 - İlk açılışta doğrudan pano, yedi şablon ve alt çubuktan arama. Önceden kaydedilen düzenler korunur.
