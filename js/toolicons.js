@@ -171,6 +171,7 @@ export const TOOL_ICONS = {
   '13.09': '<path d="M9.5 4l-2 16M16.5 4l-2 16M4.5 9h16M3.5 15h16"/>',
   '13.10': '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M7 3.5v17M10 3.5v17"/><path d="M13 4.5v15" stroke-dasharray="2 2"/><path d="M16.5 4.5v15" stroke-dasharray=".5 3"/>',
   '13.11': '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6.5 10.5v-2h2.5M17.5 13.5v2H15"/>',
+  '04.13': '<path d="M13 2.8L6.5 13h5l-1 8.2L17.5 11h-5z"/><path d="M3.5 20.5h4M3.5 20.5v-4M20.5 3.5h-4M20.5 3.5v4"/>',
   '13.14': '<path d="M8 6.5V3.5h7.5l4 4V17h-3"/><path d="M4.5 7h8l4 4v9.5h-12z"/><path d="M12.5 7v4h4"/><path d="M7.5 14.5h6M7.5 17.5h4"/>',
   '13.12': '<path d="M4 3.5V20h16.5M6.5 17c3-.5 4.5-9.5 7.5-9.5s3 5 6 5"/>',
   // 14 Oyun

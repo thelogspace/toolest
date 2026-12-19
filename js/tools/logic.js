@@ -16,7 +16,7 @@ css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-t
 @media (orientation:landscape) and (max-height:560px){.calc-card{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:18px}
 .calc-card .calc-mode{grid-area:1/1}.calc-card .calc-hist{grid-area:2/1}.calc-card .screen{grid-area:3/1}.calc-card .kbd{grid-area:1/2/4/3;grid-auto-rows:minmax(22px,1fr);gap:7px}
 .calc-card .kbd.k5{gap:5px}.calc-card .kbd button{font-size:22px}.calc-card .kbd.k5 button{font-size:15px}.calc-card .screen{--res-fs:clamp(32px,7vh,56px)}}
-.biz-tabs{margin:0}.biz-tabs button{padding:0 4px;font-size:13.5px}
+.biz-tabs{margin:0}.biz-tabs button{padding:0 2px;font-size:13px}
 .frac{display:inline-grid;text-align:center;font:600 26px var(--mono);vertical-align:middle}.frac i{display:block;border-top:2px solid var(--ink);font-style:normal}`);
 
 // Turkish possessive after a written number, by how its last word is read: %42'si (iki), %40'ı (kırk), %100'ü (yüz)
@@ -133,7 +133,7 @@ export default {
 
   '04.03': { mount(ctx) { // Ticari hesaplayıcı: yüzde, yüzde değişim, indirim, KDV ve kâr marjı bir arada.
     // Search words ("kdv", "indirim", "kâr"…) and the old tools' links open it at the matching tab (startTab).
-    const S = ctx.store, TABS = [['pct', 'Yüzde'], ['chg', 'Değişim'], ['disc', 'İndirim'], ['kdv', 'KDV'], ['profit', 'Kâr']];
+    const S = ctx.store, TABS = [['pct', 'Yüzde'], ['chg', 'Değişim'], ['disc', 'İndirim'], ['kdv', 'KDV'], ['profit', 'Kâr'], ['fuel', 'Yakıt']];
     let sec = startTab(S, 'sec', 'pct', TABS.map(t => t[0]));
     const panes = {};
     const tabs = segmented(TABS, sec, v => { sec = v; S.set('sec', v); showPane(); ctx.fb.tick(); }); tabs.el.classList.add('biz-tabs');
@@ -192,6 +192,35 @@ export default {
         s1.set(fmtNum(k, 2) + ' ₺'); s2.set('%' + fmtNum(k / P * 100)); s3.set(C ? '%' + fmtNum(k / C * 100) : '—');
       }, big.el);
       lay(); panes.profit = [card(seg.el, grid(2, cost.el, second)), card(cap, big.el, h('div.spacer'), grid(3, s1.el, s2.el, s3.el), note('Kâr marjı kârın satış fiyatına, kâr oranı (markup) maliyete oranıdır: 800 ₺ maliyet, 1000 ₺ fiyat → marj %20, oran %25.'))];
+    }
+    { // Yakıt: a trip's fuel cost (shared by the people in the car), or the car's own consumption from a fill-up
+      let mode = S.get('fmode', 'trip'), en = S.get('fen', 'l');
+      const dist = keep(field('Mesafe', { value: 450 }, 'km'), 'fd'), cons = keep(field('Tüketim', { value: 6.5 }, 'L/100 km'), 'fc'), price = keep(field('Yakıt fiyatı', { value: 45 }, '₺/L'), 'fp'), ppl = keep(field('Kişi', { value: 1, inputmode: 'numeric' }), 'fn');
+      const km = keep(field('Gidilen yol', { value: 620 }, 'km'), 'fk'), lit = keep(field('Alınan yakıt', { value: 41 }, 'L'), 'fl');
+      let both = S.get('fboth', false);
+      const sEn = segmented([['l', 'Benzin · dizel · LPG'], ['e', 'Elektrik']], en, v => { en = v; S.set('fen', v); units(); run(); });
+      const sMode = segmented([['trip', 'Yol masrafı'], ['cons', 'Ortalama tüketim']], mode, v => { mode = v; S.set('fmode', v); lay(); run(); });
+      const sBoth = segmented([['0', 'Tek yön'], ['1', 'Gidiş-dönüş']], both ? '1' : '0', v => { both = v === '1'; S.set('fboth', both); run(); });
+      const big = readout('—', '₺', 'mid'), cap = h('div.label'), s1 = stat(''), s2 = stat(''), s3 = stat(''), ex = note('');
+      const u = (f, t) => { const e = f.el.querySelector('.field-u'); if (e) e.textContent = t; };
+      const units = () => { const E = en === 'e'; u(cons, E ? 'kWh/100 km' : 'L/100 km'); u(price, E ? '₺/kWh' : '₺/L'); u(lit, E ? 'kWh' : 'L'); lit.el.querySelector('.field-l').textContent = E ? 'Şarj edilen' : 'Alınan yakıt'; };
+      const box = h('div'), lay = () => box.replaceChildren(...(mode === 'trip' ? [grid(2, dist.el, cons.el), grid(2, price.el, ppl.el), h('div.spacer'), sBoth.el] : [grid(2, km.el, lit.el), grid(1, price.el)]));
+      const run = liveForm(ctx, [dist, cons, price, ppl, km, lit], () => {
+        const P = num(price.value), U = en === 'e' ? 'kWh' : 'L';
+        if (mode === 'trip') {
+          const D = num(dist.value) * (both ? 2 : 1), C = num(cons.value), n = Math.max(1, Math.round(num(ppl.value)) || 1); if (!(D > 0 && C > 0)) { big.set('—'); return; }
+          const q = D * C / 100, cost = q * P; cap.textContent = 'YOL MASRAFI'; big.set(Number.isFinite(cost) ? fmtNum(cost, 2) : '—', '₺');
+          s1.el.firstChild.textContent = en === 'e' ? 'Enerji' : 'Yakıt'; s1.set(`${fmtNum(q, 1)} ${U}`); s2.el.firstChild.textContent = n > 1 ? 'Kişi başı' : '100 km'; s2.set(!Number.isFinite(cost) ? '—' : n > 1 ? `${fmtNum(cost / n, 2)} ₺` : `${fmtNum(C * P, 0)} ₺`); s3.el.firstChild.textContent = 'Km başına'; s3.set(Number.isFinite(cost) ? `${fmtNum(cost / D, 2)} ₺` : '—');
+          ex.textContent = `${fmt(D)} km${both ? ' (gidiş-dönüş)' : ''}, 100 km'de ${fmt(C)} ${U}${n > 1 ? `, ${n} kişi` : ''}.`;
+        } else {
+          const K = num(km.value), Lq = num(lit.value); if (!(K > 0 && Lq > 0)) { big.set('—'); return; }
+          cap.textContent = 'ORTALAMA TÜKETİM'; big.set(fmtNum(Lq / K * 100, 2), `${U}/100 km`);
+          s1.el.firstChild.textContent = en === 'e' ? 'Km / kWh' : 'Km / litre'; s1.set(fmtNum(K / Lq, 2)); s2.el.firstChild.textContent = 'Km başına'; s2.set(P > 0 ? `${fmtNum(Lq * P / K, 2)} ₺` : '—'); s3.el.firstChild.textContent = '100 km'; s3.set(P > 0 ? `${fmtNum(Lq * P / K * 100, 0)} ₺` : '—');
+          ex.textContent = en === 'e' ? 'Şarjdan sonra gidilen yolu ve sonraki şarjda alınan kWh’i yaz.' : 'Depoyu doldur, sayacı sıfırla; bir sonraki tam doldurmada aldığın litreyi ve gidilen yolu yaz.';
+        }
+      }, big.el);
+      units(); lay(); run();
+      panes.fuel = [card(sEn.el, h('div.spacer'), sMode.el, h('div.spacer'), box), card(cap, big.el, ex, h('div.spacer'), grid(3, s1.el, s2.el, s3.el))];
     }
     ctx.el.append(card(tabs.el), ...Object.values(panes).flat());
     ctx.hero = h('i');      // no card grows: the panes change under the tabs

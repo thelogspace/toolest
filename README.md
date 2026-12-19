@@ -1,8 +1,13 @@
 # Toolest
 
-**The Best Toolset.** Gerçekten çalışan 96 araç ve sekiz oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
+**The Best Toolset.** Gerçekten çalışan 97 araç ve sekiz oyun, kendi kurduğun bir küp ekranında. Kronometreden kıble yönüne, spektrum analizöründen gerçek gökyüzü hesaplarına kadar her şey tek bir HTML5 uygulamasında. Android, iOS ve masaüstünde tarayıcıda çalışır. Ana ekrana yüklenince çevrimdışı da çalışır. Bir LogSpace uygulamasıdır.
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
+
+## 1.0.64: Teknik hesaplar ve yakıt
+
+- Yeni 04.13 Teknik hesaplar (hub: `elec`, `tscale`, `tmass` in `js/tools/tech.js`). Ohm: son yazılan iki değer bilinen sayılır. Kablo: ΔU = k·L·I·ρ/S (k = 2 tek faz, √3 üç faz), standart kesitlerden düşüme ve akım taşıma değerine uyan en küçüğü. Ağırlık: kesit alanı × yoğunluk; IPE/HEA/UPN EN 10365 kg/m tablosu.
+- 04.03'e `fuel` sekmesi (yol masrafı / ortalama tüketim, yakıt ya da elektrik). TAB_WORDS: yakıt, elektrik, ölçek, ağırlık.
 
 ## 1.0.63: PDF merkezi
 
@@ -444,7 +449,7 @@ Bütün hareketler tek bir yay (spring) fiziğiyle çalışır. Parmağın hız�
 |---|---|
 | Küpe dokun | Küp tepsiye gömülür, sonra araç küpün içinden büyüyerek açılır |
 | Sola / sağa kaydır | Bütün ekran büyük bir küp gibi bir sonraki yüzüne döner |
-| Aşağı çek | Kitaplık açılır: arama, kategoriler, 96 aracın ve 8 oyunun tamamı |
+| Aşağı çek | Kitaplık açılır: arama, kategoriler, 97 aracın ve 8 oyunun tamamı |
 | Küpe basılı tut | Düzenleme modu açılır |
 | Düzenlemede sürükle | Küpün yerini değiştirir. Ekranın kenarına götürürsen sayfa da değişir |
 | Düzenlemede dokun | Renk seçilir, modül değiştirilir ya da küp kaldırılır |

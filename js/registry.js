@@ -47,6 +47,7 @@ const RAW = [
   ['04.07','Oran-orantı','Proportion','ratio içler dışlar'], ['04.08','Kesir','Fraction','pay payda'],
   ['04.10','Geometri','Geometry','üçgen triangle'],
   ['04.11','Alan ve hacim','Area & volume','alan hacim'], ['04.12','Denklem çözücü','Equation solver','denklem ikinci derece'],
+  ['04.13','Teknik hesaplar','Engineering calcs','elektrik hesaplayıcı ohm kanunu güç akım gerilim direnç kablo kesiti gerilim düşümü elektrik tüketimi fatura kwh teknik ölçek çizim ölçeği 1:50 kâğıda sığdır malzeme ağırlığı profil ağırlığı demir çelik boru kutu profil lama sac köşebent ipe hea npu kg metre ağırlığı'],
   ['05.01','Renk stüdyosu','Color studio','renk seçici damlalık rgb hex hsl cmyk dönüştürücü renk paleti üretici palet uyum kontrast testi wcag erişilebilirlik gradyan gradient css rastgele renk'], 
   ['05.04','QR merkezi','QR centre','qr okuyucu qr üretici qr kod tara okut barkod wifi kişi kartı vcard konum desen logo'],
   ['05.05','Kamera yardımcısı','Camera helper','büyüteç zoom yakınlaştır ayna selfie ön kamera arka kamera dondur ışık flaş halka ışık makyaj küçük yazı'], ['05.06','Aydınlatma','Lighting','el feneri fener flaş torch ekran ışığı lamba kırmızı ekran gece görüş ışık'],
@@ -204,8 +205,9 @@ export const MERGED = {
 };
 // A merged tool opened from a search opens on the tab the words asked for ("kdv" → Ticari hesaplayıcı › KDV).
 const TAB_WORDS = {
+  '04.13': [['elektrik ohm akim gerilim volt amper watt guc direnc kablo kesit fatura kwh tuketim', 'elec'], ['olcek cizim mimari harita kagit', 'scale'], ['agirlik malzeme profil demir celik boru kutu lama sac ipe hea npu upn kg', 'mass']],
   '13.14': [['tara tarayici scanner belge kamera perspektif dokuman', 'scan'], ['gorsel resim foto fotograf jpg png goruntu', 'img'], ['birlestir merge', 'join'], ['ayir bol sayfa ayikla cikar sil dondur split', 'pages']],
-  '04.03': [['kdv vat vergi tax', 'kdv'], ['indirim discount sale', 'disc'], ['kar marj profit margin', 'profit'], ['degisim artis azalis', 'chg'], ['yuzde percent oran', 'pct']],
+  '04.03': [['yakit benzin mazot dizel lpg seyahat yolculuk yol masrafi tuketim sarj elektrikli', 'fuel'], ['kdv vat vergi tax', 'kdv'], ['indirim discount sale', 'disc'], ['kar marj profit margin', 'profit'], ['degisim artis azalis', 'chg'], ['yuzde percent oran', 'pct']],
   '03.08': [['pembe pink', 'pink'], ['kahverengi brown', 'brown'], ['mavi blue', 'blue'], ['mor violet', 'violet'], ['beyaz white', 'white']],
   '07.13': [['batarya pil sarj battery', 'bat'], ['depolama storage', 'store'], ['bellek ram memory', 'mem'], ['islemci cpu performans', 'perf'], ['donanim bilgi ekran gpu', 'hw']],
   '02.08': [['gps rakimolcer', 'gps']],

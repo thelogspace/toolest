@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.63';
+export const APP_VERSION = '1.0.64';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.64', date: '2026-12-19', title: 'Teknik hesaplar ve yakıt', notes: [
+    'Yeni araç, Teknik hesaplar (Hesap). Elektrik: dört değerden (gerilim, akım, direnç, güç) ikisini yaz, ötekiler hesaplansın; kablo kesiti (gerilim düşümüne ve taşıyabileceği akıma göre, bakır ya da alüminyum, tek ya da üç faz); bir cihazın aylık elektrik maliyeti.',
+    'Ölçek: çizimden gerçeğe, gerçekten çizime, iki uzunluktan ölçeği bul, bir yapıyı A4–A0 kâğıda sığdıran standart ölçek.',
+    'Ağırlık: lama, kare, yuvarlak, altıgen, boru, kutu profil, köşebent, sac; 16 malzeme; IPE, HEA ve UPN çelik profiller. Metre ağırlığı, kesit alanı, toplam kg.',
+    'Ticari hesaplayıcıya Yakıt sekmesi: yolculuğun yakıt ya da şarj masrafı (kişi başı, gidiş-dönüş) ve depodan depoya ortalama tüketim.',
+  ] },
   { v: '1.0.63', date: '2026-12-19', title: 'PDF merkezi', notes: [
     'Yeni araç, PDF merkezi (Üretkenlik). Tara: belgenin fotoğrafını çek; köşelerini kendisi bulur (büyüteçle elle de ayarlanır), perspektifi düzeltir, gölgeyi silip kâğıdı beyazlatır (Belge, Renkli, Gri, S/B). Sayfaları PDF ya da JPEG olarak kaydet.',
     'Görselden: fotoğrafları sırala, A4 ya da görsel boyutunda, kenarlı ya da kenarsız tek PDF yap.',
