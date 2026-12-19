@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.62: Yeni küp tasarımı
+
+- Yeni `js/blurbs.js`: her araca kısa açıklama (`BLURB`); registry `t.blurb` (yoksa kategori açıklaması). sw.js önbelleğine eklendi.
+- Başlık: `.cf-ic` (13cqmin, vurgu renginde yarı saydam karo) + isim. Canlı yüzü olmayan küp `.cf.still`: başlık ve gövde `display: contents`, simge karosu 38cqmin, vurgu renginden ışıklı geçiş ve gölge; isim ve `.cf-blurb` altta. Kategori satırı yok.
+- `.cf-act` 19cqmin, başlık sağ boşluğu 19cqmin. Küp önizlemesi (main.js `miniCube`) aynı düzende.
+- Tasarım üç varyant arasından seçildi (bilgi kartı / uygulama karosu / filigran): uygulama karosu, simge büyütülerek.
+
 ## 1.0.61: Uygulama açıklaması
 
 - manifest.webmanifest, index.html `description` ve README girişi güncel sayıyı söyler: 95 araç + 8 oyun (103 küp; 06.11 ve 10.05 Oyun kategorisinde).

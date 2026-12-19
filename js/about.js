@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.61';
+export const APP_VERSION = '1.0.62';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.62', date: '2026-12-19', title: 'Yeni küp tasarımı', notes: [
+    'Canlı yüzü olmayan küpler artık birer uygulama karosu: üstte büyük, ışıklı simge; altta kalın isim ve aracın ne yaptığını söyleyen kısa bir satır.',
+    'Canlı küplerin başlığında aracın simgesi renkli küçük bir karoda, adının yanında durur.',
+    'Her aracın kısa bir açıklaması var (ör. Metronom: Ritim tut, tempoyu ayarla).',
+    'Köşedeki oynat ve artı düğmeleri biraz küçüldü; uzun isimler artık sığıyor.',
+  ] },
   { v: '1.0.61', date: '2026-12-19', title: 'Uygulama açıklaması', notes: [
     'Uygulama yüklenirken görünen açıklama güncel kataloğu söyler: 95 araç ve 8 oyun.',
   ] },

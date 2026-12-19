@@ -373,14 +373,14 @@ export class Board {
     const t = toolById[data.id], F = FACES[data.id], live = store.settings.live && F, faceEl = b.face;
     faceEl.replaceChildren();
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : '') + (live && data.id.startsWith('14.') ? ' game' : '') + ' size-' + (b.size || 's'));
-    // one grammar for every cube: its name alone at the top left, the same size everywhere; the tool's one
-    // icon is the lit glyph of a cube without a live face (a live face shows its data instead)
-    const head = div('cf-head', `<div class="cf-name">${esc(t.name)}</div>`), body = div('cf-live'), foot = div('cf-foot');
+    // one grammar for every cube, as on a widget: a header (the tool's icon in its tinted tile, its name), then content.
+    // A live face shows its data; a cube without one is an app tile: the icon large, the name and what the tool does under it.
+    const head = div('cf-head', `<span class="cf-ic">${toolMarkup(t)}</span><div class="cf-name">${esc(t.name)}</div>`), body = div('cf-live'), foot = div('cf-foot');
     const plc = live && F.place ? placeOf() : null;
     if (plc) { cf.classList.add('placed'); foot.append(div('cf-cat place', esc(plc.short))); }
-    else if (!live) body.append(div('cf-glyph', toolMarkup(t)));
+    else if (!live) { cf.classList.add('still'); body.append(div('cf-blurb', esc(t.blurb))); }
     if (plc) { faceEl.setAttribute('aria-label', `${t.name}, ${plc.long}. ${F.src || ''}`.trim()); faceEl.title = `${plc.long}\n${F.src || ''}`.trim(); }
-    else { faceEl.setAttribute('aria-label', t.name); faceEl.removeAttribute('title'); }
+    else { faceEl.setAttribute('aria-label', live ? t.name : `${t.name}. ${t.blurb}`); faceEl.removeAttribute('title'); }
     cf.append(head, body, foot);
     cf.append(div('rm', '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M7 12h10"/></svg>'));   // pointer shortcut; keyboard and screen readers remove from the cube's own sheet
     faceEl.append(cf);

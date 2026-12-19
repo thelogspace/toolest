@@ -978,8 +978,8 @@ function miniCube(t, color) {
   const { e, sw, tw } = walls(cw, ch);
   const ro = Math.round(Math.min(cw, ch) * .21), r = ro;
   const vars = { cw, ch, fw: cw, fh: ch, e, sw, tw, r, ro };
-  const face = h('div.cb-face', { html: `<div class="cf"><div class="cf-head"><div class="cf-name"></div></div><div class="cf-live"><div class="cf-glyph">${toolMarkup(t)}</div></div></div>` });
-  face.querySelector('.cf-name').textContent = t.name;
+  const face = h('div.cb-face', { html: `<div class="cf still"><div class="cf-head"><span class="cf-ic">${toolMarkup(t)}</span><div class="cf-name"></div></div><div class="cf-live"><div class="cf-blurb"></div></div></div>` });
+  face.querySelector('.cf-name').textContent = t.name; face.querySelector('.cf-blurb').textContent = t.blurb;
   const block = h('div.block.mc-block', h('div.cb-bob', h('div.cb-shadow'), face));
   const wrap = h('div.mc-stage.stage', block);
   for (const [k, v] of Object.entries(vars)) wrap.style.setProperty('--' + k, v + 'px');

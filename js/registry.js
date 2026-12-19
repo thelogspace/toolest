@@ -2,7 +2,8 @@
 // and a 14th category, Oyun: three games of Toolest's own (14.01 Blok Yağmuru, 14.02 Yılancık, 14.03 Ateşböceği).
 // Some tools were merged into others in 1.0.36: their ids are retired and MERGED (below) sends them to the new home.
 // Only tools with a real implementation are shown (spec: "Henüz bitmeyen araç yayın ekranında gösterilmez").
-
+
+import { BLURB } from './blurbs.js';
 export const SYSTEMS = [
   { code: '01', key: 'time',    name: 'Zaman',      en: 'Time',         color: '#5AC8FA', desc: 'Ölç, say, hatırla.' },
   { code: '02', key: 'measure', name: 'Ölçüm',      en: 'Measure',      color: '#FFD60A', desc: 'Sensörlerle dünyayı ölç.' },
@@ -137,7 +138,7 @@ const sysIndexOf = id => { const c = TOOL_SYS[id] || id.slice(0, 2); return SYST
 export const TOOLS = RAW.map(([id, tr, en, kw]) => {
   const sysIndex = sysIndexOf(id), sys = SYSTEMS[sysIndex];
   if (sys.key === 'sky') kw += ' gökyüzü gezegenler gezegen uzay sky planets';
-  return { id, name: tr, en, sys, sysIndex, net: NEEDS_NET[id] || null, needs: needsOf(id), keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
+  return { id, name: tr, en, blurb: BLURB[id] || sys.desc, sys, sysIndex, net: NEEDS_NET[id] || null, needs: needsOf(id), keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
 });
 
 // Retired ids (merged in 1.0.36) → [the tool that took them over, the tab it opens on]. Old layouts, recents and links follow it.
