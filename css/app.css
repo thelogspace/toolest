@@ -134,16 +134,9 @@ html[data-skin="light"] .cb-face { box-shadow: none; }
 .cb-face::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s;
   background: radial-gradient(70% 60% at var(--lx, 50%) var(--ly, 50%), rgba(255, 255, 255, .16), transparent 65%); }
 .block.pressed .cb-face::after { opacity: 1; transition-duration: .06s; }
-/* the sheen exists only while it runs: an idle pseudo-element still costs every page turn */
-.block.shine .cb-face::before { content: ''; position: absolute; inset: -10% -60%; pointer-events: none;
-  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .13) 47%, rgba(255, 255, 255, .2) 50%, rgba(255, 255, 255, .13) 53%, transparent 62%);
-  animation: shine 1.15s cubic-bezier(.45, .05, .25, 1) both; }
-html[data-skin="light"] .block.shine .cb-face::before { background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .9) 50%, transparent 62%); }
-@keyframes shine { 0% { opacity: 1; transform: translateX(-62%); } 100% { opacity: 1; transform: translateX(62%); } }
 .cb-face:focus-visible { box-shadow: inset 0 0 0 2.5px var(--accent); }
 .block.dragging { z-index: 3; }
 /* the tool no longer grows out of its cube, so the cube keeps its face while the tool is open */
-.block.fade { transition: opacity .28s; }
 .block.leaving { opacity: 0; transition: opacity .32s .04s; }
 @keyframes jiggle { 0%, 100% { transform: rotate(-1.5deg) translateY(.4px); } 50% { transform: rotate(1.5deg) translateY(-.4px); } }
 .beyond { position: absolute; right: calc(var(--safe-r) + 10px); top: 50%; height: 40px; padding: 0 12px 0 16px; border-radius: 20px; display: flex; align-items: center; gap: 2px; font-size: 15px; font-weight: 650;
@@ -236,6 +229,19 @@ html[data-theme="light"] .empty { opacity: .88; }
 .cf-ring circle { fill: none; stroke-width: 4.2; stroke-linecap: round; }
 .cf-ring .tr { stroke: var(--track); opacity: 1; }
 .cf-ring .fg { stroke: var(--gc); stroke-dasharray: 0 100; transition: stroke-dasharray .6s var(--ease); }
+/* Four or six split flaps, sized against the available width in both hosts. */
+.cf-flaps { width:100%; container-type:inline-size; }
+.cf-flaps + .cf-date { text-align:center; margin-top:5cqmin; }
+.flap-strip { display:flex; align-items:center; justify-content:center; gap:1.6cqw; color:#f4f8ff; --digit:21cqw; }
+.flap-strip.seconds { --digit:13cqw; gap:1.1cqw; }
+.flap-strip i { font:700 calc(var(--digit)*.8)/1 var(--mono); width:5cqw; display:grid; justify-content:center; color:var(--gc,var(--accent)); }
+.flap { position:relative; width:var(--digit); height:calc(var(--digit)*1.48); border-radius:calc(var(--digit)*.15); overflow:hidden; box-shadow:0 2px 4px #0003; background:#06090e; }
+.flap b { position:absolute; inset:0 0 auto; height:50%; background:linear-gradient(#303949,#1c2331); text-align:center; font:700 calc(var(--digit)*1.23)/calc(var(--digit)*1.48) var(--mono); overflow:hidden; }
+.flap b:nth-child(even) { inset:auto 0 0; background:linear-gradient(#121926,#252d3c); line-height:0; }
+.flap b:nth-child(3) { transform-origin:bottom; transform:scaleY(0); }
+.flap b:nth-child(4) { transform-origin:top; transform:scaleY(0); }
+.flap::after { content:''; position:absolute; top:50%; left:0; right:0; height:max(1px,.45cqw); background:#03070ed9; box-shadow:0 1px #ffffff22; }
+.cf.size-w .cf-flaps { max-width:180cqmin; align-self:center; }
 .cf-clock, .cf-compass { position: absolute; left: 0; right: 0; top: 23cqmin; bottom: 5cqmin; width: 70cqmin; height: 70cqmin; margin: auto; }
 .cf-clock .dial, .cf-compass .dial { fill: var(--dial); stroke: color-mix(in srgb, currentColor 16%, transparent); stroke-width: .8; filter: drop-shadow(0 1.5px 2px var(--soft-sh)); }
 .cf-clock line, .cf-compass line { stroke: currentColor; stroke-linecap: round; }
@@ -243,7 +249,7 @@ html[data-theme="light"] .empty { opacity: .88; }
 .cf-clock > line.big, .cf-compass > line.big { stroke-width: 2.2; opacity: .85; }
 .cf-clock .hh { stroke-width: 4; transform-origin: 50px 50px; }
 .cf-clock .mm { stroke-width: 2.8; transform-origin: 50px 50px; }
-.cf-clock .ss { transform-origin: 50px 50px; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.cf-clock .ss { transform-origin: 50px 50px; }
 .cf-clock .ss line { stroke: var(--gc); stroke-width: 1.3; }
 .cf-clock .ss circle { fill: var(--gc); }
 .cf-clock .pin, .cf-compass .pin { fill: var(--gc); stroke: var(--dial); stroke-width: 1; }
@@ -374,12 +380,12 @@ html[data-theme="light"] .empty { opacity: .88; }
 .tv-snap > .block { position: absolute; inset: 0; width: auto; height: auto; transform: none; will-change: auto; }
 .tv-snap .cb-face { left: 0; top: 0; transform: none !important; box-shadow: none; background: none; will-change: auto; }  /* the morph under it paints the face colour */
 .tool.has-snap .tv-glyph { visibility: hidden; }
-.tv-card { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; background: var(--bg); z-index: 1; perspective: 1800px; will-change: transform, opacity; }
-.tv-cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+.tv-card { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; background: var(--bg); z-index: 1; will-change: transform, opacity; }
+.tv-cube { position: absolute; inset: 0; }
 .tv-scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; -webkit-backface-visibility: hidden; backface-visibility: hidden;
   padding: calc(var(--safe-t) + 58px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 48px) calc(var(--safe-l) + 16px);
   background: radial-gradient(120% 34% at 50% -6%, var(--bg-glow), transparent 70%), var(--bg); }
-.tv-cube.turning .tv-scroll { overflow: hidden; }
+
 .tv-head { max-width: 760px; margin: 0 auto; padding: 8px 4px 22px; touch-action: none; }
 .tv-kicker { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
 .tv-kicker .ico { width: 18px; height: 18px; stroke-width: 2; }
@@ -464,7 +470,7 @@ html[data-theme="light"] .empty { opacity: .88; }
   .tool-dock > .row:has(> .btn:nth-child(3)) > .btn { flex: 1 1 calc(50% - 5px); min-height: 50px; }
 }
 @media (min-width: 900px) { .tool-dock { margin: 0 -32px; padding-left: 32px; padding-right: 32px; } }
-.tool-body.arrive > * { animation: rise var(--ease-ms) var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms + 120ms); }
+
 .tv-bar { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: calc(var(--safe-t) + 56px); padding: var(--safe-t) calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px); display: flex; align-items: center; justify-content: space-between; touch-action: none; transition: background .3s, box-shadow .3s; }
 .tv-bar.scrolled { background: color-mix(in srgb, var(--bg) 80%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); box-shadow: 0 .5px 0 var(--line); }
 .tv-bar-title { position: absolute; left: 64px; right: 190px; top: var(--safe-t); height: 56px; display: grid; place-items: center; font-size: 16px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateY(6px); transition: opacity .25s, transform var(--ease-ms) var(--ease); pointer-events: none; }

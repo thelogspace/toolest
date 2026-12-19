@@ -15,6 +15,7 @@ import { Spring, Velocity, rubber, reduced } from './motion.js';
 import { fb } from './feedback.js';
 import { store } from './store.js';
 import { toolById } from './registry.js';
+import { revealCards } from './entrance.js';
 import { FACES } from './faces.js';
 import { glyphMarkup, toolMarkup } from './icons.js';
 
@@ -119,7 +120,7 @@ export class Board {
     new ResizeObserver(() => this.relayout()).observe(stage);
     setInterval(() => { this.tickFaces(); this.heal(); }, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.heal(); });
-    setInterval(() => this.shine(), 14000);
+
   }
 
   // ——— data ———
@@ -234,7 +235,7 @@ export class Board {
     this.buildPage(this.page);
     this.applyWorld();
     this.cb.onPage && this.cb.onPage(this.page, this.count);
-    if (this.first) { this.assemble(); this.first = false; }
+    if (this.first) { revealCards(this.cur(),true); this.first = false; }
     this.prepareNeighbours();
   }
   // Neighbour pages are built when the main thread is idle, never in the middle of a gesture.
@@ -307,7 +308,10 @@ export class Board {
     this.turnTo = target;
     const ok = await this.angle.to(-dir * 90, { v, kind: 'page' });
     if (this.turnTo === target) this.turnTo = null;
-    if (ok) { this.settle(target); this.wave(dir > 0 ? 0 : this.bw, this.bh / 2, .32); }
+    if (ok) {
+      this.settle(target);
+      if (!this.edit) revealCards(this.cur(),false);
+    }
   }
   // A finger lands while a turn is still running. Past halfway the turn counts as done: commit it and
   // carry the angle over, so the new swipe continues to the following page instead of redoing this one.
@@ -338,7 +342,6 @@ export class Board {
     bob.append(shadow, face); el.append(bob);
     p.el.append(el);
     const b = { el, bob, shadow, face, faces: { front: face }, slot, data, tool: t, page: p, flipT: '', sz: null, dim: null };
-    bob.style.animationDelay = `${(-Math.random() * 3).toFixed(2)}s`;
     this.sizeBlock(b);
     const [x, y] = this.pos(slot, p.index);
     // spring: x, y, z (−1 pressed … 0 rest … 1+ lifted), tilt x/y (deg), scale
@@ -437,22 +440,6 @@ export class Board {
   refreshFaces() { for (const p of this.pages.values()) for (const b of p.blocks.values()) { this.unmountFace(b); b.ink = b.acc = null; this.styleBlock(b, b.data); this.mountFace(b, b.data); } }
   colors(page = this.page) { return (this.layout[page] || []).filter(Boolean).map(d => this.colorOf(d)); }
 
-  // First paint: cubes drop onto the board one after another.
-  assemble() {
-    const p = this.cur(); if (!p || reduced()) return;
-    [...p.blocks.values()].sort((a, b) => a.slot - b.slot).forEach((b, n) => {
-      const [x, y] = this.pos(b.slot);
-      b.sp.set([x, y, 1.6, 0, 0, .9]);   // in its own cell: it fades in and grows to size, it never falls past others
-      b.el.style.opacity = 0;
-      setTimeout(() => {
-        b.el.classList.add('fade'); b.el.style.opacity = '';
-        b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' });
-        setTimeout(() => { fb.thock(.5); b.el.classList.remove('fade'); }, 220);
-      }, 80 + n * 50);
-    });
-    setTimeout(() => this.shine(), 1600);
-  }
-
   // ——— play ———
   // A wave through the page: every cube dips in its own cell (it shrinks and comes back, never moves or
   // grows), later the farther it is from (ox, oy) in board pixels.
@@ -468,15 +455,6 @@ export class Board {
       }, d * 75);
     }
   }
-  // A sheen of light runs across the faces, corner to corner.
-  shine() {
-    const p = this.cur(); if (!p || reduced() || !this.visible || this.edit || this.g || this.angle.moving || document.hidden) return;
-    for (const b of p.blocks.values()) {
-      const [x, y] = this.pos(b.slot), d = (x + y) / (this.bw + this.bh);
-      setTimeout(() => { b.el.classList.remove('shine'); void b.face.offsetWidth; b.el.classList.add('shine'); setTimeout(() => b.el.classList.remove('shine'), 1300); }, d * 700);
-    }
-  }
-
   // ——— press / tap ———
   pressAt(b, e, strength = 1) {
     const r = b.face.getBoundingClientRect();
@@ -725,11 +703,7 @@ export class Board {
     if (b && !data) return this.removeSlot(page, slot);
     if (!b && data) {
       const nb = this.makeBlock(p, slot, data); if (!nb) return;
-      const [x, y] = this.pos(slot, page);
-      nb.sp.set([x, y, 2, 0, 0, .86]);
-      nb.el.style.opacity = 0;
-      requestAnimationFrame(() => { nb.el.classList.add('fade'); nb.el.style.opacity = ''; nb.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); });
-      setTimeout(() => { fb.thock(); nb.el.classList.remove('fade'); }, 190);
+      if (page === this.page) revealCards({blocks:[nb]},true);
       this.updateWells(p);
     }
   }

@@ -43,12 +43,13 @@ export const HOWTO = {
     'Saat açılır açılmaz cihazının saatini gösterir.',
     'Akıcı ile saniye ibresi kesintisiz kayar, Tık tık ile saniyede bir atlar.',
   ], tips: [
-    'Ana ekrandaki küpte saat büyük görünür; tarih kadranın içinde ya da yanında yazar.',
+    'Ana ekrandaki kartta saat büyük görünür; tarih kadranın içinde ya da yanında yazar.',
   ] },
   '01.06': { steps: [
     'Saat dönen paletlerle gösterilir; her değişimde palet çevrilir.',
     '24 saat ve Saniye anahtarlarıyla görünümü seç.',
   ], tips: [
+    'Kartta saat ve dakika görünür. Yatay kartta saniyeleri de gösterebilirsin.',
     'Masaüstü ya da şarjdaki telefon için tam ekran saat olarak kullanabilirsin.',
   ] },
   '01.07': { steps: [
@@ -182,7 +183,7 @@ export const HOWTO = {
     'Grafik üç eksendeki dönüş hızını (°/s) çizer.',
   ], tips: [
     'Sıfırla o anki duruşu düz kabul eder; bir yüzeye göre eğimi ölçmek için kullan. Mutlak gerçek açılara döner.',
-    'Ana ekrandaki küpte ufuk canlı görünür.',
+    'Ana ekrandaki kartta ufuk canlı görünür.',
   ] },
   '02.12': { steps: [
     'Canlı ölçüm için telefonu gezdir; manyetik alan µT olarak yazar.',
@@ -488,7 +489,7 @@ export const HOWTO = {
     '+ yeni not açar, ‹ › notlar arasında geçer.',
     'Kopyala, İndir, Paylaş ya da Sil ile notu yönet.',
   ], tips: [
-    'Ana ekrandaki küpe dokunarak doğrudan yazmaya başlayabilirsin.',
+    'Ana ekrandaki karta dokunarak doğrudan yazmaya başlayabilirsin.',
     'Notlar yalnızca bu cihazda saklanır.',
   ] },
   '08.02': { steps: [
@@ -706,7 +707,7 @@ export const HOWTO = {
     'Hedef koyarsan ilerleme görünür ve hedefte haber verir.',
     'Otomatik say ile saniyede 1, 2, 5 ya da 10 artar.',
   ], tips: [
-    'Ana ekrandaki küpün + düğmesi aracı açmadan sayar.',
+    'Ana ekrandaki kartın + düğmesi aracı açmadan sayar.',
     'Klavyede ↑ ve Enter artırır, ↓ azaltır. Büyük sayıları yazıyla da gösterebilir.',
   ] },
   '13.02': { steps: [
@@ -714,7 +715,7 @@ export const HOWTO = {
     'Her gün yaptığında Bugün yapıldı’ya dokun.',
     'Isı haritası son günlerini, seri sayısı kaç gündür aralıksız sürdüğünü gösterir.',
   ], tips: [
-    'Ana ekrandaki küpte günün halkası ve haftalık ısı haritası görünür.',
+    'Ana ekrandaki kartta günün halkası ve haftalık ısı haritası görünür.',
     '✕ alışkanlığı siler.',
   ] },
   '13.03': { steps: [
@@ -722,7 +723,7 @@ export const HOWTO = {
     'Güneş ve Ay bilgileri kayıtlı konumuna göre gösterilir.',
     'Altta ana ekrana eklediğin araçlar listelenir; birine dokunarak aç.',
   ], tips: [
-    'Bir aracı eklemek için araç ekranındaki ＋ ile küpünü ana ekrana koy.',
+    'Araç ekranında Kart ekle düğmesine dokun.',
   ] },
   '13.04': { steps: [
     'Alışveriş sekmesinde ürün, miktar ve birimi gir. İşaretli ürünler alta taşınır. Sık alınan ürüne dokununca miktarı eklenir.',
@@ -776,7 +777,7 @@ export const HOWTO = {
     'Hedefe ulaşınca titreşir; “Hedefe ulaşınca sıradakine geç” açıkken tesbihat gibi sıradaki zikre geçer.',
   ], tips: [
     'Yeni zikir ile kendi zikrini ekle, hedefini değiştir.',
-    'Bugünkü ve toplam sayı saklanır. Klavyede ↑ ve Enter sayar. Ana ekrandaki küpe dokunarak da sayabilirsin.',
+    'Bugünkü ve toplam sayı saklanır. Klavyede ↑ ve Enter sayar. Ana ekrandaki karta dokunarak da sayabilirsin.',
   ] },
   '13.14': { parts: [
     ['Tara', [

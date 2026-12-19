@@ -1,6 +1,7 @@
 // Live cube faces. Each entry draws real, current data into the cube's front face.
 // mount(el, api) → { update?(now), cleanup?() }. update runs ~1×/s while the face is visible.
 // api: { ink(), accent(), active(), store(id), loc(), size() }
+import { flapClock } from './clockface.js';
 import { sunTimes, sunHorizontal, moonIllumination, phaseName, prayerTimes, fmtTime, helio, PLANETS, moonPhases, PHASE_NAMES } from './lib/astro.js';
 import { drawMoon } from './lib/sky.js';
 import { stopwatch, countdown, pomodoro, hourglass, multi } from './timers.js';
@@ -179,12 +180,22 @@ export const FACES = {
       hh.style.transform = `rotate(${h * 30}deg)`; mm.style.transform = `rotate(${m * 6}deg)`; ss.style.transform = `rotate(${sec * 6}deg)`;
       if (side) { const [t, w, dt] = side.children; t.innerHTML = `${pad(d.getHours())}<i>:</i>${pad(d.getMinutes())}`; w.textContent = d.toLocaleDateString('tr-TR', { weekday: 'long' }); dt.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }); }
       if (dtx) dtx.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }); };
-    set(); return { update: set };
+    set();
+    return { update:set, enter() {
+      [hh,mm,ss].forEach((hand,i) => hand.animate(
+        [{rotate:[-95,-230,-360][i]+'deg'},{rotate:'0deg'}],
+        {duration:700+i*105,easing:'cubic-bezier(.17,.72,.22,1)'}));
+    } };
   } },
   '01.06': { mount(el, api) { // flip clock (big: with the seconds and the full date)
-    const t = dh('cf-big mono'), d = dh('cf-sub cf-date'), big = sizeOf(api) !== 's'; el.append(t, d);
-    const set = () => { const n = new Date(); t.innerHTML = `${pad(n.getHours())}<i>:</i>${pad(n.getMinutes())}` + (big ? `<i>:</i>${pad(n.getSeconds())}` : ''); d.textContent = n.toLocaleDateString('tr-TR', big ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'short' }); };
-    set(); return { update: set };
+    const store = api.store('01.06'), wide = sizeOf(api) === 'w';
+    const wrap = dh('cf-flaps'), date = dh('cf-sub cf-date');
+    el.append(wrap,date);
+    const clock = flapClock(wrap,() => ({seconds:wide && store.get('sec',true),h24:store.get('h24',true)}));
+    const format = new Intl.DateTimeFormat('tr-TR',{weekday:'long',day:'numeric',month:wide?'long':'short'});
+    const update = () => { clock.update(); date.textContent = format.format(new Date()); };
+    update();
+    return { ...clock, update };
   } },
   '01.01': { mount(el, api) { // stopwatch: live count, start / stop in place (big: the last laps)
     const t = dh('cf-count mono'), sub = dh('cf-sub'), laps = bigSplit(el, api, t, sub), nl = sizeOf(api) === 't' ? 6 : 3;

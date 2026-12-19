@@ -12,13 +12,18 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.75';
+export const APP_VERSION = '1.0.76';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.76', date: '2026-12-19', title: 'Kartlar ve yeni açılış hareketleri', notes: [
+    'Ana ekrandaki araçlara artık kart diyoruz. Düzenin ve kayıtların aynı kaldı.',
+    'Analog saatin ibreleri açılışta güncel saate gelir. Paletli saat kartında rakamlar gerçek paletlerle değişir.',
+    'Kartlar ve araçlar içeriklerine uygun hareketlerle açılır. Hareketi azalt seçeneğine uyulur.',
+  ] },
   { v: '1.0.75', date: '2026-12-19', title: 'Tek ekranda ölçüm', notes: [
     'Su terazisi yenilendi. Kadran ekrana uyum sağlar, ayarlar ayrı panelde açılır.',
     'Dar alanlarda başlık üst çubuğa taşınır. Ek listeleri başlıklarına dokunarak açabilirsin.',
@@ -33,24 +38,24 @@ export const CHANGELOG = [
   ] },
   { v: '1.0.72', date: '2026-12-19', title: 'Kişisel ana ekran ve hızlı arama', notes: [
     'İlk açılışta doğrudan araçlara ulaş. Yedi pano şablonundan birini seç veya kendi düzenini koru.',
-    'Küpü taşımak için hedefi seç. Vazgeç ile düzenlemelerini geri al.',
-    'PDF birleştir veya yol masrafı gibi ifadelerle ilgili bölümü bul. Beş yeni küp önizlemesi eklendi.',
+    'Kartı taşımak için hedefi seç. Vazgeç ile düzenlemelerini geri al.',
+    'PDF birleştir veya yol masrafı gibi ifadelerle ilgili bölümü bul. Beş yeni kart önizlemesi eklendi.',
   ] },
   { v: '1.0.71', date: '2026-12-19', title: 'Çizim, alışveriş ve dosya araçları', notes: [
     'Hızlı notta çiz, alışverişte miktar ve birim ekle. Sık aldıklarını tek dokunuşla ekleyebilirsin.',
     'Görüntü düzenleyicide EXIF kayıtlarını inceleyip temiz bir kopya indir. JSON biçimlendiricide CSV ile JSON arasında geçiş yap.',
-    'Küplerde ortak simge düzeni, yeni önizlemeler ve işlem adını gösteren arama sonuçları.',
+    'Kartlarda ortak simge düzeni, yeni önizlemeler ve işlem adını gösteren arama sonuçları.',
     'Ölçüm bilgisi daha fazla araçta. PDF birleştirme seçimi sekmeler arasında korunur.',
   ] },
   { v: '1.0.70', date: '2026-12-19', title: 'Ses analizörü ve ölçüm bilgisi', notes: [
     'Yeni Ses analizörü: Desibel tahmini, Frekans analizörü, Osiloskop ve Ses spektrumu tek araçta. Tek mikrofon dört görünümü (Seviye, Spektrum, Dalga, Spektrogram) birden besler; görünüm değiştirmek ölçümü kesmez, seviye geçmişi ve spektrogram arkada sürer.',
     'Seviye artık profesyonel ses ölçer gibi: dB(A) ya da dB(Z) ağırlık, Hızlı (125 ms) ya da Yavaş (1 sn) zaman sabiti, Leq, en düşük ve en yüksek değer, son 60 saniyenin grafiği ve 85 dB çizgisi. Üstte her görünümde düzey ile en güçlü frekans ve notası yazar; Dondur hepsini sabitler.',
-    'Eski Desibel, Osiloskop ve Spektrum küpleri ve bağlantıları yeni aracın ilgili görünümüne açılır; desibel kalibrasyonun korunur.',
+    'Eski Desibel, Osiloskop ve Spektrum kartları ve bağlantıları yeni aracın ilgili görünümüne açılır; desibel kalibrasyonun korunur.',
     'Her ölçüm aracında standart ölçüm bilgisi: ekranın altındaki satır veri kaynağını, birimi ve belirsizliği gösterir (yeşil nokta: veri geliyor). Dokununca sensör desteği, kalibrasyon durumu, hassasiyet ve son güncelleme zamanı açılır. Cetvel, açıölçer, su terazisi, AR mesafe, pusula, irtifa, hareket takipçisi, ivmeölçer, jiroskop, manyetik alan, ses analizörü, akort, ağ, konum ve kıblede.',
     'Sensör izni verilmediğinde ya da veri gelmediğinde uzun uyarı yazısı yerine bu satır sarıya döner; ayrıntı bir dokunuş uzakta, ekran kaymaz.',
   ] },
-  { v: '1.0.69', date: '2026-12-19', title: 'Her küpte “?” ile nasıl kullanılır', notes: [
-    'Her küpün sağ alt köşesinde küçük bir “?” var. Dokununca o aracın nasıl kullanıldığı adım adım anlatılır; “Aracı aç” ile doğrudan araca geçersin. Düzenleme modunda “?” gizlenir.',
+  { v: '1.0.69', date: '2026-12-19', title: 'Her kartta “?” ile nasıl kullanılır', notes: [
+    'Her kartın sağ alt köşesinde küçük bir “?” var. Dokununca o aracın nasıl kullanıldığı adım adım anlatılır; “Aracı aç” ile doğrudan araca geçersin. Düzenleme modunda “?” gizlenir.',
     'Aracın içindeki ⓘ sayfası da aynı anlatımla başlar; sekmeli araçlarda her sekme ayrı başlık altında anlatılır. Ölçüm yöntemi ve doğruluk gibi teknik bilgiler “Notlar” başlığında kalır.',
     '105 aracın ve oyunun tamamı anlatıldı; bir araç değiştiğinde anlatımı da güncellenecek.',
   ] },
@@ -58,11 +63,11 @@ export const CHANGELOG = [
     'Kelebek etkisi artık gerçekten görülüyor: aynı konumdan, açıları 0–4 milyarda bir radyan farklı beş sarkaç aynı anda başlar ve renkleriyle ayrışır. Sol üstteki grafik aralarındaki farkı logaritmik ölçekte çizer (dümdüz tırmanış = üstel büyüme) ve Lyapunov üssünü (λ) tahmin eder; Ayrışma kutusu farkın 0,5 radyanı geçtiği anı yazar. (Önceki düğme yalnızca sarkacı yeniden başlatıyordu, karşılaştırılacak ikinci bir sarkaç yoktu.)',
     'Yeni ayarlar: yerçekimi (Dünya, Ay, Mars, Jüpiter), kütle oranı, kol oranı, sürtünme; duraklat ve ¼ hız ağır çekim. Enerji kutusu sürtünmesiz sayısal hatayı (%0,0000), sürtünmeyle kaybı gösterir. Tek ekran.',
   ] },
-  { v: '1.0.67', date: '2026-12-19', title: 'Jiroskop ve canlı küpler', notes: [
+  { v: '1.0.67', date: '2026-12-19', title: 'Jiroskop ve canlı kartlar', notes: [
     'Jiroskop yeniden: uçaklardaki gibi bir yapay ufuk (gökyüzü ve yer, 5°/10° yunuslama merdiveni, yatış skalası, sabit uçak simgesi). Altında yön, yunuslama ve yatış; Sıfırla o anki duruşu düz kabul eder (bir yüzeyin eğimini ölçmek için), Mutlak gerçek açılara döner. Dönüş hızı grafiği ve anlık °/s. Tek ekran.',
-    'Jiroskop küpü: aynı yapay ufuk canlı; geniş ve uzun küpte yatış açısı büyük yazılır.',
-    'Alışkanlık sayacı küpü iki önizlemeli: bugünün halkası (yapılan / toplam, hepsi bitince yeşil) ve günlerin ısı haritası (küçükte bu hafta, büyükte son 5 hafta; uzun küpte seriler).',
-    'Yörünge laboratuvarı küpü: üç eşit kütlenin sekiz şeklindeki ünlü yörüngesi, tema renkleriyle. Yörünge bir kez hesaplanır, sonra yalnızca üç nokta hareket eder; uzun küpte sekiz dik durur.',
+    'Jiroskop kartı: aynı yapay ufuk canlı; geniş ve uzun kartta yatış açısı büyük yazılır.',
+    'Alışkanlık sayacı kartı iki önizlemeli: bugünün halkası (yapılan / toplam, hepsi bitince yeşil) ve günlerin ısı haritası (küçükte bu hafta, büyükte son 5 hafta; uzun kartta seriler).',
+    'Yörünge laboratuvarı kartı: üç eşit kütlenin sekiz şeklindeki ünlü yörüngesi, tema renkleriyle. Yörünge bir kez hesaplanır, sonra yalnızca üç nokta hareket eder; uzun kartta sekiz dik durur.',
   ] },
   { v: '1.0.66', date: '2026-12-19', title: 'Akort, fraktal, baloncuk ve kozmik ölçek', notes: [
     'Fraktal üretici: görüntü parmağını anında izler (sürükle, iki parmakla sıkıştır, tekerlek), sonra önce kaba, ardından tam çözünürlükte yeniden hesaplanır. Sıkıştırma parmakların ortasına doğru; çift dokunma oraya 3× yakınlaşır. Görüntünün üstünde + / − / ↶ geri / ⌂ tamamı düğmeleri; klavyede oklar ve + / −. Yeni konum: Şimşek.',
@@ -71,10 +76,10 @@ export const CHANGELOG = [
     'Baloncuk patlatma: her patlama yedi efektten birini rastgele seçer (kıvılcım, şok halkası, konfeti, sıçrama, yıldız, duman, PAT! yazısı), renkler temadan. Sayaç ve “Yeni tabaka” aynı kartta, kaydırma yok.',
     'Kozmik ölçek: emojiler yerine her nesnenin kendi vektör çizimi (kuarklar, DNA, virüs, karınca, balina, Türkiye, galaksiler, kozmik arka plan…). Nesneler artık birden kaybolmuyor; çemberleriyle birlikte bir noktaya dek küçülüp sönüyor. Ölçek sekmesi tek ekrana sığıyor.',
   ] },
-  { v: '1.0.65', date: '2026-12-19', title: 'Daha net küpler ve hesap makinesi', notes: [
-    'Uygulama küplerinde ikonlar yine koyu çerçeve içinde açık renkli; büyük boyutları kaldı.',
-    'Analog saat küpünde başlık yok, kadran küpü dolduruyor; tarih yılıyla birlikte yazıyor. Namaz vakitleri küpünde de başlık yok.',
-    'Pusula iğnesi artık mavi ve beyaz: mavi uç kuzeyi gösterir (küpte ve araçta).',
+  { v: '1.0.65', date: '2026-12-19', title: 'Daha net kartlar ve hesap makinesi', notes: [
+    'Uygulama kartlarında ikonlar yine koyu çerçeve içinde açık renkli; büyük boyutları kaldı.',
+    'Analog saat kartında başlık yok, kadran kartı dolduruyor; tarih yılıyla birlikte yazıyor. Namaz vakitleri kartında de başlık yok.',
+    'Pusula iğnesi artık mavi ve beyaz: mavi uç kuzeyi gösterir (kartta ve araçta).',
     'Hesap makinesi: geçmiş, başlıklı ayrı bir panelde; yazdığın ifade çerçeveli ekranda, yanıp sönen imleçle. Hangisinin geçmiş, hangisinin şu an yazdığın olduğu karışmıyor.',
     'Kıble yönü tek ekrana sığıyor, kaydırma yok. Kâbe’ye uzaklık derecenin altında; yön tutunca kadranın tepesinde Kâbe çizimi beliriyor.',
   ] },
@@ -90,20 +95,20 @@ export const CHANGELOG = [
     'Birleştir: birden çok PDF’i istediğin sırayla tek dosya yap. Sayfalar: sayfa ayıkla (seçtiğin sırayla), sil, döndür ya da her sayfayı ayrı PDF yap (ZIP).',
     'Hepsi telefonda olur, dosyalar hiçbir yere gönderilmez. PDF okuma ve yazma Toolest’in kendi kodu; şifreli PDF’ler açılmaz.',
   ] },
-  { v: '1.0.62', date: '2026-12-19', title: 'Yeni küp tasarımı', notes: [
-    'Canlı yüzü olmayan küpler artık birer uygulama karosu: üstte büyük, ışıklı simge; altta kalın isim ve aracın ne yaptığını söyleyen kısa bir satır.',
-    'Canlı küplerin başlığında aracın simgesi renkli küçük bir karoda, adının yanında durur.',
+  { v: '1.0.62', date: '2026-12-19', title: 'Yeni kart tasarımı', notes: [
+    'Canlı yüzü olmayan kartlar artık birer uygulama karosu: üstte büyük, ışıklı simge; altta kalın isim ve aracın ne yaptığını söyleyen kısa bir satır.',
+    'Canlı kartların başlığında aracın simgesi renkli küçük bir karoda, adının yanında durur.',
     'Her aracın kısa bir açıklaması var (ör. Metronom: Ritim tut, tempoyu ayarla).',
     'Köşedeki oynat ve artı düğmeleri biraz küçüldü; uzun isimler artık sığıyor.',
   ] },
   { v: '1.0.61', date: '2026-12-19', title: 'Uygulama açıklaması', notes: [
     'Uygulama yüklenirken görünen açıklama güncel kataloğu söyler: 95 araç ve 8 oyun.',
   ] },
-  { v: '1.0.60', date: '2026-12-19', title: 'Küplerde tek düzen', notes: [
-    'Her küpte isim aynı yerde ve aynı boyutta durur. Sığmayan isim küçülmez, ikinci satıra geçer.',
-    'Bir küpte tek simge var: canlı yüzü olmayan küpte çerçeveli simge, canlı küpte ise verinin kendisi. Başlıktaki ikinci küçük simge ve kategori yazısı kalktı.',
-    'Görselli küplerde (saat, pusula, oyunlar) isim diğer küplerle aynı hizaya geldi.',
-    'Düzenleme modunda isim silme düğmesinin yanında tek satırda kalır, küpün içeriği kaymaz.',
+  { v: '1.0.60', date: '2026-12-19', title: 'Kartlarda tek düzen', notes: [
+    'Her kartta isim aynı yerde ve aynı boyutta durur. Sığmayan isim küçülmez, ikinci satıra geçer.',
+    'Bir kartta tek simge var: canlı yüzü olmayan kartta çerçeveli simge, canlı kartta ise verinin kendisi. Başlıktaki ikinci küçük simge ve kategori yazısı kalktı.',
+    'Görselli kartlarda (saat, pusula, oyunlar) isim diğer kartlarla aynı hizaya geldi.',
+    'Düzenleme modunda isim silme düğmesinin yanında tek satırda kalır, kartın içeriği kaymaz.',
   ] },
   { v: '1.0.59', date: '2026-12-18', title: 'Klavye ve kullanım düzeltmeleri', notes: [
     'Klavye açıldığında yazdığın satır artık görünür kalır: başlık üst çubuğa geçer, alt düğmeler klavyenin üstüne binmez, sayfa alanı görünür yere kaydırır. Bu, alan içeren bütün araçlarda geçerli.',
@@ -121,7 +126,7 @@ export const CHANGELOG = [
     'Gökyüzü atlası: canlı yıldız haritası, takımyıldızlar, gezegen görünürlüğü, koordinatlar, zaman makinesi ve Samanyolu tek araçta, konum bir kez seçilir.',
     'Güneş sistemi merkezi: atlas, boyut karşılaştırması, bilgi kartları ve yerçekimi karşılaştırması bir arada.',
     'Yörünge laboratuvarı: üç cisim deneyleri, serbest yerçekimi, yörünge ve kaçış hızı aynı yerde.',
-    'Araç sayısı 115’ten 103’e indi. Eski bağlantılar ve küpler yeni aracın ilgili sekmesini açar.',
+    'Araç sayısı 115’ten 103’e indi. Eski bağlantılar ve kartlar yeni aracın ilgili sekmesini açar.',
   ] },
   { v: '1.0.56', date: '2026-12-18', title: 'Birleşen araçlar: 4. bölüm', notes: [
     'Konum merkezi: anlık konum, koordinat biçimleri, paylaşım (QR ve bağlantı) ve rastgele koordinat bir arada.',
@@ -133,12 +138,12 @@ export const CHANGELOG = [
   ] },
   { v: '1.0.55', date: '2026-12-18', title: 'Birleşen araçlar: 3. bölüm', notes: [
     'Karar ve kura merkezi: çark, kura, takım ve rastgele sıra aynı listeyi kullanır. Listeyi bir kez yaz, dört sekmede de hazır.',
-    'Renk stüdyosu: seçici, dönüştürücü, palet, kontrast, gradyan ve rastgele renk tek araçta; seçtiğin renk her sekmede ortak. Ana ekran küpü stüdyonun rengini gösterir, düğmesi yeni renk çeker.',
+    'Renk stüdyosu: seçici, dönüştürücü, palet, kontrast, gradyan ve rastgele renk tek araçta; seçtiğin renk her sekmede ortak. Ana ekran kartı stüdyonun rengini gösterir, düğmesi yeni renk çeker.',
     'Görüntü düzenleyici: boyut, biçim (JPEG, WebP, PNG) ve kalite tek seferde; sonuç boyutu anında görünür. En-boy oranı hesaplayıcı yanında bir sekme.',
     'Kamera yardımcısı: büyüteç ve ayna birleşti. Arka ya da ön kamera, yakınlaştırma, dondurma, arka kamerada fener, ön kamerada halka ışık.',
   ] },
   { v: '1.0.54', date: '2026-12-18', title: 'Birleşen araçlar: 2. bölüm, Zikirmatik', notes: [
-    'Yeni: Zikirmatik. Her zikrin kendi hedefi ve sayısı var; tesbih görünümü her sayışta bir boncuk döner. Hedefe ulaşınca sıradaki zikre geçebilir (tesbihat). Bugün ve toplam sayılar tutulur, ana ekran küpünden de sayılır.',
+    'Yeni: Zikirmatik. Her zikrin kendi hedefi ve sayısı var; tesbih görünümü her sayışta bir boncuk döner. Hedefe ulaşınca sıradaki zikre geçebilir (tesbihat). Bugün ve toplam sayılar tutulur, ana ekran kartından de sayılır.',
     'Sayaç: tık sayacı ve sonsuz sayaç birleşti. Artırma, azaltma, adım (×1 … ×1 milyon), hedef, otomatik sayma ve büyük sayıyı yazıyla gösterme.',
     'Kod dönüştürücü: Unicode, ASCII, ikilik, onaltılık, Mors (sesli çalma) ve Base64 iki yönlü; sayı tabanı ayrı sekmede.',
     'Metin düzenleyici: büyük-küçük harf, tekrar temizleme ve satır sıralama gibi işlemler zincir olarak sırayla uygulanır.',
@@ -152,7 +157,7 @@ export const CHANGELOG = [
     'Ekran test merkezi: renk ve ton, piksel ve dokunmatik testleri; istersen hepsi sırayla.',
     'Rastgele veri: parola ve isim üretici bir arada.',
     'Taş-kâğıt-makas ve Baloncuk patlatma artık Oyun kategorisinde.',
-    'Eski araçlarda kaydettiğin her şey yerinde; ana ekrandaki küpleri yeni araca dönüştü.',
+    'Eski araçlarda kaydettiğin her şey yerinde; ana ekrandaki kartları yeni araca dönüştü.',
   ] },
   { v: '1.0.52', date: '2026-12-18', title: 'Yeni liste ile karar çarkı, Astronomi kategorisi', notes: [
     'Karar çarkının renkleri daha tok ve canlı.',
@@ -169,12 +174,12 @@ export const CHANGELOG = [
     'Dokunma, sayfa çevirme, açma-kapama, başarı ve oyun efektleri %50 daha kısık.',
     'Metronom, ton üreteci, alarm ve zamanlayıcı bipleri gibi işe yarayan sesler aynı seviyede kaldı.',
   ] },
-  { v: '1.0.49', date: '2026-12-18', title: 'Küpler artık birbirine çarpmıyor', notes: [
-    'Ana ekrandaki küpler hiçbir animasyonda kendi yerinin dışına taşmıyor; aralarındaki boşluk her an aynı kalıyor.',
-    'Telefonu sallayınca, başlığa dokununca ve sayfa değiştirince küpler artık zıplayıp büyümüyor; yerlerinde hafifçe içe doğru nefes alıyorlar.',
-    'Açılışta ve yeni küp eklenince küpler yukarıdan düşmüyor, kendi yerlerinde beliriyor.',
-    'Yarıda kalan bir hareket olursa küp bir saniye içinde kendiliğinden yerine dönüyor.',
-    'Yalnızca basılı tutup sürüklediğiniz küp diğerlerinin üstüne çıkabiliyor.',
+  { v: '1.0.49', date: '2026-12-18', title: 'Kartlar artık birbirine çarpmıyor', notes: [
+    'Ana ekrandaki kartlar hiçbir animasyonda kendi yerinin dışına taşmıyor; aralarındaki boşluk her an aynı kalıyor.',
+    'Telefonu sallayınca, başlığa dokununca ve sayfa değiştirince kartlar artık zıplayıp büyümüyor; yerlerinde hafifçe içe doğru nefes alıyorlar.',
+    'Açılışta ve yeni kart eklenince kartlar yukarıdan düşmüyor, kendi yerlerinde beliriyor.',
+    'Yarıda kalan bir hareket olursa kart bir saniye içinde kendiliğinden yerine dönüyor.',
+    'Yalnızca basılı tutup sürüklediğiniz kart diğerlerinin üstüne çıkabiliyor.',
   ] },
   { v: '1.0.48', date: '2026-12-18', title: 'Büyük cetvel, yeni karar çarkı', notes: [
     'Cetvel artık kartın tamamını kaplıyor: solda santimetre, sağda inç (1/16). Tam ekran düğmesiyle bütün ekranı kaplar ve ekranın boyunu da gösterir.',
@@ -185,7 +190,7 @@ export const CHANGELOG = [
     'Seçenekler artık etiket olarak eklenip siliniyor; karıştırma ve kazananı bir sonraki turda çıkarma seçeneği var.',
   ] },
   { v: '1.0.47', date: '2026-12-18', title: 'Eşini Bul ve Kat Kat temada', notes: [
-    'Eşini Bul: kartların arkası ve yüzü artık temanın renklerinden; mor kartlar gitti, kartlar ana ekrandaki küpüyle aynı.',
+    'Eşini Bul: kartların arkası ve yüzü artık temanın renklerinden; mor kartlar gitti, kartlar ana ekrandaki kartıyla aynı.',
     'Kat Kat: boyalı gökyüzü kalktı, oyun alanı temanın kendi zemini. Bulutlar, yıldızlar, zemin ve yazılar tema renklerinden.',
     'Paylaşılan oyun resminin arkası da temanın zemin rengi.',
   ] },
@@ -199,50 +204,50 @@ export const CHANGELOG = [
   { v: '1.0.45', date: '2026-12-18', title: 'Işık Topu raketi', notes: [
     'Işık Topu\'nda raket topu tutmuyordu: top rakete değince ses çıkıyor ama sekmeden içinden geçip düşüyordu. Artık raketten sekiyor; vurduğun yere göre açıyla geri dönüyor.',
   ] },
-  { v: '1.0.44', date: '2026-12-18', title: 'Uyumlu oyun küpleri', notes: [
-    'Oyun küplerinin kendi renkli arka planı kalktı: altı oyun da diğer küplerle aynı kart renginin üstünde oynuyor, adları da diğer küpler gibi yazılıyor.',
-    'Işık Topu\'nun tuğlaları ve Eşini Bul\'un kartları artık küpün adının altında başlıyor; Eşini Bul kartları tema renginden.',
+  { v: '1.0.44', date: '2026-12-18', title: 'Uyumlu oyun kartları', notes: [
+    'Oyun kartlarının kendi renkli arka planı kalktı: altı oyun da diğer kartlarla aynı kart renginin üstünde oynuyor, adları da diğer kartlar gibi yazılıyor.',
+    'Işık Topu\'nun tuğlaları ve Eşini Bul\'un kartları artık kartın adının altında başlıyor; Eşini Bul kartları tema renginden.',
     'Oyun alanlarının arka planı da araç sayfalarıyla aynı tema tonunda (oyunun kendi rengi karışmıyor).',
   ] },
   { v: '1.0.43', date: '2026-12-18', title: 'Obsidyen biraz koyulaştı', notes: [
     'Obsidyen arka planı 5 puan koyulaştı: ilk halinden 10 değil 5 puan açık.',
   ] },
   { v: '1.0.42', date: '2026-12-18', title: 'Düz ana ekran', notes: [
-    'Ana ekranda 3B kalmadı: sayfalar artık yana kayarak geçiyor, küpler basınca ve sürüklenince eğilmiyor, yalnızca hafifçe küçülüyor. iPhone\'da küplerin arkasında kalan kaymış kopyalar ve bozulan aralıklar bundan kaynaklanıyordu.',
+    'Ana ekranda 3B kalmadı: sayfalar artık yana kayarak geçiyor, kartlar basınca ve sürüklenince eğilmiyor, yalnızca hafifçe küçülüyor. iPhone\'da kartların arkasında kalan kaymış kopyalar ve bozulan aralıklar bundan kaynaklanıyordu.',
   ] },
   { v: '1.0.41', date: '2026-12-18', title: 'Daha açık Obsidyen', notes: [
     'Obsidyen temanın arka planı %10 açıldı (parlaklık +10): ana ekran, araçlar ve oyun alanları bu tondan renk alır.',
   ] },
-  { v: '1.0.40', date: '2026-12-18', title: 'Eşit küp aralıkları', notes: [
-    'Paralaks kaldırıldı. Telefonda ilk dokunuşla hareket sensörü açılınca küplerin gölgeleri eğime göre kayıyor, bazı aralıkları doldurup bazılarını açık bırakıyordu; artık hiçbir şey eğimle oynamaz.',
-    'Gölge küpün hemen altında, her küpte aynı ve kısa: yan aralıklara taşmaz, satır ve sütun aralıkları eşit görünür.',
+  { v: '1.0.40', date: '2026-12-18', title: 'Eşit kart aralıkları', notes: [
+    'Paralaks kaldırıldı. Telefonda ilk dokunuşla hareket sensörü açılınca kartların gölgeleri eğime göre kayıyor, bazı aralıkları doldurup bazılarını açık bırakıyordu; artık hiçbir şey eğimle oynamaz.',
+    'Gölge kartın hemen altında, her kartta aynı ve kısa: yan aralıklara taşmaz, satır ve sütun aralıkları eşit görünür.',
     'Ayarlar’daki Paralaks seçeneği kaldırıldı.',
   ] },
-  { v: '1.0.39', date: '2026-12-18', title: 'Düz küpler', notes: [
-    'Küpler artık kenarsız, düz karolar: alttaki taban ve yüzün etrafındaki çizgi kaldırıldı; derinliği yalnızca yumuşak bir gölge verir.',
-    'Küpler yerinden kaymıyor: telefonu eğince ya da imleci gezdirince yalnızca gölgeler hafifçe kayar, küpler arası boşluk hep eşit kalır. Dokununca küp hafifçe küçülüp eğilir.',
-    'Kitaplık karoları ve Ayarlar’daki küp önizlemesi de aynı düz görünümde.',
+  { v: '1.0.39', date: '2026-12-18', title: 'Düz kartlar', notes: [
+    'Kartlar artık kenarsız, düz karolar: alttaki taban ve yüzün etrafındaki çizgi kaldırıldı; derinliği yalnızca yumuşak bir gölge verir.',
+    'Kartlar yerinden kaymıyor: telefonu eğince ya da imleci gezdirince yalnızca gölgeler hafifçe kayar, kartlar arası boşluk hep eşit kalır. Dokununca kart hafifçe küçülüp eğilir.',
+    'Kitaplık karoları ve Ayarlar’daki kart önizlemesi de aynı düz görünümde.',
   ] },
   { v: '1.0.38', date: '2026-12-18', title: 'Pusula ibresi', notes: [
     'Pusula ibresinin zaman zaman çift görünmesi düzeltildi. İki sensör kaynağı aynı anda farklı değer verince ibre iki yön arasında gidip geliyordu; artık ilk okunan kaynak kullanılır.',
     'Tek seferlik uç okumalar (bir anda 90°’den büyük sıçrama) tekrarlanmadıkça yok sayılır; iPhone’un kalibrasyon öncesi verdiği geçersiz okumalar atlanır.',
-    'İbre her ekran karesinde bir kez ve yumuşak çizilir. Pusula, ana ekran küpü ve Kıble aynı yöntemi kullanır.',
+    'İbre her ekran karesinde bir kez ve yumuşak çizilir. Pusula, ana ekran kartı ve Kıble aynı yöntemi kullanır.',
   ] },
   { v: '1.0.37', date: '2026-12-18', title: 'Temaya uyan oyunlar', notes: [
     'Oyunların arka planı artık seçili temanın renginden geliyor: Obsidyen’de koyu, Minimal’de açık, Saha’da zeytin yeşili. Her oyun kendi rengini hafif bir ton olarak korur.',
     'Ateşböceği’nin gece göğü ve tepeleri, Kat Kat’ın yükseldikçe değişen gökyüzü de temanın renklerinden türetiliyor.',
-    'Açık temada ızgara çizgileri, yazılar, top ve raket koyulaşıyor; ana ekrandaki oyun küplerinin önizlemeleri de temaya uyuyor.',
+    'Açık temada ızgara çizgileri, yazılar, top ve raket koyulaşıyor; ana ekrandaki oyun kartlarının önizlemeleri de temaya uyuyor.',
     'Oyun açıkken tema değişirse oyun alanı hemen yeniden çiziliyor.',
   ] },
-  { v: '1.0.36', date: '2026-12-18', title: 'Birleşen araçlar, ince küpler', notes: [
-    'Cihaz merkezi: Batarya durumu, Cihaz bilgileri, Depolama bilgileri ve Cihaz durumu tek araçta toplandı. Batarya, Donanım, Depolama, Bellek ve Performans sekmeleri var; ana ekran küpünde hangi bilgilerin görüneceğini kartlara dokunarak seçersin (en fazla 3).',
+  { v: '1.0.36', date: '2026-12-18', title: 'Birleşen araçlar, ince kartlar', notes: [
+    'Cihaz merkezi: Batarya durumu, Cihaz bilgileri, Depolama bilgileri ve Cihaz durumu tek araçta toplandı. Batarya, Donanım, Depolama, Bellek ve Performans sekmeleri var; ana ekran kartında hangi bilgilerin görüneceğini kartlara dokunarak seçersin (en fazla 3).',
     'İrtifa ve basınç: Rakımölçer ile Basınç-yükseklik birleşti. GPS ile ölçülen rakım ve basınçtan hesaplanan tahmini rakım ayrı sekmelerde, açıkça ayrı gösterilir.',
     'Gürültü üreteci: beyaz, pembe, kahverengi, mavi ve mor gürültü tek araçta.',
     'Hesap makinesi: Standart ve Bilimsel arasında geçiş yapılabilir; işlem geçmişi ikisinde ortak.',
     'Ticari hesaplayıcı: Yüzde, İndirim ve KDV tek araçta; Değişim ve Kâr sekmeleri eklendi. Aramada “kdv”, “indirim”, “kâr” yazınca doğrudan ilgili sekme açılır.',
     'Eğimölçer, Su terazisine katıldı: açı, % eğim ve mm/m zaten oradaydı.',
-    'Eski araçların küpleri, son kullanılanları ve bağlantıları yeni araca taşındı; hesap geçmişi ve KDV oranı korunur.',
-    'Küplerin derinliği kaldırıldı, kenarları inceldi. Araç açılış ve kapanışı artık sade bir solma ve küçülme.',
+    'Eski araçların kartları, son kullanılanları ve bağlantıları yeni araca taşındı; hesap geçmişi ve KDV oranı korunur.',
+    'Kartların derinliği kaldırıldı, kenarları inceldi. Araç açılış ve kapanışı artık sade bir solma ve küçülme.',
     'Metronom: dokunarak tempo ölçme düzeldi. 30 BPM’e kadar (iki dokunuş arası 2 sn) ölçer; birbirine yakın son 3–5 dokunuşun ortalamasını alır.',
     'Cetvel: ekranın piksel yoğunluğunu cihaz türüne göre tahmin eder (yaklaşık ±%8); kart ile kalibre edersen kesin olur, tahmine dönmek de mümkün.',
   ] },
@@ -250,12 +255,12 @@ export const CHANGELOG = [
     'Bütün oyunların duraklatma ekranında artık Ana menü düğmesi var.',
     'Yılancık meyveye yaklaşınca ağzını açıyor, yerken kapatıyor.',
     'Blok Yağmuru: aşağı tuşu basılı tutuldukça blok yavaş yavaş hızlanarak iner.',
-    'Ana ekranda küpü olmayan bir zamanlayıcı (kronometre, geri sayım, odak, kum saati, çoklu zamanlayıcı) aracı kapatınca duraklar. Süresi korunur, arka planda alarm çalmaz.',
+    'Ana ekranda kartı olmayan bir zamanlayıcı (kronometre, geri sayım, odak, kum saati, çoklu zamanlayıcı) aracı kapatınca duraklar. Süresi korunur, arka planda alarm çalmaz.',
   ] },
   { v: '1.0.34', date: '2026-12-18', title: 'Yeni görünüm', notes: [
     'Tema altyapısı baştan yazıldı. Üç tema var: Minimal (açık), Obsidyen (koyu) ve Saha (zeytin yeşili). Temalar yalnızca renkleri değiştirir; yerleşim, şekiller ve gölgeler hepsinde aynıdır.',
-    'Her küpün sol üstünde artık aracın simgesi ve adı var. Küpler, düğmeler, kartlar ve giriş kutuları yumuşak kabartmalı yeni malzemeyle çiziliyor.',
-    'Oyun küpleri kendi içinde küçük bir pencere yerine küpün tamamını dolduruyor.',
+    'Her kartın sol üstünde artık aracın simgesi ve adı var. Kartlar, düğmeler, kartlar ve giriş kutuları yumuşak kabartmalı yeni malzemeyle çiziliyor.',
+    'Oyun kartları kendi içinde küçük bir pencere yerine kartın tamamını dolduruyor.',
     'Hızlı not tek ekrana sığıyor: notlar arasında ‹ › ile geçilir, uzun notta yazı küçülerek kutuya sığar.',
     'Geri sayımdaki hazır süreler yana kaymak yerine iki satıra diziliyor.',
     'Ayarlar › Görünüm’de temalar küçük önizlemeleriyle seçilir. Eski renk ve stil ayarları kendiliğinden yeni temalardan birine geçer.',
@@ -264,38 +269,38 @@ export const CHANGELOG = [
     'Işık Topu: raketi sürükle, topu düşürme, cam karoların hepsini kır. Bazı karolar iki vuruşta kırılır. Düşen kapsüller raketi genişletir, topu üçe böler, yavaşlatır ya da can verir. Bölümler gittikçe zorlaşır.',
     'Kat Kat: tek dokunuşla kayan katı kulenin üstüne bırak. Taşan kısım kesilip düşer. Tam isabet katı korur, üst üste üç tam isabet katı büyütür. Kule yükseldikçe gökyüzü gündüzden geceye döner.',
     'Eşini Bul: kartları ikişer çevir, Toolest simgelerinin eşlerini bul. Üç boyut var. Ne kadar az hamle, o kadar çok yıldız; her boyutun rekoru ayrı tutulur.',
-    'Üç oyunun da ana ekranda kendi kendine oynayan canlı küpü var.',
+    'Üç oyunun da ana ekranda kendi kendine oynayan canlı kartı var.',
   ] },
   { v: '1.0.32', date: '2026-12-18', title: 'İki tuşlu Yılancık', notes: [
     'Yılancık artık iki tuşla oynanıyor: yılan kendi soluna ya da sağına döner. Alanın sol ya da sağ yarısına dokunmak da olur; klavyede ← →.',
     'Blok Yağmuru: Bırak tuşunda parça ışınlanmıyor, hızla ama görünerek iniyor. Parçalar satırdan satıra atlamadan, akıcı kayarak düşüyor.',
   ] },
   { v: '1.0.31', date: '2026-12-18', title: 'Daha sessiz dokunuşlar', notes: [
-    'Dokunma, sayfa çevirme, küp bırakma ve araç açılıp kapanma sesleri yaklaşık yarı yarıya kısıldı. Uyarı, başarı, hata ve alarm sesleri aynı seviyede.',
+    'Dokunma, sayfa çevirme, kart bırakma ve araç açılıp kapanma sesleri yaklaşık yarı yarıya kısıldı. Uyarı, başarı, hata ve alarm sesleri aynı seviyede.',
   ] },
   { v: '1.0.30', date: '2026-12-18', title: 'Üç oyun', notes: [
     'Yeni kategori: Oyun. Toolest’in kendi tasarladığı üç oyun; reklam yok, internet gerekmez, rekorların cihazında kalır.',
     'Blok Yağmuru: düşen blokları yerleştir, dolan satırı sil. Sıradaki üç parça, bir parçayı saklama, iniş yeri göstergesi, zincir ve art arda bonusları; seviye arttıkça yağmur hızlanır. Dokun: döndür, sürükle: kaydır, aşağı fırlat: bırak, yukarı fırlat: sakla. Rahat, orta ya da hızlı başlanır.',
     'Yılancık: meyveleri topla, uzadıkça hızlan; duvara da kendi kuyruğuna da çarpma. Duvarlı ya da geçişli alan, üç hız, birkaç saniyeliğine çıkan 5 puanlık altın meyve.',
     'Ateşböceği: dokundukça kanat çırpan ateşböceğini sazlarla sarmaşıkların arasından geçir, parıltıları topla. Puan arttıkça aralıklar daralır, yol hızlanır.',
-    'Oyun küpleri ana ekranda kendi kendine oynar ve rekorunu gösterir; tek, yatay ya da dikey olabilir. Uygulamadan çıkınca oyun kendiliğinden duraklar. Telefon yan çevrilince tuşlar başparmakların altına geçer; klavyeyle de oynanır.',
-    'Yeni kurulumda düzen yine üç sayfa: oyunlar ikinci ve üçüncü sayfada; QR okuyucu ve birim dönüştürücü de varsayılan küplere katıldı.',
+    'Oyun kartları ana ekranda kendi kendine oynar ve rekorunu gösterir; tek, yatay ya da dikey olabilir. Uygulamadan çıkınca oyun kendiliğinden duraklar. Telefon yan çevrilince tuşlar başparmakların altına geçer; klavyeyle de oynanır.',
+    'Yeni kurulumda düzen yine üç sayfa: oyunlar ikinci ve üçüncü sayfada; QR okuyucu ve birim dönüştürücü de varsayılan kartlara katıldı.',
     'Sürüm notlarından kurum ve marka adları çıkarıldı.',
   ] },
   { v: '1.0.29', date: '2026-12-18', title: 'Profesyonel su terazisi, akışkan kum saati', notes: [
     'Su terazisi baştan yazıldı: telefon yatayken yüzey (iki eksen, boğa gözü), kenarı üstündeyken kenar terazisi; uzun ya da kısa kenar, sağ/sol uç yüksekliği ve öne/arkaya yatıklık ayrı ayrı gösterilir. Birim: derece, % eğim ya da mm/m.',
     'Su terazisinde Tut (değeri dondur), Referans al (bu açıyı sıfır say) ve iki adımlı Kalibre et: telefonu çevirerek iki ölçüm alır, telefonun kendi hatasını yüzeyin eğiminden ayırır. Terazi sayılma payı ayarlanır, terazideyken titreşim isteğe bağlı.',
     'Kum saati daha akışkan: daha ince ve çok kum, daha az sürtünme, boğazdan kesintisiz akan ince bir ip, düşen tanelerde hareket izi.',
-    'Daha çok küp yatay ve dikey olabiliyor: kronometre (turlar), geri sayım, odak zamanlayıcı, paletli saat, zaman damgası, çoklu zamanlayıcı, zar (iki zar), batarya, cihaz bilgileri, bağlantı, gün ışığı, tık sayacı, ay evreleri, güneş, Game of Life, pusula, rastgele renk.',
-    'Yeni kurulumda ilk sayfada bir yatay ve bir dikey küp var; ipucu da küplerin büyüyebildiğini söylüyor.',
-    'Daha hızlı açılış ve daha az pil: araçlar ilk kullanımda yüklenir, ana ekranda yalnız görünen sayfanın küpleri güncellenir, canlı küpler ve araçlar boştayken çizim yapmaz, yüksek yenilemeli ekranlarda 60 kareyle sınırlıdır.',
+    'Daha çok kart yatay ve dikey olabiliyor: kronometre (turlar), geri sayım, odak zamanlayıcı, paletli saat, zaman damgası, çoklu zamanlayıcı, zar (iki zar), batarya, cihaz bilgileri, bağlantı, gün ışığı, tık sayacı, ay evreleri, güneş, Game of Life, pusula, rastgele renk.',
+    'Yeni kurulumda ilk sayfada bir yatay ve bir dikey kart var; ipucu da kartların büyüyebildiğini söylüyor.',
+    'Daha hızlı açılış ve daha az pil: araçlar ilk kullanımda yüklenir, ana ekranda yalnız görünen sayfanın kartları güncellenir, canlı kartlar ve araçlar boştayken çizim yapmaz, yüksek yenilemeli ekranlarda 60 kareyle sınırlıdır.',
     'Düzeltmeler: meteor yağmuru takviminde kalan gün bir fazla çıkıyordu; Ay’da ağırlık (1,62 m/s²); veri yokken eğimölçer ve akort ibresi sıfırda durur; GPS ekranında saat taşmıyor; gökyüzü zaman makinesi küçük alanda hata vermiyor.',
   ] },
-  { v: '1.0.28', date: '2026-12-18', title: 'Büyük küpler', notes: [
-    'Ana ekranda yatay (2×1) ve dikey (1×2) küpler: düzenle modunda küpe dokun › Küp boyutu. Canlı küplü araçlarda araç içinden de seçilir (üstteki “Küplerde” düğmesi).',
-    'Büyük küp daha çok gösterir: analog saatte dijital saat ve tarih, dünya saatinde altı şehir, namaz vakitlerinde günün bütün vakitleri, takvimde ayın tamamı, cihaz durumunda altı ölçüm, kontrol listesinde maddeler.',
-    'Sayfada yer kalmazsa son küp ilk boş yeri olan sayfaya geçer, nereye gittiği söylenir. Yatay ekranda dikey küp sığmazsa yan yatar.',
-    'Büyük küpler sürüklenir, sayfalar arasında taşınır; kaldırınca “Geri al” onu aynı boyutta geri getirir. Yedekler küp boyutunu da saklar.',
+  { v: '1.0.28', date: '2026-12-18', title: 'Büyük kartlar', notes: [
+    'Ana ekranda yatay (2×1) ve dikey (1×2) kartlar: düzenle modunda karta dokun › Kart boyutu. Canlı kartlı araçlarda araç içinden de seçilir (üstteki “Kartlarda” düğmesi).',
+    'Büyük kart daha çok gösterir: analog saatte dijital saat ve tarih, dünya saatinde altı şehir, namaz vakitlerinde günün bütün vakitleri, takvimde ayın tamamı, cihaz durumunda altı ölçüm, kontrol listesinde maddeler.',
+    'Sayfada yer kalmazsa son kart ilk boş yeri olan sayfaya geçer, nereye gittiği söylenir. Yatay ekranda dikey kart sığmazsa yan yatar.',
+    'Büyük kartlar sürüklenir, sayfalar arasında taşınır; kaldırınca “Geri al” onu aynı boyutta geri getirir. Yedekler kart boyutunu da saklar.',
     'Kronometre dururken ve analog saat “Tık tık” kipinde boşuna çizim yapmaz: pil dostu.',
   ] },
   { v: '1.0.27', date: '2026-12-18', title: 'Uzun ekranlar, pusula, sensörler', notes: [
@@ -303,10 +308,10 @@ export const CHANGELOG = [
     'Uzun ekranlı telefonlarda araçların altında boşluk kalmaz: ana kart ekranı doldurur, içeriği ortalanır. Notlar ve kelime sayacında yazı alanı ekran boyunca uzar.',
     'Pusula: tek ibre. Kuzeyden geçerken kadranın bir tur dönüp çift ibre gibi görünmesi düzeltildi; üstteki yön işareti ince bir çizgi oldu.',
     'Sensörler araca girince kendiliğinden başlar, “Sensörleri etkinleştir” düğmesi yok. İzin isteyen telefonlarda izin, aracı açan dokunuşta istenir. GPS araçları da açılınca konum aramaya başlar.',
-    'Renkli küp stilinde mavi küpler beyaz yazının okunacağı kadar koyulaştı; pil yüzdesi ve boş not yazısı da okunur.',
+    'Renkli kart stilinde mavi kartlar beyaz yazının okunacağı kadar koyulaştı; pil yüzdesi ve boş not yazısı da okunur.',
   ] },
   { v: '1.0.26', date: '2026-12-18', title: 'Küçük düzeltmeler', notes: [
-    'Renkli ve Porselen küp stillerinde küplerin ikincil yazıları (kategori, alt satır, şehir) daha okunur.',
+    'Renkli ve Porselen kart stillerinde kartların ikincil yazıları (kategori, alt satır, şehir) daha okunur.',
     'Ekrana henüz dokunulmamışken titreşim denenmez (tarayıcı bunu reddedip hata yazıyordu).',
   ] },
   { v: '1.0.25', date: '2026-12-18', title: 'Küçük ekranlar', notes: [
@@ -327,7 +332,7 @@ export const CHANGELOG = [
   ] },
   { v: '1.0.23', date: '2026-12-18', title: 'Yükle, paylaş, bildir', notes: [
     'Ayarlar › Uygulama: ana ekrana yükleme (adım adım), çevrimdışı kullanımın durumu ve sorun bildirme.',
-    'Sorun bildir: gönderilecek metnin tamamı önce gösterilir (sürüm, tarayıcı, ekran, son hatalar). Notların, yerlerin, küplerin ve araç verilerin asla eklenmez; e-postayla gönderir ya da kopyalarsın.',
+    'Sorun bildir: gönderilecek metnin tamamı önce gösterilir (sürüm, tarayıcı, ekran, son hatalar). Notların, yerlerin, kartların ve araç verilerin asla eklenmez; e-postayla gönderir ya da kopyalarsın.',
     'Sonucu olmayan bir araçta paylaş düğmesi aracın bağlantısını verir: kopyala ya da paylaş.',
     'İnternet gidince ve gelince kısa bir bildirim çıkar.',
     'Ekranın üstünde ve altında kalan şeritler artık ana ekranın ve aracın rengini taşır, düz siyah bant görünmez.',
@@ -340,18 +345,18 @@ export const CHANGELOG = [
     'Kum saati yeniden çizildi: yuvarlak, gölgeli kum taneleri, kalınlığı ve yansımaları olan cam, tornalanmış ceviz çerçeve.',
   ] },
   { v: '1.0.21', date: '2026-12-17', title: 'Ortak konum, izinler, paylaşım', notes: [
-    'Tek konum: namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile küpleri aynı yeri kullanır; birinde değiştirince hepsi izler. Ayarlar › Konum ile değiştir ya da sil.',
-    'Namaz, güneş ve gün uzunluğu küplerinin altında hangi şehre göre hesaplandığı yazar (seçmediysen “İstanbul · varsayılan”). Konum değişince küp hemen güncellenir.',
-    'Kitaplıkta kamera, mikrofon, konum ya da hareket sensörü isteyen araçların küpünde küçük bir işaret var; cihazın desteklemiyorsa söyler.',
+    'Tek konum: namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile kartları aynı yeri kullanır; birinde değiştirince hepsi izler. Ayarlar › Konum ile değiştir ya da sil.',
+    'Namaz, güneş ve gün uzunluğu kartlarının altında hangi şehre göre hesaplandığı yazar (seçmediysen “İstanbul · varsayılan”). Konum değişince kart hemen güncellenir.',
+    'Kitaplıkta kamera, mikrofon, konum ya da hareket sensörü isteyen araçların kartında küçük bir işaret var; cihazın desteklemiyorsa söyler.',
     'Ayarlar › İzinler ve cihaz desteği: her iznin durumu ve onu kullanan araçlar, tek ekranda.',
     'Paylaş artık önce önizleme gösterir: görsel kart, metni kopyala, metin (.txt) ya da tablo (.csv). Paylaştığın çıktıların metni bu cihazda saklanır.',
     'Düzen yedeği: içe aktarırken “Yedekle değiştir” ya da “Birleştir” seçilir, neyin değişeceği önceden yazar; içe aktarma geri alınabilir (uygulamayı kapatıp açsan da).',
   ] },
   { v: '1.0.20', date: '2026-12-16', title: 'Kısa rehber', notes: [
-    'Rehber üç adım: Toolest nedir, en çok neye lazım (Günlük, Teknik, Yaratıcı ya da Sade; ilk küp sayfan buna göre dolar), sonra gerçek ekranda dokunacağın küp parlar.',
+    'Rehber üç adım: Toolest nedir, en çok neye lazım (Günlük, Teknik, Yaratıcı ya da Sade; ilk kart sayfan buna göre dolar), sonra gerçek ekranda dokunacağın kart parlar.',
     'Öteki hareketler (sayfa değiştirme, arama, düzenleme, geri) ilk gerektiğinde tek satırla, bir kez gösterilir; zaten kullandıysan hiç gösterilmez. Bilgisayarda klavye kısayollarını söyler.',
-    'Ayarlar › Pano şablonu: küp sayfalarını tek dokunuşla bir şablonla değiştir, beğenmezsen Geri al.',
-    'Bilgisayarda ← → tuşları küp sayfalarını çevirir.',
+    'Ayarlar › Pano şablonu: kart sayfalarını tek dokunuşla bir şablonla değiştir, beğenmezsen Geri al.',
+    'Bilgisayarda ← → tuşları kart sayfalarını çevirir.',
     'Hesap makinesi: yazdıkça ekran ve tuşlar artık büyüyüp küçülmüyor; uzun sayı ekrana sığacak kadar küçülür.',
     'Pusula ve Kıble: telefon eğikken ya da dik tutulurken yön kaymıyor (eğim düzeltmesi).',
     'Arama kutusuna dokununca menülerin yukarı kayıp öyle kalması düzeltildi.',
@@ -362,17 +367,17 @@ export const CHANGELOG = [
     'Enter bir aracı yalnızca arama açıkça ona işaret ediyorsa açar; birkaç sonuç varsa klavyeyi kapatır.',
     'Kitaplıktan açtığın araçtan geri dönünce kitaplık aynı arama, kategori ve kaydırma yeriyle geri gelir.',
     'Kitaplığın başında son açtığın araçlar (yalnızca bu cihazda tutulur, Temizle ile silinir). Arama sonuçlarındaki ＋ ile aracı doğrudan ana ekrana eklersin.',
-    'Küp eklerken ve kaldırırken “Geri al” çıkar. Kaldırmak aracın verilerini silmez; bu da yazıyor.',
-    'Düzenlemede küpü sürüklemeden taşıyabilirsin: önceki ya da sonraki yere, başka bir sayfaya veya yeni bir sayfaya.',
+    'Kart eklerken ve kaldırırken “Geri al” çıkar. Kaldırmak aracın verilerini silmez; bu da yazıyor.',
+    'Düzenlemede kartı sürüklemeden taşıyabilirsin: önceki ya da sonraki yere, başka bir sayfaya veya yeni bir sayfaya.',
     'Her araç kendi çizgi ikonuyla görünür; iki harfli kısaltmalar kalktı.',
     'Araç başlıklarındaki İngilizce alt ad kaldırıldı (aramada hâlâ işe yarar). Desibel ölçümünde Min/Max yerine En düşük/En yüksek.',
   ] },
   { v: '1.0.18', date: '2026-12-16', title: 'Ölçülmeyen gösterilmez', notes: [
     'Göstergeler bir ölçüm gelene kadar “—” gösteriyor; sıfır değeri ölçülmüş gibi durmuyor. Pusula, sensör bir yön bildirene kadar iğne ve kuzey çizmiyor.',
-    'Pusula küpü artık canlı: sensör yön bildiriyorsa küpte de dönüyor, bildirmiyorsa “Sensör gerekli” yazıyor.',
-    'Küplerdeki yazılar kesilmiyor, iki satıra bölünmüyor; sığmayan değer küçülüyor. Cihaz durumu küpü kısa etiketler kullanıyor; işlemci yükü tahmin olduğu için “~” ile gösteriliyor.',
+    'Pusula kartı artık canlı: sensör yön bildiriyorsa kartta de dönüyor, bildirmiyorsa “Sensör gerekli” yazıyor.',
+    'Kartlardaki yazılar kesilmiyor, iki satıra bölünmüyor; sığmayan değer küçülüyor. Cihaz durumu kartı kısa etiketler kullanıyor; işlemci yükü tahmin olduğu için “~” ile gösteriliyor.',
     'İnternet isteyen araçlar (hız testi, ping, bağlantı gecikmesi) kütüphanede ve araç başlığında işaretli; çevrimdışıyken bu da yazıyor.',
-    'Düzen yedeği geri yüklenmeden önce içeriği gösteriliyor (tarih, sayfa, küp, araç verisi) ve onay isteniyor. Bozuk, başka türden ya da daha yeni sürümün yedeği reddediliyor; tanınmayan içerik alınmıyor.',
+    'Düzen yedeği geri yüklenmeden önce içeriği gösteriliyor (tarih, sayfa, kart, araç verisi) ve onay isteniyor. Bozuk, başka türden ya da daha yeni sürümün yedeği reddediliyor; tanınmayan içerik alınmıyor.',
     'QR kodu: seçilen hata düzeltme seviyesi aynı boyuta sığdığı için yükseltildiyse bu yazıyor.',
     'Kontrol listesi örnek maddelerle değil, boş başlıyor. Sayfa yakınlaştırması artık engellenmiyor.',
   ] },
@@ -406,15 +411,15 @@ export const CHANGELOG = [
     'Dijital kumda su artık hidrolik kurallarına uyuyor: birbirine bağlı su kütlelerinde (U boru, birleşik kaplar) seviyeler eşitleniyor, yüzey düz kalıyor, eğimden aşağı akıyor.',
     'Tüm araçlar aramasında yazılanı tek dokunuşla silen ✕ düğmesi var. Klavye açıldığında arama çubuğu klavyenin hemen üstüne oturuyor, sayfanın üstü yerinde kalıyor; sonuçları görmek için kaydırmak gerekmiyor.',
     'Paylaşım kartlarında Toolest ve sloganı tek satırda; tarih ve saat altta ayrı satırda, daha silik.',
-    'İlk açılıştaki ana ekranın ilk sayfasında batarya, cihaz durumu (işlemci yükü) ve cihaz bilgileri küpleri var. Var olan düzenler değişmez; Ayarlar’daki “varsayılan düzene dön” ile yeni düzene geçebilirsin.',
+    'İlk açılıştaki ana ekranın ilk sayfasında batarya, cihaz durumu (işlemci yükü) ve cihaz bilgileri kartları var. Var olan düzenler değişmez; Ayarlar’daki “varsayılan düzene dön” ile yeni düzene geçebilirsin.',
   ] },
   { v: '1.0.12', date: '2026-12-16', title: 'Dünyadan konum seç', notes: [
     'Konum artık enlem-boylam yazarak değil, dünyadan seçiliyor. Yer düğmesine dokununca bir küre açılır: sürükleyerek döndür, iki parmakla ya da +/− ile yakınlaştır, bir şehre veya herhangi bir noktaya dokun. Arama kutusu Türkiye’nin 81 il merkezini ve dünyadaki başkentlerle büyük şehirleri bulur; “Konumumu kullan” GPS ile alır. Konum kullanan bütün araçlarda geçerli.',
     'Namaz vakitleri kaydırmadan tek ekrana sığıyor: yer, bir sonraki vakte kalan süre ve altı vakit. Tarih ve hesap yöntemi katlanan bölümde. Başka saat dilimindeki bir şehir seçilirse vakitler o şehrin yerel saatiyle gösterilir; gün bitince yarının imsakına geri sayılır.',
     'Hesap makinesinde geçmiş yeniden görünüyor: tuş takımı aşağıda kalıyor, geçmiş üstte; küçük ekranlarda da kaydırma yok.',
   ] },
-  { v: '1.0.11', date: '2026-12-16', title: 'Titreşen küpler', notes: [
-    'Düzenleme modunda küpler telefon ana ekranındaki gibi titrer; hem ana ekranda hem Tüm araçlar sayfasında.',
+  { v: '1.0.11', date: '2026-12-16', title: 'Titreşen kartlar', notes: [
+    'Düzenleme modunda kartlar telefon ana ekranındaki gibi titrer; hem ana ekranda hem Tüm araçlar sayfasında.',
     'Ayarlar daha yukarıdan açılır; açık sayfaların arkası bulanıklaşır.',
     'Güncellemeler artık hiçbir zaman eski ve yeni dosyaları karıştırmaz. Bir önceki sürümde bazı cihazlarda araç sayısı 159 görünebiliyordu. Yeni sürüm, uygulama ana ekrandayken arka plana geçtiğinde sessizce yüklenir.',
     'Ad değişiklikleri: Pomodoro artık Odak zamanlayıcı, Interval timer Aralıklı zamanlayıcı, Flip clock Paletli saat, Tally sayaç Tık sayacı. Flip clock, Interval timer ve Tally adlarıyla arama yine çalışır.',
@@ -425,12 +430,12 @@ export const CHANGELOG = [
     'Yeni araç: Üç cisim (10.13). Üç cismin birbirini çekişi canlı hesaplanır; Sekiz, Üçgen, İkili, Kelebek gibi bilinen yörüngeler ve rastgele kaotik başlangıçlar. Bir cismi sürükleyip fırlatabilir, hızı ve iz uzunluğunu değiştirebilirsin.',
     'Daha az kaydırma: araçların kullanım açıklamaları üst çubuktaki ⓘ düğmesine taşındı. Simülasyonlar, ses görselleştiricileri, dijital kum ve dokunmatik test ekrana göre boyutlanır; kaydırmadan sığar. Geri sayımın hazır süreleri tek satırda, Odak zamanlayıcısının ayarları katlanır kartta.',
     'Aralıklı zamanlayıcı, Tık sayacı ve Sonsuz sayaçta rakamlar artık kayarak değişir.',
-    'Pil: ana ekrandaki canlı küpler görünmezken çalışmaz; yavaş olanlar yalnızca kendi hızında uyanır.',
+    'Pil: ana ekrandaki canlı kartlar görünmezken çalışmaz; yavaş olanlar yalnızca kendi hızında uyanır.',
   ] },
   { v: '1.0.9', date: '2026-12-16', title: 'Tüm araçlar sayfası', notes: [
-    'Son küp sayfasından da sola kaydırınca “Tüm araçlar” sayfası gelir; sağa kaydırınca ana ekrana dönersin.',
+    'Son kart sayfasından da sola kaydırınca “Tüm araçlar” sayfası gelir; sağa kaydırınca ana ekrana dönersin.',
     'Arama ve kategoriler ekranın altında, başparmağın ulaştığı yerde.',
-    'Sayfada bir araca dokununca açılır. “+” işaretleri artık her yerde durmaz: bir araca basılı tutunca düzenleme modu açılır, küpler titrer; dokunarak ana ekrana ekler ya da kaldırırsın. “Bitti” ile çıkılır.',
+    'Sayfada bir araca dokununca açılır. “+” işaretleri artık her yerde durmaz: bir araca basılı tutunca düzenleme modu açılır, kartlar titrer; dokunarak ana ekrana ekler ya da kaldırırsın. “Bitti” ile çıkılır.',
     'El feneri: kamera görüntüsü açılmaz. Önce flaşı olan arka kamera düşük çözünürlükte istenir, flaşı olan kamera hatırlanır ve ışık söndükten birkaç saniye sonra kamera bırakılır. Flaş bulunamazsa nedenini söyler ve Ekran ışığı’na yönlendirir.',
   ] },
   { v: '1.0.8', date: '2026-12-16', title: 'Toolest', notes: [
@@ -440,7 +445,7 @@ export const CHANGELOG = [
     'Ayarlar yenilendi: tema (koyu varsayılan, açık, sisteme uy), düzen yedeği (dışa / içe aktar), kullanım istatistikleri, Hakkında, sürüm notları ve yasal metinler.',
     'Açık tema.',
     'Sonuç paylaşma: bir aracın sonucunu LogSpace imzalı bir görsel kart olarak paylaş ya da indir.',
-    'Yeni araçlar: Çoklu zamanlayıcı, Cihaz durumu (RAM, işlemci, pil, şarj hızı; küpte görünecek bilgileri sen seçersin), AR mesafe ölçümü, Barometre, Manyetik alan ölçümü, Canlı yıldız haritası, Takımyıldız atlası ve Samanyolu keşfi.',
+    'Yeni araçlar: Çoklu zamanlayıcı, Cihaz durumu (RAM, işlemci, pil, şarj hızı; kartta görünecek bilgileri sen seçersin), AR mesafe ölçümü, Barometre, Manyetik alan ölçümü, Canlı yıldız haritası, Takımyıldız atlası ve Samanyolu keşfi.',
     'Namaz vakitleri resmî temkin süreleriyle hesaplanıyor; Erzurum, İstanbul ve Ankara’da resmî takvimle 1 dakika içinde örtüşüyor.',
     'Yeni yıldız kataloğu (2.851 yıldız, 88 takımyıldız, Samanyolu sınırları; d3-celestial) ve NOAA WMM2025 manyetik alan modeli; ikisi de çevrimdışı çalışır.',
     'Geri kaydırma yeniden tasarlandı: sayfa parmağı birebir izler ve bırakınca aynı yöne kayarak kapanır; artık önce sağa gidip sonra geri dönmez.',
@@ -448,7 +453,7 @@ export const CHANGELOG = [
     'Hesap makineleri kaydırmasız: geçmiş yukarıda (son 12 işlem, dokununca geri gelir), tuşlar alta sabit; yatay ekranda iki sütun.',
     'Kum saati: kaydırmasız tek ekran düzeni, tek dokunuşla süre seçimi, keskin çizim; çevirince rakamlar dönerek yeni değere geçer.',
     'Çizim alanları araç açılırken küçültülmüş boyutta ölçülüp bulanık kalabiliyordu; artık her zaman tam çözünürlükte.',
-    'Ana ekran: yarıda kalmış bir sayfa dönüşü kendiliğinden düzelir, komşu sayfa küplerin üstünde asılı kalamaz.',
+    'Ana ekran: yarıda kalmış bir sayfa dönüşü kendiliğinden düzelir, komşu sayfa kartların üstünde asılı kalamaz.',
     'Bilgisayarda, destekleyen tarayıcının widget panosunda ana ekran widget’ı. Telefon widget’ı uygulama mağazası paketiyle gelecek.',
   ] },
   { v: '1.0.7', was: '2.3.1', date: '2026-12-16', title: 'Kolay geri', notes: [
@@ -460,13 +465,13 @@ export const CHANGELOG = [
     'Dijital kum baştan yazıldı: kum ivmelenerek düşer, su seviyesini bulur, duvarlar sızdırmaz, çizgiler kesintisiz, fırça kalınlığı ve eğime göre akış.',
     'Araçların ana düğmeleri ekranın altındaki sabit şeritte; başparmakla erişilir.',
   ] },
-  { v: '1.0.5', was: '2.2.1', date: '2026-12-16', title: 'Küplü ikon', notes: [
-    'Uygulama ikonu dört tuş küpten yeniden çizildi.',
+  { v: '1.0.5', was: '2.2.1', date: '2026-12-16', title: 'Kartlı ikon', notes: [
+    'Uygulama ikonu dört tuş karttan yeniden çizildi.',
   ] },
-  { v: '1.0.4', was: '2.2.0', date: '2026-12-16', title: 'Tuş küpler', notes: [
-    'Her küp bir klavye tuşu gibi tabanına oturur; köşeler dolu ve eşmerkezli.',
-    'Araç, küpün gerçek yüzünden büyüyerek açılır ve kapanırken tam o yüze geri oturur.',
-    'Sayfa çevrilince küplerde dalga, yüzeylerde ara sıra ışık; telefonu sallayınca küpler zıplar.',
+  { v: '1.0.4', was: '2.2.0', date: '2026-12-16', title: 'Tuş kartlar', notes: [
+    'Her kart bir klavye tuşu gibi tabanına oturur; köşeler dolu ve eşmerkezli.',
+    'Araç, kartın gerçek yüzünden büyüyerek açılır ve kapanırken tam o yüze geri oturur.',
+    'Sayfa çevrilince kartlarda dalga, yüzeylerde ara sıra ışık; telefonu sallayınca kartlar zıplar.',
     'Kitaplıkta her araç iki harfli bir sembolle ayırt edilir.',
     'İkincil yazıların kontrastı yükseltildi.',
     'Düzeltme: aracı soldan kaydırarak kapatmak uygulamadan çıkabiliyordu.',
@@ -474,16 +479,16 @@ export const CHANGELOG = [
   { v: '1.0.3', was: '2.1.1', date: '2026-12-16', title: 'Güvenilir kaydırma', notes: [
     'Ana ekranda sayfalar ilk kaydırmada döner; hızlı ardışık kaydırmalar kaybolmaz.',
   ] },
-  { v: '1.0.2', was: '2.1', date: '2026-12-16', title: 'Akıcı küpler, canlı yüzler', notes: [
-    'Izgara her ekran oranında simetrik; yazılar küp boyuna göre ölçeklenir.',
-    '60 fps için yeniden yazıldı: küpler yalnızca GPU dönüşümüyle hareket eder.',
-    'Kronometre, geri sayım ve odak zamanlayıcı ana ekranda sayar ve küpün düğmesiyle başlatılır.',
+  { v: '1.0.2', was: '2.1', date: '2026-12-16', title: 'Akıcı kartlar, canlı yüzler', notes: [
+    'Izgara her ekran oranında simetrik; yazılar kart boyuna göre ölçeklenir.',
+    '60 fps için yeniden yazıldı: kartlar yalnızca GPU dönüşümüyle hareket eder.',
+    'Kronometre, geri sayım ve odak zamanlayıcı ana ekranda sayar ve kartın düğmesiyle başlatılır.',
     'Araç kapalıyken de süre dolunca alarm ve bildirim.',
     'Kitaplıkta “Eklenmemiş” süzgeci; tek parmakla sayı ayarı; paralaks.',
   ] },
-  { v: '1.0.1', was: '2.0', date: '2026-12-16', title: 'Küp ekranı', notes: [
-    'Galaksinin yerini, kendi kurduğun 2×4 küplü ana ekran aldı.',
-    'Küpler düzenlenir, renklendirilir, sayfalar arasında taşınır; bazı küplerin yüzü canlıdır.',
+  { v: '1.0.1', was: '2.0', date: '2026-12-16', title: 'Kart ekranı', notes: [
+    'Galaksinin yerini, kendi kurduğun 2×4 kartlı ana ekran aldı.',
+    'Kartlar düzenlenir, renklendirilir, sayfalar arasında taşınır; bazı kartların yüzü canlıdır.',
     'Bütün hareketler tek bir yay fiziğiyle çalışır ve yarıda kesilebilir.',
   ] },
   { v: '1.0.0', was: '1.0', date: '2026-12-15', title: 'İlk sürüm', notes: [
@@ -494,9 +499,9 @@ export const CHANGELOG = [
 
 export const ABOUT = {
   lead: 'Toolest, her gün işine yarayacak küçük araçları tek bir yerde toplayan bir araç kutusu. Kronometreden kıble yönüne, desibel ölçerden gerçek gökyüzü hesaplarına kadar {n} araç; hepsi gerçekten çalışır, sahte veri göstermez.',
-  how: 'Ana ekranı kendin kurarsın: her küp bir araçtır, istediğini ekler, renklendirir, taşırsın. Uygulama tarayıcıda çalışır, ana ekrana eklenince bir uygulama gibi açılır ve internet olmadan da kullanılır.',
+  how: 'Ana ekranı kendin kurarsın: her kart bir araçtır, istediğini ekler, renklendirir, taşırsın. Uygulama tarayıcıda çalışır, ana ekrana eklenince bir uygulama gibi açılır ve internet olmadan da kullanılır.',
   logspace: 'Toolest bir LogSpace uygulamasıdır. LogSpace; Flustic ve ilmek gibi, cihazında çalışan, hesap istemeyen ve verini toplamayan uygulamalar geliştirir.',
-  privacy: 'Toolest hiçbir kişisel veri toplamaz. Ayarların, küp düzenin, araç verilerin ve kullanım istatistiklerin yalnızca bu cihazda saklanır. Kamera, mikrofon, konum ve sensörler yalnızca ilgili aracı sen açtığında çalışır ve veriler cihazında işlenir.',
+  privacy: 'Toolest hiçbir kişisel veri toplamaz. Ayarların, kart düzenin, araç verilerin ve kullanım istatistiklerin yalnızca bu cihazda saklanır. Kamera, mikrofon, konum ve sensörler yalnızca ilgili aracı sen açtığında çalışır ve veriler cihazında işlenir.',
   disclaimer: 'Toolest’teki ölçümler telefonun sensörlerine ve tarayıcının izin verdiği verilere dayanır; profesyonel ölçüm aletlerinin yerini tutmaz. Namaz vakitleri, astronomi ve hava değerleri hesaplanmış ya da modellenmiş değerlerdir; ibadet, seyir ve güvenlik kararlarında resmî kaynakları esas al.',
 };
 
@@ -504,7 +509,7 @@ const TR_LEGAL = [
   { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
     { h: 'Kısaca', p: ['Toolest hiçbir kişisel veri toplamaz ve bize hiçbir veri göndermez. Hesap, üyelik, reklam, analiz, çerez, çökme raporu veya üçüncü taraf yazılım yoktur. Uygulama hiçbir üçüncü taraf hizmete bağlanmaz (aşağıda “İnternet kullanan araçlar”). Toolest tarayıcınızda çalışır; bir kez açıldıktan sonra internet bağlantısı olmadan da kullanılabilir.'] },
     { h: 'Cihazınızda kalan bilgiler', p: [
-      'Ayarlarınız, küp düzeniniz, araçlara girdiğiniz veriler (notlar, listeler, zamanlayıcılar gibi) ve kullanım istatistikleriniz (hangi aracı kaç kez ve ne kadar süre açtığınız) tarayıcınızın yerel depolamasında (localStorage) tutulur.',
+      'Ayarlarınız, kart düzeniniz, araçlara girdiğiniz veriler (notlar, listeler, zamanlayıcılar gibi) ve kullanım istatistikleriniz (hangi aracı kaç kez ve ne kadar süre açtığınız) tarayıcınızın yerel depolamasında (localStorage) tutulur.',
       'Uygulamanın kendi dosyaları çevrimdışı çalışabilmesi için tarayıcı önbelleğine alınır.',
       'Bu bilgilerin hiçbiri cihazınızdan çıkmaz. İstatistikleri Ayarlar › Kullanım istatistikleri ekranından sıfırlayabilir, düzeninizi dosya olarak dışa aktarabilir ya da tarayıcınızın site verilerini temizleyerek hepsini kaldırabilirsiniz.'] },
     { h: 'Kamera, mikrofon, konum ve sensörler', p: [

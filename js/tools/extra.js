@@ -161,7 +161,7 @@ export default {
         const bar = el.querySelector('em'); if (bar) bar.style.width = Math.round((v.pct || 0) * 100) + '%';
         el.classList.toggle('off', !v.ok); el.classList.toggle('pick', pick.includes(k)); el.setAttribute('aria-pressed', pick.includes(k));
       }
-      chosen.textContent = pick.length ? `Küpte: ${pick.map(k => (m[k] && (m[k].tag || m[k].label)) || k).join(' · ')} · bir karta dokun: ekle ya da çıkar (en fazla 3)` : 'Ana ekran küpünde göstermek için bir karta dokun (en fazla 3).';
+      chosen.textContent = pick.length ? `Kartta: ${pick.map(k => (m[k] && (m[k].tag || m[k].label)) || k).join(' · ')} · bir karta dokun: ekle ya da çıkar (en fazla 3)` : 'Ana ekran kartında göstermek için bir karta dokun (en fazla 3).';
       if (bt) { const f = s => Number.isFinite(s) && s > 0 ? `${Math.floor(s / 3600)} sa ${Math.round(s / 60) % 60} dk` : '?'; bst.set(bt.charging ? 'Şarjda' : 'Pilde'); bfull.set(bt.charging ? f(bt.chargingTime) : '—'); bempty.set(!bt.charging ? f(bt.dischargingTime) : '—'); }
       else { bst.set(navigator.getBattery ? '…' : 'Bilgi yok'); }
       if (tab === 'perf') spark();

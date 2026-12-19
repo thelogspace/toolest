@@ -75,7 +75,7 @@ export default {
       weekE.textContent = `ISO ${wk}. hafta · yılın ${Math.floor((n - y0) / 864e5) + 1}. günü`; };
     const slow = () => { const n = new Date(), t = sunTimes(n, loc.lat, loc.lon), mi = moonIllumination(n); sunE.replaceChildren(h('b', { style: { fontSize: '18px' } }, `↑ ${fmtTime(t.rise)}`), h('b', { style: { fontSize: '18px' } }, `↓ ${fmtTime(t.set)}`)); moonE.replaceChildren(h('b', { style: { fontSize: '18px' } }, `%${fmt(mi.fraction * 100, 0)}`), h('small', phaseName(mi.elongation)));
       const F = (ctx.favorites ? ctx.favorites() : JSON.parse(localStorage.getItem('uselessless.v1') || '{}').favorites || []).map(id => toolById[id]).filter(Boolean);
-      favs.replaceChildren(...(F.length ? F.slice(0, 10).map(t => h('a.chip', { href: `#/t/${t.id}`, style: { '--accent': t.sys.color, textDecoration: 'none', color: 'inherit' } }, h('span.chip-n', t.name))) : [h('small', 'Araç ekranından küp ekle')])); };
+      favs.replaceChildren(...(F.length ? F.slice(0, 10).map(t => h('a.chip', { href: `#/t/${t.id}`, style: { '--accent': t.sys.color, textDecoration: 'none', color: 'inherit' } }, h('span.chip-n', t.name))) : [h('small', 'Araç ekranından kart ekle')])); };
     tick(); slow(); ctx.every(tick, 1000); ctx.every(slow, 60000);
     ctx.el.append(card(g), card(note(`Güneş ve Ay bilgileri ${ctx.globalLoc() ? 'kayıtlı konumuna' : 'İstanbul’a'} göredir; konumu herhangi bir Terra/Cosmos aracından değiştirebilirsin.`)));
   } },

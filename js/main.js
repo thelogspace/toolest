@@ -7,6 +7,7 @@ import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
 import { store, flush, onSave } from './store.js';
+import { revealTool } from './entrance.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
 import { h, toast, copy, download, segmented, startTab, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
@@ -235,7 +236,7 @@ $('libBtn').prepend(icon('search'));
 $('templatesBtn').append(icon('cube'));
 $('templatesBtn').onclick = () => { fb.select(); $('templatesBtn').classList.remove('discover'); openTemplates(); };
 $('addCube').prepend(icon('plus'));
-$('addCube').onclick = () => openLibrary({ title:'Küp ekle', filter:'off', pick: id => {
+$('addCube').onclick = () => openLibrary({ title:'Kart ekle', filter:'off', pick: id => {
   const {page} = board.pin(id);
   if (page !== board.page) board.goPage(page);
   cubesChanged(); fb.select();
@@ -329,10 +330,10 @@ const isTouch = () => matchMedia('(pointer: coarse)').matches;
 // ——— one-line hints: each gesture is shown once, back on the home screen after a tool, and never if it
 // was already used ———
 const HINTS = [
-  { k: 'pages', ok: () => board.count > 1, touch: 'Öteki küp sayfaları için sola kaydır\nya da alttaki noktalara dokun', desk: 'Sayfalar arasında ← → tuşlarıyla\nya da alttaki noktalarla geç' },
+  { k: 'pages', ok: () => board.count > 1, touch: 'Öteki kart sayfaları için sola kaydır\nya da alttaki noktalara dokun', desk: 'Sayfalar arasında ← → tuşlarıyla\nya da alttaki noktalarla geç' },
   { k: 'search', ok: () => true, touch: 'Tüm araçlar için ekranı aşağı çek\nya da büyütece dokun', desk: 'Tüm araçlarda ara: Ctrl+K ya da /' },
-  { k: 'big', ok: () => !(store.layout || []).flat().some(e => e && e.size), touch: 'Yeni: küpler yatay ya da dikey de olabilir\nBasılı tut › küpe dokun › Küp boyutu', desk: 'Yeni: küpler yatay ya da dikey de olabilir\nDüzenle › küpe dokun › Küp boyutu' },
-  { k: 'edit', ok: () => true, touch: 'Küpleri taşımak, eklemek, renklendirmek için\nbir küpe basılı tut', desk: 'Küpleri düzenlemek için bir küpe basılı tut\nya da düzenleme düğmesine bas' },
+  { k: 'big', ok: () => !(store.layout || []).flat().some(e => e && e.size), touch: 'Yeni: kartlar yatay ya da dikey de olabilir\nBasılı tut › karta dokun › Kart boyutu', desk: 'Yeni: kartlar yatay ya da dikey de olabilir\nDüzenle › karta dokun › Kart boyutu' },
+  { k: 'edit', ok: () => true, touch: 'Kartları taşımak, eklemek, renklendirmek için\nbir karta basılı tut', desk: 'Kartları düzenlemek için bir karta basılı tut\nya da düzenleme düğmesine bas' },
 ];
 function hintSeen(k) { const hint = store.tool('_app'), s = hint.get('hints', []); if (!s.includes(k)) hint.set('hints', [...s, k]); }
 function nextHint() {
@@ -424,14 +425,14 @@ function togglePin() {
 // A live cube's settings from inside its tool: how big it stands on the board, or off the board.
 function cubeSheet(id) {
   const t = toolById[id], first = spotsOf(id)[0]; if (!first) return;
-  const s = sheet({ title: 'Küplerde', detent: 'half' });
+  const s = sheet({ title: 'Kart ayarları', detent: 'half' });
   const size = segmented([['s', 'Tek'], ['w', 'Yatay (2×1)'], ['t', 'Dikey (1×2)']], (first.data.size && SIZES[first.data.size]) ? first.data.size : 's', v => {
     const n = spotsOf(id).length;
     for (let k = 0; k < n; k++) { const sp = spotsOf(id)[k]; if (sp) board.setSize(sp.page, sp.slot, v === 's' ? null : v); } hintSeen('big');
   });
   s.body.append(
     h('p.note', `${t.name} ana ekranda, sayfa ${first.page + 1}.`),
-    h('div.group', h('div.group-l', 'Küp boyutu'), size.el, h('p.note', 'Yatay ya da dikey küp iki yer kaplar ve canlı bilgiyi daha büyük gösterir. Sayfada yer yoksa son küp başka sayfaya geçer.')),
+    h('div.group', h('div.group-l', 'Kart boyutu'), size.el, h('p.note', 'Yatay ya da dikey kart iki yer kaplar ve canlı bilgiyi daha büyük gösterir. Sayfada yer yoksa son kart başka sayfaya geçer.')),
     h('div.group', btn('Ana ekrandan kaldır', () => backThen(() => { unpinTool(id); syncPin(id); }), 'danger')),
     h('p.note', 'Kaldırmak aracın kayıtlı verilerini silmez.'));
 }
@@ -543,6 +544,7 @@ function mountTool(id, body) {
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
   active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
   tv.setInfo(!!active.help || !!HOWTO[active.id]);
+  if (!ctx.session) revealTool(body,id);
   // Collapse the header only when the page needs the space. Never disable
   // scrolling: enlarged text, keyboards and long lists must stay reachable.
   const page = body.parentElement;
@@ -632,6 +634,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
     if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); tv.setInfo(!!active.help || !!HOWTO[active.id]); }
     body.parentElement?.classList.remove('compact');
     opt.onShow && opt.onShow(k, s);
+    revealTool(body,t[2].replace(/^x/,''));
   }
   show(cur);
   cleanups.push(dispose);
@@ -885,7 +888,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   };
   function summary() {
     const pinned = new Set(store.pinned()), all = [...available], off = all.filter(id => !pinned.has(id)).length;
-    info.textContent = pick ? (filter === 'off' ? `${off} araç eklenebilir` : 'Bir araç seç.') : `${pinned.size} küp ana ekranda · ${off} küp eklenmemiş`;
+    info.textContent = pick ? (filter === 'off' ? `${off} araç eklenebilir` : 'Bir araç seç.') : `${pinned.size} kart ana ekranda · ${off} kart eklenmemiş`;
   }
   // sections are built a few at a time, so the sheet opens without a hitch
   function render() {
@@ -904,7 +907,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
         list.append(h('section.lib-block', { style: { '--rows': Math.ceil(ts.length / 4) } }, h('div.lib-sec', { style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), h('b', c.name), h('small', `${ts.length}`)), h('div.tiles', ts.map(tile))));
       }
       if (n < secs.length) { if (!slid) s.opened.then(() => { slid = true; setTimeout(step, 0); }); else requestAnimationFrame(() => setTimeout(step, 0)); }
-      else if (!list.children.length) list.append(h('p.note.center', filter === 'on' ? 'Ana ekranda küp yok.' : 'Hepsi ana ekranda.'));
+      else if (!list.children.length) list.append(h('p.note.center', filter === 'on' ? 'Ana ekranda kart yok.' : 'Hepsi ana ekranda.'));
     };
     step();
   }
@@ -964,7 +967,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
       h('span.tile-name', t.name),
       h('button.tile-add', { type: 'button', tabindex: quick ? 0 : -1, 'aria-label': `${t.name}: ${on ? 'ana ekrandan kaldır' : 'ana ekrana ekle'}` }, icon('plus'), icon('check')));
   };
-  const summary = () => { const p = store.pinned().length; count.textContent = editing ? `${p} küp ana ekranda · dokun: ekle / kaldır` : `${available.size} araç · basılı tut: düzenle`; };
+  const summary = () => { const p = store.pinned().length; count.textContent = editing ? `${p} kart ana ekranda · dokun: ekle / kaldır` : `${available.size} araç · basılı tut: düzenle`; };
   function render(sync = false) {
     const my = ++job, q = input.value.trim();
     [...chips.children].forEach(b => b.classList.toggle('on', +b.dataset.k === cat));
@@ -983,7 +986,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
         list.append(h('section.lib-block', { style: { '--rows': Math.ceil(ts.length / 4) } }, h('div.lib-sec', { style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), h('b', c.name), h('small', `${ts.length}`)), h('div.tiles', ts.map(tile))));
       }
       if (n < secs.length) requestAnimationFrame(() => setTimeout(step, 0));
-      else if (!list.children.length) list.append(h('p.note.center', filter === 'on' ? 'Ana ekranda küp yok.' : 'Hepsi ana ekranda.'));
+      else if (!list.children.length) list.append(h('p.note.center', filter === 'on' ? 'Ana ekranda kart yok.' : 'Hepsi ana ekranda.'));
     };
     step();
   }
@@ -1080,7 +1083,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
 
 // Tapping a cube in edit mode, or an empty well.
 function editSlot({ page, slot, data }) {
-  if (!data) return openLibrary({ title: 'Küp için araç seç', pick: id => board.setSlot(page, slot, { id }) });
+  if (!data) return openLibrary({ title: 'Karta araç ekle', pick: id => board.setSlot(page, slot, { id }) });
   const t = toolById[data.id], pos = { page, slot };
   const s = sheet({ title: t.name, detent: 'tall', cls: 'editor' });
   let target = page;
@@ -1098,7 +1101,7 @@ function editSlot({ page, slot, data }) {
   });
   function upd() {
     const L = store.layout;
-    at.textContent = `Sayfa ${pos.page + 1} · ${pos.slot + 1}. yer. Boş yere taşı veya bir küple yer değiştir.`;
+    at.textContent = `Sayfa ${pos.page + 1} · ${pos.slot + 1}. yer. Boş yere taşı veya bir kartla yer değiştir.`;
     pages.replaceChildren(...L.map((pg,k) => h('button.chip', {
       type:'button', 'aria-pressed': k === target ? 'true' : 'false',
       onclick: () => { target = k; upd(); }
@@ -1125,12 +1128,12 @@ function editSlot({ page, slot, data }) {
   upd();
   s.body.append(
     h('div.group', h('div.group-l', 'Yerini değiştir'), pages, map, at),
-    h('div.group', h('div.group-l', 'Küp boyutu'), size.el, h('p.note', 'Yer kalmazsa son küp başka sayfaya geçer.')),
-    h('div.group', h('div.group-l', 'Küp rengi'), sw.el),
+    h('div.group', h('div.group-l', 'Kart boyutu'), size.el, h('p.note', 'Yer kalmazsa son kart başka sayfaya geçer.')),
+    h('div.group', h('div.group-l', 'Kart rengi'), sw.el),
     h('div.group.row2',
       btn('Aracı değiştir', () => backThen(() => openLibrary({ title: 'Yeni araç', pick: id => { const o = cur() || {}; board.setSlot(pos.page, pos.slot, { id, ...(o.color ? { color: o.color } : {}), ...(o.size ? { size: o.size } : {}) }); } })), 'primary'),
       btn('Kaldır', () => backThen(() => setTimeout(() => { const d = store.layout[pos.page][pos.slot]; board.removeSlot(pos.page, pos.slot); removedToast(pos.page, pos.slot, d && { ...d }); }, 60)), 'danger')),
-    h('p.note', 'Kaldırmak yalnızca küpü ana ekrandan alır; aracın kayıtlı verileri silinmez.'),
+    h('p.note', 'Kaldırmak yalnızca kartı ana ekrandan alır; aracın kayıtlı verileri silinmez.'),
   );
 }
 
@@ -1163,13 +1166,13 @@ function openSettings() {
       h('div.sub-l', 'Titreşim'),
       segmented([[0, 'Kapalı'], [1, 'Hafif'], [2, 'Orta'], [3, 'Güçlü']], S.haptic, v => { set('haptic', +v); fb.thock(); }).el),
     group('Canlılık',
-      toggle('Canlı küpler', S.live, v => { set('live', v); board.refreshFaces(); }).el,
-      h('p.note', 'Canlı küpler saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir.')),
+      toggle('Canlı kartlar', S.live, v => { set('live', v); board.refreshFaces(); }).el,
+      h('p.note', 'Canlı kartlar saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir.')),
     group('Konum',
       locLink, sharedLoc() ? forgetB : null,
-      h('p.note', 'Namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile küpleri aynı konumu kullanır; birinde değiştirirsen hepsi izler. Konum yalnızca bu cihazda saklanır.')),
+      h('p.note', 'Namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile kartları aynı konumu kullanır; birinde değiştirirsen hepsi izler. Konum yalnızca bu cihazda saklanır.')),
     group('Düzen',
-      link('edit', 'Küpleri düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
+      link('edit', 'Kartları düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       link('cube', 'Pano şablonu', 'Günlük, Ofis, Ders, Saha ve diğerleri', () => backThen(() => openTemplates())),
       holdButton('Basılı tut: varsayılan düzene dön', () => { store.layout = sanitize(null); board.page = 0; board.first = true; board.render(); toast('Varsayılan düzen'); })),
@@ -1180,7 +1183,7 @@ function openSettings() {
     group('Sen ve Toolest',
       link('shield', 'İzinler ve cihaz desteği', 'Kamera, mikrofon, konum, sensörler', () => backThen(() => openCaps())),
       link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
-      link('play', 'Rehberi göster', 'Küpler ve arama', () => backThen(() => {
+      link('play', 'Rehberi göster', 'Kartlar ve arama', () => backThen(() => {
         const guide = openGuide({ count:available.size, onExit:back });
         pushLayer('guide',guide.close);
       })),
@@ -1316,7 +1319,7 @@ async function pickShared() {
 function openTemplates() {
   $('toast').classList.remove('show','act');
   const s = sheet({ title: 'Pano şablonu', detent: 'tall', cls: 'templates' });
-  s.body.append(h('p.note', 'Tüm küp sayfaların seçtiğin şablonla değişir; araçların verileri silinmez. Hemen ardından geri alabilirsin.'),
+  s.body.append(h('p.note', 'Tüm kart sayfaların seçtiğin şablonla değişir; araçların verileri silinmez. Hemen ardından geri alabilirsin.'),
     h('div.group', TEMPLATES.map(t => h('button.set-link', { type: 'button', onclick: () => { fb.select(); backThen(() => useTemplate(t.k)); } },
       tplIcon(t),
       h('span.set-t', h('b', t.name), h('small', t.desc)), icon('back', 'set-chev')))));
@@ -1360,14 +1363,14 @@ function openBackup() {
       const say = () => {
         const p = store.planImport(o, mode), n = k => k.length;
         const parts = mode === 'replace'
-          ? ['Küp düzenin ve ayarların bu yedektekiyle değişir.', n(p.overwrite) && `${n(p.overwrite)} aracın bu cihazdaki verisi yedektekiyle değişir.`, n(p.fill) && `${n(p.fill)} araca veri gelir.`]
-          : ['Şimdiki küplerin ve ayarların kalır.', n(p.newCubes) ? `Panoda olmayan ${n(p.newCubes)} küp yeni sayfalara eklenir.` : 'Yedekteki bütün küpler zaten panoda.',
+          ? ['Kart düzenin ve ayarların bu yedektekiyle değişir.', n(p.overwrite) && `${n(p.overwrite)} aracın bu cihazdaki verisi yedektekiyle değişir.`, n(p.fill) && `${n(p.fill)} araca veri gelir.`]
+          : ['Şimdiki kartların ve ayarların kalır.', n(p.newCubes) ? `Panoda olmayan ${n(p.newCubes)} kart yeni sayfalara eklenir.` : 'Yedekteki bütün kartlar zaten panoda.',
             n(p.fill) && `Verisi bu cihazda olmayan ${n(p.fill)} araca veri gelir.`, n(p.keep) && `${n(p.keep)} aracın bu cihazdaki verisi olduğu gibi kalır.`];
         what.textContent = parts.filter(Boolean).join(' ');
         what.append(h('br'), 'İçe aktardıktan sonra geri alabilirsin.');
       };
       preview.replaceChildren(
-        h('p', h('b', f.name), h('br'), `${when} · ${m.pages} sayfa · ${m.cubes} küp${m.tools ? ` · ${m.tools} aracın verisi` : ''}${m.appVersion ? ` · Toolest ${m.appVersion}` : ''}`),
+        h('p', h('b', f.name), h('br'), `${when} · ${m.pages} sayfa · ${m.cubes} kart${m.tools ? ` · ${m.tools} aracın verisi` : ''}${m.appVersion ? ` · Toolest ${m.appVersion}` : ''}`),
         segmented([['replace', 'Yedekle değiştir'], ['merge', 'Birleştir']], mode, v => { mode = v; say(); }).el,
         what,
         h('div.group.row2', btn('Vazgeç', () => { preview.hidden = true; }), btn('İçe aktar', () => {
@@ -1375,7 +1378,7 @@ function openBackup() {
             const snap = store.snapshot();
             const p = store.importState(o, mode);
             reload(); fb.thock(); back();
-            toast(mode === 'merge' ? (p.newCubes.length ? `${p.newCubes.length} küp eklendi` : 'Yedek birleştirildi') : 'Düzen geri yüklendi', 6000, { label: 'Geri al', run: () => undoTo(snap) });
+            toast(mode === 'merge' ? (p.newCubes.length ? `${p.newCubes.length} kart eklendi` : 'Yedek birleştirildi') : 'Düzen geri yüklendi', 6000, { label: 'Geri al', run: () => undoTo(snap) });
           } catch (e) { fb.error && fb.error(); toast(e.message || 'İçe aktarılamadı'); }
         }, 'primary')));
       say(); preview.hidden = false;
@@ -1383,7 +1386,7 @@ function openBackup() {
   });
   const last = store.lastSnapshot();
   s.body.append(
-    h('p.note', 'Küp düzenini ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da tarayıcı verilerini temizlediğinde bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
+    h('p.note', 'Kart düzenini ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da tarayıcı verilerini temizlediğinde bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
     toggle('Araç verilerini de ekle (notlar, listeler, zamanlayıcılar)', false, v => { withTools = v; }).el,
     h('div.group.row2', btn('Dışa aktar', doExport, 'primary'), btn('İçe aktar', () => file.click())),
     preview,

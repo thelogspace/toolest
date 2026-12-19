@@ -119,7 +119,7 @@ export const store = {
     let layout = o.layout.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
       ? { id: s.id, ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}), ...(s.size === 'w' || s.size === 't' ? { size: s.size } : {}) } : null) : []);
     const cubes = (layout = follow(layout)).flat().filter(Boolean).length;
-    if (!cubes) throw new Error('Yedekte hiç küp yok.');
+    if (!cubes) throw new Error('Yedekte hiç kart yok.');
     const settings = {};
     if (isObj(o.settings)) for (const [k, v] of Object.entries(o.settings)) if (k in SETTINGS && typeof v === typeof SETTINGS[k] && (typeof v !== 'string' || v.length < 40)) settings[k] = v;
     let tools = null;

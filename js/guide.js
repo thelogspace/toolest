@@ -3,7 +3,7 @@ import { h, css } from './ui.js';
 import { fb } from './feedback.js';
 const STEPS = [
   { k:'hello', t:'Aradığın işi yaz', p:'Araç ara’ya dokun. “PDF birleştir” veya “yol masrafı” yazıp ilgili bölümü aç. Toplam {n} araç ve oyun var.' },
-  { k:'tap', t:'Ekranını kendin düzenle', p:'Bir küpe dokunarak aç. Taşımak için basılı tut. Üstteki küp simgesinden hazır bir düzen seçebilirsin.' },
+  { k:'tap', t:'Ekranını kendin düzenle', p:'Bir karta dokunarak aç. Taşımak için basılı tut. Üstteki kart simgesinden hazır bir düzen seçebilirsin.' },
 ];
 css('guide', `
 .guide { position: fixed; inset: 0; z-index: 80; background: var(--bg); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 20px) calc(var(--safe-b) + 18px) calc(var(--safe-l) + 20px); animation: fadeIn .35s var(--ease); touch-action: pan-y; }

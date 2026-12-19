@@ -48,7 +48,7 @@ export class ToolView {
 
   // Builds a fresh page (scroll container with large title + body) for a tool.
   page(t, color) {
-    const scroll = div('tv-scroll'), head = div('tv-head'), body = div('tool-body arrive');
+    const scroll = div('tv-scroll'), head = div('tv-head'), body = div('tool-body');
     head.append(div('tv-kicker', `${glyphMarkup(t.sys.key)}<span>${t.sys.name}</span>`));
     const h1 = document.createElement('h1'); h1.className = 'tv-title'; h1.textContent = t.name;
     head.append(h1);   // the English name is kept only as a search word
@@ -68,7 +68,7 @@ export class ToolView {
   }
   setInfo(on) { this.infoBtn.hidden = !on; this.bar.classList.toggle('has-info', !!on); }
   setPinned(on) {
-    this.pinBtn.replaceChildren(icon(on ? 'cubeFill' : 'cube'), document.createTextNode(on ? 'Küplerde' : 'Küp ekle'));
+    this.pinBtn.replaceChildren(icon(on ? 'cubeFill' : 'cube'), document.createTextNode(on ? 'Kart ayarları' : 'Kart ekle'));
     this.pinBtn.classList.toggle('on', on); this.pinBtn.setAttribute('aria-pressed', on);
   }
 
@@ -79,7 +79,7 @@ export class ToolView {
     if (!face || !face.isConnected) return;
     const block = face.closest('.block'), stage = face.closest('.stage'); if (!block || !stage) return;
     const wrap = div('tv-snap ' + [...stage.classList].filter(c => c.startsWith('style-')).join(' '));
-    const bl = div([...block.classList].filter(c => !['launched', 'pressed', 'dragging', 'fade', 'leaving'].includes(c)).join(' '));
+    const bl = div([...block.classList].filter(c => !['launched', 'pressed', 'dragging', 'leaving'].includes(c)).join(' '));
     const ss = getComputedStyle(stage), bs = getComputedStyle(block);
     for (const k of ['--cw', '--ch', '--fw', '--fh', '--r', '--sw', '--tw', '--e']) wrap.style.setProperty(k, ss.getPropertyValue(k));
     bl.style.setProperty('--c', bs.getPropertyValue('--c'));
@@ -198,7 +198,7 @@ export class ToolView {
     unmount && unmount();
     this.cb.onClosed && this.cb.onClosed();
   }
-  // Tool → tool: the content turns like a cube face. dir: 1 next, -1 previous.
+  // Keep tool-to-tool navigation flat, just like the board.
   async swap(t, color, mount, unmountOld, dir = 1) {
     const old = this.cur, pg = this.page(t, color);
     this.cur = pg; this.barTitle.textContent = t.name; this.barTitle.classList.remove('show');
@@ -206,16 +206,13 @@ export class ToolView {
     unmountOld && unmountOld();
     mount(pg.body);
     if (reduced()) { this.cube.replaceChildren(pg.scroll); return; }
-    const W = this.W;
-    old.scroll.style.transform = `translateZ(${W / 2}px)`;
-    pg.scroll.style.transform = `rotateY(${90 * dir}deg) translateZ(${W / 2}px)`;
-    this.cube.append(pg.scroll); this.cube.classList.add('turning');
+    this.cube.append(pg.scroll);
     fb.page();
-    const s = new Spring(0, { kind: 'page', precision: .05, onUpdate: a => { this.cube.style.transform = `translateZ(${-W / 2}px) rotateY(${a}deg)`; } });
-    s.set(0);
-    await s.to(-90 * dir, { kind: 'page' });
-    old.scroll.remove(); pg.scroll.style.transform = ''; this.cube.style.transform = ''; this.cube.classList.remove('turning');
-    fb.thock(.5);
+    const timing = {duration:260, easing:'cubic-bezier(.2,.75,.25,1)'};
+    const incoming = pg.scroll.animate([{opacity:0,transform:`translateX(${dir*28}px)`},{opacity:1,transform:'none'}],timing);
+    const outgoing = old.scroll.animate([{opacity:1},{opacity:0,transform:`translateX(${-dir*22}px)`}],timing);
+    await Promise.allSettled([incoming.finished,outgoing.finished]);
+    old.scroll.remove();
   }
 
   // ——— interactive dismiss ———

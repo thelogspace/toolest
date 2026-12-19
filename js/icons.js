@@ -26,8 +26,9 @@ const P = {
   check: '<path d="M5.4 12.6l4.2 4.2 9-9.6"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   edit: '<rect x="3.8" y="3.8" width="7" height="7" rx="1.8"/><rect x="13.2" y="3.8" width="7" height="7" rx="1.8"/><rect x="3.8" y="13.2" width="7" height="7" rx="1.8"/><path d="M16.7 13.6v6.2M13.6 16.7h6.2"/>',
-  cube: '<path d="M12 3.2l7.6 4.4v8.8L12 20.8l-7.6-4.4V7.6z"/><path d="M4.4 7.6L12 12l7.6-4.4M12 12v8.8"/>',
-  cubeFill: '<path d="M12 3.2l7.6 4.4v8.8L12 20.8l-7.6-4.4V7.6z" fill="currentColor" fill-opacity=".22"/><path d="M4.4 7.6L12 12l7.6-4.4M12 12v8.8"/>',
+  cube: '<rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="M7 9h5M7 13h9"/>',
+  cubeFill: '<rect x="3" y="4.5" width="18" height="15" rx="3.5" fill="currentColor" fill-opacity=".18"/><path d="m8 12 2.7 2.7L16 9.4"/>',
+
   trash: '<path d="M4.5 6.5h15M9.5 6.5V4.6h5v1.9M6.5 6.5l.9 13h9.2l.9-13M10.2 10v6.5M13.8 10v6.5"/>',
   shuffle: '<path d="M4 7h3.2l9.6 10H20M4 17h3.2l3-3.1m3.6-3.8l3-3.1H20M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"/>',
   chart: '<path d="M4.5 19.5h15"/><path d="M7.5 16.5v-5M12 16.5V7M16.5 16.5v-8"/>',

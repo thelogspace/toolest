@@ -1,5 +1,7 @@
 // 01 Chronos — time tools. Timers run on deadlines (Date.now based), never on tick counting.
 import { icon } from '../icons.js';
+import { flapClock } from '../clockface.js';
+import { reduced } from '../motion.js';
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggle, knob, hms, pad, fmt, toast, css, note, label, locationCard, placeButton, canvasBox, copy, num, setText, requestMotion, scrubber, roller } from '../ui.js';
 import { prayerTimes, PRAYER_METHODS, fmtTime, inZone } from '../lib/astro.js';
 import { SandGlass, Turner } from '../lib/sandglass.js';
@@ -36,18 +38,7 @@ function deadlineTimer(ctx, key, onDone) {
 }
 
 css('chronos', `
-.flipclock{display:flex;justify-content:center;gap:6px;align-items:center;perspective:600px;margin:10px 0 6px}
-.flipclock .sep{font:600 clamp(28px,9vw,56px) var(--mono);color:var(--accent-text,var(--accent));opacity:.7;animation:blink 2s steps(1) infinite}
-.fc{position:relative;width:clamp(40px,12.5vw,86px);height:clamp(60px,18vw,124px);font:700 clamp(40px,13vw,92px)/clamp(60px,18vw,124px) var(--mono);text-align:center;color:#eef3ff}
-.fc>span{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:linear-gradient(180deg,#1b2233,#131927);border:1px solid rgba(255,255,255,.06)}
-.fc>span>b{display:block;height:200%;font-weight:700}
-.fc .t,.fc .ft{top:0;border-radius:10px 10px 0 0;border-bottom:1px solid #05070d}
-.fc .b,.fc .fb{bottom:0;border-radius:0 0 10px 10px;background:linear-gradient(180deg,#151b29,#10151f)}
-.fc .b>b,.fc .fb>b{transform:translateY(-50%)}
-.fc .ft{transform-origin:50% 100%;z-index:2;backface-visibility:hidden}
-.fc .fb{transform-origin:50% 0;z-index:2;transform:rotateX(90deg);backface-visibility:hidden}
-.fc.go .ft{animation:flipT .32s ease-in forwards}.fc.go .fb{animation:flipB .32s .3s ease-out forwards}
-@keyframes flipT{to{transform:rotateX(-90deg)}}@keyframes flipB{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
+.flipclock{max-width:580px;margin:12px auto;container-type:inline-size}
 .sw-dial{position:relative;width:min(84vw,40svh,340px);aspect-ratio:1;margin:4px auto 0}
 .sw-dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .sw-face{fill:color-mix(in srgb,var(--fill2) 60%,transparent)}
@@ -271,6 +262,7 @@ export default {
     const cv = canvasBox(ctx, 1), dig = h('div.center.mono', { style: { fontSize: '20px', marginTop: '12px', color: 'var(--muted)' } });
     // The dial never changes: paint it once into an offscreen canvas and only draw the hands per frame.
     const tf = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), df = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const start = performance.now();
     let dial = null, dialKey = '', lastS = -1, lastKey = '';
     const paintDial = (w, hh, dpr, day) => {
       const key = `${w}x${hh}@${dpr}:${day}`; if (key === dialKey) return; dialKey = key;
@@ -290,7 +282,9 @@ export default {
       const w = cv.w, hh = cv.h; if (w < 24 || hh < 24) return;
       const g = cv.g, R = Math.min(w, hh) / 2 - 10, cx = w / 2, cy = hh / 2, now = new Date();
       // ticking hands move once a second: the frames in between would draw the same picture
-      const key = mode.value === 'sweep' ? '' : `${now.getSeconds()} ${w} ${hh} ${ctx.color}`; if (key && key === lastKey) return; lastKey = key;
+      const progress = reduced() ? 1 : Math.min(1,Math.max(0,(performance.now()-start-100)/850));
+      const turn = (1-progress)**3;
+      const key = turn || mode.value === 'sweep' ? '' : `${now.getSeconds()} ${w} ${hh} ${ctx.color}`; if (key && key === lastKey) return; lastKey = key;
       paintDial(w, hh, cv.dpr, now.getDate());
       g.clearRect(0, 0, w, hh); g.drawImage(dial, 0, 0, w, hh);
       const ms = now.getMilliseconds(), s = now.getSeconds() + (mode.value === 'sweep' ? ms / 1000 : 0), m = now.getMinutes() + s / 60, hr = now.getHours() % 12 + m / 60;
@@ -298,7 +292,7 @@ export default {
       const hand = (a, len, wid, col, tail = .12) => { g.save(); g.translate(cx, cy); g.lineCap = 'round';
         g.save(); g.translate(0, 3); g.rotate(a); g.strokeStyle = 'rgba(0,0,0,.32)'; g.lineWidth = wid + 3; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore();
         g.rotate(a); g.strokeStyle = col; g.lineWidth = wid; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore(); };
-      hand(hr / 12 * Math.PI * 2, .5, R * .05, '#e8eefc'); hand(m / 60 * Math.PI * 2, .76, R * .032, '#e8eefc'); hand(s / 60 * Math.PI * 2, .86, 2, ctx.color, .2);
+      hand((hr / 12 - .28*turn) * Math.PI * 2, .5, R * .05, '#e8eefc'); hand((m / 60 - .65*turn) * Math.PI * 2, .76, R * .032, '#e8eefc'); hand((s / 60 - turn) * Math.PI * 2, .86, 2, ctx.color, .2);
       g.fillStyle = ctx.color; g.beginPath(); g.arc(cx, cy, R * .035, 0, 7); g.fill();
       if (now.getSeconds() !== lastS) { lastS = now.getSeconds(); dig.textContent = tf.format(now) + ' · ' + df.format(now); }
     });
@@ -306,22 +300,17 @@ export default {
   } },
 
   '01.06': { mount(ctx) { // Flip clock
-    const S = ctx.store, c24 = toggle('24 saat', S.get('h24', true), v => S.set('h24', v)), sec = toggle('Saniye', S.get('sec', true), v => { S.set('sec', v); build(); });
-    const wrap = h('div.flipclock'); let cards = [];
-    const mk = () => { const c = h('div.fc', h('span.t', h('b', '0')), h('span.b', h('b', '0')), h('span.ft', h('b', '0')), h('span.fb', h('b', '0'))); c.v = '0'; return c; };
-    function build() { const n = sec.checked ? 6 : 4; cards = Array.from({ length: n }, mk); const kids = []; cards.forEach((c, i) => { if (i && i % 2 === 0) kids.push(h('span.sep', ':')); kids.push(c); }); wrap.replaceChildren(...kids); }
-    function setCard(c, v) {
-      if (c.v === v) return; const [t, b, ft, fbk] = c.children;
-      t.firstChild.textContent = v; ft.firstChild.textContent = c.v; fbk.firstChild.textContent = v; b.firstChild.textContent = c.v;
-      c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); c.v = v;
-      setTimeout(() => { b.firstChild.textContent = v; }, 620);
-    }
-    build();
-    ctx.every(() => {
-      const d = new Date(); let hr = d.getHours(); if (!c24.checked) hr = hr % 12 || 12;
-      const s = pad(hr) + pad(d.getMinutes()) + pad(d.getSeconds()); cards.forEach((c, i) => setCard(c, s[i]));
-    }, 200);
-    ctx.el.append(card(wrap, h('p.center.note', new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))), card(row(c24.el, sec.el)));
+    const S = ctx.store;
+    const c24 = toggle('24 saat',S.get('h24',true),v => { S.set('h24',v); clock.update(); });
+    const sec = toggle('Saniye',S.get('sec',true),v => { S.set('sec',v); clock.update(); });
+    const wrap = h('div.flipclock'), date = h('p.center.note.keep');
+    const clock = flapClock(wrap,() => ({h24:c24.checked,seconds:sec.checked}));
+    const format = new Intl.DateTimeFormat('tr-TR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    const tick = () => { clock.update(); setText(date,format.format(new Date())); };
+    ctx.el.append(card(wrap,date),card(row(c24.el,sec.el)));
+    tick(); clock.enter();
+    ctx.every(tick,250);
+    ctx.cleanup(clock.cleanup);
   } },
 
   '01.07': { mount(ctx) { // Namaz vakitleri — one screen: place, countdown, the six times; date and method fold away
