@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.67: Jiroskop ve canlı küpler
+
+- Yeni `js/lib/attitude.js`: yapay ufuk SVG'si (`attitude({ lite })` → `{ el, set(pitch, roll) }`), 02.11 aracı ve küpü ortak kullanır. Sıfır noktası `store('02.11').zero`.
+- Yeni yüzler: 02.11 (yapay ufuk), 13.02 (halka + ısı haritası, `update` imzası değişmedikçe yeniden çizmez), 10.13 (sekiz yörünge: RK4 ile bir periyot, 240 örnek, sayfa başına bir kez).
+
 ## 1.0.66: Akort, fraktal, baloncuk ve kozmik ölçek
 
 - 10.08: önizleme canvas'ın CSS dönüşümü (k, tx, ty); girdi dönüşmeyen `.cv-wrap` üzerinden (canvas kutusundan okumak geri besleme yapıyordu). `commit()` eski görüntüyü yeni konumuna çizer, ardından 6 px ve 1 px geçişlerle zaman dilimli (12 ms) hesap.

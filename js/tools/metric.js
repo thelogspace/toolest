@@ -4,6 +4,7 @@ import { SCREENS, GROUPS, screenById, screenInfo, detectScreen, pxinOf, estimate
 import { lineChart } from '../lib/chart.js';
 import { haversine } from '../lib/astro.js';
 import { headingTracker } from '../lib/heading.js';
+import { attitude } from '../lib/attitude.js';
 
 const iosPerm = () => typeof window.DeviceOrientationEvent?.requestPermission === 'function';
 
@@ -440,15 +441,30 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     ctx.el.append(card(seg.el, tot.el, h('div.spacer'), ch.el, h('div.spacer'), grid(2, pk.el, gs.el), h('div.spacer'), row(btn('Tepeyi sıfırla', () => { peak = 0; }, 'ghost')), sens));
   } },
 
-  '02.11': { mount(ctx) { // Jiroskop
-    const ch = lineChart(ctx, { series: [{ name: 'α', color: '#ff7a90' }, { name: 'β', color: '#86efac' }, { name: 'γ', color: '#8ab4ff' }], min: -400, max: 400 });
-    const faces = [['ÖN', 'translateZ(55px)'], ['ARKA', 'rotateY(180deg) translateZ(55px)'], ['SAĞ', 'rotateY(90deg) translateZ(55px)'], ['SOL', 'rotateY(-90deg) translateZ(55px)'], ['ÜST', 'rotateX(90deg) translateZ(55px)'], ['ALT', 'rotateX(-90deg) translateZ(55px)']];
-    const cube = h('div.cube', faces.map(([t, tr]) => h('b', { style: { transform: tr } }, t)));
-    const o = stat('Yönelim (α, β, γ)');
+  '02.11': { mount(ctx) { // Jiroskop: an attitude indicator (pitch β, roll γ), heading α, the rotation rate; “Sıfırla” takes the present pose as level
+    const S = ctx.store, att = attitude(), ch = lineChart(ctx, { series: [{ name: 'α', color: '#ff7a90' }, { name: 'β', color: '#86efac' }, { name: 'γ', color: '#8ab4ff' }], min: -400, max: 400 });
+    let tgt = null, cur = null, zero = S.get('zero', [0, 0]), rate = 0;
+    const yaw = stat('Yön'), pit = stat('Yunuslama'), rol = stat('Yatış'), spd = h('span.gy-rate mono', '0 °/s');
+    const dial = h('div.gy-dial', att.el), state = h('div.gy-state', 'Sensör bekleniyor');
+    const zb = btn(zero[0] || zero[1] ? 'Mutlak' : 'Sıfırla', () => { if (zero[0] || zero[1]) zero = [0, 0]; else if (tgt) zero = [tgt[1], tgt[2]]; S.set('zero', zero); zb.textContent = zero[0] || zero[1] ? 'Mutlak' : 'Sıfırla'; ctx.fb.tick(true); }, 'ghost');
     const sens = sensors(ctx, {
-      devicemotion: e => { const r = e.rotationRate; if (r && r.alpha != null) ch.push([r.alpha, r.beta, r.gamma]); },
-      deviceorientation: e => { if (e.beta == null) return; cube.style.transform = `rotateX(${e.beta}deg) rotateY(${-e.gamma}deg) rotateZ(${e.alpha || 0}deg)`; o.set(`${Math.round(e.alpha || 0)}°, ${Math.round(e.beta)}°, ${Math.round(e.gamma)}°`); },
+      devicemotion: e => { const r = e.rotationRate; if (r && r.alpha != null) { ch.push([r.alpha, r.beta, r.gamma]); rate = Math.hypot(r.alpha, r.beta, r.gamma); } },
+      deviceorientation: e => { if (e.beta == null) return; tgt = [e.alpha || 0, e.beta, e.gamma || 0]; },
     });
-    ctx.el.append(card(h('div.cube-stage', cube), o.el, sens), card(label('DÖNÜŞ HIZI (°/s)'), ch.el));
+    const wrapD = (a, b) => ((a - b + 540) % 360) - 180;
+    ctx.loop(dt => {
+      if (!tgt) return false;
+      if (!cur) { cur = [...tgt]; dial.classList.remove('wait'); }
+      const f = Math.min(1, dt * 14); cur = cur.map((v, i) => v + (i === 0 ? wrapD(tgt[0], v) : tgt[i] - v) * f);
+      const p = cur[1] - zero[0], r = cur[2] - zero[1];
+      att.set(p, r);
+      yaw.set(`${Math.round((cur[0] + 360) % 360)}°`); pit.set(`${p >= 0 ? '+' : '−'}${fmt(Math.abs(p), 1)}°`); rol.set(`${r >= 0 ? '+' : '−'}${fmt(Math.abs(r), 1)}°`);
+      spd.textContent = `${Math.round(rate)} °/s`;
+      const lvl = Math.abs(p) < 1 && Math.abs(r) < 1; state.textContent = lvl ? 'Düz' : `${Math.abs(p) >= Math.abs(r) ? (p > 0 ? 'Burun yukarı' : 'Burun aşağı') : (r > 0 ? 'Sağa yatık' : 'Sola yatık')}`; state.classList.toggle('good', lvl);
+    });
+    dial.classList.add('wait');
+    ctx.fit = true;
+    const main = card(dial, state, grid(3, yaw.el, pit.el, rol.el), h('div.spacer'), sens); main.classList.add('grow', 'fcg');
+    ctx.el.append(main, card(h('div.gy-head', label('DÖNÜŞ HIZI (°/s)'), spd, zb), ch.el), card(note('Yapay ufuk, telefonun yönelim sensöründen gelen β (öne-arkaya eğim) ve γ (sağa-sola yatış) açılarını gösterir; telefon masada düz yatarken ufuk ortadadır. Sıfırla, o anki duruşu düz kabul eder (bir yüzeyin eğimini ölçmek için); Mutlak, gerçek açılara döner. Dönüş hızı jiroskoptan gelir (°/s). α, yön sensörü varsa pusula yönüdür, yoksa başlangıca göredir.')));
   } },
 };

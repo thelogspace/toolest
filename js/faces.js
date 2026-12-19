@@ -8,6 +8,7 @@ import { battery as devBattery, cpuWatch, readAll as devRead } from './lib/devic
 import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
 import { headingTracker } from './lib/heading.js';
+import { attitude } from './lib/attitude.js';
 import { store } from './store.js';
 import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, brick, slab, theme } from './lib/arcade.js';
 import { TOOL_ICONS } from './toolicons.js';
@@ -58,6 +59,23 @@ function canvasIn(el, draw) {
 }
 // a game cube's screen: inside the face, clear of the name at the bottom
 const gameBox = (el, round = false) => { const b = dh('cf-gbox' + (round ? ' round' : '')); el.append(b); return b; };
+// The figure-eight solution of three equal masses (G = m = 1, period ≈ 6.3259): body 1 over one period, 240 samples.
+// The others follow the same curve a third and two thirds of a period later. RK4, computed once per page.
+let EIGHT = null;
+function eight() {
+  if (EIGHT) return EIGHT;
+  const T = 6.32591398, steps = 4800, h = T / steps, out = [];
+  let s = [0.97000436, -0.24308753, -0.97000436, 0.24308753, 0, 0, 0.466203685, 0.43236573, 0.466203685, 0.43236573, -0.93240737, -0.86473146];
+  const f = s => { const a = new Array(12).fill(0); for (let i = 0; i < 6; i++) a[i] = s[i + 6];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { if (i === j) continue; const dx = s[j * 2] - s[i * 2], dy = s[j * 2 + 1] - s[i * 2 + 1], r3 = Math.pow(dx * dx + dy * dy, 1.5); a[6 + i * 2] += dx / r3; a[7 + i * 2] += dy / r3; }
+    return a; };
+  for (let n = 0; n < steps; n++) {
+    if (n % 20 === 0) out.push([s[0], -s[1]]);
+    const k1 = f(s), k2 = f(s.map((v, i) => v + k1[i] * h / 2)), k3 = f(s.map((v, i) => v + k2[i] * h / 2)), k4 = f(s.map((v, i) => v + k3[i] * h));
+    s = s.map((v, i) => v + (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) * h / 6);
+  }
+  return (EIGHT = out);
+}
 function animLoop(api, fps, fn) {
   let on = true, last = 0;
   // Wakes only when it has work: every frame at high rates, on a timer at low ones, and twice a second
@@ -235,6 +253,54 @@ export const FACES = {
       if (word) word.textContent = W8[Math.round(r.deg / 45) % 8];
     });
     return { cleanup() { stop(); removeEventListener('deviceorientationabsolute', onAbs); removeEventListener('deviceorientation', onIos); } };
+  } },
+
+  '13.02': { mount(el, api) { // habits, two views: today's ring (done / all) and the recent days as a heat map (big: 5 weeks; tall: the streaks)
+    const sz = sizeOf(api), K = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const ring = dh('cf-hring', '<svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="41"/><circle class="pr" cx="50" cy="50" r="41" pathLength="100" stroke-dasharray="0 100"/></svg><div class="cf-hr-t"><b class="mono"></b><span>bugün</span></div>');
+    const pr = ring.querySelector('.pr'), num = ring.querySelector('b'), weeks = sz === 's' ? 1 : 5, heat = dh('cf-heat' + (weeks === 1 ? ' wk' : '')), list = sz === 't' ? dh('cf-hlist') : null;
+    const side = dh('cf-hside'); side.append(heat); if (list) side.append(list);
+    el.classList.add('cf-habit'); el.append(ring, side);
+    let sig = '';
+    const set = () => {
+      const H = api.store('13.02').get('habits', [{ name: 'Su iç (8 bardak)', days: {} }, { name: '10 dakika yürüyüş', days: {} }]), now = new Date(), tk = K(now), n = H.length;
+      const s = tk + JSON.stringify(H.map(x => Object.keys(x.days || {}).length + x.name)); if (s === sig) return; sig = s;
+      const done = H.filter(x => x.days && x.days[tk]).length; pr.setAttribute('stroke-dasharray', `${n ? done / n * 100 : 0} 100`); num.textContent = `${done}/${n}`; ring.classList.toggle('full', n > 0 && done === n);
+      const dow = (now.getDay() + 6) % 7, start = new Date(now); start.setDate(now.getDate() - dow - (weeks - 1) * 7);
+      heat.replaceChildren(...Array.from({ length: weeks * 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); const k = K(d), c = document.createElement('i');
+        if (d > now && k !== tk) c.className = 'fut'; else { const f = n ? H.filter(x => x.days && x.days[k]).length / n : 0; if (f) { c.className = 'on'; c.style.setProperty('--f', f.toFixed(2)); } }
+        if (k === tk) c.classList.add('today'); return c; }));
+      if (list) { const streak = x => { let c = 0; for (let i = x.days && x.days[tk] ? 0 : 1; i < 400; i++) { const d = new Date(now); d.setDate(now.getDate() - i); if (x.days && x.days[K(d)]) c++; else break; } return c; };
+        list.innerHTML = H.slice(0, 4).map(x => `<div class="cf-row${x.days && x.days[tk] ? ' on' : ''}"><span>${x.name.replace(/[<&]/g, '')}</span><b class="mono">${streak(x)}</b></div>`).join(''); }
+    };
+    set(); return { update: set };
+  } },
+  '10.13': { full: true, mount(el, api) { // orbit lab: the figure-eight three-body orbit (Chenciner–Montgomery), computed once, then only three dots move
+    const path = eight(), N = path.length, sz = sizeOf(api);
+    const d = path.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(3)} ${y.toFixed(3)}`).join('') + 'Z';
+    const up = sz === 't';   // tall: the eight stands upright
+    const s = svgEl(`<svg viewBox="${up ? '-0.62 -1.25 1.24 2.5' : '-1.25 -0.62 2.5 1.24'}" class="cf-eight"><g${up ? ' transform="rotate(90)"' : ''}><path d="${d}" class="orb"/>${[0, 1, 2].map(i => `<polyline class="tl t${i}"/><circle r="0.075" class="bd b${i}"/>`).join('')}</g></svg>`);
+    const tails = [...s.querySelectorAll('.tl')], bodies = [...s.querySelectorAll('.bd')];
+    el.append(s); if (sz !== 's') el.append(dh('cf-eight-t', 'Üç eşit kütle, tek bir sekiz'));
+    let t = 0;
+    const draw = () => { for (let b = 0; b < 3; b++) { const k = (Math.floor(t) + Math.round(b * N / 3)) % N, [x, y] = path[k]; bodies[b].setAttribute('cx', x.toFixed(3)); bodies[b].setAttribute('cy', y.toFixed(3));
+      let pts = ''; for (let j = 18; j >= 0; j -= 2) { const q = path[(k - j + N) % N]; pts += `${q[0].toFixed(3)},${q[1].toFixed(3)} `; } tails[b].setAttribute('points', pts); } };
+    draw();
+    return { cleanup: animLoop(api, 24, dt => { t = (t + dt * N / 7) % N; draw(); }) };
+  } },
+  '02.11': { full: true, mount(el, api) { // gyroscope: a live attitude indicator (pitch, roll), the same instrument as the tool
+    const a = attitude({ lite: true }), msg = dh('cf-compass-msg', 'Başlatmak için dokun'), deg = dh('cf-compass-deg mono');
+    const word = sizeOf(api) !== 's' ? dh('cf-compass-word') : null;
+    a.el.classList.add('cf-att', 'wait'); a.set(0, 0); el.append(a.el, msg, deg); if (word) el.append(word);
+    let tgt = null, cur = null; const on = e => { if (e.beta != null) tgt = [e.beta, e.gamma || 0]; };
+    addEventListener('deviceorientation', on);
+    const stop = animLoop(api, 30, dt => {
+      if (!tgt) return false;
+      if (!cur) { cur = [...tgt]; a.el.classList.remove('wait'); msg.remove(); }
+      const f = Math.min(1, dt * 12); cur = cur.map((v, i) => v + (tgt[i] - v) * f); a.set(cur[0], cur[1]);
+      deg.textContent = `${Math.round(cur[1])}°`; if (word) word.textContent = `yatış · yunuslama ${Math.round(cur[0])}°`;
+    });
+    return { cleanup() { stop(); removeEventListener('deviceorientation', on); } };
   } },
 
   // ——— Şans ———

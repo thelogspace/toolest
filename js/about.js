@@ -12,13 +12,19 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.66';
+export const APP_VERSION = '1.0.67';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-16';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.67', date: '2026-12-19', title: 'Jiroskop ve canlı küpler', notes: [
+    'Jiroskop yeniden: uçaklardaki gibi bir yapay ufuk (gökyüzü ve yer, 5°/10° yunuslama merdiveni, yatış skalası, sabit uçak simgesi). Altında yön, yunuslama ve yatış; Sıfırla o anki duruşu düz kabul eder (bir yüzeyin eğimini ölçmek için), Mutlak gerçek açılara döner. Dönüş hızı grafiği ve anlık °/s. Tek ekran.',
+    'Jiroskop küpü: aynı yapay ufuk canlı; geniş ve uzun küpte yatış açısı büyük yazılır.',
+    'Alışkanlık sayacı küpü iki önizlemeli: bugünün halkası (yapılan / toplam, hepsi bitince yeşil) ve günlerin ısı haritası (küçükte bu hafta, büyükte son 5 hafta; uzun küpte seriler).',
+    'Yörünge laboratuvarı küpü: üç eşit kütlenin sekiz şeklindeki ünlü yörüngesi, tema renkleriyle. Yörünge bir kez hesaplanır, sonra yalnızca üç nokta hareket eder; uzun küpte sekiz dik durur.',
+  ] },
   { v: '1.0.66', date: '2026-12-19', title: 'Akort, fraktal, baloncuk ve kozmik ölçek', notes: [
     'Fraktal üretici: görüntü parmağını anında izler (sürükle, iki parmakla sıkıştır, tekerlek), sonra önce kaba, ardından tam çözünürlükte yeniden hesaplanır. Sıkıştırma parmakların ortasına doğru; çift dokunma oraya 3× yakınlaşır. Görüntünün üstünde + / − / ↶ geri / ⌂ tamamı düğmeleri; klavyede oklar ve + / −. Yeni konum: Şimşek.',
     'Akort cihazı yeniden: Kromatik, Gitar, Bas, Ukulele, Yaylı (keman, viyola, çello), Bağlama ve Kalimba. Her birinin hazır düzenleri var: gitarda Standart, Drop D, yarım ton pes, DADGAD, Open G; bağlamada Bozuk, Bağlama, Misket, Müstezat, Abdal düzenleri (alt · orta · üst); 17 tuşlu kalimba tahtası tuşlarıyla çizili.',

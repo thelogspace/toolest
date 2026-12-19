@@ -240,6 +240,55 @@ html[data-theme="light"] .empty { opacity: .88; }
 .cf-compass .nb { fill: #4a95ff; } .cf-compass .nb2 { fill: #2f6fe0; } .cf-compass .nw { fill: #f4f7fc; } .cf-compass .nw2 { fill: #c8d1e0; }
 .cf-compass .pin { fill: #fff; stroke: #2f6fe0; }
 /* no reading yet: no needle, a dimmed dial and the reason */
+/* attitude indicator (lib/attitude.js): the gyroscope tool and its cube */
+.att .sk0 { stop-color: #1d5ea8; } .att .sk1 { stop-color: #7db6ea; } .att .gr0 { stop-color: #8c5d36; } .att .gr1 { stop-color: #3f2714; }
+.att .hz { stroke: #fff; stroke-width: 1.6; } .att .lad { stroke: rgba(255, 255, 255, .7); stroke-width: 1.1; } .att .lad.big { stroke: #fff; stroke-width: 1.5; }
+.att .lt { fill: #fff; font: 700 7.5px var(--font); }
+.att .bezel { fill: none; stroke: color-mix(in oklab, var(--ink) 22%, transparent); stroke-width: 3; }
+.att .rs { stroke: #fff; stroke-width: 1.4; stroke-linecap: round; } .att .rs.big { stroke-width: 2.2; } .att .rz { fill: #fff; }
+.att .rp { fill: var(--warn-text, #fcd34d); }
+.att .plane path { fill: none; stroke: var(--warn-text, #fcd34d); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .6)); }
+.att .plane circle { fill: var(--warn-text, #fcd34d); }
+.att .world { transition: none; }
+/* orbit lab: the figure-eight */
+.cf-eight { position: absolute; left: 7cqmin; right: 7cqmin; top: 24cqmin; bottom: 8cqmin; width: calc(100% - 14cqmin); height: calc(100% - 32cqmin); }
+.cf-eight .orb { fill: none; stroke: currentColor; stroke-opacity: .14; stroke-width: .022; }
+.cf-eight .tl { fill: none; stroke-width: .05; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .45; }
+.cf-eight .b0, .cf-eight .t0 { fill: var(--gc); stroke: var(--gc); } .cf-eight .b1, .cf-eight .t1 { fill: color-mix(in oklab, var(--gc) 45%, #fff); stroke: color-mix(in oklab, var(--gc) 45%, #fff); }
+.cf-eight .b2, .cf-eight .t2 { fill: color-mix(in oklab, var(--gc) 55%, var(--ink)); stroke: color-mix(in oklab, var(--gc) 55%, var(--ink)); }
+.cf-eight .bd { stroke: none; filter: drop-shadow(0 0 .04px var(--gc)); }
+.cf.size-t .cf-eight { top: 27cqmin; bottom: 31cqmin; height: auto; }
+.cf-eight-t { position: absolute; left: 11cqmin; right: 11cqmin; bottom: 8cqmin; text-align: center; font-size: 6.6cqmin; font-weight: 600; opacity: .62; }
+.cf.size-t .cf-eight-t { bottom: 9cqmin; }
+/* habits: a ring and a heat map */
+.cf-live.cf-habit { flex-direction: column; align-items: center; justify-content: center; gap: 5cqmin; }
+.cf-hring { position: relative; flex: none; width: 44cqmin; height: 44cqmin; }
+.cf-hring svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+.cf-hring .tr { fill: none; stroke: color-mix(in oklab, var(--gc) 16%, transparent); stroke-width: 11; }
+.cf-hring .pr { fill: none; stroke: var(--gc); stroke-width: 11; stroke-linecap: round; transition: stroke-dasharray .7s var(--ease); filter: drop-shadow(0 0 2.5cqmin var(--well-glow)); }
+.cf-hring.full .pr { stroke: var(--good-text); }
+.cf-hr-t { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.cf-hr-t b { font-size: 12cqmin; line-height: 1; } .cf-hr-t span { font-size: 5.4cqmin; font-weight: 600; opacity: .62; margin-top: .6cqmin; }
+.cf-hside { display: flex; flex-direction: column; gap: 4cqmin; min-width: 0; }
+.cf-heat { display: grid; grid-template-rows: repeat(7, 6.2cqmin); grid-auto-columns: 6.2cqmin; grid-auto-flow: column; gap: 1.3cqmin; }
+.cf-heat.wk { grid-template-rows: none; grid-template-columns: repeat(7, 7.6cqmin); grid-auto-flow: row; gap: 1.6cqmin; }
+.cf-heat i { display: block; aspect-ratio: 1; border-radius: 1.6cqmin; background: color-mix(in oklab, var(--ink) 9%, transparent); }
+.cf-heat i.on { background: color-mix(in oklab, var(--gc) calc(30% + var(--f) * 70%), transparent); }
+.cf-heat i.today { box-shadow: 0 0 0 .55cqmin var(--ink); } .cf-heat i.fut { background: none; box-shadow: inset 0 0 0 .35cqmin color-mix(in oklab, var(--ink) 14%, transparent); }
+.cf.size-w .cf-live.cf-habit { flex-direction: row; gap: 10cqmin; padding-top: 6cqmin; } .cf.size-w .cf-hring { width: 58cqmin; height: 58cqmin; }
+.cf.size-w .cf-heat { grid-template-rows: repeat(7, 7.2cqmin); grid-auto-columns: 7.2cqmin; gap: 1.4cqmin; }
+.cf.size-t .cf-live.cf-habit { justify-content: flex-start; padding-top: 4cqmin; gap: 7cqmin; } .cf.size-t .cf-hring { width: 54cqmin; height: 54cqmin; }
+.cf.size-t .cf-hside { align-items: center; width: 100%; } .cf-hlist { width: 100%; } .cf-hlist .cf-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cf-hlist .cf-row.on { color: var(--gc); }
+.cf-att { position: absolute; left: 0; right: 0; top: 23cqmin; bottom: 5cqmin; width: 70cqmin; height: 70cqmin; margin: auto; }
+.cf-att.wait { opacity: .5; filter: saturate(.45); }
+.cf.size-w .cf-att { left: 10cqmin; right: auto; top: 22cqmin; bottom: auto; margin: 0; }
+.cf.size-t .cf-att { top: 24cqmin; bottom: auto; width: 76cqmin; height: 76cqmin; margin: 0 auto; }
+.gy-dial { position: relative; flex: 1 1 auto; min-height: 170px; container-type: size; display: grid; place-items: center; }
+.gy-dial > .att { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
+.gy-dial.wait .att { opacity: .45; filter: saturate(.4); }
+.gy-state { text-align: center; font-size: 15px; font-weight: 650; margin: 6px 0 8px; color: var(--muted); } .gy-state.good { color: var(--good-text); }
+.gy-head { display: flex; align-items: center; gap: 10px; } .gy-head .label { margin: 0; flex: 1 1 auto; } .gy-rate { font-size: 13px; color: var(--muted); } .gy-head .btn { min-height: 36px; padding: 0 14px; }
 /* Kıble: the dial is as big as the screen leaves it; the Kaaba sits at the arrow's tip when the phone points to it */
 .qibla { position: relative; flex: 1 1 auto; min-height: 150px; container-type: size; display: grid; place-items: center; }
 .qibla > svg { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); transition: none; }
