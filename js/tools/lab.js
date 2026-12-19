@@ -2,7 +2,7 @@
 import { h, card, row, grid, btn, readout, roller, stat, segmented, toggle, note, label, css, fmt, toast, canvasBox, knob, requestMotion } from '../ui.js';
 
 css('lab', `
-.cv-wrap.full{border-radius:20px;overflow:hidden;background:#04060d}.cv-wrap.full{position:relative}.fr-ctl{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px;z-index:2}.fr-b{width:42px;height:42px;border:0;border-radius:13px;display:grid;place-items:center;font:600 22px/1 var(--font);color:#fff;background:rgba(10,14,26,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}.fr-b:active{transform:scale(.92)}.fr-b:disabled{opacity:.35}.fr-places{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 10px}.fr-places .chip{min-height:34px;padding:0 12px;font-size:14px}.cs-ctl{display:flex;align-items:center;gap:14px}.cs-ctl>.knob-wrap,.cs-ctl>:first-child{flex:none}.cs-go{flex:1 1 auto;display:flex;flex-direction:column;gap:8px}.cs-go .btn{width:100%}
+.cv-wrap.full{border-radius:20px;overflow:hidden;background:#04060d}.cv-wrap.full{position:relative}.fr-ctl{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px;z-index:2}.fr-b{width:42px;height:42px;border:0;border-radius:13px;display:grid;place-items:center;font:600 22px/1 var(--font);color:#fff;background:rgba(10,14,26,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}.fr-b:active{transform:scale(.92)}.fr-b:disabled{opacity:.35}.fr-places{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 10px}.fr-places .chip{min-height:34px;padding:0 12px;font-size:14px}.pd-row{display:flex;gap:8px;margin-top:10px}.pd-row>.btn{flex:1 1 auto;min-width:0;padding-left:6px;padding-right:6px}.pd-row>.pd-ic{flex:0 0 46px}.pd-ic.on{background:var(--well);box-shadow:inset 0 0 0 1.5px var(--accent)}.pd-row>.btn.on{background:var(--well);box-shadow:inset 0 0 0 1.5px var(--accent)}.pd-sl{display:grid;grid-template-columns:92px 1fr 52px;align-items:center;gap:8px;min-height:34px;font-size:14px}.pd-sl b{text-align:right;font-size:13px}.pd-sl input{width:100%}.cs-ctl{display:flex;align-items:center;gap:14px}.cs-ctl>.knob-wrap,.cs-ctl>:first-child{flex:none}.cs-go{flex:1 1 auto;display:flex;flex-direction:column;gap:8px}.cs-go .btn{width:100%}
 .bub-wrap{position:relative}.bub-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}.bub-foot>.stat{flex:1 1 auto;margin:0}.bub-fx{position:absolute;left:-28px;top:-28px;width:calc(100% + 56px);height:calc(100% + 56px);pointer-events:none;z-index:2}
 .bubbles{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:6px;touch-action:manipulation}
 .bub{aspect-ratio:1;border-radius:50%;border:0;padding:0;min-height:0;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.95) 0 8%,rgba(255,255,255,.25) 18%,rgba(190,220,255,.12) 45%,rgba(150,190,255,.22) 70%,rgba(255,255,255,.35) 100%);box-shadow:inset 0 -6px 12px rgba(120,160,255,.25),0 4px 10px rgba(0,0,0,.3);transition:transform .12s}
@@ -16,28 +16,58 @@ const fullCv = (ctx, aspect = 1) => { const c = canvasBox(ctx, aspect); c.wrap.c
 const ptr = (cv, e) => { const r = cv.c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
 export default {
-  '10.01': { mount(ctx) { // Çift sarkaç (RK4, Lagrange)
-    const cv = fullCv(ctx, 1), g_ = 9.81; let s, trail = [], running = true, drag = null; const m1 = 1, m2 = 1, L1 = 1, L2 = 1;
-    const E = stat('Toplam enerji (sapma)'), T = stat('Süre'); let E0 = 0, time = 0;
-    const reset = (a1 = Math.PI * (.55 + Math.random() * .4), a2 = Math.PI * (.5 + Math.random() * .5)) => { s = [a1, a2, 0, 0]; trail = []; time = 0; E0 = energy(s); };
-    const deriv = ([t1, t2, w1, w2]) => { const d = t1 - t2, den = 2 * m1 + m2 - m2 * Math.cos(2 * d);
-      const a1 = (-g_ * (2 * m1 + m2) * Math.sin(t1) - m2 * g_ * Math.sin(t1 - 2 * t2) - 2 * Math.sin(d) * m2 * (w2 * w2 * L2 + w1 * w1 * L1 * Math.cos(d))) / (L1 * den);
-      const a2 = (2 * Math.sin(d) * (w1 * w1 * L1 * (m1 + m2) + g_ * (m1 + m2) * Math.cos(t1) + w2 * w2 * L2 * m2 * Math.cos(d))) / (L2 * den); return [w1, w2, a1, a2]; };
-    const energy = ([t1, t2, w1, w2]) => { const y1 = -L1 * Math.cos(t1), y2 = y1 - L2 * Math.cos(t2); const v1 = (L1 * w1) ** 2, v2 = v1 + (L2 * w2) ** 2 + 2 * L1 * L2 * w1 * w2 * Math.cos(t1 - t2); return .5 * m1 * v1 + .5 * m2 * v2 + m1 * g_ * y1 + m2 * g_ * y2; };
+  '10.01': { mount(ctx) { // Çift sarkaç (RK4, Lagrange): parameters, slow motion, and a real butterfly test with copies started 10⁻⁹ rad apart
+    const cv = fullCv(ctx, 1), S = ctx.store, GR = { earth: 9.81, moon: 1.62, mars: 3.71, jup: 24.79 };
+    let P = { mr: S.get('mr', 1), lr: S.get('lr', 1), g: S.get('g', 'earth'), c: S.get('c', 0) };
+    let ss = [], trails = [], running = true, drag = null, slow = false, fly = false, E0 = 0, time = 0, div = [], split = null, lam = null;
+    const E = stat('Enerji'), T = stat('Süre'), D = stat('Ayrışma');
+    const m1 = 1, L1 = 1, m2 = () => P.mr, L2 = () => P.lr, gv = () => GR[P.g];
+    const deriv = ([t1, t2, w1, w2]) => { const M2 = m2(), l2 = L2(), g_ = gv(), d = t1 - t2, den = 2 * m1 + M2 - M2 * Math.cos(2 * d);
+      const a1 = (-g_ * (2 * m1 + M2) * Math.sin(t1) - M2 * g_ * Math.sin(t1 - 2 * t2) - 2 * Math.sin(d) * M2 * (w2 * w2 * l2 + w1 * w1 * L1 * Math.cos(d))) / (L1 * den) - P.c * w1;
+      const a2 = (2 * Math.sin(d) * (w1 * w1 * L1 * (m1 + M2) + g_ * (m1 + M2) * Math.cos(t1) + w2 * w2 * l2 * M2 * Math.cos(d))) / (l2 * den) - P.c * w2; return [w1, w2, a1, a2]; };
+    const energy = ([t1, t2, w1, w2]) => { const l2 = L2(), M2 = m2(), g_ = gv(), y1 = -L1 * Math.cos(t1), y2 = y1 - l2 * Math.cos(t2); const v1 = (L1 * w1) ** 2, v2 = v1 + (l2 * w2) ** 2 + 2 * L1 * l2 * w1 * w2 * Math.cos(t1 - t2); return .5 * m1 * v1 + .5 * M2 * v2 + m1 * g_ * y1 + M2 * g_ * y2; };
     const rk4 = (y, h_) => { const k1 = deriv(y), k2 = deriv(y.map((v, i) => v + k1[i] * h_ / 2)), k3 = deriv(y.map((v, i) => v + k2[i] * h_ / 2)), k4 = deriv(y.map((v, i) => v + k3[i] * h_)); return y.map((v, i) => v + h_ / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i])); };
+    const NF = 5, DELTA = 1e-9;
+    // the copies differ only in the first arm's angle: 0, 1, 2, 3, 4 × 10⁻⁹ rad
+    const start = (a1, a2, butterfly = fly) => { fly = butterfly; ss = (fly ? Array.from({ length: NF }, (_, k) => [a1 + k * DELTA, a2, 0, 0]) : [[a1, a2, 0, 0]]); trails = ss.map(() => []); time = 0; E0 = energy(ss[0]); div = []; split = null; lam = null;
+      flyB.classList.toggle('on', fly); D.el.hidden = !fly; };
+    const reset = () => start(Math.PI * (.55 + Math.random() * .4), Math.PI * (.5 + Math.random() * .5));
+    const geom = s => { const W = cv.w, H = cv.h, sc = Math.min(W, H) * .44 / (L1 + L2()), ox = W / 2, oy = H * .45; const x1 = ox + sc * Math.sin(s[0]), y1 = oy + sc * Math.cos(s[0]), x2 = x1 + sc * L2() * Math.sin(s[1]), y2 = y1 + sc * L2() * Math.cos(s[1]); return { ox, oy, x1, y1, x2, y2 }; };
+    cv.c.addEventListener('pointerdown', e => { const [x, y] = ptr(cv, e), G = geom(ss[0]); drag = Math.hypot(x - G.x2, y - G.y2) < 40 ? 2 : Math.hypot(x - G.x1, y - G.y1) < 40 ? 1 : null; if (drag) { try { cv.c.setPointerCapture(e.pointerId); } catch {} running = false; } });
+    cv.c.addEventListener('pointermove', e => { if (!drag) return; const [x, y] = ptr(cv, e), G = geom(ss[0]), s = ss[0]; if (drag === 1) s[0] = Math.atan2(x - G.ox, y - G.oy); else s[1] = Math.atan2(x - G.x1, y - G.y1); s[2] = s[3] = 0; start(s[0], s[1]); });
+    cv.c.addEventListener('pointerup', () => { if (drag) { drag = null; running = true; playB.textContent = '❚❚'; ctx.fb.tick(true); } });
+    const wrapA = a => Math.abs(((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+    const hue = k => `hsl(${(200 + k * 47) % 360} 90% 66%)`;
+    ctx.loop(dt => {
+      if (running) { const h_ = dt * (slow ? .25 : 1), n = 24; for (let k = 0; k < ss.length; k++) for (let i = 0; i < n; i++) ss[k] = rk4(ss[k], h_ / n); time += h_;
+        if (fly) { const d = Math.max(...ss.slice(1).map(s => Math.hypot(wrapA(s[0] - ss[0][0]), wrapA(s[1] - ss[0][1])))); if (!div.length || time - div[div.length - 1][0] > .05) div.push([time, Math.log10(Math.max(1e-12, d))]); if (div.length > 1200) div.shift();
+          if (!split && d > .5) split = time;
+          // Lyapunov estimate: the slope of ln(distance) while it grows from 10⁻⁸ to 10⁻² (before it saturates)
+          const lin = div.filter(([, l]) => l > -8 && l < -2); if (lin.length > 20) { const [ta, la] = lin[0], [tb, lb] = lin[lin.length - 1]; if (tb - ta > .3) lam = (lb - la) * Math.LN10 / (tb - ta); } } }
+      const g = cv.g, W = cv.w, H = cv.h; g.fillStyle = '#04060d'; g.fillRect(0, 0, W, H);
+      ss.forEach((s, k) => { const G = geom(s), tr = trails[k]; tr.push([G.x2, G.y2]); if (tr.length > (fly ? 240 : 420)) tr.shift(); });
+      trails.forEach((tr, k) => { for (let i = 1; i < tr.length; i++) { const f = i / tr.length; g.strokeStyle = fly ? hue(k) : `hsla(${200 + f * 140} 90% 65% / ${f * .9})`; g.globalAlpha = fly ? f * .8 : 1; g.lineWidth = 1 + f * 2; g.beginPath(); g.moveTo(...tr[i - 1]); g.lineTo(...tr[i]); g.stroke(); } g.globalAlpha = 1; });
+      for (let k = ss.length - 1; k >= 0; k--) { const G = geom(ss[k]), c = fly ? hue(k) : ctx.color;
+        g.strokeStyle = fly ? c : 'rgba(230,235,250,.8)'; g.globalAlpha = fly && k ? .75 : 1; g.lineWidth = fly ? 2 : 3; g.beginPath(); g.moveTo(G.ox, G.oy); g.lineTo(G.x1, G.y1); g.lineTo(G.x2, G.y2); g.stroke();
+        [[G.x1, G.y1, 6 + 5 * Math.cbrt(m1), fly ? c : '#cfd8ff'], [G.x2, G.y2, 6 + 7 * Math.cbrt(m2()), c]].forEach(([x, y, r, cc]) => { g.fillStyle = cc; g.shadowColor = cc; g.shadowBlur = r > 10 ? 14 : 0; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.shadowBlur = 0; }); g.globalAlpha = 1; }
+      g.fillStyle = '#888'; g.beginPath(); g.arc(W / 2, H * .45, 4, 0, 7); g.fill();
+      if (fly && div.length > 1) {   // the divergence on a log scale: a straight climb is exponential growth (chaos)
+        const bw = Math.min(170, W * .44), bh = 70, bx = 10, by = 10, X = t => bx + Math.min(1, t / Math.max(8, time)) * bw, Y = l => by + bh - (l + 10) / 10.5 * bh;
+        g.fillStyle = 'rgba(10,14,26,.72)'; g.fillRect(bx - 4, by - 4, bw + 8, bh + 24); g.strokeStyle = 'rgba(255,255,255,.15)'; g.lineWidth = 1; for (const l of [-9, -6, -3, 0]) { g.beginPath(); g.moveTo(bx, Y(l)); g.lineTo(bx + bw, Y(l)); g.stroke(); }
+        g.strokeStyle = ctx.color; g.lineWidth = 2; g.beginPath(); div.forEach(([t, l], i) => i ? g.lineTo(X(t), Y(l)) : g.moveTo(X(t), Y(l))); g.stroke();
+        g.fillStyle = 'rgba(220,228,255,.75)'; g.font = '10px system-ui'; g.fillText('10⁰', bx + bw - 18, Y(0) + 10); g.fillText('10⁻⁹', bx + bw - 22, Y(-9) + 12); g.fillText(lam ? `fark (log) · λ ≈ ${fmt(lam, 2)} /sn` : 'fark (log)', bx, by + bh + 14); }
+      { const e = Math.abs((energy(ss[0]) - E0) / (Math.abs(E0) || 1)) * 100; E.set(P.c ? `%${fmt(e, 0)} kayıp` : e < 1e-4 ? '%0,0000' : `%${fmt(e, 4)}`); } T.set(`${fmt(time, 1)} sn`);
+      if (fly) D.set(split ? `${fmt(split, 1)} sn` : '…');
+    });
+    const playB = h('button.btn.ghost.pd-ic', { type: 'button', 'aria-label': 'Durdur / sürdür', onclick: () => { running = !running; playB.textContent = running ? '❚❚' : '▶'; ctx.fb.tick(); } }, '❚❚');
+    const slowB = h('button.btn.ghost.pd-ic', { type: 'button', 'aria-label': 'Ağır çekim', title: 'Ağır çekim (¼ hız)', onclick: () => { slow = !slow; slowB.classList.toggle('on', slow); ctx.fb.tick(); } }, '¼×');
+    const flyB = btn('Kelebek etkisi', () => { const s = ss[0]; start(s[0], s[1], !fly); if (fly) toast(`${NF} kopya, her biri 10⁻⁹ rad farkla`); ctx.fb.tick(true); }, 'ghost');
+    const sl = (lab, key, min, max, step, f) => { const v = h('b.mono'), inp = h('input', { type: 'range', min, max, step, value: P[key], 'aria-label': lab, oninput: () => { P[key] = +inp.value; S.set(key, P[key]); v.textContent = f(P[key]); E0 = energy(ss[0]); } }); v.textContent = f(P[key]); return h('label.pd-sl', h('span', lab), inp, v); };
+    const gSeg = segmented([['earth', 'Dünya'], ['moon', 'Ay'], ['mars', 'Mars'], ['jup', 'Jüpiter']], P.g, v => { P.g = v; S.set('g', v); E0 = energy(ss[0]); });
     reset();
-    const geom = () => { const W = cv.w, H = cv.h, sc = Math.min(W, H) * .22, ox = W / 2, oy = H * .42; const x1 = ox + sc * Math.sin(s[0]), y1 = oy + sc * Math.cos(s[0]), x2 = x1 + sc * Math.sin(s[1]), y2 = y1 + sc * Math.cos(s[1]); return { ox, oy, x1, y1, x2, y2, sc }; };
-    cv.c.addEventListener('pointerdown', e => { const [x, y] = ptr(cv, e), G = geom(); drag = Math.hypot(x - G.x2, y - G.y2) < 40 ? 2 : Math.hypot(x - G.x1, y - G.y1) < 40 ? 1 : null; if (drag) { cv.c.setPointerCapture(e.pointerId); running = false; } });
-    cv.c.addEventListener('pointermove', e => { if (!drag) return; const [x, y] = ptr(cv, e), G = geom(); if (drag === 1) s[0] = Math.atan2(x - G.ox, y - G.oy); else s[1] = Math.atan2(x - G.x1, y - G.y1); s[2] = s[3] = 0; trail = []; });
-    cv.c.addEventListener('pointerup', () => { if (drag) { drag = null; running = true; E0 = energy(s); time = 0; ctx.fb.tick(true); } });
-    ctx.loop(dt => { if (running) { const n = 20; for (let i = 0; i < n; i++) s = rk4(s, dt / n); time += dt; }
-      const G = geom(), g = cv.g, W = cv.w, H = cv.h; trail.push([G.x2, G.y2]); if (trail.length > 420) trail.shift();
-      g.fillStyle = 'rgba(4,6,13,1)'; g.fillRect(0, 0, W, H);
-      for (let i = 1; i < trail.length; i++) { const f = i / trail.length; g.strokeStyle = `hsla(${200 + f * 140} 90% 65% / ${f * .9})`; g.lineWidth = 1 + f * 2; g.beginPath(); g.moveTo(...trail[i - 1]); g.lineTo(...trail[i]); g.stroke(); }
-      g.strokeStyle = 'rgba(230,235,250,.8)'; g.lineWidth = 3; g.beginPath(); g.moveTo(G.ox, G.oy); g.lineTo(G.x1, G.y1); g.lineTo(G.x2, G.y2); g.stroke();
-      [[G.ox, G.oy, 4, '#888'], [G.x1, G.y1, 11, '#cfd8ff'], [G.x2, G.y2, 13, ctx.color]].forEach(([x, y, r, c]) => { g.fillStyle = c; g.shadowColor = c; g.shadowBlur = r > 10 ? 16 : 0; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.shadowBlur = 0; });
-      E.set(`%${fmt(Math.abs((energy(s) - E0) / (Math.abs(E0) || 1)) * 100, 4)}`); T.set(`${fmt(time, 1)} sn`); });
-    ctx.el.append(card(cv.wrap, grid(2, E.el, T.el), row(btn('Rastgele başlat', () => { reset(); ctx.fb.tick(true); }, 'primary'), btn('Kelebek etkisi', () => { const a = s[0], b = s[1]; reset(a + 1e-9, b); toast('Açı 0,000000001 rad değişti'); }, 'ghost'))), card(note('Sarkaç kollarını sürükleyerek konumlandır. Hareket Lagrange denklemlerinin RK4 ile sayısal çözümüdür; enerji sapması doğruluğu gösterir. Kaotik sistem: başlangıçtaki milyarda birlik fark kısa sürede bambaşka bir harekete dönüşür.')));
+    ctx.el.append(card(cv.wrap, grid(3, T.el, E.el, D.el), h('div.pd-row', playB, slowB, btn('Rastgele', () => { const was = fly; fly = false; reset(); if (was) start(ss[0][0], ss[0][1], true); ctx.fb.tick(true); }, 'primary'), flyB)),
+      card(gSeg.el, h('div.spacer'), sl('Kütle oranı', 'mr', .2, 5, .1, v => `${fmt(v, 1)}×`), sl('Kol oranı', 'lr', .3, 2, .05, v => `${fmt(v, 2)}×`), sl('Sürtünme', 'c', 0, .5, .01, v => v ? fmt(v, 2) : 'yok')),
+      card(note('Sarkaç kollarını sürükleyerek konumlandır. Hareket Lagrange denklemlerinin RK4 ile (kare başına 24 alt adım) sayısal çözümüdür; sürtünme yokken enerji sapması doğruluğu gösterir. Kelebek etkisi: aynı konumdan, birinci kolun açısı 0, 1, 2, 3 ve 4 milyarda bir radyan farklı beş sarkaç aynı anda başlar. Sol üstteki grafik aralarındaki en büyük farkı logaritmik ölçekte gösterir: dümdüz bir tırmanış üstel büyümedir (kaos); eğimi Lyapunov üssünü (λ) verir. Fark 0,5 radyanı geçtiğinde Ayrışma kutusuna süresi yazılır. Enerji kutusu sürtünme yokken sayısal hatayı, sürtünmeyle kaybedilen enerjiyi gösterir. Küçük açılarda (sarkacı az kaldırınca) hareket kaotik olmaz ve kopyalar birlikte kalır.')));
   } },
 
   '10.02': { mount(ctx) { // Parçacık simülasyonu

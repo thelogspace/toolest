@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.68: Çift sarkaç: gerçek kelebek etkisi
+
+- 10.01: `NF = 5` kopya, θ₁ farkı k·10⁻⁹ rad. Ayrışma = kopyaların (θ₁, θ₂) farkının en büyüğü (açılar sarılarak). λ, ln(fark)'ın 10⁻⁸…10⁻² aralığındaki eğimi. Node ile doğrulandı: büyük açıda (2,2; 2,6) 13,8 sn'de ayrışma, λ ≈ 1,4/sn; küçük açıda 40 sn'de ayrışma yok; enerji sapması %1e-7.
+
 ## 1.0.67: Jiroskop ve canlı küpler
 
 - Yeni `js/lib/attitude.js`: yapay ufuk SVG'si (`attitude({ lite })` → `{ el, set(pitch, roll) }`), 02.11 aracı ve küpü ortak kullanır. Sıfır noktası `store('02.11').zero`.
