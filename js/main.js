@@ -9,7 +9,7 @@ import { fb } from './feedback.js';
 import { store, flush, onSave } from './store.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
-import { h, toast, download, segmented, startTab, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
+import { h, toast, copy, download, segmented, startTab, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers, parkStray } from './timers.js';
 import { warmFonts } from './warm.js';
 import { WHERE, MODULE_OF } from './tools/index.js';
@@ -369,7 +369,6 @@ function openShare(t, data, opts, canvas) {
   const remember = () => { const L = out.get('list', []); if (!L.some(x => x.text === text)) out.set('list', [{ id: t.id, at: when.toISOString(), text }, ...L].slice(0, OUT_MAX)); };
   const done = (r, msg) => { if (r === 'cancelled') return; stats.share(); remember(); if (r === 'downloaded') toast(msg); };
   const png = () => new Promise(r => canvas.toBlob(b => r(new File([b], `${fileBase(t, when)}.png`, { type: 'image/png' })), 'image/png'));
-  const copy = async txt => { if (await copyText(txt)) { fb.thock(); toast('Kopyalandı'); return true; } toast('Kopyalanamadı'); return false; };
   canvas.classList.add('sh-card');
   const hist = h('div.sh-hist');
   const renderHist = () => {
@@ -384,6 +383,19 @@ function openShare(t, data, opts, canvas) {
       h('div.row2', btn('Metni kopyala', async () => { if (await copy(text)) { stats.share(); remember(); renderHist(); } }), btn('Görseli indir', async () => done(saveFile(await png()), 'Görsel indirildi'))),
       h('div.row2', btn('Metin (.txt)', async () => done(await shareFile(textFile(t, text, 'txt', 'text/plain'), title), 'Metin dosyası indirildi')),
         btn('Tablo (.csv)', async () => done(await shareFile(textFile(t, resultCsv(t, data, when), 'csv', 'text/csv'), title), 'Tablo indirildi')))),
+    t.id !== '08.01' && (data.value || data.rows.length || data.sub) ? btn('Hızlı Nota ekle', e => {
+      const notes = store.tool('08.01'), list = notes.get('notes',[]);
+      const now = Date.now();
+      let id = now;
+      while (list.some(n => n.id === id)) id++;
+      notes.set('notes', [{id,text,t:now}, ...list]);
+      notes.set('cur',id);
+      notes.set('tab','text');
+      const button = e.currentTarget;
+      button.disabled = true;
+      button.textContent = flush() ? 'Hızlı Nota eklendi' : 'Not eklendi · Kayıt bekliyor';
+      board.tickFaces();
+    }) : document.createDocumentFragment(),
     h('div.sub-l', 'Metin olarak'), h('pre.sh-text', text),
     linkRow(t),
     hist,
@@ -469,6 +481,31 @@ function mountTool(id, body) {
   const t = toolById[id], impl = IMPL[id];
   store.visit(id);
   const cleanups = [];
+  if (id.startsWith('04.')) {
+    // Resolve the next visible field at focus time. Tabs and dynamic forms
+    // may hide or replace fields without remounting the tool.
+    const advance = e => {
+      const input = e.target;
+      if (!input.matches('input[inputmode="decimal"],input[inputmode="numeric"]')) return;
+      const fields = [...body.querySelectorAll('input[inputmode="decimal"],input[inputmode="numeric"]')]
+        .filter(f => f.offsetWidth && !f.disabled && !f.readOnly);
+      const index = fields.indexOf(input);
+      if (index < 0) return;
+      const next = fields[index+1];
+      if (e.type === 'focusin') {
+        input.enterKeyHint = next ? 'next' : 'done';
+        return;
+      }
+      if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented) return;
+      e.preventDefault();
+      if (next) { next.focus(); next.select(); }
+      else input.blur();
+    };
+    for (const type of ['focusin','keydown']) {
+      body.addEventListener(type,advance);
+      cleanups.push(() => body.removeEventListener(type,advance));
+    }
+  }
   const ctx = {
     id, tool: t, el: body, color: t.sys.color, fb,
     store: store.tool(id),

@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.74
+
+- Kozmik Ölçek için ekrana göre büyüyen kadran. Hesap alanlarında Enter ile ilerleme.
+- Birim dönüştürücüde kaynak ve hedef seçimi, yön değiştirme ve son değeri hatırlama. Kesir ve oran hesaplarında hata durumları.
+- Metin içeren sonuçları paylaşım panelinden yeni bir hızlı nota kaydetme.
+
 ## 1.0.73
 
 - Hızlı Not başlığından tüm notlara erişim ve Türkçe metin arama.

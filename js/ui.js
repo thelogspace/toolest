@@ -47,7 +47,7 @@ export function toast(msg, ms = 1800, action = null) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show', 'act'), ms);
 }
 export async function copy(text) {
-  try { await navigator.clipboard.writeText(text); toast('Kopyalandı'); fb.select(); }
+  try { await navigator.clipboard.writeText(text); toast('Kopyalandı'); fb.select(); return true; }
   catch {
     const area = h('textarea.input', { readOnly:true, value:text, rows:5, 'aria-label':'Kopyalanacak metin' });
     const dialog = h('dialog.manual-copy', { 'aria-label':'Elle kopyala' },
@@ -55,7 +55,7 @@ export async function copy(text) {
       area, btn('Kapat', () => dialog.close()));
     dialog.addEventListener('close', () => dialog.remove(), {once:true});
     document.body.append(dialog);
-    dialog.showModal(); area.focus(); area.select();
+    dialog.showModal(); area.focus(); area.select(); return false;
   }
 }
 export function download(data, name, type = 'text/plain') {

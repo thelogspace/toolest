@@ -2,7 +2,19 @@
 import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, css, num, fmt, copy, toast, startTab } from '../ui.js';
 import { compile, clean, fmtNum, factorial } from '../lib/expr.js';
 
-css('logic', `.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(clamp(70px,13svh,170px),1fr) auto auto;row-gap:10px;padding-bottom:14px}
+css('logic', `
+.unit-pair{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:end;gap:6px;margin-top:10px}
+.unit-pair .btn{padding:0;min-height:46px;font-size:23px}
+.unit-result{display:block;text-align:left;border:0;background:var(--fill2);padding:12px;border-radius:14px;width:100%;margin-top:12px}
+.unit-result .readout{flex-wrap:wrap;overflow-wrap:anywhere}
+.unit-result .ro-v{font-size:clamp(21px,8vw,36px)}
+.unit-result .ro-u{max-width:100%;white-space:normal}
+.ratio-output .ro-v{overflow-wrap:anywhere}
+.fraction-result{overflow-wrap:anywhere;font-size:22px;padding:8px 0}
+.unit-result small{color:var(--muted);display:block;text-align:center;margin-top:5px}
+.unit-row{width:100%;border:0;background:transparent;text-align:left;min-height:46px;gap:8px}
+.unit-row .mono{overflow-wrap:anywhere;text-align:right}
+.calc-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(clamp(70px,13svh,170px),1fr) auto auto;row-gap:10px;padding-bottom:14px}
 .calc-histw{min-height:0;display:flex;flex-direction:column;border-radius:14px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line);padding:6px 2px 4px}
 .calc-hl{flex:none;padding:0 10px 2px;font:700 10.5px var(--font);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
 .calc-hist b{font-weight:500;color:var(--ink);opacity:.85}
@@ -126,6 +138,9 @@ const toK = (v, u) => u === 'c' ? v + 273.15 : u === 'f' ? (v - 32) * 5 / 9 + 27
 const fromK = (v, u) => u === 'c' ? v - 273.15 : u === 'f' ? (v - 273.15) * 9 / 5 + 32 : v;
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
 
+function resetResults(...outputs) {
+  for (const output of outputs) output.set('—');
+}
 function liveForm(ctx, fields, compute, outEl) {
   const run = () => { try { compute(); } catch (e) { outEl.replaceChildren(note(e.message)); } };
   fields.forEach(f => f.input.addEventListener('input', run)); run(); return run;
@@ -149,7 +164,7 @@ export default {
       const seg = segmented([['of', "Sayının %'si"], ['what', 'Yüzde kaçı'], ['add', '± Yüzde']], mode, v => { mode = v; S.set('pmode', v); relabel(); run(); });
       const relabel = () => { a.el.querySelector('.field-l').textContent = labels[mode][0]; b.el.querySelector('.field-l').textContent = labels[mode][1]; };
       const run = liveForm(ctx, [a, b], () => {
-        const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B)) { out.set('—'); return; }
+        const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B) || (mode === 'what' && B === 0)) { out.set('—'); ex.textContent = ''; return; }
         if (mode === 'of') { out.set(fmtNum(A / 100 * B)); ex.textContent = `${fmt(B)} sayısının %${fmt(A)}'${possessive(fmt(A))}`; }
         if (mode === 'what') { out.set('%' + fmtNum(A / B * 100)); ex.textContent = `${fmt(A)}, ${fmt(B)} sayısının yüzde kaçı`; }
         if (mode === 'add') { out.set(`${fmtNum(A * (1 + B / 100))}  /  ${fmtNum(A * (1 - B / 100))}`); ex.textContent = `${fmt(A)} + %${fmt(B)}  /  ${fmt(A)} − %${fmt(B)}`; }
@@ -159,16 +174,17 @@ export default {
     { // Yüzde değişim
       const a = keep(field('Eski değer', { value: 80 }), 'ca'), b = keep(field('Yeni değer', { value: 100 }), 'cb'), out = readout('—', '', 'mid'), diff = stat('Fark'), back = stat('Eskiye dönmek için'), ex = note('');
       liveForm(ctx, [a, b], () => {
-        const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B) || !A) { out.set('—'); return; }
+        const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B) || !A) { resetResults(out,diff,back); ex.textContent = ''; return; }
         const c = (B - A) / Math.abs(A) * 100; out.set((c > 0 ? '+' : '') + fmtNum(c) + ' %'); diff.set((B - A > 0 ? '+' : '') + fmtNum(B - A));
-        back.set(B ? `${(A - B) / B > 0 ? '+' : ''}${fmtNum((A - B) / Math.abs(B) * 100)} %` : '—'); ex.textContent = c > 0 ? 'artış' : c < 0 ? 'azalış' : 'değişim yok';
+        back.set(B ? `${A - B > 0 ? '+' : ''}${fmtNum((A - B) / Math.abs(B) * 100)} %` : '—'); ex.textContent = c > 0 ? 'artış' : c < 0 ? 'azalış' : 'değişim yok';
       }, out.el);
       panes.chg = [card(grid(2, a.el, b.el)), card(label('YÜZDE DEĞİŞİM'), out.el, ex, h('div.spacer'), grid(2, diff.el, back.el), note('%20 artan bir fiyat, eskiye dönmek için %20 değil %16,7 düşmelidir.'))];
     }
     { // İndirim
       const p = keep(field('Etiket fiyatı', { value: 1500 }, '₺'), 'dp'), d = keep(field('İndirim', { value: 30 }, '%'), 'dd'), d2 = keep(field('Ek indirim', { value: 0 }, '%'), 'dd2');
       const fin = readout('—', '₺', 'mid'), save = stat('Kazanç'), eff = stat('Toplam indirim');
-      liveForm(ctx, [p, d, d2], () => { const P = num(p.value), D = num(d.value) || 0, D2 = num(d2.value) || 0; const f = P * (1 - D / 100) * (1 - D2 / 100); fin.set(fmtNum(f, 2)); save.set(fmtNum(P - f, 2) + ' ₺'); eff.set('%' + fmtNum((1 - f / P) * 100, 2)); }, fin.el);
+      liveForm(ctx, [p, d, d2], () => { const P = num(p.value), D = num(d.value) || 0, D2 = num(d2.value) || 0; if (!Number.isFinite(P)) return resetResults(fin,save,eff);
+        const f = P * (1 - D / 100) * (1 - D2 / 100); fin.set(fmtNum(f, 2)); save.set(fmtNum(P - f, 2) + ' ₺'); eff.set('%' + fmtNum((1 - (1 - D / 100) * (1 - D2 / 100)) * 100, 2)); }, fin.el);
       panes.disc = [card(p.el, h('div.spacer'), grid(2, d.el, d2.el)), card(label('ÖDENECEK'), fin.el, h('div.spacer'), grid(2, save.el, eff.el), note('Ek indirim, ilk indirimden sonra kalan tutara uygulanır (zincirleme).'))];
     }
     { // KDV
@@ -176,7 +192,7 @@ export default {
       const amt = keep(field('Tutar', { value: 1000 }, '₺'), 'va'), rate = field('KDV oranı', { value: S.get('rate', 20) }, '%');
       const seg = segmented([['add', 'Hariç → dahil'], ['rem', 'Dahil → hariç']], mode, v => { mode = v; S.set('vat', v); run(); });
       const net = stat('Net (KDV hariç)'), vat = stat('KDV tutarı'), gross = readout('—', '₺', 'mid');
-      const run = liveForm(ctx, [amt, rate], () => { const A = num(amt.value), R = num(rate.value) / 100; if (!(A >= 0) || !(R >= 0)) return; S.set('rate', num(rate.value)); const n = mode === 'add' ? A : A / (1 + R), g = n * (1 + R); net.set(fmtNum(n, 2) + ' ₺'); vat.set(fmtNum(g - n, 2) + ' ₺'); gross.set(fmtNum(g, 2)); }, gross.el);
+      const run = liveForm(ctx, [amt, rate], () => { const A = num(amt.value), R = num(rate.value) / 100; if (!(A >= 0) || !(R >= 0) || !Number.isFinite(A+R)) return resetResults(net,vat,gross); S.set('rate', num(rate.value)); const n = mode === 'add' ? A : A / (1 + R), g = n * (1 + R); net.set(fmtNum(n, 2) + ' ₺'); vat.set(fmtNum(g - n, 2) + ' ₺'); gross.set(fmtNum(g, 2)); }, gross.el);
       const chips = row(...[1, 10, 20].map(r => btn('%' + r, () => { rate.value = r; run(); }, 'ghost'))); chips.classList.add('chips-row');
       panes.kdv = [card(seg.el, grid(2, amt.el, rate.el), h('div.spacer'), chips), card(label('KDV DAHİL TOPLAM'), gross.el, h('div.spacer'), grid(2, net.el, vat.el), note('Oran kullanıcı girişidir; güncel yasal oranı kendin doğrula. Kısayollar yalnızca kolaylık içindir.'))];
     }
@@ -189,7 +205,7 @@ export default {
       const run = liveForm(ctx, [cost, price, want], () => {
         const C = num(cost.value); let P;
         if (mode === 'price') P = num(price.value); else { const m = num(want.value) / 100; P = m < 1 ? C / (1 - m) : NaN; }
-        if (!Number.isFinite(C) || !Number.isFinite(P) || !P) { big.set('—'); return; }
+        if (!Number.isFinite(C) || !Number.isFinite(P) || !P) return resetResults(big,s1,s2,s3);
         const k = P - C; cap.textContent = mode === 'price' ? 'KÂR MARJI' : 'SATIŞ FİYATI';
         if (mode === 'price') big.set('%' + fmtNum(k / P * 100)); else big.set(fmtNum(P, 2), '₺');
         s1.set(fmtNum(k, 2) + ' ₺'); s2.set('%' + fmtNum(k / P * 100)); s3.set(C ? '%' + fmtNum(k / C * 100) : '—');
@@ -211,12 +227,12 @@ export default {
       const run = liveForm(ctx, [dist, cons, price, ppl, km, lit], () => {
         const P = num(price.value), U = en === 'e' ? 'kWh' : 'L';
         if (mode === 'trip') {
-          const D = num(dist.value) * (both ? 2 : 1), C = num(cons.value), n = Math.max(1, Math.round(num(ppl.value)) || 1); if (!(D > 0 && C > 0)) { big.set('—'); return; }
+          const D = num(dist.value) * (both ? 2 : 1), C = num(cons.value), n = Math.max(1, Math.round(num(ppl.value)) || 1); if (!(D > 0 && C > 0)) { ex.textContent = ''; return resetResults(big,s1,s2,s3); }
           const q = D * C / 100, cost = q * P; cap.textContent = 'YOL MASRAFI'; big.set(Number.isFinite(cost) ? fmtNum(cost, 2) : '—', '₺');
           s1.el.firstChild.textContent = en === 'e' ? 'Enerji' : 'Yakıt'; s1.set(`${fmtNum(q, 1)} ${U}`); s2.el.firstChild.textContent = n > 1 ? 'Kişi başı' : '100 km'; s2.set(!Number.isFinite(cost) ? '—' : n > 1 ? `${fmtNum(cost / n, 2)} ₺` : `${fmtNum(C * P, 0)} ₺`); s3.el.firstChild.textContent = 'Km başına'; s3.set(Number.isFinite(cost) ? `${fmtNum(cost / D, 2)} ₺` : '—');
           ex.textContent = `${fmt(D)} km${both ? ' (gidiş-dönüş)' : ''}, 100 km'de ${fmt(C)} ${U}${n > 1 ? `, ${n} kişi` : ''}.`;
         } else {
-          const K = num(km.value), Lq = num(lit.value); if (!(K > 0 && Lq > 0)) { big.set('—'); return; }
+          const K = num(km.value), Lq = num(lit.value); if (!(K > 0 && Lq > 0)) { ex.textContent = ''; return resetResults(big,s1,s2,s3); }
           cap.textContent = 'ORTALAMA TÜKETİM'; big.set(fmtNum(Lq / K * 100, 2), `${U}/100 km`);
           s1.el.firstChild.textContent = en === 'e' ? 'Km / kWh' : 'Km / litre'; s1.set(fmtNum(K / Lq, 2)); s2.el.firstChild.textContent = 'Km başına'; s2.set(P > 0 ? `${fmtNum(Lq * P / K, 2)} ₺` : '—'); s3.el.firstChild.textContent = '100 km'; s3.set(P > 0 ? `${fmtNum(Lq * P / K * 100, 0)} ₺` : '—');
           ex.textContent = en === 'e' ? 'Şarjdan sonra gidilen yolu ve sonraki şarjda alınan kWh’i yaz.' : 'Depoyu doldur, sayacı sıfırla; bir sonraki tam doldurmada aldığın litreyi ve gidilen yolu yaz.';
@@ -232,40 +248,93 @@ export default {
 
   '04.06': { mount(ctx) { // Birim dönüştürücü
     const S = ctx.store; let cat = S.get('cat', 'Uzunluk');
-    const val = field('Değer', { value: 1 }), listEl = h('div.list');
-    let from;
-    const mkFrom = () => { const u = Object.keys(UNITS[cat]); const s = select('Birim', u, S.get('from_' + cat, u[0]), v => { S.set('from_' + cat, v); run(); }); from = s; fromWrap.replaceChildren(s.el); };
-    const fromWrap = h('div');
-    const catSel = select('Kategori', Object.keys(UNITS), cat, v => { cat = v; S.set('cat', v); mkFrom(); run(); });
+    const val = field('Değer', { value:S.get('amount', '1') });
+    const listEl = h('div.list'), pair = h('div.unit-pair');
+    const out = readout('—'), hint = h('small');
+    let from, to, result;
+    ctx.share = () => Number.isFinite(result) ? {
+      value:fmtNum(result), unit:to.value, sub:fmtNum(num(val.value))+' '+from.value
+    } : null;
+    const output = h('button.unit-result', {type:'button',onclick:() => copy(String(clean(result)))},out.el,hint);
+    const swap = btn('⇄', () => {
+      const previous = from.value;
+      from.value = to.value; to.value = previous; update();
+    });
+    swap.setAttribute('aria-label','Birimlerin yerini değiştir');
+    function update() {
+      S.set('from_'+cat,from.value); S.set('to_'+cat,to.value); run();
+    }
+    function units() {
+      const names = Object.keys(UNITS[cat]);
+      const source = S.get('from_'+cat,names[0]);
+      const dest = S.get('to_'+cat,names.find(u => u !== source));
+      from = select('Kaynak',names,source,() => {
+        if (from.value === to.value) to.value = S.get('from_'+cat,source);
+        update();
+      });
+      to = select('Hedef',names,dest,() => {
+        if (from.value === to.value) from.value = S.get('to_'+cat,dest);
+        update();
+      });
+      pair.replaceChildren(from.el,swap,to.el);
+    }
+    const catSel = select('Kategori',Object.keys(UNITS),cat,v => { cat=v; S.set('cat',v); units(); run(); });
     function run() {
-      const v = num(val.value), units = UNITS[cat], f = from.value; if (!Number.isFinite(v)) { listEl.replaceChildren(note('Sayı gir.')); return; }
-      listEl.replaceChildren(...Object.entries(units).filter(([u]) => u !== f).map(([u, k]) => {
-        const r = cat === 'Sıcaklık' ? fromK(toK(v, units[f]), k) : v * units[f] / k;
-        return h('div.li', { style: { cursor: 'pointer' }, onclick: () => copy(String(clean(r))) }, h('div.grow', u), h('span.mono', { style: { fontSize: '17px' } }, fmtNum(r, 8)));
+      const v = num(val.value), table = UNITS[cat], source = table[from.value];
+      const convert = k => cat === 'Sıcaklık' ? fromK(toK(v,source),k) : v * source / k;
+      result = convert(table[to.value]);
+      output.disabled = !Number.isFinite(result);
+      listEl.replaceChildren();
+      if (output.disabled) { out.set('—',''); hint.textContent='Geçerli bir sayı gir.'; return; }
+      out.set(fmtNum(result),to.value);
+      hint.textContent = fmtNum(v)+' '+from.value+' · Sonucu kopyala';
+      listEl.append(...Object.entries(table).filter(([u]) => u !== from.value && u !== to.value).map(([u,k]) => {
+        const r = convert(k);
+        return h('button.li.unit-row',{type:'button',onclick:() => copy(String(clean(r)))},h('span.grow',u),h('span.mono',fmtNum(r)));
       }));
     }
-    mkFrom(); val.input.addEventListener('input', run); run();
-    ctx.el.append(card(catSel.el, h('div.spacer'), grid(2, val.el, fromWrap)), card(listEl, note('Bir sonuca dokunarak kopyala. Ay ve yıl ortalama Gregoryen değerlerdir.')));
+    units();
+    val.input.addEventListener('input', () => { S.set('amount',val.value); run(); });
+    run();
+    ctx.el.append(card(grid(2,catSel.el,val.el),pair,output),card(listEl,note('Sonuca dokunarak kopyala. Ay ve yıl ortalama Gregoryen değerlerdir.')));
   } },
 
   '04.07': { mount(ctx) { // Oran-orantı
     let inv = false; const a = field('A', { value: 3 }), b = field('B', { value: 4 }), c = field('C', { value: 9 }), out = readout('—', '', 'mid'), ex = note('');
     const seg = segmented([['d', 'Doğru orantı'], ['t', 'Ters orantı']], 'd', v => { inv = v === 't'; run(); });
-    const run = liveForm(ctx, [a, b, c], () => { const A = num(a.value), B = num(b.value), C = num(c.value); const x = inv ? A * B / C : B * C / A; out.set('x = ' + fmtNum(x)); ex.textContent = inv ? `${fmt(A)} × ${fmt(B)} = ${fmt(C)} × x` : `${fmt(A)} / ${fmt(B)} = ${fmt(C)} / x`; }, out.el);
-    ctx.el.append(card(seg.el, grid(3, a.el, b.el, c.el)), card(out.el, ex, note('Doğru orantı: A işçi B günde → C işçi x günde değil; A birim B tutarsa C birim x tutar. Ters orantı: A işçi B günde → C işçi x günde.')));
+    out.el.classList.add('ratio-output');
+    const run = liveForm(ctx, [a, b, c], () => {
+      const [A,B,C] = [a,b,c].map(f => num(f.value));
+      const missing = [A,B,C].findIndex(x => !Number.isFinite(x));
+      if (missing >= 0 || (inv ? C : A) === 0) {
+        out.set('—');
+        ex.textContent = missing >= 0 ? 'ABC'[missing]+' alanına sayı gir.' : (inv ? 'C' : 'A')+' sıfır olamaz.';
+        return;
+      }
+      const x = inv ? A * B / C : B * C / A;
+      out.set('x = ' + fmtNum(x));
+      ex.textContent = inv ? `${fmt(A)} × ${fmt(B)} = ${fmt(C)} × x` : `${fmt(A)} × x = ${fmt(B)} × ${fmt(C)}`;
+    }, out.el);
+    ctx.el.append(card(seg.el, grid(3, a.el, b.el, c.el)), card(out.el, ex));
   } },
 
   '04.08': { mount(ctx) { // Kesir
     const n1 = field('Pay 1', { value: 3 }), d1 = field('Payda 1', { value: 4 }), n2 = field('Pay 2', { value: 5 }), d2 = field('Payda 2', { value: 6 });
     let op = '+'; const seg = segmented([['+', '+'], ['-', '−'], ['*', '×'], ['/', '÷']], op, v => { op = v; run(); });
-    const out = h('div.center', { style: { fontSize: '26px', padding: '8px' } }), dec = stat('Ondalık'), mix = stat('Tam sayılı');
+    const out = h('div.center.fraction-result', {role:'status'}), dec = stat('Ondalık'), mix = stat('Tam sayılı');
+    let answer;
+    ctx.share = () => answer ? {value:answer, rows:[['Ondalık',dec.el.querySelector('.stat-v').textContent],['Tam sayılı',mix.el.querySelector('.stat-v').textContent]]} : null;
     const frac = (n, d) => h('span.frac', h('span', String(n)), h('i', String(d)));
     const run = liveForm(ctx, [n1, d1, n2, d2], () => {
-      const a = Math.round(num(n1.value)), b = Math.round(num(d1.value)), c = Math.round(num(n2.value)), d = Math.round(num(d2.value));
-      if (!b || !d || [a, b, c, d].some(x => !Number.isFinite(x))) { out.replaceChildren('Payda sıfır olamaz'); return; }
+      const invalid = message => { answer = null; out.replaceChildren(message); dec.set('—'); mix.set('—'); };
+      const [a,b,c,d] = [n1,d1,n2,d2].map(f => num(f.value));
+      if (![a,b,c,d].every(Number.isSafeInteger)) return invalid('Pay ve paydalara tam sayı gir.');
+      if (!b || !d) return invalid('Payda sıfır olamaz.');
       let n, m; if (op === '+') { n = a * d + c * b; m = b * d; } else if (op === '-') { n = a * d - c * b; m = b * d; } else if (op === '*') { n = a * c; m = b * d; } else { n = a * d; m = b * c; }
-      if (!m) { out.replaceChildren('Sıfıra bölme'); return; }
+      if (!m) return invalid('Sıfıra bölünemez.');
+      if (!Number.isSafeInteger(n) || !Number.isSafeInteger(m)) return invalid('Daha küçük sayılar gir.');
       const g = gcd(n, m) || 1; n /= g; m /= g; if (m < 0) { n = -n; m = -m; }
+      answer = m === 1 ? String(n) : n+'/'+m;
       out.replaceChildren(frac(a, b), ` ${seg.value === '*' ? '×' : seg.value === '/' ? '÷' : seg.value === '-' ? '−' : '+'} `, frac(c, d), ' = ', m === 1 ? h('b.mono', String(n)) : frac(n, m));
       dec.set(fmtNum(n / m, 10)); const w = Math.trunc(n / m), r = Math.abs(n % m); mix.set(m === 1 ? String(n) : w ? `${w} ${r}/${m}` : `${n}/${m}`);
     }, out);
