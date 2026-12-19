@@ -109,7 +109,43 @@ const waveform = '<svg viewBox="0 0 108 40" aria-hidden="true">' +
     '<rect x="'+(1+6*i)+'" y="'+(20-v/2)+'" width="4" height="'+v+'" rx="2" fill="currentColor"/>').join('') + '</svg>';
 const keys = labels => '<div class="cf-keys">'+labels.map(x => '<i>'+x+'</i>').join('')+'</div>';
 const lastTab = (s, names, fallback) => names[s.get('hub','')] || fallback;
+// Only read saved state. No sensor activation or additional timers.
+function eventPreview(id, timeline) {
+  return preview(id, '<strong></strong>', (s,el) => {
+    const now = new Date(), year = now.getFullYear()+1;
+    const events = timeline
+      ? s.get('ev',[{t:'Yılbaşı',d:year+'-01-01'}]).map(e => ({name:e.t,at:new Date(e.d+'T00:00:00').getTime()}))
+      : s.get('events',[{name:'Yılbaşı',at:new Date(year,0,1).getTime()}]);
+    const start = new Date(now).setHours(0,0,0,0);
+    const next = events.reduce((a,e) => e.at >= (timeline ? start : +now) && (!a || e.at < a.at) ? e : a, null);
+    const days = next && Math.round((new Date(next.at).setHours(0,0,0,0)-start)/86400000);
+    el.querySelector('strong').textContent = !next ? '+' : timeline ? new Date(next.at).toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit'}) : days ? days+' gün' : 'Bugün';
+    return next?.name || 'Etkinlik ekle';
+  });
+}
 export const FACES = {
+  '01.10': eventPreview('01.10',false),
+  '13.05': eventPreview('13.05',true),
+  '01.11': preview('01.11','<strong></strong><i class="cf-period"></i>', (s,el) => {
+    const {work,rest,rounds} = s.get('cfg',{work:40,rest:20,rounds:8});
+    el.querySelector('strong').textContent = rounds+' tur';
+    el.querySelector('i').style.setProperty('--work',100*work/(work+rest || 1)+'%');
+    return work+' sn / '+rest+' sn';
+  }),
+  '03.11': preview('03.11','<strong></strong>', (s,el) => {
+    const last = s.get('lastBpm',null);
+    el.querySelector('strong').textContent = last || '♪';
+    return last ? 'Son ölçüm · BPM' : 'Ritme dokun';
+  }),
+  '08.02': preview('08.02','<strong></strong>', (s,el) => {
+    const value = s.get('text','');
+    if (el.lastText === value) return el.lastCaption;
+    el.lastText = value;
+    const count = value.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu)?.length || 0;
+    el.querySelector('strong').textContent = count.toLocaleString('tr-TR');
+    el.lastCaption = count ? 'Kelime · '+Math.ceil(count / 200)+' dk okuma' : 'Kelime';
+    return el.lastCaption;
+  }),
   '03.02': preview('03.02', waveform, s => (s.get('wA',true) ? 'dB(A)' : 'dB(Z)')+' · Mikrofon kapalı'),
   '03.06': preview('03.06','<svg viewBox="0 0 108 40" aria-hidden="true"><rect x="6" y="3" width="96" height="34" rx="17" fill="currentColor" opacity=".12"/><circle cx="24" cy="20" r="8" fill="currentColor"/><path d="M42 20h48" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 7"/></svg>', () => 'Kayıt kapalı'),
   '03.05': preview('03.05', '<svg viewBox="0 0 108 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 35Q54 -18 102 35" opacity=".35"/><path d="M54 4v8M22 16l4 5m60-5-4 5M54 35V19"/><circle cx="54" cy="35" r="3"/></svg>', () => 'Mikrofon kapalı'),

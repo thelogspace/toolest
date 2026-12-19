@@ -530,9 +530,9 @@ export default {
       const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 3000) taps = []; taps.push(t); if (taps.length > 16) taps.shift();
       ctx.fb.tick(true); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 90);
       if (taps.length < 3) { mi.reset(); st.set('—'); out.set('—'); info.textContent = (3-taps.length)+' kez daha dokun'; return; }
-      if (taps.length >= 3) { mi.stamp(); const iv = taps.slice(1).map((x, i) => x - taps[i]), m = iv.reduce((a, b) => a + b) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - m) ** 2, 0) / iv.length); out.set(fmtFixed(60000 / m, 1)); st.set(`±${fmtFixed(sd, 0)} ms`); info.textContent = `${taps.length} vuruş`; }
+      if (taps.length >= 3) { mi.stamp(); const iv = taps.slice(1).map((x, i) => x - taps[i]), m = iv.reduce((a, b) => a + b) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - m) ** 2, 0) / iv.length); const bpm = fmtFixed(60000 / m, 1); out.set(bpm); ctx.store.set('lastBpm',bpm); st.set(`±${fmtFixed(sd, 0)} ms`); info.textContent = `${taps.length} vuruş`; }
     };
     pad.addEventListener('pointerdown', tap); ctx.listen(window, 'keydown', e => { if (e.code === 'Space') { e.preventDefault(); tap(); } });
-    ctx.el.append(card(out.el, pad, st.el, info, mi.el, row(btn('Sıfırla', () => { taps = []; mi.reset(); st.set('—'); info.textContent='En az 3 kez dokun.'; out.set('—'); }, 'ghost'))));
+    ctx.el.append(card(out.el, pad, st.el, info, mi.el, row(btn('Sıfırla', () => { taps = []; ctx.store.set('lastBpm',null); mi.reset(); st.set('—'); info.textContent='En az 3 kez dokun.'; out.set('—'); }, 'ghost'))));
   } },
 };

@@ -130,7 +130,7 @@ const USE = {
   '13.01': 'say', '13.13': 'tespih namaz', '13.04': 'alışveriş listesi yapılacaklar market adet birim',
   '14.01': 'eğlence mola zeka', '14.02': 'eğlence mola refleks', '14.03': 'eğlence mola refleks',
   '14.04': 'eğlence mola refleks', '14.05': 'eğlence mola zamanlama', '14.06': 'eğlence mola hafıza zeka çocuk',
-  '05.04': 'kamera tara okut',
+  '05.04': 'kamera tara okut karekod',
 };
 
 // A tool's category comes from its id's first two digits. Ids never change (layouts and saved data use them):
@@ -242,6 +242,8 @@ const TAB_WORDS = {
 };
 export function tabFor(id, q) {
   const rows = TAB_WORDS[id]; if (!rows || !q) return null;
+  const hit = taskMatch(fold(q));
+  if (hit?.id === id && hit.tab) return hit.tab;
   const ws = fold(q).split(/[^a-z0-9]+/).filter(w => w.length >= 2);
   for (const [keys, tab] of rows) if (ws.some(w => keys.split(' ').some(k => (k.startsWith(w) && w.length >= Math.min(3, k.length)) || (w.startsWith(k) && k.length >= 3)))) return tab;
   return null;
@@ -275,6 +277,41 @@ const near = (w, words) => {
   return words.some(x => dist(w, x, k) <= k || (x.length > w.length && dist(w, x.slice(0, w.length), k) <= k));
 };
 
+// Match independent Turkish word stems in any order. Require both concepts
+// for a shortcut so a generic query like "PDF" keeps all matching tools.
+const TASKS = [
+  ['13.14','join','pdf','birlestir topla'],
+  ['13.14','pages','pdf','ayir bol sayfa dondur'],
+  ['13.14','img','pdf','foto resim resm gorsel jpg png'],
+  ['13.14','scan','belge dokuman pdf','tara'],
+  ['05.08','exif','foto resim resm gorsel exif','konum metadata temizle sil'],
+  ['05.04','read','qr karekod barkod','oku tara'],
+  ['05.04','make','qr karekod','olustur yap uret'],
+  ['04.03','fuel','yakit benzin mazot yol','masraf maliyet hesap harca tuket'],
+  ['04.03','kdv','kdv','hesap dahil haric ekle cikar'],
+  ['03.02','level','ses gurultu','olc seviye'],
+  ['06.09','pw','sifre parola','yap olustur uret'],
+  ['13.04','shop','alisveris market','liste'],
+  ['08.01','draw','kroki cizim','ciz yap'],
+  ['08.01','text','not','yaz al'],
+  ['13.07','convert','csv','json'],
+  ['01.08',null,'tarih','ara fark gun'],
+  ['01.10',null,'gun','kaldi kalmis'],
+].map(([id,tab,...groups]) => ({id,tab,groups:groups.map(g=>g.split(' '))}));
+function taskMatch(q) {
+  const words = q.match(/[a-z0-9]+/g) || [];
+  if (words.length < 2) return;
+  for (const fuzzy of [false,true]) {
+    for (const {id,tab,groups} of TASKS) {
+      const matches = (w,group) => group.some(k => w === k ||
+        (k.length >= 3 && w.startsWith(k)) ||
+        (fuzzy && k.length >= 5 && dist(w,k,1) <= 1));
+      if (words.some((w,i) => matches(w,groups[0]) &&
+          words.some((v,j) => j !== i && matches(v,groups[1])))) return {id,tab,fuzzy};
+    }
+  }
+}
+
 // Returns the matching tools, best first. Exact (accent-free) matches win; only when there are none are
 // near matches given, and the list is then marked .fuzzy so the screen can say so.
 export function search(q, available) {
@@ -291,6 +328,10 @@ export function search(q, available) {
     }
     return { t: x.t, score };
   }).filter(Boolean).sort((a, b) => b.score - a.score);
+  const hit = taskMatch(q);
+  if (hit && available.has(hit.id) && !exact.some(x => fold(x.t.name) === q) && (!hit.fuzzy || !exact.length)) {
+    return [{...toolById[hit.id],score:100,fuzzy:hit.fuzzy}, ...exact.filter(x => x.t.id !== hit.id).map(({t,score}) => ({...t,score}))];
+  }
   if (exact.length) return exact.map(({t, score}) => ({ ...t, score }));
   const fuzzy = pool.filter(x => words.every(w => x.hay.includes(w) || near(w, x.words)))
     .map(x => ({ t: x.t, score: words.reduce((s, w) => s + (near(w, fold(x.t.name).split(/\s+/)) ? 2 : 1), 0) }))

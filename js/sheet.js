@@ -13,6 +13,14 @@ export function openSheet({ title = '', detent = 'half', cls = '', onClose, head
   head.append(h2); if (headerExtra) head.append(headerExtra); head.append(close);
   panel.append(grab, head, body); root.append(scrim, panel);
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', title);
+  // A sheet opened on pointerup can receive the same touch's synthesized
+  // click. Only accept touch clicks whose press began inside this sheet.
+  let pressed = false;
+  root.addEventListener('pointerdown', () => { pressed = true; }, true);
+  root.addEventListener('click', e => {
+    if (!pressed && e.pointerType === 'touch') { e.preventDefault(); e.stopImmediatePropagation(); }
+    pressed = false;
+  }, true);
   document.body.append(root);
 
   const H = () => innerHeight;

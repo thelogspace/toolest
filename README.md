@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.72
+
+- İlk açılışta doğrudan pano, yedi şablon ve alt çubuktan arama. Önceden kaydedilen düzenler korunur.
+- Düzenleme modunda sayfa ve hedef seçerek taşıma, yer değiştirme ve Vazgeç ile oturumdaki değişiklikleri geri alma.
+- Türkçe görev araması ve etkinlik, zaman çizelgesi, aralıklı zamanlayıcı, metin analizi ve BPM küpleri için önizlemeler.
+
 ## 1.0.71
 
 - 05.08 EXIF önizleme ve temiz kopya, 08.01 not içinde çizim, 13.04 miktarlı alışveriş listesi, 13.07 CSV ↔ JSON.

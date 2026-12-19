@@ -18,7 +18,7 @@ import { toolById } from './registry.js';
 import { FACES } from './faces.js';
 import { glyphMarkup, toolMarkup } from './icons.js';
 
-const LONG_PRESS = 430, SLOTS = 8, RADIUS = .21;
+const LONG_PRESS = 430, SLOTS = 8, RADIUS = .175;
 const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const emptyPage = () => Array(SLOTS).fill(null);
@@ -132,7 +132,7 @@ export class Board {
     const W = this.stage.clientWidth, H = this.stage.clientHeight; if (!W || !H) return false;
     const set = store.settings, m = clamp(Math.min(W, H) * .04, 12, 28);
     const land = W > H * 1.05, cols = land ? 4 : 2, rows = land ? 2 : 4;
-    const G = Math.round(Math.min((W - 2 * m) / cols, (H - 2 * m) / rows) * .085);
+    const G = Math.round(Math.min((W - 2 * m) / cols, (H - 2 * m) / rows) * .078);
     let cw = (W - 2 * m - (cols - 1) * G) / cols, ch = (H - 2 * m - (rows - 1) * G) / rows;
     if (cw / ch > 1.3) cw = ch * 1.3; else if (cw / ch < .8) ch = cw / .8;
     cw = Math.floor(cw); ch = Math.floor(ch);
@@ -143,6 +143,7 @@ export class Board {
     Object.assign(this, { W, H, cols, rows, cw, ch, G, e, sw, tw, fw, fh, r, ro, bw, bh, R: bw / 2, S: Math.min(fw, fh), f: 1 });
     const st = this.stage.style;
     for (const [k, v] of Object.entries({ cw, ch, fw, fh, e, sw, tw, r, ro, G })) st.setProperty('--' + k, v + 'px');
+    this.stage.parentElement.style.setProperty('--board-width',bw+'px');
     const left = Math.round((W - bw) / 2), top = Math.round((H - bh) / 2);
     for (const el of [this.world, this.float]) Object.assign(el.style, { width: bw + 'px', height: bh + 'px', left: left + 'px', top: top + 'px' });
     return true;
@@ -621,6 +622,7 @@ export class Board {
   // ——— edit mode ———
   setEdit(on, except = null) {
     if (on === this.edit) return;
+    if (on) this.cb.onEditStart?.();
     this.edit = on;
     this.stage.classList.toggle('editing', on);
     if (on) { const L = this.layout; if (L[L.length - 1].some(Boolean)) { L.push(emptyPage()); const i = L.length - 1; if (Math.abs(i - this.page) <= 1 && !this.pages.has(i)) this.buildPage(i); } }

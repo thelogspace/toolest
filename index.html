@@ -27,14 +27,19 @@
     </div>
     <div class="hh-actions">
       <button id="editBtn" class="round-btn glass" aria-label="Küpleri düzenle"></button>
-      <button id="libBtn" class="round-btn glass" aria-label="Araçlar ve arama"></button>
+      <button id="templatesBtn" class="round-btn glass" type="button" aria-label="Pano şablonları" title="Pano şablonları"></button>
+      <button id="cancelEdit" type="button" class="pill-btn">Vazgeç</button>
       <button id="setBtn" class="round-btn glass" aria-label="Ayarlar"></button>
       <button id="doneBtn" class="pill-btn accent" type="button">Bitti</button>
     </div>
   </header>
   <div id="pullHint" class="pull-hint" aria-hidden="true">Ara</div>
   <div id="stage" class="stage" aria-label="Küp ekranı"></div>
-  <footer class="home-foot"><div id="dots" class="dots" role="tablist"></div></footer>
+  <footer class="home-foot">
+    <button id="libBtn" class="home-search" type="button" aria-label="Araç ara"><span>Araç ara</span></button>
+    <button id="addCube" class="home-search" type="button">Küp ekle</button>
+    <div id="dots" class="dots" role="group"></div>
+  </footer>
 </main>
 <div id="homeDim" class="home-dim" aria-hidden="true"></div>
 

@@ -1,6 +1,6 @@
 // Toolest — app shell: cube screen, tool view, sheets, history (Android back), settings.
 import { SYSTEMS, TOOLS, toolById, search, clearWinner, NEEDS, MERGED, tabFor } from './registry.js';
-import { Board, emptyPage, luminance, inkPair, accentText, SIZES, pageCells, walls } from './cubes.js';
+import { Board, emptyPage, luminance, SIZES, pageCells } from './cubes.js';
 import { FACES } from './faces.js';
 import { HOWTO, MEASURED } from './howto.js';
 import { ToolView } from './toolview.js';
@@ -24,11 +24,11 @@ const IMPL = {};
 let available = new Set();
 const VERSION = APP_VERSION;
 
-// 'id:w' is a wide cube (2×1), 'id:t' a tall one (1×2): the first page shows both, so the big cubes are known
+// The initial layout is only used for new profiles and explicit resets.
 const DEFAULT_LAYOUT = [
-  ['01.05:w', '01.07:t', '07.13:w', '04.01', '13.04'],   // first page: clock, prayer times, device centre (battery, CPU…), calculator, checklist
-  ['01.01', '01.02', '02.06', '08.01', '14.01:t', '05.06', '13.01'],          // a tall game cube among the everyday tools
-  ['14.02', '05.04', '06.01', '06.03', '14.03', '02.03', '04.06', '09.04'],   // the other two games, spread out
+  ['01.05:w', '04.01', '01.02', '05.04', '08.01', '13.04', '04.06'],
+  ['01.01', '02.06', '07.13:w', '05.06', '02.03', '13.01', '13.14'],
+  ['14.01:t', '14.02', '06.01', '06.03', '14.03', '09.04', '01.07'],
 ];
 const idOf = s => s.split(':')[0];
 const entryOf = s => { const [id, size] = s.split(':'); return SIZES[size] ? { id, size } : { id }; };
@@ -39,13 +39,15 @@ function paginate(list) {
   if (pg.length) pages.push(pg);
   return pages;
 }
-// Board templates (first run, and Settings › Pano şablonu). Every one keeps the device centre cube; the
-// first page is the template, the rest of the default cubes follow on later pages (Sade has one page only).
+// Each template has a curated first page. Only Sade omits the remaining pages.
 const TEMPLATES = [
-  { k: 'daily', name: 'Günlük', desc: 'Saat, vakitler, hesap, liste', ids: DEFAULT_LAYOUT[0] },
-  { k: 'tech', name: 'Teknik', desc: 'Ölçüm, birim, konum', ids: ['02.06', '02.03', '07.13:w', '02.01', '04.06', '09.01', '02.08'] },
-  { k: 'make', name: 'Yaratıcı', desc: 'Renk, ses, ritim, fraktal', ids: ['05.01:w', '07.13:w', '03.03', '03.04', '10.08', '03.08'] },
-  { k: 'bare', name: 'Sade', desc: 'Saat ve cihaz merkezi', ids: ['01.05:w', '07.13:w'], only: true },
+  { k:'daily', name:'Günlük', desc:'Hesap, süre, QR, not ve liste', ids:DEFAULT_LAYOUT[0] },
+  { k:'work', name:'Ofis', desc:'Belgeler, KDV, metin ve tablolar', ids:['13.14','04.03','08.01:w','05.08','13.06','13.07','13.04'] },
+  { k:'study', name:'Ders', desc:'Odak, not, sınav tarihi ve hesap', ids:['01.03:w','08.01','01.10','04.01','04.12','13.12','13.04'] },
+  { k:'tech', name:'Saha', desc:'Ölçüm, pusula, konum ve teknik hesap', ids:['02.06','02.03','04.13','04.06','02.01','09.01','02.08','08.01'] },
+  { k:'make', name:'Yaratıcı', desc:'Renk, fotoğraf, ses ve ritim', ids:['05.01:w','05.08','03.04','03.02','03.05','10.08','08.01'] },
+  { k:'times', name:'Vakitler', desc:'Namaz, kıble, saat ve güneş', ids:['01.05:w','01.07:t','09.06','13.13','09.04','09.05'] },
+  { k:'bare', name:'Sade', desc:'Tek sayfa, dört araç ve boş alan', ids:['01.05:w','04.01','08.01','01.02'], only:true },
 ];
 function templateLayout(k) {
   const t = TEMPLATES.find(x => x.k === k) || TEMPLATES[0];
@@ -66,7 +68,7 @@ const PALETTE = ['#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#63E6BE', '#5AC8FA
 const ACCENTS = ['#0A84FF', '#5AC8FA', '#30D158', '#FFD60A', '#FF9F0A', '#FF453A', '#FF375F', '#BF5AF2', '#7D7AFF', '#F2F2F7'];
 
 const homeEl = $('home'), stage = $('stage'), dim = $('homeDim');
-let board, tv;
+let board, tv, editStart;
 let active = null; // mounted tool { id, cleanups }
 
 // ——— layers & history: every overlay is a history entry, so Android back closes it ———
@@ -130,15 +132,19 @@ async function boot() {
     onEditSlot: editSlot,
     onRemoved: (page, slot, data) => removedToast(page, slot, data),
     onMoved: moved => toast(moved.map(m => `${toolById[m.e.id].name} sayfa ${m.page + 1}’e taşındı`).join('\n') + '\nBu sayfada yer kalmadı', 4200),
+    onEditStart: () => { editStart = { layout:structuredClone(store.layout), page:board.page }; },
     onEditChange: on => {
       homeEl.classList.toggle('editing', on);
       $('hhTitle').textContent = on ? 'Düzenle' : 'Toolest';
       updateDate();
-      if (on) { hintSeen('edit'); coach(false); }
+      if (on) {
+        hintSeen('edit');
+        $('toast').classList.remove('show','act');
+      } else editStart = null;
       if (on && !(top() && top().kind === 'edit')) pushLayer('edit', () => board.setEdit(false));
       if (!on && top() && top().kind === 'edit') { layers.pop(); history.back(); }
     },
-    onPage: (i, n) => { renderDots(i, n); ambient(i); if (i > 0) hintSeen('pages'); if (coached && coached.page.index !== i) coach(false); },
+    onPage: (i, n) => { renderDots(i, n); ambient(i); if (i > 0) hintSeen('pages'); },
     onPull: (p, open) => { $('pullHint').style.opacity = p; $('pullHint').style.transform = `translateY(${-14 + p * 14}px) scale(${.9 + p * .1})`; if (open) openAppLibrary(); },
     onBeyond: () => openAppLibrary(),
   });
@@ -172,15 +178,13 @@ async function boot() {
   setTimeout(preloadTools, 900);
   addEventListener('pointerdown', () => fb.unlock(), { once: true, capture: true });
   const hint = store.tool('_app');
-  // first run: the guide (it replaces the old one-line hint); later launches go straight to the cubes
-  // people from before the short guide have seen every gesture already: no hints for them
-  if (hint.get('guided', false) && !hint.get('hintsV', 0)) { hint.set('hintsV', 1); hint.set('hints', HINTS.map(x => x.k).filter(k => k !== 'big')); hint.set('escHint', true); }
-  if (!hint.get('guided', false) && !initial && !wantLib) {
-    // Never cover a tool or search that the user opened during startup.
-    const timer = setTimeout(() => { if (!tv.isOpen && !layers.length && !board.edit) runGuide(true); }, 500);
-    const cancel = () => clearTimeout(timer);
-    addEventListener('pointerdown', cancel, { once:true });
-    addEventListener('keydown', cancel, { once:true });
+  // Start on the actual board. The tour stays available from Settings.
+  if (!hint.get('guided', false)) {
+    hint.set('guided',true); hint.set('hintsV',1);
+    hint.set('hints',['search','edit']);
+    if (!initial && !wantLib) $('templatesBtn').classList.add('discover');
+  } else if (!hint.get('hintsV',0)) {
+    hint.set('hintsV',1); hint.set('hints',HINTS.map(x => x.k).filter(k => k !== 'big')); hint.set('escHint',true);
   }
   if (wantLib) setTimeout(() => openAppLibrary(), 350);
   // home-screen widget taps arrive from the service worker
@@ -225,9 +229,25 @@ function sanitize(L) {
 // ——— header ———
 function updateDate() {
   const d = new Date();
-  $('hhDate').textContent = board && board.edit ? 'Sürükle · dokun · ekle' : d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('hhDate').textContent = board && board.edit ? 'Taşı veya dokun' : d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
-$('libBtn').append(icon('search')); $('setBtn').append(icon('gear')); $('editBtn').append(icon('edit'));
+$('libBtn').prepend(icon('search'));
+$('templatesBtn').append(icon('cube'));
+$('templatesBtn').onclick = () => { fb.select(); $('templatesBtn').classList.remove('discover'); openTemplates(); };
+$('addCube').prepend(icon('plus'));
+$('addCube').onclick = () => openLibrary({ title:'Küp ekle', filter:'off', pick: id => {
+  const {page} = board.pin(id);
+  if (page !== board.page) board.goPage(page);
+  cubesChanged(); fb.select();
+} });
+$('cancelEdit').onclick = () => {
+  if (!editStart || !board.edit) return;
+  const {layout,page} = editStart;
+  board.setEdit(false);
+  store.layout = layout; board.page=page; board.render(); cubesChanged();
+  toast('Düzen geri yüklendi');
+};
+$('setBtn').append(icon('gear')); $('editBtn').append(icon('edit'));
 $('libBtn').onclick = () => { fb.select(); openAppLibrary({ focus: true }); };
 $('setBtn').onclick = () => { fb.select(); openSettings(); };
 $('editBtn').onclick = () => { fb.lift(); board.setEdit(true); };
@@ -242,6 +262,10 @@ function renderDots(i, n) {
 }
 (() => {
   const el = $('dots'); let on = false, lib = false;
+  el.tabIndex = 0;
+  el.addEventListener('keydown', e => {
+    if (!board.edit && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openAppLibrary(); }
+  });
   const pick = x => {
     const kids = [...el.children]; if (!kids.length) return;
     let best = 0, bd = 1e9; kids.forEach((d, k) => { const r = d.getBoundingClientRect(), dd = Math.abs(x - (r.left + r.width / 2)); if (dd < bd) { bd = dd; best = k; } });
@@ -275,7 +299,6 @@ function openTool(id, from) {
   syncPin(id);
   tv.open(info, el => mountTool(id, el));
   document.documentElement.classList.add('tool-on');
-  coach(false);
   const hint = store.tool('_app'), touch = isTouch(), key = touch ? 'backHint' : 'escHint';
   if (!hint.get(key, false)) setTimeout(() => { if (!tv.isOpen) return; toast(touch ? 'Geri dönmek için\nherhangi bir yerden sağa kaydır' : 'Geri dönmek için Esc', 3600); hint.set(key, true); }, 1100);
 }
@@ -302,36 +325,14 @@ function closeTool() {
   setTimeout(nextHint, 1300);
 }
 
-// ——— first run: the short guide, then one cube to tap ———
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
-function runGuide(first) {
-  const hint = store.tool('_app'), before = JSON.parse(JSON.stringify(store.layout));
-  let picked = null;
-  openGuide({ count: available.size, templates: TEMPLATES, pick: first ? 'daily' : null, optional: !first,
-    onPick: k => { picked = k; applyTemplate(k); },
-    onDone: skipped => {
-      if (first) { hint.set('guided', true); hint.set('hinted', true); hint.set('hintsV', 1); }
-      if (!first && picked) toast(`${TEMPLATES.find(x => x.k === picked).name} şablonu uygulandı`, 5000, { label: 'Geri al', run: () => { applyLayout(before); fb.drop(); } });
-      if (!skipped) setTimeout(() => coach(true), 380);
-    } });
-}
-// a soft pulse on the first cube of the page until a tool is opened
-let coached = null;
-function coach(on) {
-  if (coached) { coached.el.classList.remove('coach'); coached = null; }
-  if (!on || tv.isOpen) return;
-  const p = board.cur(); if (!p) return;
-  const b = [...p.blocks.values()].sort((x, y) => x.slot - y.slot)[0]; if (!b) return;
-  coached = b; b.el.classList.add('coach');
-}
-
 // ——— one-line hints: each gesture is shown once, back on the home screen after a tool, and never if it
 // was already used ———
 const HINTS = [
   { k: 'pages', ok: () => board.count > 1, touch: 'Öteki küp sayfaları için sola kaydır\nya da alttaki noktalara dokun', desk: 'Sayfalar arasında ← → tuşlarıyla\nya da alttaki noktalarla geç' },
   { k: 'search', ok: () => true, touch: 'Tüm araçlar için ekranı aşağı çek\nya da büyütece dokun', desk: 'Tüm araçlarda ara: Ctrl+K ya da /' },
   { k: 'big', ok: () => !(store.layout || []).flat().some(e => e && e.size), touch: 'Yeni: küpler yatay ya da dikey de olabilir\nBasılı tut › küpe dokun › Küp boyutu', desk: 'Yeni: küpler yatay ya da dikey de olabilir\nDüzenle › küpe dokun › Küp boyutu' },
-  { k: 'edit', ok: () => true, touch: 'Küpleri taşımak, eklemek, renklendirmek için\nbir küpe basılı tut', desk: 'Küpleri düzenlemek için bir küpe basılı tut\nya da kalem düğmesine bas' },
+  { k: 'edit', ok: () => true, touch: 'Küpleri taşımak, eklemek, renklendirmek için\nbir küpe basılı tut', desk: 'Küpleri düzenlemek için bir küpe basılı tut\nya da düzenleme düğmesine bas' },
 ];
 function hintSeen(k) { const hint = store.tool('_app'), s = hint.get('hints', []); if (!s.includes(k)) hint.set('hints', [...s, k]); }
 function nextHint() {
@@ -721,6 +722,7 @@ const actionLabels = {
   '03.02': {level:'Ses seviyesini ölç',spec:'Spektrumu gör',wave:'Dalga biçimi',gram:'Spektrogram'},
   '13.14': {scan:'Belge tara',join:'PDF’leri birleştir',img:'Görselleri PDF yap',pages:'PDF sayfalarını düzenle'},
   '04.03': {fuel:'Yakıt ve yol masrafı',kdv:'KDV hesapla',disc:'İndirim hesapla',profit:'Kâr hesapla',pct:'Yüzde hesapla',chg:'Değişim hesapla'},
+  '05.04': {read:'QR kodu okut',make:'QR kodu oluştur'},
   '13.07': {convert:'CSV ↔ JSON'}, '05.08': {exif:'EXIF temizle',ratio:'En-boy oranı'},
   '13.04': {shop:'Alışveriş listesi'}, '08.01': {draw:'Kroki çiz'}, '06.09': {pw:'Parola oluştur'},
 };
@@ -766,10 +768,10 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   const seg = pick ? null : segmented([['all', 'Tümü'], ['off', 'Eklenmemiş'], ['on', 'Ana ekranda']], filter, v => { filter = v; fb.tick(); render(); });
   const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1 }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
   const list = h('div.lib-list.st-' + store.settings.style);
-  s.body.append(box, seg ? seg.el : null, info, chips, list);
+  s.body.append(box, ...(seg ? [seg.el] : []), info, chips, list);
   chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); centerChip(chips, b); });
   const isOn = id => store.pinned().includes(id);
-  const keep = t => filter === 'all' || pick || (filter === 'on') === isOn(t.id);
+  const keep = t => filter === 'all' || (filter === 'on') === isOn(t.id);
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color;
     return h('div.tile' + (luminance(c) > .3 ? '.ink-dark' : '') + (on && !pick ? '.on' : ''), { style: { '--c': c }, 'data-id': t.id },
@@ -779,7 +781,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   };
   function summary() {
     const pinned = new Set(store.pinned()), all = [...available], off = all.filter(id => !pinned.has(id)).length;
-    info.textContent = pick ? 'Küpe koymak için bir modül seç.' : `${pinned.size} küp ana ekranda · ${off} küp eklenmemiş`;
+    info.textContent = pick ? (filter === 'off' ? `${off} araç eklenebilir` : 'Bir araç seç.') : `${pinned.size} küp ana ekranda · ${off} küp eklenmemiş`;
   }
   // sections are built a few at a time, so the sheet opens without a hitch
   function render() {
@@ -787,7 +789,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
     [...chips.children].forEach(b => b.classList.toggle('on', +b.dataset.k === cat));
     input.placeholder = cat < 0 ? `${available.size} araç içinde ara` : `${SYSTEMS[cat].name} içinde ara`;
     list.replaceChildren(); summary();
-    if (q) { list.append(...resultNodes(q, cat, keep, tile, { clearCat: () => { cat = -1; filter = 'all'; seg && seg.set('all'); render(); }, clearQ: () => { input.value = ''; render(); input.focus(); } })); return; }
+    if (q) { list.append(...resultNodes(q, cat, keep, tile, { clearCat: () => { cat = -1; if (seg) { filter = 'all'; seg.set('all'); } render(); }, clearQ: () => { input.value = ''; render(); input.focus(); } })); return; }
     if (cat < 0) { const r = recentNodes(tile, keep, render); if (r) list.append(r); }
     const secs = SYSTEMS.map((c, i) => [c, i]).filter(([, i]) => cat < 0 || cat === i);
     let n = 0;
@@ -803,7 +805,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
     step();
   }
   input.addEventListener('input', render);
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = winner(input.value, cat, keep); if (r) choose(r.id, null); else input.blur(); } });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = winner(input.value, cat, keep); if (r) choose(r.id, null); } });
   list.addEventListener('click', e => {
     const t = e.target.closest('.tile'); if (!t) return;
     const id = t.dataset.id;
@@ -885,7 +887,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); scroll.scrollTop = 0; centerChip(chips, b); });
   input.addEventListener('input', () => { scroll.scrollTop = 0; render(); });
   // Enter opens the tool only when the search points clearly at one; otherwise it just puts the keyboard away
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = winner(input.value, cat, keep); input.blur(); if (r) use(r.id, list.querySelector(`.tile[data-id="${r.id}"]`)); } });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { const r = winner(input.value, cat, keep); if (r) use(r.id, list.querySelector(`.tile[data-id="${r.id}"]`)); } });
   done.onclick = () => setEditing(false);
   // hold to edit
   let holdT = 0, held = false;
@@ -974,85 +976,58 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
 
 // Tapping a cube in edit mode, or an empty well.
 function editSlot({ page, slot, data }) {
-  if (!data) return openLibrary({ title: 'Küpe modül seç', pick: id => board.setSlot(page, slot, { id }) });
+  if (!data) return openLibrary({ title: 'Küp için araç seç', pick: id => board.setSlot(page, slot, { id }) });
   const t = toolById[data.id], pos = { page, slot };
-  const s = sheet({ title: t.name, detent: 'half', cls: 'editor' });
-  const prev = miniCube(t, data.color);
+  const s = sheet({ title: t.name, detent: 'tall', cls: 'editor' });
+  let target = page;
   const sw = swatches(PALETTE, data.color || null, c => {
     const L = store.layout[pos.page][pos.slot]; if (!L) return;
     if (c) L.color = c; else delete L.color;
-    store.saveLayout(); board.recolor(pos.page, pos.slot); prev.color(c);
+    store.saveLayout(); board.recolor(pos.page, pos.slot); upd();
   }, { auto: t.sys.color });
-  // Moving without dragging: one place back or forward (across pages), or to the first free place of a page.
-  const at = h('p.note.ed-pos', { role: 'status' });
-  const back1 = btn('◀ Önceki yer', () => step(-1), 'ghost'), fwd1 = btn('Sonraki yer ▶', () => step(1), 'ghost');
-  back1.setAttribute('aria-label', 'Bir önceki yere taşı'); fwd1.setAttribute('aria-label', 'Bir sonraki yere taşı');
-  const pages = h('div.ed-pages');
-  const go = (tp, ts) => {
-    const r = board.moveTo(pos.page, pos.slot, tp, ts); if (!r) return;
-    pos.page = tp; pos.slot = r.slot ?? ts; if (board.page !== tp) board.goPage(tp); upd();
-  };
-  // every place on the board in order (pages may hold fewer entries when they have big cubes)
-  const places = () => store.layout.flatMap((pg, k) => pg.map((_, i) => [k, i]));
-  const step = d => { const all = places(), i = all.findIndex(([k, j]) => k === pos.page && j === pos.slot), n = all[i + d]; if (i >= 0 && n) go(n[0], n[1]); };
+  const at = h('p.note.ed-pos', { role:'status' });
+  const pages = h('div.ed-pages'), map = h('div.move-map');
   // the cube's size: one cell, wide (two side by side) or tall (two one above the other)
   const cur = () => store.layout[pos.page] && store.layout[pos.page][pos.slot];
   const size = segmented([['s', 'Tek'], ['w', 'Yatay (2×1)'], ['t', 'Dikey (1×2)']], (data.size && SIZES[data.size]) ? data.size : 's', v => {
     hintSeen('big'); const r = board.setSize(pos.page, pos.slot, v === 's' ? null : v); if (r.slot >= 0) pos.slot = r.slot; upd();
   });
   function upd() {
-    const L = store.layout, all = places(), i = all.findIndex(([k, j]) => k === pos.page && j === pos.slot);
-    at.textContent = `Şu an: sayfa ${pos.page + 1}, ${pos.slot + 1}. yer`;
-    back1.disabled = i <= 0; fwd1.disabled = i < 0 || i >= all.length - 1;
-    pages.replaceChildren(...L.map((pg, k) => {
-      const free = pg.findIndex(x => !x), here = k === pos.page;
-      const fresh = !here && k === L.length - 1 && !pg.some(Boolean);   // the empty page edit mode keeps at the end
-      const b = h('button.chip', { type: 'button', disabled: here || free < 0, 'aria-current': here ? 'page' : null, onclick: () => go(k, free) }, fresh ? 'Yeni sayfa' : `Sayfa ${k + 1}`);
-      if (!here && free < 0) b.title = 'Bu sayfa dolu';
-      return b;
+    const L = store.layout;
+    at.textContent = `Sayfa ${pos.page + 1} · ${pos.slot + 1}. yer. Boş yere taşı veya bir küple yer değiştir.`;
+    pages.replaceChildren(...L.map((pg,k) => h('button.chip', {
+      type:'button', 'aria-pressed': k === target ? 'true' : 'false',
+      onclick: () => { target = k; upd(); }
+    }, k === L.length-1 && !pg.some(Boolean) ? 'Yeni sayfa' : 'Sayfa '+(k+1))));
+    const {at: cells} = board.pack(target);
+    map.style.setProperty('--cols',board.cols);
+    map.replaceChildren(...L[target].map((entry,j) => {
+      const here = pos.page === target && pos.slot === j;
+      const {c,r,w,h:height} = cells[j], tool = entry && toolById[entry.id];
+      return h('button', {
+        type:'button', disabled:here,
+        'aria-label': (j+1)+'. yer · '+(tool ? tool.name : 'Boş')+(here ? ' · Burada' : ''),
+        style:{gridColumn:(c+1)+' / span '+w, gridRow:(r+1)+' / span '+height, color:entry?.color || tool?.sys.color || 'var(--muted)'},
+        onclick: () => {
+          const result = board.moveTo(pos.page,pos.slot,target,j);
+          if (!result) return;
+          pos.page = target; pos.slot = result.slot ?? j;
+          if (board.page !== target) board.goPage(target);
+          upd();
+        }
+      }, tool ? h('span',{html:toolMarkup(tool)}) : icon('plus'), h('b',here ? 'Burada' : tool?.name || 'Boş'));
     }));
   }
   upd();
   s.body.append(
-    prev.el,
-    h('div.group', h('div.group-l', 'Küp rengi'), sw.el, h('p.note', 'Parmağını şeritte gezdir. İlk renk kategorinin kendi rengidir.')),
-    h('div.group', h('div.group-l', 'Küp boyutu'), size.el, h('p.note', 'Büyük küp iki yer kaplar; canlı küplerde daha çok bilgi gösterir. Sayfada yer yoksa son küp başka sayfaya geçer.')),
-    h('div.group', h('div.group-l', 'Yerini değiştir'), h('div.row2', back1, fwd1), h('div.ed-pages-l', h('small', 'Başka sayfaya taşı (ilk boş yere):'), pages), at),
+    h('div.group', h('div.group-l', 'Yerini değiştir'), pages, map, at),
+    h('div.group', h('div.group-l', 'Küp boyutu'), size.el, h('p.note', 'Yer kalmazsa son küp başka sayfaya geçer.')),
+    h('div.group', h('div.group-l', 'Küp rengi'), sw.el),
     h('div.group.row2',
-      btn('Modülü değiştir', () => backThen(() => openLibrary({ title: 'Yeni modül', pick: id => { const o = cur() || {}; board.setSlot(pos.page, pos.slot, { id, ...(o.color ? { color: o.color } : {}), ...(o.size ? { size: o.size } : {}) }); } })), 'primary'),
+      btn('Aracı değiştir', () => backThen(() => openLibrary({ title: 'Yeni araç', pick: id => { const o = cur() || {}; board.setSlot(pos.page, pos.slot, { id, ...(o.color ? { color: o.color } : {}), ...(o.size ? { size: o.size } : {}) }); } })), 'primary'),
       btn('Kaldır', () => backThen(() => setTimeout(() => { const d = store.layout[pos.page][pos.slot]; board.removeSlot(pos.page, pos.slot); removedToast(pos.page, pos.slot, d && { ...d }); }, 60)), 'danger')),
     h('p.note', 'Kaldırmak yalnızca küpü ana ekrandan alır; aracın kayıtlı verileri silinmez.'),
   );
-}
-
-// The cube as it stands on the board (the same flat tile), big. Tilt it with a finger; tap to press it.
-function miniCube(t, color) {
-  const S = store.settings, cw = 150, ch = 158;
-  const { e, sw, tw } = walls(cw, ch);
-  const ro = Math.round(Math.min(cw, ch) * .21), r = ro;
-  const vars = { cw, ch, fw: cw, fh: ch, e, sw, tw, r, ro };
-  const face = h('div.cb-face', { html: `<div class="cf still"><div class="cf-head"><span class="cf-ic">${toolMarkup(t)}</span><div class="cf-name"></div></div><div class="cf-live"><div class="cf-blurb"></div></div></div>` });
-  face.querySelector('.cf-name').textContent = t.name; face.querySelector('.cf-blurb').textContent = t.blurb;
-  const block = h('div.block.mc-block', h('div.cb-bob', h('div.cb-shadow'), face));
-  const wrap = h('div.mc-stage.stage', block);
-  for (const [k, v] of Object.entries(vars)) wrap.style.setProperty('--' + k, v + 'px');
-  const setC = c => { if (c) block.style.setProperty('--c', c); else block.style.removeProperty('--c'); block.classList.toggle('tinted', !!c); };
-  setC(color);
-  // [tilt x, tilt y, press 0…1]
-  const sp = new Spring([0, 0, 0], { kind: 'pop', precision: .02, onUpdate: ([x, y, z]) => {
-    block.style.transform = `scale(${(1 - z * .03).toFixed(4)})`;   // flat: no tilt
-  } });
-  sp.set([0, 0, 0]);
-  let g = null;
-  wrap.addEventListener('pointerdown', e => { g = { x: e.clientX, y: e.clientY, moved: false }; try { wrap.setPointerCapture(e.pointerId); } catch {} sp.to([0, 0, 1], { kind: 'press' }); fb.press(); });
-  wrap.addEventListener('pointermove', e => {
-    if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
-    if (!g.moved && Math.hypot(dx, dy) > 6) g.moved = true;
-    if (g.moved) sp.to([Math.max(-24, Math.min(24, -dy * .35)), Math.max(-24, Math.min(24, dx * .35)), .4], { kind: 'drag' });
-  });
-  const end = () => { if (!g) return; g = null; sp.to([0, 0, 0], { kind: 'pop', v: [0, 0, -4] }); fb.release(); };
-  wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
-  return { el: wrap, color: setC };
 }
 
 // ——— settings: every control works with a single finger ———
@@ -1092,7 +1067,7 @@ function openSettings() {
     group('Düzen',
       link('edit', 'Küpleri düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
-      link('cube', 'Pano şablonu', 'Günlük, Teknik, Yaratıcı ya da Sade', () => backThen(() => openTemplates())),
+      link('cube', 'Pano şablonu', 'Günlük, Ofis, Ders, Saha ve diğerleri', () => backThen(() => openTemplates())),
       holdButton('Basılı tut: varsayılan düzene dön', () => { store.layout = sanitize(null); board.page = 0; board.first = true; board.render(); toast('Varsayılan düzen'); })),
     group('Uygulama',
       link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
@@ -1101,7 +1076,10 @@ function openSettings() {
     group('Sen ve Toolest',
       link('shield', 'İzinler ve cihaz desteği', 'Kamera, mikrofon, konum, sensörler', () => backThen(() => openCaps())),
       link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
-      link('play', 'Rehberi göster', 'Kısa tanıtımı yeniden gör', () => backThen(() => runGuide(false))),
+      link('play', 'Rehberi göster', 'Küpler ve arama', () => backThen(() => {
+        const guide = openGuide({ count:available.size, onExit:back });
+        pushLayer('guide',guide.close);
+      })),
       link('info', 'Hakkında', `${APP_NAME} ve LogSpace`, () => backThen(() => openAbout('about'))),
       link('list', 'Sürüm notları', `Şu an ${VERSION}`, () => backThen(() => openAbout('notes'))),
       link('shield', 'Gizlilik ve yasal metinler', 'Gizlilik, KVKK, kullanım koşulları', () => backThen(() => openAbout('legal')))),
@@ -1232,7 +1210,8 @@ async function pickShared() {
 }
 // Board templates: one tap replaces every cube page, Geri al brings the old ones back.
 function openTemplates() {
-  const s = sheet({ title: 'Pano şablonu', detent: 'half', cls: 'templates' });
+  $('toast').classList.remove('show','act');
+  const s = sheet({ title: 'Pano şablonu', detent: 'tall', cls: 'templates' });
   s.body.append(h('p.note', 'Tüm küp sayfaların seçtiğin şablonla değişir; araçların verileri silinmez. Hemen ardından geri alabilirsin.'),
     h('div.group', TEMPLATES.map(t => h('button.set-link', { type: 'button', onclick: () => { fb.select(); backThen(() => useTemplate(t.k)); } },
       tplIcon(t),
@@ -1367,6 +1346,7 @@ addEventListener('keydown', e => {
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !layers.length && !tv.isOpen && board && !board.edit && !e.target.closest('input, textarea, select, [contenteditable]')) {
     const n = board.page + (e.key === 'ArrowRight' ? 1 : -1); if (n >= 0 && n < board.count) { e.preventDefault(); board.goPage(n); hintSeen('pages'); }
   }
+  if (top()?.kind === 'guide') return;
   if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && document.activeElement === document.body)) { e.preventDefault(); if (!tv.isOpen) openAppLibrary({ focus: true }); }
 });
 
