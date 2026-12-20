@@ -382,7 +382,7 @@ export class Board {
     const plc = live && F.place ? placeOf() : null;
     if (plc) { cf.classList.add('placed'); foot.append(div('cf-cat place', esc(plc.short))); }
     else if (!live) { cf.classList.add('still'); body.append(div('cf-blurb', esc(t.blurb))); }
-    if (data.tab) faceEl.setAttribute('aria-label', t.name + ' · ' + data.label);
+    if (data.tab || data.instance) faceEl.setAttribute('aria-label', t.name + ' · ' + data.label);
     else if (plc) { faceEl.setAttribute('aria-label', `${t.name}, ${plc.long}. ${F.src || ''}`.trim()); faceEl.title = `${plc.long}\n${F.src || ''}`.trim(); }
     else { faceEl.setAttribute('aria-label', live ? t.name : `${t.name}. ${t.blurb}`); faceEl.removeAttribute('title'); }
     cf.append(head, body, foot);
@@ -392,11 +392,11 @@ export class Board {
     let inst = null;
     if (live) {
       const api = {
-        target: data.tab ? t.name : null, tab:data.tab,
+        target: data.tab ? t.name : null, tab:data.tab, instance:data.instance,
         ink: () => (b.ink ||= getComputedStyle(faceEl).color),
         accent: () => (b.acc ||= cssColor(faceEl, 'var(--gc)')),
         active: () => this.visible && b.page.index === this.page && !this.angle.moving && !(this.g && this.g.mode === 'page'),
-        store: id => store.tool(id),
+        store: id => store.tool(data.instance && id===data.id ? id+'@'+data.instance : id),
         loc: () => store.tool('_global').get('loc', null) || DEFAULT_LOC,
         size: () => b.size || 's',   // s: one cell · w: wide (2×1) · t: tall (1×2)
       };
@@ -769,7 +769,7 @@ export class Board {
     return L[toPage].indexOf(e) >= 0 ? { page: toPage, slot: L[toPage].indexOf(e) } : true;
   }
   unpin(id) {   // Remove general cards only. Tab shortcuts have their own controls.
-    for (let pi = 0; pi < this.layout.length; pi++) { let si; while ((si = this.layout[pi].findIndex(s => s && s.id === id && !s.tab)) >= 0) this.setSlot(pi, si, null); }
+    for (let pi = 0; pi < this.layout.length; pi++) { let si; while ((si = this.layout[pi].findIndex(s => s && s.id === id && !s.tab && !s.instance)) >= 0) this.setSlot(pi, si, null); }
   }
 
   recolor(page, slot) {

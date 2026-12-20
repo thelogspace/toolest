@@ -193,7 +193,7 @@ export default {
       for (const e of ev) {
         if (filt !== 'all' && e.k !== filt) continue;
         const m = e.t.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }); if (m !== mo) { rows.push(h('div.ac-mo', m)); mo = m; }
-        rows.push(h('div.ac-row' + (e.tone ? '.' + e.tone : ''), h('span.ac-ic', e.icon), h('div', h('b', e.name), h('small', e.sub)),
+        rows.push(h('div.ac-row' + (e.tone ? '.' + e.tone : ''), h('button.ghost-btn',{type:'button','aria-label':e.name+' için geri sayım',onclick:()=>ctx.planEvent(e.name,e.t)},'+'), h('div', h('b', e.name), h('small', e.sub)),
           h('div.ac-when', h('span', e.t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short' })), h('small', e.k === 'met' ? left(e.t) : `${fmtTime(e.t)} · ${left(e.t)}`))));
       }
       list.replaceChildren(...rows);

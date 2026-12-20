@@ -96,7 +96,9 @@ export default {
       twilight.replaceChildren(...stats.slice(4));
       // golden hour: sun between −4° and +6°; blue hour: −6° to −4°
       const gh = (lo, hi) => { const m0 = localMidnight(d).getTime(), segs = []; let st = null; for (let i = 0; i <= 1440; i += 2) { const a = sunHorizontal(new Date(m0 + i * 60000), loc.lat, loc.lon).alt, inn = a >= lo && a <= hi; if (inn && st == null) st = i; if (!inn && st != null) { segs.push([st, i]); st = null; } } if (st != null) segs.push([st, 1440]); return segs.map(([a, b]) => `${fmtTime(new Date(m0 + a * 60000))}–${fmtTime(new Date(m0 + b * 60000))}`).join(' · ') || '—'; };
-      gold.replaceChildren(li('✨ Altın saat', gh(-4, 6)), li('🔷 Mavi saat', gh(-6, -4)));
+      gold.replaceChildren(li('✨ Altın saat', gh(-4, 6)), li('🔷 Mavi saat', gh(-6, -4)),
+        ...[[t.rise,'Gün doğumu'],[t.set,'Gün batımı']].filter(([time])=>time && time>Date.now())
+          .map(([time,name])=>btn(name+' için geri sayım',()=>ctx.planEvent([name,loc.name].filter(Boolean).join(' · '),time),'ghost')));
       sunArc(ctx, cv, loc, d); };
     cv.onResize = calc; ctx.every(() => calc(), 60000);
     ctx.el.append(card(cv.wrap), card(out), ctx.extra('Alacakaranlık ve fotoğraf ışığı',twilight,gold), locationCard(ctx, v => { loc = v; calc(); }), ctx.sky ? card(note('Doğuş/batış ve gün uzunluğu seçili konum ve tarihe göre hesaplanır. Ufukta yükseltiler varsa sonuç değişebilir.')) : card(di.el, note('Doğuş/batış, güneşin üst kenarının ufka değdiği an (−0,833°, ortalama kırılma dahil). Hesap cihazda yapılır, internet gerekmez. Dağlık ufuk ve yükseklik birkaç dakika fark yaratabilir.')));

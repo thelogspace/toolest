@@ -4,6 +4,15 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.80
+
+- Pano isimleri düzenlenebilir. Geri sayım, dünya saati, etkinlik, ticari hesap, kontrol listesi ve zaman çizelgesi bağımsız kişisel kartlar destekler. Kişisel değerleri taşımak için araç verileri dahil yedek al.
+- Sekme adresleri `#/t/13.14/join`, `#/t/04.03/kdv`, `#/t/04.13/mass`, `#/t/05.04/make` biçimindedir. Bağlantıda kişisel veriler yer almaz.
+- PDF Proje ile tek taslak IndexedDB’ye açık seçimle kaydedilir. Düzen yedeğinden ayrıdır. Eklenmemiş kırpma ve kaydedilmemiş düzenlemeler tarayıcı kapatıldığında kaybolabilir. Form ve şifreli dosyalar reddedilir. Katmanlar ve açıklamalar için uyarı gösterilir.
+- Araçlar arası aktarım bellekte çalışır. Görüntüyü PDF veya palete, frekansı analizöre, astronomi olayını etkinlik alanına gönderebilirsin.
+- Ağırlık hesabında malzeme listesi ve CSV, ses kaydında dijital analiz, bazı ölçümlerde son örnekler ve kaydedilebilir özetler bulunur.
+- Chrome ve Playwright ile `tests/phase9.py` ve `tests/offline.py` çalıştırılır. `tests/pdf_compat.py` ayrıca PyMuPDF gerektirir.
+
 ## 1.0.79
 
 - Kart ekle veya Kart ayarları üzerinden desteklenen araçların açık sekmesi ayrı bir kart olarak kaydedilir. Genel kartı kaldırmak sekme kartlarını korur.

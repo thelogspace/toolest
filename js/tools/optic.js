@@ -500,7 +500,12 @@ export default {
     ctx.cleanup(() => { version++; img?.close(); clearTimeout(tmr); if (prev.src) URL.revokeObjectURL(prev.src); });
     const ext = () => fmtV.split('/')[1].replace('jpeg', 'jpg');
     ctx.el.append(stage, card(info, h('div.ie-size', w.el, lockB, hh.el), pres, fmtSeg.el, qRow),
-      row(btn('Başka görüntü', pick, 'ghost'), btn('İndir', () => { if (!img) return pick(); if (!out) return toast('Görüntü hazırlanıyor'); download(out, `${name}-${+w.value | 0}x${+hh.value | 0}.${ext()}`); ctx.fb.success(); }, 'primary big')));
+      row(btn('Başka görüntü', pick, 'ghost'), btn('Aktar',()=>{
+        if (!out) return toast('Önce bir görsel hazırla');
+        const sheet = ctx.sheet({title:'Görseli aktar',detent:'half'});
+        sheet.body.append(btn('PDF oluştur',()=>ctx.sendImage('13.14',out,'img'),'primary'),
+          btn('Renk paleti çıkar',()=>ctx.sendImage('05.01',out,'pal')));
+      }),btn('İndir', () => { if (!img) return pick(); if (!out) return toast('Görüntü hazırlanıyor'); download(out, `${name}-${+w.value | 0}x${+hh.value | 0}.${ext()}`); ctx.fb.success(); }, 'primary big')));
   } },
 
   '05.10': { mount(ctx) { // Renk paleti (the Palet tab of 05.01 Renk stüdyosu: built round the studio's colour)
@@ -508,13 +513,62 @@ export default {
     const input = h('input', { type: 'color', value: rgbHex(base).toLowerCase(), oninput: () => { base = hexRgb(input.value); S.set('c', rgbHex(base)); run(); } });
     const seg = segmented([['analog', 'Analog'], ['comp', 'Tamamlayıcı'], ['triad', 'Üçlü'], ['tetrad', 'Dörtlü'], ['mono', 'Mono']], mode, v => { mode = v; S.set('pmode', v); run(); });
     const pal = h('div.pal');
+    const colors = ()=>[...pal.children].map(b=>b.textContent);
+    function showColors(values) {
+      pal.replaceChildren(...values.map(c=>h('button.swatch',{style:{background:c,color:rgbHsl(hexRgb(c))[2]>60?'#111':'#fff'},onclick:()=>copy(c)},c)));
+    }
+    async function extract(file) {
+      try {
+        const bmp = await createImageBitmap(file);
+        const cv = document.createElement('canvas'); cv.width=cv.height=96;
+        const g=cv.getContext('2d');
+        g.drawImage(bmp,0,0,96,96); bmp.close();
+        const pixels=g.getImageData(0,0,96,96).data, bins=new Map();
+        for (let i=0;i<pixels.length;i+=4) {
+          if (pixels[i+3]<128) continue;
+          const key=(pixels[i]>>5)*64+(pixels[i+1]>>5)*8+(pixels[i+2]>>5);
+          const b=bins.get(key)||[0,0,0,0];
+          for(let j=0;j<3;j++) b[j]+=pixels[i+j];
+          b[3]++; bins.set(key,b);
+        }
+        const values=[];
+        for(const b of [...bins.values()].sort((a,b)=>b[3]-a[3])) {
+          const rgb=b.slice(0,3).map(x=>Math.round(x/b[3]));
+          if (values.every(v=>Math.hypot(...v.map((x,i)=>x-rgb[i]))>48)) values.push(rgb);
+          if (values.length===5) break;
+        }
+        if (!values.length) return toast('Görünür renk bulunamadı');
+        ctx.session.photoPalette=values.map(rgb=>rgbHex(rgb));
+        showColors(ctx.session.photoPalette);
+      } catch { toast('Görsel okunamadı'); }
+    }
+    const file=h('input',{type:'file',accept:'image/*',hidden:true,onchange:()=>{if(file.files[0]) extract(file.files[0]);file.value='';}});
+    const collection=btn('Paletler',()=>{
+      const sheet=ctx.sheet({title:'Paletler',detent:'tall'});
+      const saved=S.get('collections',[]);
+      function render() {
+        sheet.body.replaceChildren(btn('Paleti kaydet',()=>{
+          if(saved.some(v=>v.join()===colors().join())) return toast('Bu palet zaten kayıtlı');
+          saved.unshift(colors()); S.set('collections',saved); render();
+        },'primary'),row(btn('CSS indir',()=>download(':root {\n'+colors().map((c,i)=>'  --c'+(i+1)+': '+c+';').join('\n')+'\n}','palet.css','text/css')),
+          btn('JSON indir',()=>download(JSON.stringify(colors(),null,2),'palet.json','application/json'))),
+          ...saved.map((v,i)=>row(btn('Palet '+(i+1),()=>{showColors(v);ctx.session.photoPalette=v;sheet.close();}),
+            h('div.grow',{style:{height:'32px',borderRadius:'9px',background:'linear-gradient(90deg,'+v.concat(v.slice(-1)).join(',')+')'}}),
+            btn('Sil',()=>{saved.splice(i,1);S.set('collections',saved);render();},'ghost'))));
+      }
+      render();
+    });
     function run() {
+      ctx.session.photoPalette=null;
       const [H, Sa, L] = rgbHsl(base);
       const sets = { analog: [-40, -20, 0, 20, 40].map(d => [H + d, Sa, L]), comp: [[H, Sa, L], [H, Sa, Math.min(90, L + 20)], [H + 180, Sa, L], [H + 180, Sa, Math.max(15, L - 20)], [H, Sa * .3, 92]], triad: [[H, Sa, L], [H + 120, Sa, L], [H + 240, Sa, L], [H, Sa, Math.max(12, L - 30)], [H + 120, Sa * .5, 88]], tetrad: [0, 90, 180, 270].map(d => [H + d, Sa, L]).concat([[H, 15, 12]]), mono: [15, 32, 50, 68, 85].map(l => [H, Sa, l]) };
       pal.replaceChildren(...sets[mode].map(([hh, s, l]) => { const c = rgbHex(hslRgb([(hh % 360 + 360) % 360, s, l])), dark = l > 60; return h('button.swatch', { style: { background: c, color: dark ? '#111' : '#fff' }, onclick: () => copy(c) }, c); }));
     }
+    const previousPalette=ctx.session.photoPalette;
     run();
-    ctx.el.append(card(input, h('div.spacer'), seg.el, pal), card(row(btn('Rastgele', () => { base = hslRgb([Math.random() * 360, 55 + Math.random() * 35, 45 + Math.random() * 20]); input.value = rgbHex(base).toLowerCase(); S.set('c', rgbHex(base)); run(); ctx.fb.select(); }), btn('CSS kopyala', () => copy([...pal.children].map((b, i) => `--c${i + 1}: ${b.textContent};`).join('\n')), 'ghost')), note('Renge dokunarak HEX kodunu kopyala. Uyumlar HSL renk çemberinde hesaplanır.')));
+    if (previousPalette) showColors(ctx.session.photoPalette=previousPalette);
+    else if (ctx.incoming && !ctx.session.received) {ctx.session.received=true; extract(ctx.incoming);}
+    ctx.el.append(card(input, h('div.spacer'), seg.el, pal, file, row(btn('Görselden',()=>file.click()),collection)), card(row(btn('Rastgele', () => { base = hslRgb([Math.random() * 360, 55 + Math.random() * 35, 45 + Math.random() * 20]); input.value = rgbHex(base).toLowerCase(); S.set('c', rgbHex(base)); run(); ctx.fb.select(); }), btn('CSS kopyala', () => copy([...pal.children].map((b, i) => `--c${i + 1}: ${b.textContent};`).join('\n')), 'ghost')), note('Renge dokunarak HEX kodunu kopyala. Uyumlar HSL renk çemberinde hesaplanır.')));
   } },
 
   '05.11': { mount(ctx) { // Kontrast testi (the Kontrast tab of 05.01 Renk stüdyosu: the studio's colour is the text)

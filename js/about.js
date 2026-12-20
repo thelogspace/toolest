@@ -12,13 +12,21 @@ import { h } from './ui.js';
 
 export const APP_NAME = 'Toolest';
 export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.79';
+export const APP_VERSION = '1.0.80';
 export const LEGAL_CONTACT = 'info@logspace.xyz';
-export const LEGAL_UPDATED = '2026-12-16';
+export const LEGAL_UPDATED = '2026-12-20';
 export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.80', date: '2026-12-20', title: 'Kişisel kartlar ve belge taslağı', notes: [
+    'Panolarına ad ver. İş ve ev listelerini, şehir saatlerini, geri sayımları ve hesaplarını bağımsız kart olarak ekle.',
+    'İşlem araması genişledi. Paylaşılan bağlantılar desteklenen araçlarda açık sekmeye gider.',
+    'PDF merkezinde Proje ile tek taslağı cihaza kaydet. Görsel PDF’lerini küçültebilir ve sayfa sırasını çevirebilirsin.',
+    'Profil ağırlıklarını listede topla, CSV indir. Görselden palet çıkar, CSS veya JSON kaydet.',
+    'Desteklenen ölçümlerde örnekleri CSV olarak al. Kayıt ekranında dijital ses düzeylerini incele.',
+    'Astronomi olaylarını ve gün doğumu ya da batımını etkinlik geri sayımına aktar.',
+  ] },
   { v: '1.0.79', date: '2026-12-19', title: 'Sekme kartları ve araçlar arası aktarım', notes: [
     'Kart ayarlarından KDV, Yakıt veya PDF birleştirme gibi işlemleri ayrı kartlar olarak ekleyebilirsin.',
     'Taramaları ve görsellerden üretilen PDF’leri indirmeden birleştirme listesine gönder.',
@@ -523,6 +531,7 @@ const TR_LEGAL = [
   { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
     { h: 'Kısaca', p: ['Toolest hiçbir kişisel veri toplamaz ve bize hiçbir veri göndermez. Hesap, üyelik, reklam, analiz, çerez, çökme raporu veya üçüncü taraf yazılım yoktur. Uygulama hiçbir üçüncü taraf hizmete bağlanmaz (aşağıda “İnternet kullanan araçlar”). Toolest tarayıcınızda çalışır; bir kez açıldıktan sonra internet bağlantısı olmadan da kullanılabilir.'] },
     { h: 'Cihazınızda kalan bilgiler', p: [
+      'PDF merkezinde Taslağı kaydet seçeneğini kullanırsanız eklediğiniz dosyalar ve sayfalar cihazınızda ayrı bir tarayıcı veritabanında (IndexedDB) tutulur. Bu taslak düzen yedeğine dahil değildir. Proje bölümünden silebilirsiniz.',
       'Ayarlarınız, kart düzeniniz, araçlara girdiğiniz veriler (notlar, listeler, zamanlayıcılar gibi) ve kullanım istatistikleriniz (hangi aracı kaç kez ve ne kadar süre açtığınız) tarayıcınızın yerel depolamasında (localStorage) tutulur.',
       'Uygulamanın kendi dosyaları çevrimdışı çalışabilmesi için tarayıcı önbelleğine alınır.',
       'Bu bilgilerin hiçbiri cihazınızdan çıkmaz. İstatistikleri Ayarlar › Kullanım istatistikleri ekranından sıfırlayabilir, düzeninizi dosya olarak dışa aktarabilir ya da tarayıcınızın site verilerini temizleyerek hepsini kaldırabilirsiniz.'] },

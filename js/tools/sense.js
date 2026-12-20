@@ -146,7 +146,7 @@ export default {
       try { const p = await navigator.permissions.query({ name: 'magnetometer' }); if (p.state === 'denied') throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); } catch (e) { if (e.name === 'NotAllowedError') throw e; }
       const s = new window.Magnetometer({ frequency: 10 }); let sm = null;
       s.addEventListener('reading', () => {
-        const b = Math.hypot(s.x, s.y, s.z); sm = sm == null ? b : sm + (b - sm) * .2; liveRead.set(fmt(sm, 1), 'µT'); mi.stamp();
+        const b = Math.hypot(s.x, s.y, s.z); sm = sm == null ? b : sm + (b - sm) * .2; liveRead.set(fmt(sm, 1), 'µT'); mi.sample(sm,'µT','Manyetometre'); mi.stamp();
         if (!liveOn) { liveOn = true; mi.set({ sensor: 'Manyetometre: var · canlı ölçüm 10 ölçüm/sn', short: 'Manyetometre + WMM2025 · µT' }); }
         if (exp) { const d = sm - exp.F / 1000; dev.textContent = Math.abs(d) > 25 ? `Beklenenden ${fmt(Math.abs(d), 0)} µT ${d > 0 ? 'güçlü' : 'zayıf'}: yakında mıknatıs, metal ya da elektronik var.` : 'Ölçüm, bölgenin doğal alanıyla uyumlu.'; }
       });
@@ -201,7 +201,7 @@ export default {
       };
       session.addEventListener('select', () => {
         if (!reticle) return; pts.push(reticle.slice()); ctx.fb.tick(true);
-        if (pts.length % 2 === 0) { results.push(dist(pts[pts.length - 2], pts[pts.length - 1])); show(); ctx.fb.success(); mi.stamp(); }
+        if (pts.length % 2 === 0) { results.push(dist(pts[pts.length - 2], pts[pts.length - 1])); mi.sample(results.at(-1),'m','AR mesafe',0); show(); ctx.fb.success(); mi.stamp(); }
         label();
       });
       undo.onclick = e => { e.stopPropagation(); if (pts.length % 2 === 0 && pts.length) results.pop(); pts.pop(); show(); label(); };

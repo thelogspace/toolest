@@ -507,13 +507,23 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
 
   '02.10': { mount(ctx) { // İvmeölçer
     const ch = lineChart(ctx, { series: [{ name: 'x', color: '#ff7a90' }, { name: 'y', color: '#86efac' }, { name: 'z', color: '#8ab4ff' }], min: -15, max: 15, unit: '' });
-    const tot = readout('0,00', 'm/s²', 'mid'), pk = stat('Tepe'), gs = stat('g cinsinden'); let peak = 0, inc = false;
-    const seg = segmented([['lin', 'Doğrusal (yerçekimsiz)'], ['grav', 'Yerçekimi dahil']], 'lin', v => { inc = v === 'grav'; peak = 0; });
+    const tot = readout('—', 'm/s²', 'mid'), pk = stat('Tepe'), gs = stat('g cinsinden'); let peak = 0, inc = false;
+    const seg = segmented([['lin', 'Doğrusal (yerçekimsiz)'], ['grav', 'Yerçekimi dahil']], 'lin', v => { inc = v === 'grav'; peak = 0; missing=false; mi.reset(); tot.set('—'); pk.set('—'); gs.set('—'); });
     const mi = measInfo(ctx, { src: 'İvmeölçer (cihazın hareket olayı, devicemotion)', unit: 'm/s² ve g (1 g = 9,80665 m/s²)', short: 'İvmeölçer · m/s² · ±0,05',
       cal: 'Fabrika kalibrasyonu; kullanıcı ayarı yok. Doğrusal ivmede yerçekimini cihazın kendisi ayırır.',
       acc: 'Gürültü ≈ ±0,05 m/s²; ölçüm sıklığı tarayıcıya göre değişir (çoğunlukla 60 ölçüm/sn), bu yüzden çok kısa darbelerin tepesi kaçabilir.' });
+    let missing = false;
     const sens = sensors(ctx, { devicemotion: e => {
-      const a = (!inc && e.acceleration && e.acceleration.x != null) ? e.acceleration : e.accelerationIncludingGravity; if (!a || a.x == null) return;
+      const a = inc ? e.accelerationIncludingGravity : e.acceleration;
+      if (!a || ![a.x,a.y,a.z].every(Number.isFinite)) {
+        if (!missing) {
+          missing=true; tot.set('—'); pk.set('—'); gs.set('—');
+          mi.set({short:inc?'İvme verisi yok':'Doğrusal veri yok · Yerçekimi dahil seç'}); mi.warn(true);
+        }
+        return false;
+      }
+      if (missing) { missing=false; mi.set({short:'İvmeölçer · m/s²'}); }
+      mi.sample(Math.hypot(a.x,a.y,a.z),'m/s²',inc?'Yerçekimi dahil':'Doğrusal ivme');
       ch.push([a.x, a.y, a.z]); const m = Math.hypot(a.x, a.y, a.z); peak = Math.max(peak, m);
       tot.set(fmtFixed(m, 2)); pk.set(fmtFixed(peak, 2) + ' m/s²'); gs.set(fmtFixed(m / 9.80665, 3) + ' g');
     } }, mi, 'İvmeölçer');
@@ -531,7 +541,7 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     calInfo();
     const zb = btn(zero[0] || zero[1] ? 'Mutlak' : 'Sıfırla', () => { if (zero[0] || zero[1]) zero = [0, 0]; else if (tgt) zero = [tgt[1], tgt[2]]; S.set('zero', zero); zb.textContent = zero[0] || zero[1] ? 'Mutlak' : 'Sıfırla'; calInfo(); ctx.fb.tick(true); }, 'ghost');
     const sens = sensors(ctx, {
-      devicemotion: e => { const r = e.rotationRate; if (r && r.alpha != null) { ch.push([r.alpha, r.beta, r.gamma]); rate = Math.hypot(r.alpha, r.beta, r.gamma); } },
+      devicemotion: e => { const r = e.rotationRate; if (r && [r.alpha,r.beta,r.gamma].every(Number.isFinite)) { ch.push([r.alpha, r.beta, r.gamma]); rate = Math.hypot(r.alpha, r.beta, r.gamma); mi.sample(rate,'°/s','Dönüş hızı'); } },
       deviceorientation: e => { if (e.beta == null) return; tgt = [e.alpha || 0, e.beta, e.gamma || 0]; },
     }, mi, 'Yönelim ve jiroskop');
     const wrapD = (a, b) => ((a - b + 540) % 360) - 180;

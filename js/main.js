@@ -11,7 +11,7 @@ import { shortcut } from './store.js';
 import { claimEntrance, revealTool } from './entrance.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
-import { h, toast, copy, download, segmented, startTab, toggle, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
+import { h, toast, copy, download, segmented, startTab, toggle, select, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers, parkStray } from './timers.js';
 import { warmFonts } from './warm.js';
 import { WHERE, MODULE_OF } from './tools/index.js';
@@ -72,11 +72,18 @@ const ACCENTS = ['#0A84FF', '#5AC8FA', '#30D158', '#FFD60A', '#FF9F0A', '#FF453A
 const homeEl = $('home'), stage = $('stage'), dim = $('homeDim');
 let board, tv, editStart;
 let transfer = null;
-function sendText(id,text,options = {}) {
-  if (!text.trim()) return toast('Önce metin ekle');
-  transfer = {id,text,options};
+// Transfers are in-memory, explicitly initiated and never put data in the URL.
+const accepts = {'03.02':['quantity'],'01.10':['datetime'],'08.02':['text'],'08.04':['text'],'13.06':['table'],'13.07':['table'],'13.14':['image'],'05.01':['image']};
+function sendData(id,type,value,options = {}) {
+  if (!accepts[id]?.includes(type)) return toast('Bu araç veriyi açamıyor');
+  if (type==='image' && !(value instanceof Blob)) return toast('Önce bir görsel hazırla');
+  transfer = {id,type,value,options};
   libBack = null;
   back();
+}
+function sendText(id,text,options = {}) {
+  if (!text.trim()) return toast('Önce metin ekle');
+  sendData(id,id.startsWith('13.')?'table':'text',text,options);
 }
 let active = null; // mounted tool { id, cleanups }
 
@@ -89,7 +96,19 @@ const afterPop = [];
 function backThen(fn) { if (!layers.length) return fn(); afterPop.push(fn); history.back(); }
 let closeV = null;
 addEventListener('popstate', e => {
+  if (!e.state && location.hash.startsWith('#/t/')) {
+    if (active?.ctx?.session?.dirty?.() && !confirm('Kaydedilmemiş PDF projesinden çıkılsın mı?')) {
+      history.replaceState({depth:layers.length},'',toolPath(active.id)); return;
+    }
+    location.reload(); return;
+  }
   const depth = (e.state && e.state.depth) || 0;
+  if (depth<layers.length && top()?.kind==='tool' && active?.ctx?.session?.dirty?.() &&
+      !confirm('PDF projesinde kaydedilmemiş değişiklikler var. Kaydetmeden çıkılsın mı? İptal edip Proje menüsünden taslağı kaydedebilirsin.')) {
+    history.pushState({depth:layers.length},'',toolPath(active.id));
+    afterPop.length=0;
+    return;
+  }
   // close only what was open when Back was pressed: a close may open something new (a tool opened from the
   // library goes back to the library), and that stays
   for (let n = layers.length - depth; n > 0; n--) { const l = layers.pop(); try { l.close(); } catch (err) { console.error(err); } }
@@ -97,8 +116,22 @@ addEventListener('popstate', e => {
   if (want && active && tv.isOpen && want !== active.id && top() && top().kind === 'tool') swapTool(want);
   afterPop.splice(0).forEach(fn => fn());
 });
-function parseHash() { const m = location.hash.match(/^#\/t\/([\d.]+)$/); return m ? follow(m[1]) : null; }
-// a retired id (merged into another tool) → the tool that took it over, set to open on the matching tab
+function parseHash() {
+  const m = location.hash.match(/^#\/t\/(\d{2}\.\d{2})(?:\/([a-zA-Z0-9_-]{1,32}))?$/);
+  if (!m) return null;
+  const id = follow(m[1]);
+  if (id && m[2] && (!active || active.id !== id)) store.tool(id).set('tab',m[2]);
+  return id;
+}
+function toolPath(id) {
+  const tab = active?.id === id && active.ctx?.currentTab?.()?.tab;
+  return '#/t/'+id+(tab ? '/'+encodeURIComponent(tab) : '');
+}
+function syncToolPath() {
+  if (!active?.ctx || top()?.kind!=='tool' || !tv.isOpen) return;
+  const path = toolPath(active.id);
+  if (location.hash!==path) history.replaceState(history.state,'',path);
+}
 function follow(id) {
   const to = MERGED[id]; if (to) { if (to[1]) store.tool(to[0]).set('tab', to[1]); id = to[0]; }
   return available.has(id) ? id : null;
@@ -137,7 +170,9 @@ async function boot() {
 
   board = new Board(stage, {
     onOpen: info => {
-      if (info.block.data.tab) store.tool(info.id).set('tab',info.block.data.tab);
+      const data = info.block.data;
+      info.instance = data.instance;
+      if (data.tab) store.tool(instanceKey(info.id,data.instance)).set('tab',data.tab);
       openTool(info.id, info);
     },
     onHelp: id => showHowto(id),
@@ -189,8 +224,8 @@ async function boot() {
     syncPin();
   }
   updateDate(); setInterval(updateDate, 30000);
-  const onHome = id => spotsOf(id).length > 0;
-  setInterval(() => { parkStray(active && active.id, onHome); checkTimers(active && active.id); }, 1000);
+  const onHome = id => spotsOf(id).some(p=>!p.data.instance);
+  setInterval(() => { parkStray(active && active.id, onHome); checkTimers(instanceKey(active?.id,active?.ctx?.instance)); }, 1000);
   // pay the one-off font fallback cost while idle, after the cubes have landed
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmFonts(), { timeout: 3000 }), 1600);
   setTimeout(preloadTools, 900);
@@ -310,12 +345,12 @@ function openTool(id, from) {
   const t = toolById[id]; if (!t || tv.isOpen) return;
   fb.unlock(); askSensors(id);
   const info = from || launchFromBoard(id) || { tool: t, color: t.sys.color, rect: centerRect(), radius: 28 };
-  info.tool = t;
+  info.tool = from?.instance ? {...t,name:from.block.data.label} : t;
   if (info.block) board.launched(info.block, true);
   if (top() && (top().kind === 'sheet' || top().kind === 'lib')) { const s = layers.pop(); s.kind === 'lib' ? s.under() : s.close(); layers.push({ kind: 'tool', close: () => closeTool() }); history.replaceState({ depth: layers.length }, '', `#/t/${id}`); }
   else pushLayer('tool', () => closeTool(), `#/t/${id}`);
   syncPin(id);
-  tv.open(info, el => mountTool(id, el));
+  tv.open(info, el => mountTool(id, el, from?.instance));
   document.documentElement.classList.add('tool-on');
   const hint = store.tool('_app'), touch = isTouch(), key = touch ? 'backHint' : 'escHint';
   if (!hint.get(key, false)) setTimeout(() => { if (!tv.isOpen) return; toast(touch ? 'Geri dönmek için\nherhangi bir yerden sağa kaydır' : 'Geri dönmek için Esc', 3600); hint.set(key, true); }, 1100);
@@ -423,7 +458,7 @@ function openShare(t, data, opts, canvas) {
   renderHist();
 }
 // a tool's own address: opens straight into it (also from a home-screen shortcut or a message)
-const toolUrl = t => `${SITE_URL}#/t/${t.id}`;
+const toolUrl = t => SITE_URL+toolPath(t.id);
 function linkRow(t) {
   return h('div.group.sh-link', h('div.sub-l', 'Araç bağlantısı'), h('pre.sh-url', toolUrl(t)),
     h('div.row2', btn('Bağlantıyı kopyala', async () => { toast(await copyText(toolUrl(t)) ? 'Bağlantı kopyalandı' : 'Kopyalanamadı'); }),
@@ -435,13 +470,48 @@ function openLinkShare(t) {
   s.body.append(h('p.note', `${t.name} şu an paylaşılacak bir sonuç göstermiyor. Aracın bağlantısını paylaşabilirsin: açan kişi doğrudan bu araca gelir.`), linkRow(t));
 }
 function syncPin(id = active && active.id) { tv.setPinned(store.pinned().includes(id)); }
+function addPersonalCard(ctx,target) {
+  const {id,store:S} = ctx;
+  const s = sheet({title:'Kişisel kart',detent:'half'});
+  const name = h('input.input',{placeholder:'Kart adı',maxLength:40,'aria-label':'Kart adı'});
+  s.body.append(name);
+  let read = () => ({});
+  if (id==='01.04') {
+    const zones = S.get('zones',['Europe/Istanbul','Europe/London','America/New_York','Asia/Tokyo']);
+    const choices = [...new Set([...zones,...(Intl.supportedValuesOf?.('timeZone') || [])])];
+    const zone = select('Saat dilimi',choices,zones[0] || 'Europe/Istanbul');
+    s.body.append(zone.el);
+    read = () => ({zones:[zone.value]});
+  } else if (id==='01.02') {
+    const duration = h('input.input',{type:'number',min:0.01,max:240,step:'any',value:S.get('last',300)/60});
+    const silent = toggle('Sessiz',S.get('silent',false),()=>{});
+    s.body.append(h('label.field','Dakika',duration),silent.el);
+    read = () => ({last:Math.round(Number(duration.value)*60),silent:silent.input.checked});
+  } else if (id==='13.04') {
+    const copy = toggle('Mevcut maddeleri kopyala',false,()=>{});
+    s.body.append(copy.el);
+    read = () => copy.input.checked ? {} : {list:[],shopping:[],frequent:[]};
+  } else s.body.append(h('p.note','Mevcut değerlerin bağımsız bir kopyası oluşturulur.'));
+  s.body.append(btn('Kartı kaydet',()=> {
+    const label = name.value.trim();
+    if (!label) { name.focus(); return toast('Karta bir ad ver'); }
+    const values = read();
+    if (id==='01.02' && !(values.last>=1 && values.last<=14400)) return toast('1 saniye ile 240 dakika arasında süre seç');
+    const instance = Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
+    store.copyTool(instanceKey(id,ctx.instance),instanceKey(id,instance),{...values,cardName:label,cardTab:target?.tab});
+    backThen(()=>pinTool(id,{...target,instance,label}));
+  },'primary'));
+  name.focus();
+}
 function togglePin() {
   const id = active && active.id; if (!id) return;
   const target = active.ctx?.currentTab?.();
-  if (target) {
+  const personal = ['01.02','01.04','01.10','04.03','13.04','13.05'].includes(id);
+  if (target || personal) {
+    const ctx = active.ctx;
     const s = sheet({title:'Kart ayarları',detent:'half'});
     const option = (tab,title) => {
-      const find = () => spotsOf(id).find(p => p.data.tab === tab.tab);
+      const find = () => spotsOf(id).find(p => p.data.tab === tab.tab && p.data.instance === tab.instance);
       const sp = find();
       const action = btn(sp ? title+' kartını kaldır' : title+' kartını ekle', () => backThen(() => {
         if (!sp) return pinTool(id,tab);
@@ -457,7 +527,16 @@ function togglePin() {
       });
       return h('div.group',h('div.group-l',title+' · Kart boyutu'),sizes.el,action);
     };
-    s.body.append(option(target,target.label), h('p.note','Bu kart her zaman seçtiğin sekmeyi açar.'),
+    if (personal) {
+      s.body.append(btn('Kişisel kart oluştur',()=>backThen(()=>addPersonalCard(ctx,target)),'primary'));
+      const saved = store.personal(id).filter(x=>!spotsOf(id).some(p=>p.data.instance===x.instance));
+      if (saved.length) s.body.append(h('details.card.fold',h('summary','Kayıtlı kartlar · '+saved.length),
+        ...saved.map(x=>option(x,x.label))));
+      const own = spotsOf(id).find(p=>ctx.instance && p.data.instance===ctx.instance);
+      if (own) s.body.append(option(own.data,own.data.label));
+    }
+    if (target) s.body.append(option(target,target.label), h('p.note','Bu kart her zaman seçtiğin sekmeyi açar.'));
+    s.body.append(
       option({},toolById[id].name), h('p.note','Genel kart son kullanılan sekmeyi açar.'));
     return;
   }
@@ -499,14 +578,14 @@ function pinTool(id, target = {}) {
   const r = board.pin(id,target); fb.thock();
   toast(`${target.label || toolById[id].name} eklendi · Sayfa ${r.page + 1}`, 4500, { label: 'Geri al', run: () => {
     const d = store.layout[r.page] && store.layout[r.page][r.slot];
-    if (d && d.id === id && d.tab === target.tab) { board.setSlot(r.page, r.slot, null); fb.drop(); if (!board.edit) setTimeout(() => board.trimPages(), 450); }
+    if (d && d.id === id && d.tab === target.tab && d.instance === target.instance) { board.setSlot(r.page, r.slot, null); fb.drop(); if (!board.edit) setTimeout(() => board.trimPages(), 450); }
     cubesChanged();
   } });
   cubesChanged();
   return r;
 }
 function unpinTool(id) {
-  const spots = spotsOf(id).filter(p=>!p.data.tab); board.unpin(id); fb.drop();
+  const spots = spotsOf(id).filter(p=>!p.data.tab && !p.data.instance); board.unpin(id); fb.drop();
   toast(`${toolById[id].name} kaldırıldı\nAracın verileri silinmedi`, 4500, { label: 'Geri al', run: () => restoreSpots(spots) });
   cubesChanged();
 }
@@ -516,10 +595,11 @@ function removedToast(page, slot, data) {
   cubesChanged();
 }
 
-function mountTool(id, body) {
+const instanceKey = (id,instance) => instance ? id+'@'+instance : id;
+function mountTool(id, body, instance) {
   if (!IMPL[id]) {   // its code has not loaded yet (opened right after start-up): mount it as soon as it has
     const wait = { id, cleanups: [], ctx: null, pending: true }; active = wait;
-    loadTool(id).then(() => { if (active === wait && body.isConnected && IMPL[id]) mountTool(id, body); });
+    loadTool(id).then(() => { if (active === wait && body.isConnected && IMPL[id]) mountTool(id, body, instance); });
     return;
   }
   const t = toolById[id], impl = IMPL[id];
@@ -554,10 +634,12 @@ function mountTool(id, body) {
   const ctx = {
     id, tool: t, el: body, color: t.sys.color, fb,
     transferOptions: transfer?.id === id ? transfer.options : {},
-    incoming: transfer?.id === id ? transfer.text : undefined,
-    sendText,
+    incoming: transfer?.id === id ? transfer.value : undefined,
+    sendText, sendData,
+    planEvent: (name,date)=>sendData('01.10','datetime',{name,at:date.getTime()}),
+    sendImage: (id,file,tab)=>backThen(()=>sendData(id,'image',file,{tab})),
     animateEntry: claimEntrance('tool:'+id),
-    store: store.tool(id),
+    instance, store: store.tool(instanceKey(id,instance)),
     ...runners(cleanups),
     globalLoc: () => store.tool('_global').get('loc', null),
     setGlobalLoc: v => store.tool('_global').set('loc', v),
@@ -593,7 +675,13 @@ function mountTool(id, body) {
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
   active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
   tv.setInfo(!!active.help || !!HOWTO[active.id]);
-  if (ctx.incoming !== undefined) toast('Geçici kopya açıldı · Çıkmadan önce sonucu kaydet',3500);
+  if (ctx.currentTab) {
+    queueMicrotask(syncToolPath);
+    ctx.listen(body,'click',()=>queueMicrotask(syncToolPath));
+    ctx.listen(body,'pointerup',()=>queueMicrotask(syncToolPath));
+    ctx.listen(body,'keydown',()=>queueMicrotask(syncToolPath));
+  }
+  if (ctx.incoming !== undefined && id!=='01.10' && id!=='03.02') toast('Geçici kopya açıldı · Çıkmadan önce sonucu kaydet',3500);
   if (!ctx.session) revealTool(body,id,ctx.animateEntry);
   // Collapse the header only when the page needs the space. Never disable
   // scrolling: enlarged text, keyboards and long lists must stay reachable.
@@ -668,14 +756,17 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
   function dispose() { if (!sub) return; for (const fn of sub.cl.reverse()) { try { fn(); } catch (e) { console.error(e); } } sub = null; }
   async function show(k, force) {
     if (k === cur && sub && !force) return;
-    cur = k; S.set(key, k); mark(); dispose();
+    if (!force && ctx.session.uncommitted && !confirm('Henüz eklenmemiş tarama var. Sayfayı eklemeden devam edilsin mi?')) {
+      mark(); return;
+    }
+    cur = k; S.set(key, k); mark(); syncToolPath(); dispose();
     while (bar.nextSibling) bar.nextSibling.remove();
     for (const c of body.children) c.classList.remove('hero');
     if (dock) dock.replaceChildren();
     const t = tabs.find(x => x[0] === k), my = ++token;
     await loadTool(t[2]); if (my !== token || !body.isConnected || !IMPL[t[2]]) return;
     const cl = [], impl = IMPL[t[2]], sid = t[3] || t[2];
-    const s = Object.assign(Object.create(ctx), runners(cl), { id: sid, store: store.tool(sid), fit: false, hero: null, sub: true,
+    const s = Object.assign(Object.create(ctx), runners(cl), { id: sid, store: sid===ctx.id ? ctx.store : store.tool(sid), fit: false, hero: null, sub: true,
       dock: (...els) => { if (dock) dock.append(...els); }, hub: undefined }, opt.share || {});
     sub = { cl, ctx: s };
     try { impl.mount(s); } catch (e) { console.error(e); body.append(h('section.card', h('h3', 'Bu bölüm başlatılamadı'), h('p.note', String(e.message || e)))); }
@@ -930,7 +1021,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   const list = h('div.lib-list.st-' + store.settings.style);
   s.body.append(box, ...(seg ? [seg.el] : []), info, chips, list);
   chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); centerChip(chips, b); });
-  const isOn = id => spotsOf(id).some(p=>!p.data.tab);
+  const isOn = id => spotsOf(id).some(p=>!p.data.tab && !p.data.instance);
   const keep = t => filter === 'all' || (filter === 'on') === isOn(t.id);
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color;
@@ -1011,7 +1102,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   const el = h('div.alib', { role: 'dialog', 'aria-label': 'Tüm araçlar' }, scroll, bar);
   document.body.append(el);
   if (focus) input.focus({ preventScroll: true });
-  const isOn = id => spotsOf(id).some(p=>!p.data.tab);
+  const isOn = id => spotsOf(id).some(p=>!p.data.tab && !p.data.instance);
   const keep = t => !editing || filter === 'all' || (filter === 'on') === isOn(t.id);
   const tile = t => {
     const on = isOn(t.id), c = t.sys.color, quick = editing || !!input.value.trim();
@@ -1368,7 +1459,7 @@ async function pickShared() {
   store.tool('_global').set('loc', v); board.tickFaces(); fb.thock(); toast(`Konum: ${placeText(v)}`);
 }
 // A preset affects only the active personal board.
-const boardName = i => 'Özelleştirilmiş '+(i+1);
+const boardName = i => store.boardName(i) || 'Özelleştirilmiş '+(i+1);
 function openTemplates() {
   $('toast').classList.remove('show','act');
   const s = sheet({title:'Pano şablonu',detent:'full',cls:'templates'});
@@ -1412,7 +1503,16 @@ function openTemplates() {
           fb.select(); pending = null; render();
           slots.children[i].querySelector('.board-select').focus();
         }},'Sıfırla'));
-      return h('div.board-slot'+(active?'.selected':''),select,reset);
+      const edit = btn('✎',()=>{
+        const input = h('input.input',{value:store.boardName(i),placeholder:name,maxLength:28,'aria-label':'Pano adı'});
+        const save = () => {store.renameBoard(i,input.value); render();};
+        input.onkeydown = e=>{if(e.key==='Enter') save();};
+        slots.children[i].replaceChildren(input,btn('Kaydet',save),btn('Vazgeç',render,'ghost'));
+        input.focus(); input.select();
+      },'ghost');
+      edit.setAttribute('aria-label',name+' · Adını değiştir');
+      edit.classList.add('board-rename');
+      return h('div.board-slot'+(active?'.selected':''),select,edit,reset);
     }));
   }
   render();

@@ -430,16 +430,57 @@ export function measInfo(ctx, o = {}) {
     return s < 2 ? (st.fresh || 'canlı') : s < 60 ? `${Math.floor(s)} sn önce` : s < 3600 ? `${Math.floor(s / 60)} dk önce` : new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); };
   const when = () => t ? `${new Date(t).toLocaleTimeString('tr-TR')} · ${ago()}` : 'Henüz ölçüm yok';
   let sheetAge = null;
+  let readings=[], unit='', reference=null, source='';
+  function sample(value,u,src=st.src,interval=100) {
+    if (!Number.isFinite(value)) return;
+    if (unit!==u || source!==src) { readings=[]; reference=null; unit=u; source=src; }
+    const at = Date.now();
+    if (readings.length && at-readings.at(-1).at<interval) return;
+    if (readings.length>=1200) readings.splice(0,100);
+    readings.push({at,value});
+  }
+  function historySection(sheet) {
+    const box = h('div.group'), rows = readings.slice();
+    const log = ctx.store.get('measurementLog',[]);
+    if (!rows.length && !log.length) return;
+    sheet.body.append(box);
+    const last=rows.at(-1), u=unit, src=source;
+    const format = v=>fmt(v,3);
+    function render() {
+      box.replaceChildren();
+      if (last) {
+        const values=rows.map(r=>r.value);
+        const summary={at:last.at,unit:u,src,min:Math.min(...values),max:Math.max(...values),
+          avg:values.reduce((sum,v)=>sum+v,0)/values.length};
+        const previous=log.find(x=>x.unit===u && x.src===src && x.at!==last.at);
+        box.append(h('b',rows.length+' örnek · '+u),h('small',src),
+          h('p.note','Min '+format(summary.min)+' · Ort '+format(summary.avg)+' · Maks '+format(summary.max)),
+          h('p.note',previous ? 'Önceki ortalamadan fark '+format(summary.avg-previous.avg)+' '+u : 'Son örnekler · Bilgi ekranını açtığın andaki değerler'),
+          row(btn('Özeti kaydet',()=>{
+            if (log.some(x=>x.at===last.at)) return toast('Bu ölçüm kayıtlı');
+            log.unshift(summary); log.splice(20); ctx.store.set('measurementLog',log); render();
+          }),btn('CSV indir',()=>download('Zaman;Değer;Birim;Kaynak\n'+rows.map(r=>[new Date(r.at).toISOString(),r.value,u,src.replace(/[;\n]/g,' ')].join(';')).join('\n'),'olcum.csv','text/csv'))),
+          btn(reference==null?'Son değeri referans al':'Referansı kaldır · Δ '+format(last.value-reference)+' '+u,()=>{
+            reference=reference==null ? last.value : null; render();
+          },'ghost'));
+      }
+      if (log.length) box.append(h('b','Kayıtlar · Ortalama'),...log.map(x=>h('div.li',new Date(x.at).toLocaleString('tr-TR')+' · '+format(x.avg)+' '+x.unit)),
+        btn('Ölçüm geçmişini temizle',()=>{if(confirm('Bu aracın ölçüm geçmişi silinsin mi?')){log.length=0;ctx.store.set('measurementLog',[]);render();}},'danger'));
+    }
+    render();
+  }
   const paint = () => { live = !!t && Date.now() - t < 2000; el.classList.toggle('live', live);
     setText(txt, st.short || [st.src, st.unit, st.acc].filter(Boolean).join(' · ')); setText(age, ago());
     if (sheetAge && sheetAge.isConnected) setText(sheetAge, when()); };
   el.addEventListener('click', () => {
     const o = { title: 'Ölçüm bilgisi', detent: 'half' }, s = ctx.sheet ? ctx.sheet(o) : openSheet(o); sheetAge = h('dd', when());
     s.body.append(h('dl.mi-dl', ...MI_ROWS.flatMap(([k, l]) => [h('dt', l), h('dd', st[k] || '—')]), h('dt', 'Son güncelleme'), sheetAge));
+    historySection(s);
+    st.actions?.(s.body);
     fb.tick && fb.tick();
   });
   ctx.every(paint, 1000); paint();
-  return { el, reset() { t=0; paint(); }, set(p) { Object.assign(st, p); paint(); }, warn(on) { el.classList.toggle('warn', !!on); }, stamp(at) { t = at || Date.now(); if (el.classList.contains('warn')) el.classList.remove('warn'); if (!live || at) paint(); } };
+  return { el, sample, reset() { t=0; readings=[]; reference=null; paint(); }, set(p) { Object.assign(st, p); paint(); }, warn(on) { el.classList.toggle('warn', !!on); }, stamp(at) { t = at || Date.now(); if (el.classList.contains('warn')) el.classList.remove('warn'); if (!live || at) paint(); } };
 }
 
 export function gate({ title, text, button = 'Başlat', run, unsupported }) {

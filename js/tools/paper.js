@@ -1,10 +1,15 @@
 // PDF merkezi: scan a document with the camera, make a PDF from pictures, join PDFs, take pages out of one.
 // Everything happens on the phone: no file leaves it. The PDF code and the scanner are Toolest's own (lib/pdf.js, lib/scan.js).
-import { h, card, row, btn, note, css, fmt, toast, download, segmented, canvasBox, field, setText } from '../ui.js';
+import { h, card, row, btn, note, css, fmt, toast, download, segmented, toggle, canvasBox, field, setText } from '../ui.js';
 import { PdfDoc, assemble, imagesPdf, parseRanges, zip } from '../lib/pdf.js';
 import { findSheet, warp, look, jpegBytes, defaultQuad } from '../lib/scan.js';
 
 css('paper', `
+.hub-bar:has(.pp-project){flex-direction:row;align-items:center;gap:4px}
+.hub-bar:has(.pp-project) .seg{min-width:0;flex:1}
+.hub-bar:has(.pp-project) .seg button{font-size:clamp(11px,3.4vw,14px);padding-inline:2px}
+.pp-project.btn{flex:none;min-height:42px;font-size:13px;padding:6px}
+
 .tv-scroll.fit .tool-body>.card.pp-shrink{min-height:200px}   /* its list scrolls inside it, so the buttons under it stay on the screen */
 .pp-card{display:flex;flex-direction:column;gap:10px}
 .pp-empty{flex:1 1 auto;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px;border-radius:18px;border:1.5px dashed color-mix(in srgb,var(--ink) 18%,transparent);color:var(--muted);font-size:14.5px;line-height:1.4}
@@ -86,9 +91,112 @@ function place(w, hh, paper, margin) {
   const s = Math.min((pw - 2 * m) / w, (ph - 2 * m) / hh), dw = w * s, dh = hh * s;
   return { pw, ph, x: (pw - dw) / 2, y: (ph - dh) / 2, dw, dh };
 }
-async function picturesPdf(cvs, paper, margin) {
+// One opt-in draft in IndexedDB. Canvas pixels and PDF input bytes are never put in settings.
+async function draftDB(mode,value) {
+  const db = await new Promise((resolve,reject)=>{
+    const req = indexedDB.open('toolest-pdf',1);
+    req.onupgradeneeded = ()=>req.result.createObjectStore('drafts');
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
+  });
+  try {
+    return await new Promise((resolve,reject)=>{
+      const tx = db.transaction('drafts',mode==='get'?'readonly':'readwrite');
+      const table = tx.objectStore('drafts');
+      const req = mode==='put' ? table.put(value,'current') : table[mode]('current');
+      tx.oncomplete = ()=>resolve(req.result);
+      tx.onabort = ()=>reject(new Error('Taslak kaydedilemedi. Cihazda boş alanı kontrol et.'));
+    });
+  } finally { db.close(); }
+}
+function setupProject(ctx) {
+  const s = ctx.session;
+  if (s.dirty) return;
+  const ids = new WeakMap();
+  let n=0;
+  const identity = o=>{ if (!ids.has(o)) ids.set(o,++n); return ids.get(o); };
+  const stamp = ()=>JSON.stringify([...[s.scanPages,s.imagePages,s.pdfJoin].map(a=>(a||[]).map(identity)),
+    s.edit && [identity(s.edit.doc),s.edit.range,s.edit.act,s.edit.turn]]);
+  const empty = stamp();
+  let saved = empty;
+  s.dirty = ()=>!!s.uncommitted || stamp()!==saved;
+  const bar = ctx.el.querySelector('.hub-bar');
+  const project = btn('Proje',open,'ghost');
+  project.classList.add('pp-project');
+  bar.append(project);
+  async function open() {
+    const panel = ctx.sheet({title:'Belge projesi',detent:'half'});
+    const status = note('Taslak kontrol ediliyor…');
+    const compact = toggle('Görsel PDF’lerinde daha küçük dosya',!!s.compact,v=>s.compact=v);
+    panel.body.append(compact.el,status);
+    let old;
+    try { old = await draftDB('get'); }
+    catch { status.textContent='Bu tarayıcıda yerel taslak açılamadı.'; return; }
+    status.textContent = old ? 'Kayıt · '+new Date(old.at).toLocaleString('tr-TR') : 'Henüz kayıt yok.';
+    const save = btn('Taslağı kaydet',()=>busy(save,async()=>{
+      if (s.uncommitted) return toast('Önce taramayı tamamlayıp Sayfa ekle’ye dokun');
+      if (old && !confirm('Cihazdaki önceki taslak değiştirilsin mi?')) return;
+      const snapshot = stamp();
+      const data = {at:Date.now(),tab:ctx.currentTab().tab,compact:s.compact,scan:[],images:[],
+        files:(s.pdfJoin||[]).map(f=>({name:f.name,b:f.doc.b})),
+        edit:s.edit && {...s.edit,doc:undefined,b:s.edit.doc.b}};
+      for(const [pages,out] of [[s.scanPages,data.scan],[s.imagePages,data.images]]) {
+        for (const p of pages||[]) {
+          save.textContent = 'Kaydediliyor · '+(out.length+1)+' / '+pages.length;
+          const blob = await new Promise(resolve=>p.cv.toBlob(resolve,'image/png'));
+          if (!blob) throw Error('Görsel kaydedilemedi');
+          out.push({name:p.name,blob});
+        }
+      }
+      if (snapshot!==stamp()) throw Error('Proje değişti. Yeniden kaydet.');
+      await draftDB('put',data);
+      saved=snapshot;
+      if (panel.body.isConnected) panel.onRequestClose();
+      toast('Taslak bu cihaza kaydedildi');
+    }),'primary');
+    panel.body.append(save);
+    if (old) {
+      const load = btn('Taslağı aç',()=>busy(load,async()=>{
+        if (s.dirty() && !confirm('Kaydedilmemiş çalışma yerine taslak açılsın mı?')) return;
+        const restored = {scanPages:[],imagePages:[],pdfJoin:[],edit:null,compact:old.compact};
+        for (const [files,out] of [[old.scan,restored.scanPages],[old.images,restored.imagePages]]) {
+          for (const f of files) {
+            const cv = await loadPicture(f.blob);
+            out.push({cv,name:f.name,th:thumbOf(cv)});
+          }
+        }
+        for (const f of old.files) restored.pdfJoin.push({name:f.name,size:f.b.byteLength,doc:await PdfDoc.open(f.b)});
+        if(old.edit) restored.edit = {...old.edit,doc:await PdfDoc.open(old.edit.b)};
+        if (!panel.body.isConnected) return;
+        Object.assign(s,restored);
+        panel.onRequestClose();
+        await ctx.showTab(old.tab,true);
+        saved=stamp();
+        toast('Taslak açıldı');
+      }));
+      panel.body.append(load,btn('Kayıtlı taslağı sil',async()=>{
+        if (!confirm('Cihazdaki PDF taslağı silinsin mi?')) return;
+        try { await draftDB('delete'); saved=empty; panel.onRequestClose(); toast('Taslak silindi'); }
+        catch { toast('Taslak silinemedi'); }
+      },'danger'));
+    }
+    panel.body.append(note('Bu cihazda tek taslak saklanır. Eklenmiş sayfalar, görseller ve PDF dosyaları dahildir. Tarayıcı verilerini temizlersen taslak silinir.'));
+  }
+}
+async function openPDF(data) {
+  const doc = await PdfDoc.open(data);
+  const root = doc.get(doc.trailer.get('Root'));
+  if (root.has('AcroForm')) throw Error('Form veya imza içeren PDF düzenlenemiyor. Önce düzleştirilmiş bir kopya oluştur.');
+  if (root.has('OCProperties') || doc.pages.some(p=>p.dict.has('Annots'))) {
+    if (!confirm('Bu PDF katmanlar, bağlantılar veya açıklamalar içeriyor. Bunlar çıktıda değişebilir. Bir kopyayla devam edilsin mi?')) throw Error('Belge eklenmedi');
+  }
+  return doc;
+}
+async function picturesPdf(cvs, paper, margin,ctx) {
   const out = [];
-  for (const c of cvs) { const jpeg = await jpegBytes(c, .85); out.push({ jpeg, w: c.width, h: c.height, ...place(c.width, c.height, paper, margin) }); }
+  for (const c of cvs) {
+    if (cvs.length>1) toast('PDF hazırlanıyor · '+(out.length+1)+' / '+cvs.length,1000);
+    const jpeg = await jpegBytes(c, ctx.session.compact ? .62 : .85); out.push({ jpeg, w: c.width, h: c.height, ...place(c.width, c.height, paper, margin) }); }
   return imagesPdf(out);
 }
 // the save and share buttons for a tab's dock
@@ -111,6 +219,7 @@ function outRow(ctx, label, make) {
 export default {
   // ——— Tara: the camera's photo of a sheet, its corners found, straightened and cleaned ———
   pdfscan: { noDock: true, mount(ctx) {
+    setupProject(ctx);
     ctx.fit = true;
     const pages = ctx.session.scanPages ??= [], queue = []; let mode = 'empty', src = null, quad = null, straight = null, result = null, kind = ctx.store.get('look', 'doc'), drag = null;
     const wrap = h('div.ps-wrap'), cvs = canvasBox(ctx, 1.3); wrap.append(cvs.wrap);
@@ -123,7 +232,7 @@ export default {
     const bFix = btn('Düzelt', () => straighten(), 'primary'), bAgain = btn('Kırpmaya dön', () => { mode = 'crop'; sync(); }, 'ghost'), bCancel = btn('Vazgeç', () => next(), 'ghost');
     const bAdd = btn('Sayfa ekle', () => { pages.push({ cv: result, th: thumbOf(result) }); ctx.fb.success(); toast(`${pages.length}. sayfa eklendi`); renderStrip(); next(); }, 'primary');
     const rowStart = row(bGal, bShoot), rowCrop = row(bCancel, bAuto, bFix), rowDone = h('div.ps-tools', looks.el, row(bAgain, bAdd));
-    const out = outRow(ctx, 'PDF kaydet', async () => { if (!pages.length) { toast('Önce bir sayfa ekle'); return []; } return [await picturesPdf(pages.map(p => p.cv), 'scan', 'none'), `tarama-${stamp()}.pdf`, 'application/pdf']; });
+    const out = outRow(ctx, 'PDF kaydet', async () => { if (!pages.length) { toast('Önce bir sayfa ekle'); return []; } return [await picturesPdf(pages.map(p => p.cv), 'scan', 'none',ctx), `tarama-${stamp()}.pdf`, 'application/pdf']; });
     const bJpg = btn('JPEG', () => busy(bJpg, async () => { if (!pages.length) return toast('Önce bir sayfa ekle');
       if (pages.length === 1) return give(await jpegBytes(pages[0].cv, .9), `tarama-${stamp()}.jpg`, 'image/jpeg', 'save');
       const files = []; for (let i = 0; i < pages.length; i++) files.push({ name: `tarama-${String(i + 1).padStart(2, '0')}.jpg`, data: await jpegBytes(pages[i].cv, .9) });
@@ -132,7 +241,9 @@ export default {
     const tools = h('div.ps-tools');
     const top = card(shoot, gallery, h('div.pp-card.fcg', wrap, tools), strip, sum, out.el, out.merge); top.classList.add('grow', 'fcg', 'pp-card', 'pp-shrink'); ctx.el.append(top);
 
+    ctx.cleanup(()=>{ctx.session.uncommitted=false;});
     function sync() {
+      ctx.session.uncommitted = mode!=='empty';
       hint.hidden = mode !== 'empty';
       tools.replaceChildren(mode === 'empty' ? rowStart : mode === 'crop' ? rowCrop : rowDone);
       out.merge.hidden = out.el.hidden = !pages.length || mode !== 'empty';
@@ -185,6 +296,7 @@ export default {
 
   // ——— Görselden PDF ———
   pdfimg: { noDock: true, mount(ctx) {
+    setupProject(ctx);
     ctx.fit = true;
     const S = ctx.store, items = ctx.session.imagePages ??= []; let paper = S.get('paper', 'a4'), margin = S.get('margin', 'thin');
     const pick = picker('image/*', true, f => add(f));
@@ -194,7 +306,7 @@ export default {
     const sMargin = segmented([['none', 'Kenarsız'], ['thin', 'Dar kenar'], ['wide', 'Geniş kenar']], margin, v => { margin = v; S.set('margin', v); });
     const opts = h('div.pp-opts', sPaper.el, sMargin.el);
     const main = h('div.pp-card.grow.fcg', none, grid, sum);
-    const out = outRow(ctx, 'PDF oluştur', async () => { if (!items.length) { toast('Önce görsel seç'); return []; } return [await picturesPdf(items.map(x => x.cv), paper, margin), `gorseller-${stamp()}.pdf`, 'application/pdf']; });
+    const out = outRow(ctx, 'PDF oluştur', async () => { if (!items.length) { toast('Önce görsel seç'); return []; } return [await picturesPdf(items.map(x => x.cv), paper, margin,ctx), `gorseller-${stamp()}.pdf`, 'application/pdf']; });
     out.el.prepend(btn('Görsel ekle', () => pick.click(), 'ghost'));
     const top = card(pick, main); top.classList.add('grow', 'fcg', 'pp-shrink'); ctx.el.append(top, card(opts, out.el, out.merge));
     dropZone(main, f => f.type.startsWith('image/'), add);
@@ -211,10 +323,15 @@ export default {
     }
     function sync() { out.merge.hidden = !items.length; none.hidden = !!items.length; grid.hidden = !items.length; sMargin.el.hidden = paper === 'img'; sum.hidden = !items.length; if (items.length) sum.replaceChildren(h('span', 'Sayfa'), h('b', String(items.length))); }
     render();
+    if (ctx.incoming && !ctx.session.received) {
+      ctx.session.received=true;
+      add([new File([ctx.incoming],'Görüntü',{type:ctx.incoming.type})]);
+    }
   } },
 
   // ——— Birleştir ———
   pdfjoin: { noDock: true, mount(ctx) {
+    setupProject(ctx);
     ctx.fit = true;
     const files = ctx.session.pdfJoin ??= [], pick = picker('application/pdf,.pdf', true, f => add(f));
     const list = h('div.pp-list'), none = empty(DOC_SVG, 'PDF’leri birleştir', 'İki ya da daha çok PDF seç, sırasını ayarla, tek dosya olsun. Dosyalar telefondan çıkmaz.'), sum = h('div.pp-sum');
@@ -226,8 +343,12 @@ export default {
     const top = card(pick, main); top.classList.add('grow', 'fcg', 'pp-shrink'); ctx.el.append(top, card(out.el));
     dropZone(main, f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name), add);
     async function add(fs) {
-      for (const f of fs) { try { const doc = await PdfDoc.open(await f.arrayBuffer()); files.push({ name: f.name, size: f.size, doc }); } catch (e) { toast(`${f.name}: ${e.message}`); } }
-      if (files.length) ctx.fb.success(); render();
+      let added = 0;
+      for (const [index,f] of Array.from(fs).entries()) { try {
+        if (fs.length>1 || f.size>5e6) toast('PDF okunuyor · '+(index+1)+' / '+fs.length);
+        const doc = await openPDF(await f.arrayBuffer());
+        added++; files.push({ name: f.name, size: f.size, doc }); } catch (e) { toast(`${f.name}: ${e.message}`); } }
+      if (added) ctx.fb.success(); render();
     }
     function render() {
       addButton.textContent = files.length === 1 ? 'Bir PDF daha ekle' : 'PDF ekle';
@@ -246,6 +367,7 @@ export default {
 
   // ——— Sayfalar: take pages out, delete, turn, split ———
   pdfpages: { noDock: true, mount(ctx) {
+    setupProject(ctx);
     ctx.fit = true;
     const S = ctx.store; let doc = null, name = '', sel = new Set(), act = S.get('act', 'take'), turn = 90;
     const pick = picker('application/pdf,.pdf', false, f => open(f[0]));
@@ -254,7 +376,7 @@ export default {
     const rng = field('Sayfalar', { placeholder: 'Dokun ya da yaz: 1-3, 5, 8-', inputmode: 'text', enterkeyhint: 'done' });
     rng.input.addEventListener('input', () => { const r = doc && parseRanges(rng.value, doc.pages.length); sel = new Set(r || []); paint(); });
     const acts = segmented([['take', 'Ayıkla'], ['del', 'Sil'], ['turn', 'Döndür'], ['split', 'Ayır']], act, v => { act = v; S.set('act', v); paint(); });
-    const turns = segmented([[90, '90° sağa'], [180, '180°'], [270, '90° sola']], turn, v => { turn = +v; });
+    const turns = segmented([[90, '90° sağa'], [180, '180°'], [270, '90° sola']], turn, v => { turn = +v; sync(); });
     const help = h('p.note');
     const main = h('div.pp-card.grow.fcg', none, head, pagesEl);
     const out = outRow(ctx, 'Kaydet', async () => {
@@ -271,23 +393,36 @@ export default {
     const top = card(pick, main); top.classList.add('grow', 'fcg', 'pp-shrink'); ctx.el.append(top, card(h('div.pp-opts', acts.el, turns.el, rng.el), help, out.el));
     dropZone(main, f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name), f => open(f[0]));
     async function open(f) {
-      try { doc = await PdfDoc.open(await f.arrayBuffer()); name = f.name; sel = new Set(); rng.value = ''; ctx.fb.success(); }
+      try {
+        if (!f.doc && doc && !confirm('Açık PDF ve sayfa seçimi değiştirilsin mi?')) return;
+        doc = f.doc || await openPDF(await f.arrayBuffer());
+        name = f.name;
+        rng.value = f.range || '';
+        sel = new Set(parseRanges(rng.value,doc.pages.length) || []);
+        if (f.act) { act=f.act; acts.set(act); turn=f.turn; turns.set(turn); }
+        else ctx.fb.success();
+      }
       catch (e) { toast(e.message); return; }
       const n = doc.pages.length;
       head.replaceChildren(h('span.ic', 'PDF'), h('div', h('b', name), h('small', `${n} sayfa · ${size(f.size)}`)), h('button', { type: 'button', 'aria-label': 'Hepsini seç', onclick: () => { sel = sel.size === n ? new Set() : new Set(doc.pages.keys()); writeRange(); paint(); ctx.fb.tick(); } }, '☰'));
+      head.append(h('button',{type:'button','aria-label':'Sayfa sırasını ters çevir',onclick:()=>{
+        sel = new Set([...(sel.size ? sel : doc.pages.keys())].reverse());
+        act='take'; acts.set(act); S.set('act',act); writeRange(); paint();
+      }},'⇅'));
       pagesEl.replaceChildren(...doc.pages.map((_, i) => { const s = doc.pageSize(i); return h('button.pp-pg' + (s.w > s.h ? '.land' : ''), { type: 'button', 'data-i': i, 'aria-label': `Sayfa ${i + 1}`, onclick: () => { if (sel.has(i)) sel.delete(i); else sel.add(i); writeRange(); paint(); ctx.fb.tick(); } }, String(i + 1), h('i')); }));
       sync(); paint();
     }
     // the selection as ranges ("1-3, 5"); typed text is kept as typed
     function writeRange() { const a = [...sel], parts = []; for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; parts.push(j > i ? `${a[i] + 1}-${a[j] + 1}` : `${a[i] + 1}`); i = j; } rng.value = parts.join(', '); }
-    function paint() { const order = [...sel]; pagesEl.querySelectorAll('.pp-pg').forEach(b => { const i = +b.dataset.i, on = sel.has(i); b.classList.toggle('on', on); b.lastChild.textContent = on && act === 'take' ? String(order.indexOf(i) + 1) : ''; }); sync(); }
+    function paint() { const positions = new Map([...sel].map((v,i)=>[v,i+1])); pagesEl.querySelectorAll('.pp-pg').forEach(b => { const i = +b.dataset.i, on = sel.has(i); b.classList.toggle('on', on); b.lastChild.textContent = on && act === 'take' ? String(positions.get(i)) : ''; }); sync(); }
     function sync() {
+      if (doc) ctx.session.edit = {doc,name,size:doc.b.byteLength,range:rng.value,act,turn};
       none.hidden = !!doc; head.hidden = pagesEl.hidden = !doc; turns.el.hidden = act !== 'turn';
       const k = sel.size;
       help.textContent = !doc ? 'PDF dosyası seç ya da buraya sürükle.' : act === 'take' ? (k ? `${k} sayfa, seçtiğin sırayla yeni bir PDF olur.` : 'Almak istediğin sayfalara dokun.') :
         act === 'del' ? (k ? `${k} sayfa silinir, ${doc.pages.length - k} sayfa kalır.` : 'Silinecek sayfalara dokun.') :
         act === 'turn' ? (k ? `${k} sayfa döndürülür.` : 'Döndürülecek sayfalara dokun.') : (k ? `${k} sayfa ayrı PDF’ler olur (ZIP).` : 'Seçmezsen her sayfa ayrı PDF olur (ZIP).');
     }
-    sync();
+    if (ctx.session.edit) open(ctx.session.edit); else sync();
   } },
 };

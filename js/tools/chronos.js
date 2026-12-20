@@ -6,7 +6,7 @@ import { h, card, row, grid, btn, readout, stat, field, select, segmented, toggl
 import { prayerTimes, PRAYER_METHODS, fmtTime, inZone } from '../lib/astro.js';
 import { SandGlass, Turner } from '../lib/sandglass.js';
 import { accentText } from '../cubes.js';
-import { hourglass as HG } from '../timers.js';
+import { recordFocus, hourglass as HG } from '../timers.js';
 
 const DAY = 86400000;
 const tr = new Intl.RelativeTimeFormat('tr', { numeric: 'auto' });
@@ -171,7 +171,7 @@ export default {
 
   '01.02': { mount(ctx) { // Geri sayım
     const k = knob({ min: 0, max: 4 * 3600, step: 5, perRev: 300, value: ctx.store.get('last', 300), label: 'SÜRE', size: 250, format: v => hms(v * 1000), onEnd: v => ctx.store.set('last', v) });
-    const T = deadlineTimer(ctx, 'timer', () => { ctx.fb.alarm(); ctx.fb.notify('Toolest', 'Geri sayım tamamlandı'); toast('Süre doldu'); k.lock(false); k.set(T.st.total / 1000); sync(); });
+    const T = deadlineTimer(ctx, 'timer', () => { if (!ctx.store.get('silent',false)) { ctx.fb.alarm(); ctx.fb.notify(ctx.store.get('cardName','Toolest'), 'Geri sayım tamamlandı'); } toast('Süre doldu'); k.lock(false); k.set(T.st.total / 1000); sync(); });
     const go = btn('Başlat', () => { if (T.st.running) T.pause(); else if (T.st.remaining > 0 && T.st.remaining < T.st.total) T.start(); else T.start(k.value * 1000); ctx.fb.select(); sync(); }, 'primary big');
     const rs = btn('Sıfırla', () => { T.reset(); k.lock(false); k.refresh(); sync(); }, 'big');
     const presets = row(...[1, 3, 5, 10, 15, 30, 60].map(m => btn(`${m} dk`, () => { if (!T.st.running) { k.set(m * 60); ctx.store.set('last', m * 60); } }, 'ghost'))); presets.classList.add('chips-row');
@@ -212,7 +212,7 @@ export default {
     const k = knob({ min: 1, max: 90, step: 1, value: cfg.focus, label: names[ph.phase], size: 250, sweep: 300, format: v => `${pad(v)}:00`, onEnd: v => { cfg.focus = v; S.set('cfg', cfg); } });
     const T = deadlineTimer(ctx, 'timer', () => {
       ctx.fb.alarm(2);
-      if (ph.phase === 'focus') { ph.done++; ph.phase = ph.done % cfg.every === 0 ? 'long' : 'short'; } else ph.phase = 'focus';
+      if (ph.phase === 'focus') { recordFocus(cfg.focus); ph.done++; ph.phase = ph.done % cfg.every === 0 ? 'long' : 'short'; } else ph.phase = 'focus';
       S.set('ph', ph); ctx.fb.notify('Odak zamanlayıcı', ph.phase === 'focus' ? 'Mola bitti — odak zamanı' : 'Harika iş! Mola zamanı');
       T.reset(cfg[ph.phase] * 60000); if (cfg.auto) T.start(); sync();
     });
@@ -230,7 +230,12 @@ export default {
       dots.replaceChildren(...Array.from({ length: cfg.every }, (_, i) => h('i' + (i < ph.done % cfg.every || (ph.phase === 'long' && ph.done && i < cfg.every) ? '.on' : ''))));
     }
     ctx.loop(() => { if (!(T.st.running || T.st.remaining > 0)) return false; const r = T.remaining(); k.show(Math.min(90, r / 60000)); k.setDisplay(hms(Math.ceil(r / 1000) * 1000)); });
-    ctx.el.append(card(k.el, dots, row(skip, go), h('div.spacer'), row(reset)), h('details.card.fold', h('summary', h('span', 'Ayarlar'), h('small', `Tamamlanan odak: ${ph.done}`)), grid(3, fs.el, fl.el, fe.el), auto.el, note('Kadran yalnızca odak süresini ayarlar.')));
+    ctx.el.append(card(k.el, dots, row(skip, go), h('div.spacer'), row(reset)), h('details.card.fold', h('summary', h('span', 'Ayarlar'), h('small', `Tamamlanan odak: ${ph.done}`)), grid(3, fs.el, fl.el, fe.el), auto.el, btn('Odak geçmişi',()=>{
+      const sheet = ctx.sheet({title:'Odak geçmişi',detent:'half'});
+      const log = S.get('sessions',[]);
+      sheet.body.append(note(log.length ? 'Son '+log.length+' oturum · '+log.reduce((a,v)=>a+v.minutes,0)+' dakika' : 'Henüz tamamlanan oturum yok.'),
+        ...log.map(v=>h('div.li',new Date(v.at).toLocaleString('tr-TR')+' · '+v.minutes+' dk')));
+    }), note('Kadran yalnızca odak süresini ayarlar.')));
     sync();
   } },
 
@@ -407,6 +412,11 @@ export default {
   '01.10': { mount(ctx) { // Etkinliğe geri sayım
     const S = ctx.store; let evs = S.get('events', [{ name: 'Yılbaşı', at: new Date(new Date().getFullYear() + 1, 0, 1).getTime() }]);
     const listEl = h('div.list'), nm = field('Etkinlik', { placeholder: 'Örn. Doğum günü', inputmode: 'text' }), dt = field('Tarih ve saat', { type: 'datetime-local', value: dtInput(new Date(Date.now() + 7 * DAY)) });
+    if (ctx.incoming) {
+      nm.value = ctx.incoming.name;
+      dt.value = dtInput(new Date(ctx.incoming.at));
+      toast('Tarihi kontrol edip Ekle’ye dokun');
+    }
     const save = () => S.set('events', evs);
     function render() {
       const now = Date.now(); evs.sort((a, b) => a.at - b.at);

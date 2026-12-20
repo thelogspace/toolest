@@ -4,7 +4,7 @@
 import { flapClock } from './clockface.js';
 import { sunTimes, sunHorizontal, moonIllumination, phaseName, prayerTimes, fmtTime, helio, PLANETS, moonPhases, PHASE_NAMES } from './lib/astro.js';
 import { drawMoon } from './lib/sky.js';
-import { stopwatch, countdown, pomodoro, hourglass, multi } from './timers.js';
+import { stopwatch, countdownFor, pomodoro, hourglass, multi } from './timers.js';
 import { battery as devBattery, cpuWatch, readAll as devRead } from './lib/device.js';
 import { Hourglass } from './lib/hourglass.js';
 import { fb } from './feedback.js';
@@ -273,6 +273,8 @@ export const FACES = {
   '01.02': { mount(el, api) { // countdown: time left + progress, start / pause in place (big: end, length, gone)
     const t = dh('cf-count mono'), bar = dh('cf-bar acc', '<i></i>'), sub = dh('cf-sub'), info = bigSplit(el, api, t, bar, sub);
     const act = actButton(el);
+    const countdown = countdownFor(api.instance ? '01.02@'+api.instance : '01.02');
+    const countdownLast = () => api.store('01.02').get('last',300);
     const set = () => {
       const st = countdown.st(), busy = countdown.busy(), r = countdown.remaining();
       const ms = busy ? r : countdownLast() * 1000;
@@ -329,6 +331,17 @@ export const FACES = {
     set(); return { update: set, action() { const on = pomodoro.toggle(); on ? fb.select() : fb.thock(.6); set(); } };
   } },
   '01.04': { mount(el, api) { // world clock (big: six cities)
+    const personal = api.instance && api.store('01.04').get('zones',[])[0];
+    if (personal) {
+      const time = dh('cf-count mono'), day = dh('cf-sub');
+      el.append(time,day);
+      const update = () => {
+        const now = new Date();
+        time.textContent = now.toLocaleTimeString('tr-TR',{timeZone:personal,hour:'2-digit',minute:'2-digit'});
+        day.textContent = now.toLocaleDateString('tr-TR',{timeZone:personal,weekday:'short',day:'numeric',month:'short'});
+      };
+      update(); return {update};
+    }
     const Z = [['Londra', 'Europe/London'], ['New York', 'America/New_York'], ['Tokyo', 'Asia/Tokyo'], ['Dubai', 'Asia/Dubai'], ['Sidney', 'Australia/Sydney'], ['Los Angeles', 'America/Los_Angeles']].slice(0, sizeOf(api) === 's' ? 3 : 6);
     const box = dh('cf-zones'); el.append(box);
     const rows = Z.map(([n]) => { const r = dh('cf-row', `<span>${n}</span><b class="mono"></b>`); box.append(r); return r.querySelector('b'); });
@@ -820,7 +833,7 @@ export const FACES = {
   } },
 };
 
-const countdownLast = () => store.tool('01.02').get('last', 300);
+
 function moonFace(el, api) {
   const box = dh('cf-moonbox'), s = dh('cf-sub'), big = sizeOf(api) !== 's', list = big ? dh('cf-pt cf-moonlist') : null; el.append(box, s); if (list) el.append(list);
   const cv = canvasIn(box, () => draw());

@@ -49,8 +49,43 @@ async function openMic(ctx, fft = 2048) {
   ctx.cleanup(() => { stream.getTracks().forEach(t => t.stop()); try { src.disconnect(); } catch {} ctx.fb.micActive = false; });
   return { ac, an, stream, src };
 }
+// Keep the recorder mounted. A recording measures digital amplitude, never acoustic SPL.
+async function analyzeRecording(ctx,item) {
+  const panel=ctx.sheet({title:'Kayıt '+item.n+' · Ses analizi',detent:'tall'});
+  const status=note('Kayıt çözümleniyor…');
+  panel.body.append(status);
+  if (item.dur>300 || item.blob.size>24000000) {
+    status.textContent='Belleği korumak için 5 dakikaya ve 24 MB’a kadar kayıtları analiz edebilirsin.';
+    return;
+  }
+  try {
+    const buffer=await ctx.fb.ctx.decodeAudioData(await item.blob.arrayBuffer());
+    if (!panel.body.isConnected) return;
+    const samples=buffer.getChannelData(0), step=Math.max(1,Math.round(buffer.sampleRate/10));
+    const db=x=>x>0 ? (20*Math.log10(x)).toFixed(2) : '−∞';
+    const data=[];
+    let peak=0,sum=0;
+    for(let i=0;i<samples.length;i+=step) {
+      const end=Math.min(samples.length,i+step);
+      let max=0,energy=0;
+      for(let j=i;j<end;j++) {const v=samples[j]; max=Math.max(max,Math.abs(v)); energy+=v*v;}
+      data.push([(i/buffer.sampleRate).toFixed(2),max,Math.sqrt(energy/(end-i))]);
+      peak=Math.max(peak,max); sum+=energy;
+    }
+    const cv=h('canvas',{width:720,height:240,style:{width:'100%',borderRadius:'12px'}});
+    const g=cv.getContext('2d');
+    g.fillStyle='#111827';g.fillRect(0,0,720,240);
+    data.forEach(([,v],i)=>{g.fillStyle='#57c6ee';g.fillRect(i*720/data.length,120-v*116,Math.max(1,720/data.length),Math.max(1,232*v));});
+    status.textContent='Kanal 1 · '+fmt(buffer.duration,2)+' sn · '+buffer.sampleRate+' Hz';
+    panel.body.append(cv,h('b','Tepe '+db(peak)+' dBFS · RMS '+db(Math.sqrt(sum/samples.length))+' dBFS'),
+      note('Dijital kayıt düzeyi. Ortam gürültüsü veya ses basıncı ölçümü değildir.'),
+      row(btn('CSV indir',()=>download('Saniye;Tepe dBFS;RMS dBFS\n'+data.map(([t,p,r])=>[t,db(p),db(r)].join(';')).join('\n'),'ses.csv','text/csv')),
+        btn('PNG indir',()=>cv.toBlob(b=>b && download(b,'ses.png','image/png')))));
+  } catch {status.textContent='Tarayıcı bu kaydın ses biçimini çözemedi. Kaydın listede duruyor.';}
+}
+
 function micGate(ctx, onReady, fft) {
-  return gate({ title: 'Mikrofon', text: 'Bu araç mikrofonu canlı analiz eder. Ses kaydedilmez ve cihazdan çıkmaz.', button: 'Mikrofonu aç', run: async () => onReady(await openMic(ctx, fft)) });
+  return gate({ title: 'Mikrofon', text: ctx.id==='03.06' ? 'Kaydet’e dokunduğunda kayıt başlar. Kayıtları çıkmadan önce indir.' : 'Bu araç mikrofonu canlı analiz eder. Ses kaydedilmez ve cihazdan çıkmaz.', button: 'Mikrofonu aç', run: async () => onReady(await openMic(ctx, fft)) });
 }
 const logX = (f, W, f0 = 20, f1 = 20000) => Math.log(f / f0) / Math.log(f1 / f0) * W;
 function inferno(t) { t = Math.max(0, Math.min(1, t)); const r = Math.round(255 * Math.min(1, 1.6 * t + .05)), g = Math.round(255 * Math.max(0, Math.min(1, 1.8 * t - .55))), b = Math.round(255 * Math.max(0, Math.min(1, t < .4 ? .2 + t * 1.2 : 1.4 - t * 1.6 + Math.max(0, t - .85) * 4))); return [r, g, b]; }
@@ -212,7 +247,20 @@ export default {
     }
 
     // ── measurement info (the standard block) ──
-    const mi = measInfo(ctx);
+    const reference = ctx.incoming?.unit==='Hz' ? ctx.incoming.value : null;
+    const mi = measInfo(ctx,{actions:body=>{
+      if (!mic) return;
+      body.append(btn('Grafiği indir',()=>cv.c.toBlob(blob=>blob && download(blob,'analiz.png','image/png'))));
+      const profiles=S.get('profiles',[]);
+      const name=h('input.input',{placeholder:'Kalibrasyon adı',maxLength:30});
+      body.append(name,btn('Ofseti kaydet',()=>{
+        if (!name.value.trim()) return name.focus();
+        S.set('profiles',[{name:name.value.trim(),cal},...profiles.filter(p=>p.name!==name.value.trim())].slice(0,8));
+        toast('Ofset kaydedildi');
+      }),...profiles.map(p=>btn(p.name+' · '+p.cal+' dB',()=>{
+        cal=p.cal; S.set('cal',cal); resetLevel(); controls(); info(); toast('Ofset uygulandı');
+      })));
+    }});
     function info() {
       const calOk = cal !== 100;
       mi.set({
@@ -236,7 +284,7 @@ export default {
       L = Math.max(0, 10 * Math.log10(pS) + cal); fs = Math.max(-120, 10 * Math.log10(pZ));
       warm += dt; eSum += pi * dt; eT += dt;
       if (warm > .5) { Lmin = Math.min(Lmin, L); Lmax = Math.max(Lmax, L); }
-      if (warm > .3) histAcc += dt; while (histAcc >= .1) { histAcc -= .1; hist.push(L); if (hist.length > HIST) hist.shift(); }
+      if (warm > .3) histAcc += dt; while (histAcc >= .1) { histAcc -= .1; hist.push(L); mi.sample(L,wA?'dB(A)':'dB(Z)','Mikrofon · Aritmetik ortalama · Kalibrasyon '+cal,0); if (hist.length > HIST) hist.shift(); }
       if (best > 0 && bv > -85) { const a = fd[best - 1], b = fd[best], c = fd[best + 1], p = Math.max(-.5, Math.min(.5, .5 * (a - c) / (a - 2 * b + c || 1))); peakF = (best + p) * binHz; peakDb = bv; } else { peakF = NaN; peakDb = bv; }
       gramColumn();
       mi.stamp();
@@ -320,7 +368,7 @@ export default {
       const nn = peakF === peakF ? noteOf(peakF) : null, note_ = nn ? `${nn.name}${nn.oct} ${nn.cents >= 0 ? '+' : ''}${Math.round(nn.cents)}¢` : '—', hz = peakF === peakF ? `${fmt(peakF, 0)} Hz` : '—';
       setText(lv, L === L ? fmt(L, 1) : '—'); setText(lu, wA ? 'dB(A)' : 'dB(Z)');
       setText(ld, !mic ? 'Mikrofon kapalı' : frozen ? 'Donduruldu' : LEVELS.find(([l]) => L < l)[1]);
-      setText(fq, peakF === peakF ? `${fmt(peakF, peakF < 1000 ? 1 : 0)} Hz` : '—'); setText(fn, peakF === peakF ? note_ : 'en güçlü frekans');
+      setText(fq, peakF === peakF ? `${fmt(peakF, peakF < 1000 ? 1 : 0)} Hz` : '—'); setText(fn, reference ? 'Hedef '+fmt(reference,1)+' Hz'+(Number.isFinite(peakF)?' · Δ '+fmt(peakF-reference,1)+' Hz':'') : peakF === peakF ? note_ : 'en güçlü frekans');
       const v = view === 'level' ? [D(eT ? 10 * Math.log10(eSum / eT) + cal : NaN), D(Lmin), D(Lmax), D(fs)]
         : view === 'spec' ? [note_, peakDb > -200 && peakF === peakF ? `${fmt(peakDb, 0)} dB` : '—', `${fmt(binHz, 1)} Hz`, '20–20k']
         : view === 'wave' ? [hz, note_, td ? `${fmt(20 * Math.log10(Math.max(1e-6, maxAbs())), 0)} dB` : '—', `${fmt(sr / 1000, 1)} kHz`]
@@ -362,7 +410,7 @@ export default {
     function stop() { if (!osc) return; const c = ctx.fb.ctx, o = osc; gn.gain.setTargetAtTime(0, c.currentTime, .02); setTimeout(() => { try { o.stop(); } catch {} }, 150); osc = null; play.textContent = 'Çal'; play.classList.remove('on'); }
     ctx.cleanup(stop);
     const pre = row(...[[440, 'A4 440'], [1000, '1 kHz'], [50, '50 Hz'], [100, '100 Hz'], [10000, '10 kHz'], [15000, '15 kHz']].map(([f, t]) => btn(t, () => { k.set(toV(f)); S.set('f', f); if (osc) osc.frequency.setValueAtTime(f, ctx.fb.ctx.currentTime); ff.value = fmt(f, 1); nt.textContent = noteText(f); }, 'ghost')));
-    ctx.el.append(card(k.el, nt, row(play)), card(seg.el, label('SES SEVİYESİ'), vol, h('div.spacer'), ff.el), ctx.extra('Hazır frekanslar', pre, note('Kadran logaritmiktir: tam tur ≈ 5,6 kat frekans. Yüksek frekansları ve yüksek sesi dikkatli kullan; hoparlöre ve kulağa zarar verebilir.')));
+    ctx.el.append(card(k.el, nt, row(play)), card(seg.el, label('SES SEVİYESİ'), vol, h('div.spacer'), ff.el), ctx.extra('Hazır frekanslar', pre, btn('Analizörde referans al',()=>ctx.sendData('03.02','quantity',{value:toF(k.value),unit:'Hz'},{tab:'spec'})), note('Kadran logaritmiktir: tam tur ≈ 5,6 kat frekans. Yüksek frekansları ve yüksek sesi dikkatli kullan; hoparlöre ve kulağa zarar verebilir.')));
   } },
 
   '03.04': { mount(ctx) { // Metronom
@@ -451,7 +499,7 @@ export default {
       if (!mic) return; mic.an.getFloatTimeDomainData(buf); const f = pitch(buf, mic.ac.sampleRate);
       if (f < 27 || f > 2100) { if (++quiet > 40) { meter.classList.add('idle'); big.classList.add('dim'); } return; }
       quiet = 0; meter.classList.remove('idle'); big.classList.remove('dim'); mi.stamp();
-      hist.push(f); if (hist.length > 5) hist.shift(); const med = [...hist].sort((a, b) => a - b)[hist.length >> 1];
+      mi.sample(f,'Hz','Akort'); hist.push(f); if (hist.length > 5) hist.shift(); const med = [...hist].sort((a, b) => a - b)[hist.length >> 1];
       sm = sm && Math.abs(Math.log2(med / sm)) < .03 ? sm * .6 + med * .4 : med;
       let n = noteOf(sm, a4), cents = n.cents, tgt = null;
       if (notes.length) {
@@ -488,7 +536,7 @@ export default {
     function stop() { const r = rec; rec = null; r.stop(); go.textContent = 'Kaydet'; go.classList.remove('danger'); ctx.fb.success(); }
     function render() {
       const ext = (mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm');
-      listEl.replaceChildren(...items.map(it => h('div.li', h('div.grow', h('div', `Kayıt ${it.n}`), h('small', `${fmtFixed(it.dur, 1)} sn · ${fmt(it.blob.size / 1024, 0)} KB`)), h('audio', { controls: true, src: it.url, style: { maxWidth: '50%' } }), h('button.ghost-btn', { onclick: () => download(it.blob, `toolest-kayit-${it.n}.${ext}`) }, '⇩'))));
+      listEl.replaceChildren(...items.map(it => h('div.li', h('div.grow', h('div', `Kayıt ${it.n}`), h('small', `${fmtFixed(it.dur, 1)} sn · ${fmt(it.blob.size / 1024, 0)} KB`)), h('audio', { controls: true, src: it.url, style: { maxWidth: '50%' } }), h('button.ghost-btn', { 'aria-label':'Kaydı analiz et',onclick:()=>analyzeRecording(ctx,it) },'∿'), h('button.ghost-btn', { onclick: () => download(it.blob, `toolest-kayit-${it.n}.${ext}`) }, '⇩'))));
     }
     ctx.cleanup(() => { if (rec) try { rec.stop(); } catch {} items.forEach(i => URL.revokeObjectURL(i.url)); });
     const buf = new Float32Array(2048);
@@ -532,7 +580,7 @@ export default {
       const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 3000) taps = []; taps.push(t); if (taps.length > 16) taps.shift();
       ctx.fb.tick(true); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 90);
       if (taps.length < 3) { mi.reset(); st.set('—'); out.set('—'); info.textContent = (3-taps.length)+' kez daha dokun'; return; }
-      if (taps.length >= 3) { mi.stamp(); const iv = taps.slice(1).map((x, i) => x - taps[i]), m = iv.reduce((a, b) => a + b) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - m) ** 2, 0) / iv.length); const bpm = fmtFixed(60000 / m, 1); out.set(bpm); ctx.store.set('lastBpm',bpm); st.set(`±${fmtFixed(sd, 0)} ms`); info.textContent = `${taps.length} vuruş`; }
+      if (taps.length >= 3) { mi.stamp(); const iv = taps.slice(1).map((x, i) => x - taps[i]), m = iv.reduce((a, b) => a + b) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - m) ** 2, 0) / iv.length); mi.sample(60000/m,'BPM','Dokunma',0); const bpm = fmtFixed(60000 / m, 1); out.set(bpm); ctx.store.set('lastBpm',bpm); st.set(`±${fmtFixed(sd, 0)} ms`); info.textContent = `${taps.length} vuruş`; }
     };
     pad.addEventListener('pointerdown', tap); ctx.listen(window, 'keydown', e => { if (e.code === 'Space') { e.preventDefault(); tap(); } });
     ctx.el.append(card(out.el, pad, st.el, info, mi.el, row(btn('Sıfırla', () => { taps = []; ctx.store.set('lastBpm',null); mi.reset(); st.set('—'); info.textContent='En az 3 kez dokun.'; out.set('—'); }, 'ghost'))));

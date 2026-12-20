@@ -1,11 +1,16 @@
 // Teknik hesaplar: electricity (Ohm's law and power, cable cross-section, the bill), drawing scales, and the
 // weight of metal bars, tubes, sheets and steel sections. Pure arithmetic; the tables are textbook values.
-import { h, card, grid, readout, stat, field, select, segmented, note, label, css, num, fmt } from '../ui.js';
+import { h, card, btn, download, row, toast, grid, readout, stat, field, select, segmented, note, label, css, num, fmt } from '../ui.js';
 
 css('tech', `.tq-tabs{margin:0}.tq-tabs button{padding:0 4px;font-size:13.5px}
 .tq-f .input.auto{color:var(--accent-text,var(--accent));font-weight:650}
 .tq-f .field-l{white-space:nowrap}
 .tq-res .readout{margin:2px 0 4px}
+.tq-total{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.tq-total .btn{flex:0 1 auto;min-height:44px;max-width:49%;padding:6px 10px;font-size:14px}
+.tq-total .tq-res{min-width:0;flex:1}
+.tq-total .readout{font-size:clamp(21px,7vw,32px)}
+.tv-scroll.compact [data-view="tmass"] .stat{padding:6px}
 .tq-sc{display:flex;flex-wrap:wrap;gap:6px}.tq-sc button{all:unset;cursor:pointer;padding:0 11px;height:34px;line-height:34px;border-radius:10px;background:var(--fill2);font:600 13.5px var(--mono)}
 .tq-sc button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink,#000)}`);
 
@@ -176,17 +181,44 @@ export default {
         case 'angle': return v.t * (v.a + v.b - v.t); case 'sheet': return v.a * v.t;
       } return NaN;
     };
+    let current = null;
+    const materials = S.get('materials',[]);
     const run = live([...Object.values(F), len, qty], () => {
+      current = null;
+      ex.textContent = '';
       const L = num(len.value), n = Math.max(1, Math.round(num(qty.value)) || 1);
       let kgm, A;
       if (STD[shape]) { kgm = STD[shape][std]; A = kgm / 7850 * 1e6; } else { A = area(); kgm = A * 1e-6 * num(rho); }
-      if (!Number.isFinite(kgm) || !(kgm > 0) || !(L > 0)) { big.set('—'); sKg.set('—'); return; }
+      if (!Number.isFinite(kgm) || !(kgm > 0) || !(L > 0)) { big.set('—'); sKg.set('—'); sA.set('—'); sL.set('—'); return; }
       big.set(f3(kgm * L * n, 2)); sKg.set(`${f3(kgm, 3)} kg/m`); sA.set(`${f3(A, 1)} mm²`); sL.set(`${fmt(L * n, 2)} m`);
       const m = STD[shape] ? 'Çelik' : MAT.find(x => x[0] === rho)[1];
       ex.textContent = `${n > 1 ? n + ' adet ' : ''}${fmt(L, 2)} m ${m.toLocaleLowerCase('tr')} ${SHAPES.find(x => x[0] === shape)[1].toLocaleLowerCase('tr')}${STD[shape] ? ' ' + std : ''} · yoğunluk ${fmt(STD[shape] ? 7850 : num(rho), 0)} kg/m³`;
+      const section = STD[shape] ? std : NEED[shape].map(k=>k+'='+num(F[k].value)).join(' ')+' mm';
+      current = {profile:SHAPES.find(x=>x[0]===shape)[1]+' '+section,material:m,length:L,count:n,kg:kgm*L*n};
     });
     lay(); run();
-    ctx.el.append(card(grid(2, mat.el, shp.el), sizeSel, dims, grid(2, len.el, qty.el)), card(h('div.tq-res', label('TOPLAM AĞIRLIK'), big.el), ex, grid(3, sKg.el, sA.el, sL.el), note('Köşe yuvarlatmaları ve toleranslar hesaba katılmaz; gerçek ağırlık birkaç yüzde farklı olabilir. Standart profiller (IPE, HEA, UPN) çelik tablosundan gelir.')));
+    const listBtn = btn('Malzeme listesi',()=>{
+      const sheet = ctx.sheet({title:'Malzeme listesi',detent:'tall'});
+      const render = ()=>{
+        const total = materials.reduce((sum,m)=>sum+m.kg,0);
+        const add = btn('Bu profili ekle',()=>{
+          if (!current || !Number.isFinite(current.kg)) return toast('Ölçüleri kontrol et');
+          materials.push(current); S.set('materials',materials); render();
+        },'primary');
+        const csv = btn('CSV indir',()=>{
+          const rows = materials.map(m=>[m.profile,m.material,m.length,m.count,m.kg.toFixed(3)].join(';'));
+          download('\uFEFFProfil;Malzeme;Boy (m);Adet;Kütle (kg)\r\n'+rows.join('\r\n')+'\r\nToplam;;;;'+total.toFixed(3),'malzemeler.csv','text/csv');
+        });
+        csv.disabled = !materials.length;
+        listBtn.textContent = materials.length ? 'Malzemeler · '+fmt(total,2)+' kg' : 'Malzeme listesi';
+        sheet.body.replaceChildren(h('h3',materials.length+' kalem · '+fmt(total,2)+' kg'),row(add,csv),
+          ...materials.map((m,i)=>h('div.li',h('div.grow',m.profile,h('small',m.material+' · '+m.count+' × '+m.length+' m · '+fmt(m.kg,2)+' kg')),
+            btn('Sil',()=>{materials.splice(i,1); S.set('materials',materials); render();},'ghost'))));
+      };
+      render();
+    });
+    if (materials.length) listBtn.textContent = 'Malzemeler · '+fmt(materials.reduce((a,m)=>a+m.kg,0),2)+' kg';
+    ctx.el.append(card(grid(2, mat.el, shp.el), sizeSel, dims, grid(2, len.el, qty.el)), card(h('div.tq-total',h('div.tq-res', label('TOPLAM AĞIRLIK'), big.el),listBtn), ex, grid(3, sKg.el, sA.el, sL.el), note('Köşe yuvarlatmaları ve toleranslar hesaba katılmaz; gerçek ağırlık birkaç yüzde farklı olabilir. Standart profiller (IPE, HEA, UPN) çelik tablosundan gelir.')));
     ctx.hero = h('i');
   } },
 };

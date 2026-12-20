@@ -29,19 +29,26 @@ function start(id, st, ms) {
 }
 function pause(id, st) { st = { ...st, remaining: remaining(st), running: false }; S(id).set('timer', st); return st; }
 
-export const countdown = {
-  st: () => rec('01.02'),
-  remaining() { return remaining(this.st()); },
-  busy() { const st = this.st(); return st.running || (st.remaining > 0 && st.remaining < st.total); },
-  toggle() {
-    const st = this.st();
-    if (st.running) return pause('01.02', st).running;
-    if (st.remaining > 0 && st.remaining < st.total) return start('01.02', st).running;
-    return start('01.02', st, S('01.02').get('last', 300) * 1000).running;
-  },
-};
+export function countdownFor(id) {
+  return {
+    st: () => rec(id),
+    remaining() { return remaining(this.st()); },
+    busy() { const st = this.st(); return st.running || (st.remaining > 0 && st.remaining < st.total); },
+    toggle() {
+      const st = this.st();
+      if (st.running) return pause(id,st).running;
+      if (st.remaining > 0 && st.remaining < st.total) return start(id,st).running;
+      return start(id,st,S(id).get('last',300)*1000).running;
+    },
+  };
+}
+export const countdown = countdownFor('01.02');
 
 const POMO_CFG = { focus: 25, short: 5, long: 15, every: 4, auto: true };
+export function recordFocus(minutes) {
+  const s=S('01.03');
+  s.set('sessions',[{at:Date.now(),minutes},...s.get('sessions',[])].slice(0,100));
+}
 export const pomodoro = {
   st: () => rec('01.03'),
   cfg: () => ({ ...POMO_CFG, ...S('01.03').get('cfg', {}) }),
@@ -110,11 +117,14 @@ export const multi = {
 // Called every second by the app. Skips the tool that is open (it runs its own engine).
 export function checkTimers(openId) {
   const now = Date.now();
-  if (openId !== '01.02') {
-    const st = rec('01.02');
+  for (const id of ['01.02',...store.timers()]) {
+    if (openId===id) continue;
+    const st = rec(id);
     if (st.running && now >= st.deadline) {
-      S('01.02').set('timer', { ...st, running: false, remaining: 0 });
-      fb.alarm(); fb.notify('Toolest', 'Geri sayım tamamlandı'); toast('Geri sayım bitti');
+      const s = S(id), name = s.get('cardName','Geri sayım');
+      s.set('timer',{...st,running:false,remaining:0});
+      if (!s.get('silent',false)) { fb.alarm(); fb.notify(name,'Süre doldu'); }
+      toast(name+' bitti');
     }
   }
   if (openId !== '01.14') for (const t of multi.due(now)) { fb.alarm(); fb.notify(t.name, 'Süre doldu'); toast(`${t.name} bitti`); }
@@ -125,7 +135,7 @@ export function checkTimers(openId) {
     const st = rec('01.03');
     if (st.running && now >= st.deadline) {
       const cfg = pomodoro.cfg(), ph = { ...pomodoro.phase() };
-      if (ph.phase === 'focus') { ph.done++; ph.phase = ph.done % cfg.every === 0 ? 'long' : 'short'; } else ph.phase = 'focus';
+      if (ph.phase === 'focus') { recordFocus(cfg.focus); ph.done++; ph.phase = ph.done % cfg.every === 0 ? 'long' : 'short'; } else ph.phase = 'focus';
       S('01.03').set('ph', ph);
       const total = cfg[ph.phase] * 60000, next = { running: false, deadline: 0, remaining: total, total };
       if (cfg.auto) { next.running = true; next.deadline = now + total; }

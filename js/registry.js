@@ -280,6 +280,11 @@ const near = (w, words) => {
 // Match independent Turkish word stems in any order. Require both concepts
 // for a shortcut so a generic query like "PDF" keeps all matching tools.
 const TASKS = [
+  ['04.03','disc','indirim iskonto','kadar hesap fiyat yuzde'],
+  ['04.13','scale','cizim plan harita','olcek olceg'],
+  ['06.03','teams','kisi grup ekip ayir bol','takim'],
+  ['04.13','mass','profil malzeme boru celik','agirlik agirlig kilo hesap'],
+  ['13.14','img','pdf','resim resm fotograf gorsel'],
   ['13.14','join','pdf','birlestir topla'],
   ['13.14','pages','pdf','ayir bol sayfa dondur'],
   ['13.14','img','pdf','foto resim resm gorsel jpg png'],

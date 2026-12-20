@@ -21,11 +21,15 @@ function readBoards(source) {
     const saved = source.otherBoards?.[i];
     return i !== activeBoard && Array.isArray(saved) ? saved : null;
   });
-  return {activeBoard,otherBoards};
+  const boardNames = [0,1,2].map(i=>typeof source.boardNames?.[i]==='string' ? source.boardNames[i].trim().slice(0,28) : '');
+  return {activeBoard,otherBoards,boardNames};
 }
 export function shortcut(s) {
+  const custom = typeof s.instance==='string' && /^[0-9a-f]{24}$/.test(s.instance) &&
+    ['01.02','01.04','01.10','04.03','13.04','13.05'].includes(s.id) &&
+    typeof s.label==='string' ? {instance:s.instance,label:s.label.slice(0,40)} : {};
   return typeof s.tab === 'string' && /^[a-zA-Z0-9_-]{1,32}$/.test(s.tab) &&
-    typeof s.label === 'string' && s.label.length <= 60 ? {tab:s.tab,label:s.label} : {};
+    typeof s.label === 'string' && s.label.length <= 60 ? {...custom,tab:s.tab,label:s.label} : custom;
 }
 const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
 
@@ -111,6 +115,19 @@ export const store = {
   set layout(v) { state.layout = v; save(); },
   saveLayout() { save(); },
   get activeBoard() { return state.activeBoard; },
+  boardName(i) { return state.boardNames[i]; },
+  renameBoard(i,name) { state.boardNames[i] = name.trim().slice(0,28); save(); },
+  copyTool(source,key,overrides) {
+    const data = structuredClone(state.tools[source] || {});
+    delete data.timer;
+    state.tools[key] = {...data,...overrides};
+    save();
+  },
+  personal(id) {
+    return Object.entries(state.tools).filter(([k,v])=>k.startsWith(id+'@') && v.cardName)
+      .map(([k,v])=>({instance:k.split('@')[1],label:v.cardName,...(v.cardTab ? {tab:v.cardTab} : {})}));
+  },
+  timers() { return Object.keys(state.tools).filter(key=>key.startsWith('01.02@')); },
   boardAt(i) { return i === state.activeBoard ? state.layout : state.otherBoards[i]; },
   selectBoard(i) {
     if (!isBoard(i) || i === state.activeBoard) return;
@@ -165,7 +182,7 @@ export const store = {
     const settings = {};
     if (isObj(o.settings)) for (const [k, v] of Object.entries(o.settings)) if (k in SETTINGS && typeof v === typeof SETTINGS[k] && (typeof v !== 'string' || v.length < 40)) settings[k] = v;
     let tools = null;
-    if (isObj(o.tools)) { tools = {}; for (const [k, v] of Object.entries(o.tools)) if (/^(\d\d\.\d\d|_global|_app)$/.test(k) && isObj(v)) tools[k] = v; }
+    if (isObj(o.tools)) { tools = {}; for (const [k, v] of Object.entries(o.tools)) if (/^(\d\d\.\d\d(?:@[0-9a-f]{24})?|_global|_app)$/.test(k) && isObj(v)) tools[k] = v; }
     const date = typeof o.date === 'string' && !isNaN(Date.parse(o.date)) ? new Date(o.date) : null;
     const appVersion = typeof o.appVersion === 'string' && /^[\d.]{1,12}$/.test(o.appVersion) ? o.appVersion : null;
     return { layout, boards, settings, tools, summary: { pages: layout.filter(p => p.some(Boolean)).length, cubes, tools: tools ? Object.keys(tools).filter(k => !k.startsWith('_')).length : 0, date, appVersion, v: o.v || 1 } };
@@ -174,10 +191,11 @@ export const store = {
   // present) tool data win. merge: this board stays and the backup's cubes that are not on it follow on new
   // pages; settings stay; tool data comes in only for tools with nothing saved here.
   planImport(o, mode) {
-    const c = store.checkBackup(o), here = new Set((state.layout || []).flat().filter(Boolean).map(s => s.id));
+    const key = s=>[s.id,s.tab,s.instance].join(':');
+    const c = store.checkBackup(o), here = new Set((state.layout || []).flat().filter(Boolean).map(key));
     const has = k => state.tools[k] && Object.keys(state.tools[k]).length > 0;
     const incoming = c.tools ? Object.keys(c.tools).filter(k => !k.startsWith('_')) : [];
-    const newCubes = [...new Map(c.layout.flat().filter(s => s && !here.has(s.id)).map(s => [s.id, s])).values()];
+    const newCubes = [...new Map(c.layout.flat().filter(s => s && !here.has(key(s))).map(s => [key(s), s])).values()];
     return { c, mode, newCubes, overwrite: mode === 'replace' ? incoming.filter(has) : [], fill: incoming.filter(k => !has(k)), keep: mode === 'merge' ? incoming.filter(has) : [] };
   },
   importState(o, mode = 'replace') {
