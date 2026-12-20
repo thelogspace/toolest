@@ -68,7 +68,7 @@ const find = (b, s, from = 0, back = false) => { const k = enc.encode(s); if (ba
   outer: for (let i = from; i <= b.length - k.length; i++) { for (let j = 0; j < k.length; j++) if (b[i + j] !== k[j]) continue outer; return i; } return -1; };
 
 async function inflate(data) {
-  if (typeof DecompressionStream === 'undefined') throw new PdfError('Bu tarayıcı sıkıştırılmış PDF açamıyor');
+  if (typeof DecompressionStream === 'undefined') throw new PdfError('Bu cihaz sıkıştırılmış PDF açamıyor');
   for (const kind of ['deflate', 'deflate-raw']) {
     try {
       const src = kind === 'deflate' ? data : data.subarray(2);

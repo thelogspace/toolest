@@ -1,6 +1,7 @@
 // DesignSystem — shared components. Model-independent: every control takes values + callbacks.
 import { fb } from './feedback.js';
 import { openSheet } from './sheet.js';
+import { IN_APP } from './version.js';
 
 export function h(tag, props, ...kids) {
   const [t, ...cls] = tag.split('.');
@@ -58,10 +59,17 @@ export async function copy(text) {
     dialog.showModal(); area.focus(); area.select(); return false;
   }
 }
-export function download(data, name, type = 'text/plain') {
+// Saving a file. The store app has no downloads folder: there the system share sheet takes it ("Save to Files").
+// Resolves to 'shared', 'cancelled' or 'downloaded'.
+export async function download(data, name, type = 'text/plain') {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
+  if (IN_APP) {
+    const f = blob instanceof File && blob.name === name ? blob : new File([blob], name, { type: blob.type || type });
+    if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; } }
+  }
   const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return 'downloaded';
 }
 
 // ——— Layout primitives ———
@@ -483,15 +491,24 @@ export function measInfo(ctx, o = {}) {
   return { el, sample, reset() { t=0; readings=[]; reference=null; paint(); }, set(p) { Object.assign(st, p); paint(); }, warn(on) { el.classList.toggle('warn', !!on); }, stamp(at) { t = at || Date.now(); if (el.classList.contains('warn')) el.classList.remove('warn'); if (!live || at) paint(); } };
 }
 
-export function gate({ title, text, button = 'Başlat', run, unsupported }) {
+// A sensor the tool needs: it starts as soon as the tool is on screen (the system asks for permission the first
+// time); the button stays only to try again. auto: false where the platform wants a tap first (AR).
+export function gate({ title, text, button = 'Başlat', run, unsupported, auto = true }) {
   const msg = h('p.note');
-  const b = btn(button, async () => { b.disabled = true; msg.textContent = ''; try { await run(); el.remove(); } catch (e) { b.disabled = false; msg.textContent = errorText(e); fb.error(); } }, 'primary');
+  const start = async () => { if (b.disabled) return; b.disabled = true; msg.textContent = ''; try { await run(); el.remove(); } catch (e) { b.disabled = false; msg.textContent = errorText(e); fb.error(); } };
+  const b = btn(button, start, 'primary');
   const el = h('section.card.gate', h('h3', title), h('p', text), unsupported ? h('p.note.warn', unsupported) : b, msg);
+  // starts when the card is actually on screen (a tool's page can be built before it is shown). Not a simulated
+  // click: the tool view drops clicks for a moment after it opens, so the tap that opened it cannot press anything.
+  if (auto && !unsupported && window.IntersectionObserver) {
+    const io = new IntersectionObserver(es => { if (!es.some(e => e.isIntersecting)) return; io.disconnect(); start(); });
+    io.observe(el);
+  }
   return el;
 }
 export function errorText(e) {
   const n = e && (e.name || '');
-  if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || e?.code === 1) return 'İzin verilmedi. Tarayıcı/site ayarlarından izin verebilirsin; araç izinsiz modda çalışmaya devam eder.';
+  if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || e?.code === 1) return 'İzin verilmedi. Telefonun Ayarlar bölümünden Toolest’e izin verebilirsin; araç izinsiz modda çalışmaya devam eder.';
   if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Gerekli donanım bulunamadı.';
   if (n === 'NotReadableError') return 'Donanım başka bir uygulama tarafından kullanılıyor.';
   if (e?.code === 3) return 'Konum zaman aşımına uğradı. Açık alanda tekrar dene.';
@@ -501,12 +518,13 @@ export function errorText(e) {
 export const secure = () => window.isSecureContext;
 const injected = new Set();
 // An ✕ that empties a search field (Android shows no built-in one); hidden while the field is empty.
+// ✕ beside a search field: shown while the field is in use; it empties the field and closes the keyboard
 export function clearButton(input, onClear) {
-  const b = h('button.clear-x', { type: 'button', 'aria-label': 'Aramayı temizle', tabindex: -1 }, h('span', { 'aria-hidden': 'true' }, '✕'));
-  const sync = () => { b.hidden = !input.value; };
-  b.addEventListener('pointerdown', e => e.preventDefault()); // keep the keyboard up
-  b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); input.value = ''; sync(); input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); fb.tick && fb.tick(); onClear && onClear(); });
-  input.addEventListener('input', sync); sync();
+  const b = h('button.clear-x', { type: 'button', 'aria-label': 'Aramayı temizle ve klavyeyi kapat', tabindex: -1 }, h('span', { 'aria-hidden': 'true' }, '✕'));
+  const sync = () => { b.hidden = !input.value && document.activeElement !== input; };
+  b.addEventListener('pointerdown', e => e.preventDefault()); // the field keeps focus until the tap lands
+  b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); input.blur(); sync(); fb.tick && fb.tick(); onClear && onClear(); });
+  input.addEventListener('input', sync); input.addEventListener('focus', sync); input.addEventListener('blur', sync); sync();
   return b;
 }
 export function css(id, text) { if (injected.has(id)) return; injected.add(id); document.head.append(h('style', { 'data-tool': id }, text)); }

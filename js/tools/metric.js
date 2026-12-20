@@ -27,7 +27,7 @@ export function sensors(ctx, handlers, mi, name = 'Sensör') {
   if (mi && typeof mi.set !== 'function') mi = null;
   const status = note(''); let got = false, on = false, n = 0, t0 = 0;
   const has = ['devicemotion', 'deviceorientation', 'deviceorientationabsolute'].some(ev => ('on' + ev) in window);
-  if (mi) mi.set({ sensor: has ? `${name}: tarayıcı destekliyor · izin ya da veri bekleniyor` : `${name}: bu tarayıcı hareket sensörlerini sunmuyor` });
+  if (mi) mi.set({ sensor: has ? `${name}: cihaz destekliyor · izin ya da veri bekleniyor` : `${name}: bu cihazda hareket sensörü yok` });
   const start = async () => {
     await requestMotion();
     if (on) return; on = true;
@@ -36,7 +36,7 @@ export function sensors(ctx, handlers, mi, name = 'Sensör') {
       got = true;
       if (mi) { mi.stamp(); n++; const now = performance.now(); if (!t0) t0 = now; else if (now - t0 >= 1000) { mi.set({ sensor: `${name}: var · veri geliyor (≈ ${Math.round(n * 1000 / (now - t0))} ölçüm/sn)` }); n = 0; t0 = now; } } });
     // no data: with a measurement line the message goes there (a warning dot, the details a tap away), else a note
-    ctx.later(() => { if (got) return; const why = 'Bu cihazda uygun sensör yok olabilir (masaüstü bilgisayarlarda normaldir) ya da tarayıcı engelliyor. Uygulama HTTPS üzerinden açılmalıdır.';
+    ctx.later(() => { if (got) return; const why = 'Bu cihazda uygun sensör yok olabilir (masaüstü bilgisayarlarda normaldir) ya da sensör izni kapalı.';
       if (mi) { mi.set({ sensor: `${name}: veri gelmiyor. ${why}`, short: 'Sensör verisi gelmiyor · ayrıntı için dokun' }); mi.warn(true); }
       else status.textContent = 'Sensör verisi gelmiyor. ' + why; }, 1800);
   };
@@ -50,7 +50,7 @@ export function sensors(ctx, handlers, mi, name = 'Sensör') {
 export function geoWatch(ctx, onPos, onErr, mi) {
   // starts on arrival (the browser asks once if it has to); the position is used on this screen only, never stored
   const status = note('Konum aranıyor… Konum yalnızca bu ekranda işlenir, saklanmaz.');
-  if (!navigator.geolocation) { status.textContent = 'Konum servisi desteklenmiyor.'; mi && mi.set({ sensor: 'Konum servisi bu tarayıcıda yok' }); return status; }
+  if (!navigator.geolocation) { status.textContent = 'Konum servisi desteklenmiyor.'; mi && mi.set({ sensor: 'Konum servisi bu cihazda yok' }); return status; }
   mi && mi.set({ sensor: 'Konum servisi var · konum aranıyor' });
   const id = navigator.geolocation.watchPosition(p => { status.textContent = ''; if (mi) { mi.stamp(); mi.set({ sensor: `Konum servisi açık · son doğruluk ±${fmt(p.coords.accuracy, 0)} m` }); } onPos(p); }, e => { status.textContent = errorText(e); mi && mi.set({ sensor: `Konum alınamadı: ${errorText(e)}` }); onErr && onErr(e); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   ctx.cleanup(() => navigator.geolocation.clearWatch(id));
@@ -200,7 +200,7 @@ export default {
     const fullB = btn('Tam ekran', () => openFs(), 'ghost');
     const bar = h('div.rl-bar', scaleB, fullB), calBar = h('div.rl-bar', btn('Vazgeç', () => endCal(), 'ghost'), btn('Kaydet', () => saveCal(), 'primary'));
     function syncBars() { bar.hidden = calib; calBar.hidden = !calib; fsSave.hidden = fsCancel.hidden = !calib; fsClose.hidden = calib; }
-    const mi = measInfo(ctx, { src: 'Ekranın piksel yoğunluğu (PPI) ve tarayıcının piksel oranı', unit: 'Santimetre, milimetre ve inç', sensor: 'Sensör gerekmez; ekran boyutu ayardan ya da modelden gelir' });
+    const mi = measInfo(ctx, { src: 'Ekranın piksel yoğunluğu (PPI) ve sistemin piksel oranı', unit: 'Santimetre, milimetre ve inç', sensor: 'Sensör gerekmez; ekran boyutu ayardan ya da modelden gelir' });
     const ruleCard = h('section.card.grow.rl-card', cv.wrap, bar, calBar, mi.el);
 
     // ——— the settings tab ———
@@ -215,7 +215,7 @@ export default {
     const setCard = h('section.card.rl-set', label('BU CİHAZ'), dl,
       h('label.field', h('span.field-l', 'Model'), h('span.field-box', sel)), grid(2, ppiF.el, diagF.el),
       h('div.rl-acts', btn('Kartla ayarla', () => startCal(), 'primary'), autoB),
-      note('Tarayıcı ekranın gerçek boyutunu bildirmez. Modelini seç, PPI ya da ekran boyunu gir; en kesini banka kartıyla ayarlamak. Ayar bu cihazda saklanır.'));
+      note('Sistem ekranın gerçek boyutunu uygulamalara bildirmez. Modelini seç, PPI ya da ekran boyunu gir; en kesini banka kartıyla ayarlamak. Ayar bu cihazda saklanır.'));
 
     function devRows() {
       const d = det, rows = [['Ekran', `${d.sw} × ${d.sl} nokta · ${fmt(d.dpr, 2)}×`], ['Piksel', `${Math.round(d.sw * d.dpr)} × ${Math.round(d.sl * d.dpr)}`]];
@@ -510,7 +510,7 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     const seg = segmented([['lin', 'Doğrusal (yerçekimsiz)'], ['grav', 'Yerçekimi dahil']], 'lin', v => { inc = v === 'grav'; peak = 0; missing=false; mi.reset(); tot.set('—'); pk.set('—'); gs.set('—'); });
     const mi = measInfo(ctx, { src: 'İvmeölçer (cihazın hareket olayı, devicemotion)', unit: 'm/s² ve g (1 g = 9,80665 m/s²)', short: 'İvmeölçer · m/s² · ±0,05',
       cal: 'Fabrika kalibrasyonu; kullanıcı ayarı yok. Doğrusal ivmede yerçekimini cihazın kendisi ayırır.',
-      acc: 'Gürültü ≈ ±0,05 m/s²; ölçüm sıklığı tarayıcıya göre değişir (çoğunlukla 60 ölçüm/sn), bu yüzden çok kısa darbelerin tepesi kaçabilir.' });
+      acc: 'Gürültü ≈ ±0,05 m/s²; ölçüm sıklığı cihaza göre değişir (çoğunlukla 60 ölçüm/sn), bu yüzden çok kısa darbelerin tepesi kaçabilir.' });
     let missing = false;
     const sens = sensors(ctx, { devicemotion: e => {
       const a = inc ? e.accelerationIncludingGravity : e.acceleration;

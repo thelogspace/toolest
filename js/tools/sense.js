@@ -167,7 +167,7 @@ export default {
     const out = readout('—', '', 'mid'), list = h('div.list'), status = note(''), resCard = card(out.el, list); resCard.hidden = true;
     const can = !!(navigator.xr && navigator.xr.isSessionSupported);
     const g = gate({ title: 'Artırılmış gerçeklikle ölç', text: 'Kamerayı zemine ya da bir yüzeye tut, beliren halkayı ölçmek istediğin noktaya getir ve dokun. İkinci dokunuşta iki nokta arasındaki gerçek mesafe ölçülür.', button: 'AR’ı başlat',
-      unsupported: can ? null : 'Bu tarayıcı WebXR desteklemiyor. Android’de güncel Chrome ve “Google Play Hizmetleri (AR)” gerekir; iPhone’da Safari web AR’yi desteklemiyor.', run: () => startAR() });
+      unsupported: can ? null : 'Bu tarayıcı WebXR desteklemiyor. Android’de güncel Chrome ve “Google Play Hizmetleri (AR)” gerekir; iPhone’da Safari web AR’yi desteklemiyor.', run: () => startAR(), auto: false });
     if (can) navigator.xr.isSessionSupported('immersive-ar').then(ok => { if (!ok) { g.querySelector('button')?.remove(); g.append(h('p.note.warn', 'Bu cihazda AR oturumu açılamıyor (ARCore yok ya da tarayıcı izin vermiyor).')); } }).catch(() => {});
     const results = []; const show = () => { list.replaceChildren(...results.slice(-8).reverse().map((d, i) => h('div.li', h('div.grow', h('div', `Ölçüm ${results.length - i}`)), h('b.mono', fmtLen(d))))); resCard.hidden = !results.length; if (results.length) out.set(fmtLen(results[results.length - 1])); };
     async function startAR() {

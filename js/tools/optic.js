@@ -14,7 +14,7 @@ export const contrast = (a, b) => { const L1 = lum(a), L2 = lum(b); return (Math
 function kelvinRgb(K) { const t = K / 100; let r, g, b; if (t <= 66) { r = 255; g = 99.4708025861 * Math.log(t) - 161.1195681661; b = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307; } else { r = 329.698727446 * Math.pow(t - 60, -.1332047592); g = 288.1221695283 * Math.pow(t - 60, -.0755148492); b = 255; } return [r, g, b].map(x => Math.max(0, Math.min(255, x))); }
 
 async function openCam(ctx, facing = 'environment', extra = {}) {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Kamera erişimi için uygulama HTTPS üzerinden açılmalı.');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Bu cihazda kameraya erişilemiyor.');
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, ...extra }, audio: false });
   ctx.cleanup(() => stream.getTracks().forEach(t => t.stop()));
   const video = h('video.video', { playsInline: true, muted: true, autoplay: true }); video.setAttribute('playsinline', ''); video.srcObject = stream; await video.play().catch(() => {});
@@ -75,6 +75,9 @@ css('optic', `.cs-sw{position:relative;display:flex;flex-direction:column;justif
 .cm-z{display:flex;align-items:center;gap:12px;margin-top:12px}.cm-z input{flex:1}.cm-z b{min-width:44px;text-align:right}
 .btn.on{box-shadow:inset 0 0 0 2px var(--accent)}`);
 
+// iOS refuses canvases over 16.7 million pixels (and a few of them can end the app): bigger pictures are scaled to fit
+const MAX_PX = 16777216;
+const fitPx = (w, hh) => { const k = Math.min(1, Math.sqrt(MAX_PX / (w * hh))); return [Math.max(1, Math.floor(w * k)), Math.max(1, Math.floor(hh * k))]; };
 async function wakeLock(ctx) { try { const l = await navigator.wakeLock?.request('screen'); if (l) ctx.cleanup(() => l.release().catch(() => {})); } catch {} }
 
 // What a scanned code is, when it is more than text: a Wi-Fi network, a contact card or a place.
@@ -140,7 +143,7 @@ export default {
   '05.03': { mount(ctx) { // QR okuyucu
     const out = h('div'), camBox = h('div');
     const supported = 'BarcodeDetector' in window;
-    const g = gate({ title: 'QR okuyucu', text: 'Kamera görüntüsü cihazda çözülür, hiçbir yere gönderilmez.', button: 'Kamerayı aç', unsupported: supported ? null : 'Bu tarayıcı yerleşik barkod çözücü (BarcodeDetector) sunmuyor. Android Chrome’da çalışır; iOS Safari’de şu an desteklenmiyor. Alternatif olarak sistem kamera uygulaması QR okuyabilir.', run: async () => {
+    const g = gate({ title: 'QR okuyucu', text: 'Kamera görüntüsü cihazda çözülür, hiçbir yere gönderilmez.', button: 'Kamerayı aç', unsupported: supported ? null : 'Bu cihazda yerleşik QR çözücü yok. Telefonun kendi kamera uygulaması QR okuyabilir.', run: async () => {
       const det = new BarcodeDetector({ formats: ['qr_code'] }); const { video } = await openCam(ctx); camBox.replaceChildren(h('div.cam-wrap', video, h('div.reticle', { style: { width: '220px', height: '220px', margin: '-110px', borderRadius: '24px' } })));
       let last = '', busy = false;
       ctx.every(async () => {
@@ -334,16 +337,16 @@ export default {
   } },
 
   'x05.06': { mount(ctx) { // El feneri (a tab of 05.06 Aydınlatma)
-    // The web has no torch API of its own: the flash belongs to a camera track. So the torch opens the back
-    // camera that actually has a flash, at the lowest resolution, with no preview, and lets go of the camera
-    // a few seconds after the light goes off (the camera indicator goes out with it).
+    // The flash belongs to a camera track. So the torch opens the back camera that actually has a flash, at the
+    // lowest resolution, with no preview, and lets go of the camera a few seconds after the light goes off.
+    // Opening the torch turns it on at once, like the phone's own torch; a device without a flash gets the screen light.
     let track = null, stream = null, on = false, mode = 'steady', timer = 0, idle = 0, busy = false;
     const S = ctx.store, big = h('button.torch-toggle', { type: 'button', 'aria-label':'Feneri aç veya kapat','aria-pressed':'false' }, 'KAPALI'), msg = note('');
-    const fallback = h('a.btn.ghost', { href: '#/t/05.07', hidden: true }, 'Ekran ışığını aç');
+    const fallback = h('button.btn.ghost', { type: 'button', hidden: true, onclick: () => ctx.showTab('screen') }, 'Ekran ışığını aç');
     const release = () => { clearTimeout(idle); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; track = null; };
     async function acquire() {
       if (track && track.readyState === 'live') return track;
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Kamera erişimi için uygulama HTTPS üzerinden açılmalı.');
+      if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('Bu cihazda flaşa erişilemiyor.'), { name: 'NoTorch' });
       const lo = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 5 } };
       const tryDev = async id => { const st = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, ...lo } : { facingMode: { ideal: 'environment' }, ...lo }, audio: false }); const t = st.getVideoTracks()[0]; if ((t.getCapabilities?.() || {}).torch) return { st, t }; st.getTracks().forEach(x => x.stop()); return null; };
       let got = S.get('dev', null) ? await tryDev(S.get('dev')).catch(() => null) : null;
@@ -352,7 +355,7 @@ export default {
         const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
         for (const d of devs) { got = await tryDev(d.deviceId).catch(() => null); if (got) break; }
       }
-      if (!got) throw Object.assign(new Error('Bu cihaz ya da tarayıcı flaşı sitelere açmıyor (iPhone’da Safari ve bazı Android cihazlarda desteklenmez).'), { name: 'NoTorch' });
+      if (!got) throw Object.assign(new Error('Bu cihazda flaşa erişilemiyor.'), { name: 'NoTorch' });
       stream = got.st; track = got.t; const id = track.getSettings?.().deviceId; if (id) S.set('dev', id);
       return track;
     }
@@ -362,7 +365,7 @@ export default {
       if (v) { try { await acquire(); await track.applyConstraints({ advanced: [{ torch: true }] }); } catch (e) { on = false; big.textContent = 'KAPALI'; big.classList.remove('hit'); big.setAttribute('aria-pressed','false'); throw e; } }
       else if (track) { await track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); if (mode === 'steady') idle = setTimeout(release, 6000); }
     }
-    const fail = e => { msg.textContent = e.name === 'NoTorch' ? e.message : errorText(e); fallback.hidden = false; ctx.fb.error(); stop(); };
+    const fail = e => { msg.textContent = e.name === 'NoTorch' ? e.message : errorText(e); fallback.hidden = !ctx.showTab; ctx.fb.error(); stop(); };
     const seg = segmented([['steady', 'Sabit'], ['strobe', 'Flaş'], ['sos', 'SOS']], mode, v => { mode = v; run(); });
     const stop = () => { clearInterval(timer); clearTimeout(timer); };
     async function run() {
@@ -378,7 +381,11 @@ export default {
     });
     ctx.listen(document, 'visibilitychange', () => { if (document.hidden && !on) release(); });
     ctx.cleanup(() => { stop(); if (track) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); release(); });
-    ctx.el.append(card(big, seg.el, msg, row(fallback)), card(note('Tarayıcılar flaşa yalnızca kamera üzerinden erişebilir. Bu yüzden ilk açılışta kamera izni istenir ve fener yanarken telefon kamera göstergesini yakar. Görüntü alınmaz, kaydedilmez; fener söndükten birkaç saniye sonra kamera tamamen kapatılır.')));
+    ctx.el.append(card(big, seg.el, msg, row(fallback)), card(note('Flaş kameranın parçasıdır: ilk açılışta kamera izni istenir ve fener yanarken telefon kamera göstergesini yakar. Görüntü alınmaz, kaydedilmez; fener söndükten birkaç saniye sonra kamera kapatılır.')));
+    busy = true;
+    setTorch(true).then(() => ctx.fb.tick(true), e => {
+      if (e.name === 'NoTorch' && ctx.showTab) { toast('Bu cihazda flaş yok: ekran ışığı açıldı'); ctx.showTab('screen'); } else fail(e);
+    }).finally(() => { busy = false; });
   } },
 
   '05.07': { mount(ctx) { // Ekran ışığı
@@ -429,15 +436,16 @@ export default {
         facts.replaceChildren(...labels.map(([k,l]) => li(l,details?.[k] || (invalid ? 'Okunamadı':'Bulunmadı'))));
         bitmap=await createImageBitmap(f);
         if (mine!==version) return;
-        const canvas=h('canvas',{width:bitmap.width,height:bitmap.height});
-        canvas.getContext('2d').drawImage(bitmap,0,0);
+        const [cw,ch]=fitPx(bitmap.width,bitmap.height), shrunk=cw<bitmap.width;
+        const canvas=h('canvas',{width:cw,height:ch});
+        canvas.getContext('2d').drawImage(bitmap,0,0,cw,ch);
         const blob=await new Promise(resolve => canvas.toBlob(resolve, f.type, .96));
         if (mine!==version) return;
         if (!blob || metadata(await blob.arrayBuffer())) throw Error();
         if (mine!==version) return;
         output=blob; clean.hidden=false;
         const kind=blob.type.split('/')[1].toUpperCase();
-        summary.textContent=(invalid ? 'EXIF okunamadı. ' : details ? 'EXIF bulundu. ' : 'EXIF bulunmadı. ') + kind+' kopyası EXIF içermiyor.';
+        summary.textContent=(invalid ? 'EXIF okunamadı. ' : details ? 'EXIF bulundu. ' : 'EXIF bulunmadı. ') + kind+' kopyası EXIF içermiyor.' + (shrunk ? ` Çok büyük olduğu için ${cw}×${ch} piksele küçültüldü.` : '');
       } catch { if (mine===version) summary.textContent='Kopya oluşturulamadı. Daha küçük bir JPEG, PNG veya WebP seç.'; }
       finally { bitmap?.close(); }
     }
@@ -482,7 +490,7 @@ export default {
     function run(now) {
       if (!img) return; clearTimeout(tmr); out=null; busy++;
       tmr = setTimeout(() => {
-        const W = Math.max(1, Math.min(16384, +w.value | 0)), H = Math.max(1, Math.min(16384, +hh.value | 0)), my = ++busy;
+        const [W, H] = fitPx(Math.max(1, Math.min(16384, +w.value | 0)), Math.max(1, Math.min(16384, +hh.value | 0))), my = ++busy;
         const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
         if (fmtV === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); }   // JPEG has no transparency: white, not black
         g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H);

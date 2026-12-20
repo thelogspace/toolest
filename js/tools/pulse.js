@@ -41,10 +41,12 @@ css('tuner', `.tu-card{gap:0}.tu-disp{flex:1 1 auto;min-height:84px;display:flex
 .tu-a4{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}.tu-a4 .btn{min-height:40px;min-width:40px;padding:0;font-size:20px}.tu-a4 b{font-size:14px;min-width:66px;text-align:center;cursor:pointer}`);
 
 async function openMic(ctx, fft = 2048) {
-  const ac = ctx.fb.ctx; if (!ac) throw new Error('Web Audio desteklenmiyor.');
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Mikrofon erişimi için uygulama HTTPS üzerinden açılmalı.');
+  const ac = ctx.fb.ctx; if (!ac) throw new Error('Bu cihazda ses işleme desteklenmiyor.');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Bu cihazda mikrofona erişilemiyor.');
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(); an.fftSize = fft; an.smoothingTimeConstant = 0; src.connect(an);
+  // opened without a tap (a link, a restored tab): audio may wait for one, so the first touch lets it run
+  if (ac.state !== 'running') { ac.resume().catch(() => {}); ctx.listen(document, 'pointerdown', () => { if (ac.state !== 'running') ac.resume().catch(() => {}); }); }
   ctx.fb.micActive = true;
   ctx.cleanup(() => { stream.getTracks().forEach(t => t.stop()); try { src.disconnect(); } catch {} ctx.fb.micActive = false; });
   return { ac, an, stream, src };
@@ -81,7 +83,7 @@ async function analyzeRecording(ctx,item) {
       note('Dijital kayıt düzeyi. Ortam gürültüsü veya ses basıncı ölçümü değildir.'),
       row(btn('CSV indir',()=>download('Saniye;Tepe dBFS;RMS dBFS\n'+data.map(([t,p,r])=>[t,db(p),db(r)].join(';')).join('\n'),'ses.csv','text/csv')),
         btn('PNG indir',()=>cv.toBlob(b=>b && download(b,'ses.png','image/png')))));
-  } catch {status.textContent='Tarayıcı bu kaydın ses biçimini çözemedi. Kaydın listede duruyor.';}
+  } catch {status.textContent='Bu kaydın ses biçimi çözülemedi. Kaydın listede duruyor.';}
 }
 
 function micGate(ctx, onReady, fft) {
@@ -527,7 +529,7 @@ export default {
     const g = micGate(ctx, m => { mic = m; go.disabled = false; }, 2048);
     const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(m => window.MediaRecorder?.isTypeSupported?.(m)) || '';
     function start() {
-      if (!window.MediaRecorder) return toast('Bu tarayıcı kayıt desteklemiyor');
+      if (!window.MediaRecorder) return toast('Bu cihaz ses kaydını desteklemiyor');
       chunks = []; rec = new MediaRecorder(mic.stream, mime ? { mimeType: mime } : undefined); rec.ondataavailable = e => e.data.size && chunks.push(e.data);
       rec.onstop = () => { const blob = new Blob(chunks, { type: rec?.mimeType || mime || 'audio/webm' }), url = URL.createObjectURL(blob), n = items.length + 1, dur = (Date.now() - t0) / 1000; items.unshift({ url, blob, n, dur }); render(); };
       rec.start(250); t0 = Date.now(); go.textContent = 'Durdur'; go.classList.add('danger'); ctx.fb.select();

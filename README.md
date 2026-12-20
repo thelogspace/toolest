@@ -4,6 +4,14 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.82 · Yayına hazırlık
+
+- `js/version.js` içindeki `IN_APP`: dosyalar bir iOS/Android uygulama kabuğunda (http(s) olmayan adres ya da Capacitor) çalışıyorsa doğrudur. Uygulamada kurulum satırı ve service worker yoktur, çevrimdışı durumu hazır sayılır, dosyalar `ui.download` ile sistem paylaşım sayfasına verilir.
+- Hız ve gecikme testleri her zaman `SITE_URL + 'net/'` adresine gider (uygulamanın kendi dosyalarını ölçmesin diye).
+- `gate()` sensörü araç açılınca kendisi başlatır (`auto: false` yalnızca AR). Fener açılışta yanar, flaş yoksa Aydınlatma › Ekran ışığı sekmesine geçer.
+- PDF sayfaları `keep()` ile JPEG Blob olarak saklanır, `canvasOf()` ile yalnızca yazılırken tuvale açılır. Görüntü düzenleyici ve EXIF temizleyici tuvali 16,7 milyon piksele sınırlar (iOS).
+- Yılancık labirentleri `mazeOf()` ile ızgara boyutundan üretilir; rekor anahtarı `best_<kip>_<labirent>`.
+
 ## 1.0.81 · Performans iyileştirmeleri
 
 - Açılışta yüklenmeyenler: `js/about.js` (sürüm notları, yasal metinler) Hakkında açılınca, `js/howto.js` ilk “?” ya da ⓘ dokunuşunda, `js/guide.js` Rehberi göster ile yüklenir. Sürüm numarası artık `js/version.js` içinde.

@@ -15,7 +15,7 @@ import { warmFonts } from './warm.js';
 import { MODULE_OF } from './tools/index.js';
 import { stats } from './stats.js';
 import { CAPS, CAP_ORDER, support, permission, PERM_TEXT, mainNeed } from './caps.js';
-import { APP_NAME, SLOGAN, APP_VERSION, SITE_URL, LEGAL_CONTACT } from './version.js';
+import { APP_NAME, SLOGAN, APP_VERSION, SITE_URL, LEGAL_CONTACT, IN_APP } from './version.js';
 import { collect, hasContent, shareCard, renderCard, fileBase, resultText, resultCsv, textFile, shareFile, saveFile, copyText } from './share.js';
 
 const $ = id => document.getElementById(id);
@@ -240,7 +240,7 @@ async function boot() {
   // home-screen widget taps arrive from the service worker
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const id = e.data && e.data.open; if (id && available.has(id)) goTool(id); });
   addEventListener('hashchange', () => { if (location.hash === '#/lib' && !tv.isOpen && !alib) { history.replaceState(history.state, '', '#/'); openAppLibrary(); } });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !IN_APP) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
     // Toolest moved from /uselessless/ to /toolest/ on the same origin: the old address's service worker
     // is dropped (its caches go when this one activates). Saved data is per origin, so it stays.
@@ -430,7 +430,7 @@ function openShare(t, data, opts, canvas) {
     h('div.sh-prev', canvas),
     h('div.group.sh-acts',
       btn('Görsel olarak paylaş', async () => done(await shareCard(opts, canvas), 'Görsel indirildi'), 'primary big'),
-      h('div.row2', btn('Metni kopyala', async () => { if (await copy(text)) { stats.share(); remember(); renderHist(); } }), btn('Görseli indir', async () => done(saveFile(await png()), 'Görsel indirildi'))),
+      h('div.row2', btn('Metni kopyala', async () => { if (await copy(text)) { stats.share(); remember(); renderHist(); } }), btn('Görseli indir', async () => done(await saveFile(await png()), 'Görsel indirildi'))),
       h('div.row2', btn('Metin (.txt)', async () => done(await shareFile(textFile(t, text, 'txt', 'text/plain'), title), 'Metin dosyası indirildi')),
         btn('Tablo (.csv)', async () => done(await shareFile(textFile(t, resultCsv(t, data, when), 'csv', 'text/csv'), title), 'Tablo indirildi')))),
     t.id !== '08.01' && (data.value || data.rows.length || data.sub) ? btn('Hızlı Nota ekle', e => {
@@ -883,7 +883,7 @@ const saveAlert = h('button.save-alert', { type:'button', hidden:true, 'aria-liv
   const panel = sheet({title:'Kaydedilemedi', cls:'recovery', detent:'tall', onClose:() => { saveAlert.hidden = !saveFailed; }});
   const msg = h('p', {role:'status'}, store.unreadable
     ? 'Önceki kayıt okunamadı. Üzerine yazmamak için kaydı durdurduk.'
-    : 'Cihazda yer açıp tekrar dene. Tarayıcının bu siteye veri kaydetme iznini de kontrol et.');
+    : 'Cihazda yer açıp tekrar dene.');
   panel.body.append(msg,
     h('p.note','Bu oturumdaki değişiklikler sayfa kapandığında kaybolabilir. Yedek dosyası notlar ve çizimler dahil kişisel veriler içerebilir.'),
     btn('Tekrar dene', () => {
@@ -1320,7 +1320,7 @@ function openSettings() {
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       link('cube', 'Pano şablonu', boardName(store.activeBoard), () => backThen(() => openTemplates()))),
     group('Uygulama',
-      link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
+      IN_APP ? null : link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
       offLink,
       link('info', 'Sorun bildir', 'Kişisel veri eklenmeden, göndermeden önce görürsün', () => backThen(() => openReport()))),
     group('Sen ve Toolest',
@@ -1354,16 +1354,16 @@ function tileCube(t) {
 function openCaps() {
   const s = sheet({ title: 'İzinler ve cihaz desteği', detent: 'full', cls: 'caps' });
   const chip = (id, need) => { const t = toolById[id]; return t && available.has(id) ? h('button.chip' + (need ? '' : '.opt'), { type: 'button', onclick: () => { fb.select(); openTool(id, null); } }, t.name) : null; };
-  s.body.append(h('p.note', 'Toolest bir izni yalnızca aracın içinde, sen bir düğmeye bastığında ister. Kamera, mikrofon, konum ve sensör verileri cihazından çıkmaz.'));
+  s.body.append(h('p.note', 'Toolest bir izni yalnızca o izni kullanan aracı açtığında ister. Kamera, mikrofon, konum ve sensör verileri cihazından çıkmaz.'));
   for (const k of CAP_ORDER) {
     const c = CAPS[k], sp = support(k), st = h('small.cap-st', sp.ok === false ? `Bu cihazda yok: ${sp.why}` : '…');
     const N = NEEDS[k];
     s.body.append(h('div.group.cap',
       h('div.cap-h', h('span.set-ic' + (sp.ok === false ? '.off' : ''), icon(c.icon)), h('span.set-t', h('b', c.name), st)),
       h('div.cap-tools', N.need.map(id => chip(id, true)), N.opt.map(id => chip(id, false)))));
-    if (sp.ok !== false) permission(k).then(p => { st.textContent = [sp.ok === null ? sp.why : '', p ? PERM_TEXT[p] : 'Tarayıcı izin durumunu söylemiyor; araçta sorulur'].filter(Boolean).join(' · '); st.classList.toggle('bad', p === 'denied'); });
+    if (sp.ok !== false) permission(k).then(p => { st.textContent = [sp.ok === null ? sp.why : '', p ? PERM_TEXT[p] : 'İzin, araç ilk kullanıldığında sorulur'].filter(Boolean).join(' · '); st.classList.toggle('bad', p === 'denied'); });
   }
-  s.body.append(h('p.note', 'Soluk adlı araçlarda bu izin isteğe bağlıdır (örneğin GPS düğmesi ya da eğerek çevirme). Verdiğin bir izni geri almak için tarayıcının site ayarlarını kullan: adres çubuğundaki kilit ya da ayar simgesi. Ana ekrana eklenmiş uygulamada telefonun Ayarlar › Uygulamalar bölümünden.'));
+  s.body.append(h('p.note', 'Soluk adlı araçlarda bu izin isteğe bağlıdır (örneğin GPS düğmesi ya da eğerek çevirme). Verdiğin bir izni geri almak için telefonun Ayarlar bölümünde Toolest’i aç.'));
 }
 
 // ——— installing, offline use, problem reports ———
@@ -1394,8 +1394,8 @@ function openInstall() {
 // is this version stored for offline use? the service worker caches it whole on install
 async function offlineState() {
   const netTools = TOOLS.filter(t => t.net && available.has(t.id)).length, all = available.size;
-  let ready = false;
-  try { ready = !!navigator.serviceWorker?.controller && await caches.has(`toolest-v${VERSION}`); } catch {}
+  let ready = IN_APP;   // the app's files come with it
+  if (!IN_APP) try { ready = !!navigator.serviceWorker?.controller && await caches.has(`toolest-v${VERSION}`); } catch {}
   return { ready, netTools, all, sub: ready ? `Hazır · ${all - netTools} araç internetsiz çalışır` : 'Bu sürüm henüz cihaza kaydedilmedi' };
 }
 async function openOffline() {
@@ -1542,7 +1542,7 @@ function openBackup() {
     const json = JSON.stringify(store.exportState(withTools, VERSION), null, 1), name = `toolest-duzen-${new Date().toISOString().slice(0, 10)}.json`;
     const f = new File([json], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Toolest düzen yedeği' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    const a = h('a', { href: URL.createObjectURL(f), download: name }); document.body.append(a); a.click(); a.remove(); toast('Yedek indirildi');
+    if (await download(f, name) === 'downloaded') toast('Yedek indirildi');
   };
   const reload = () => { store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); cubesChanged(); };
   const undoTo = snap => { store.restore(snap); reload(); fb.drop(); toast('İçe aktarma geri alındı'); };
@@ -1585,7 +1585,7 @@ function openBackup() {
   });
   const last = store.lastSnapshot();
   s.body.append(
-    h('p.note', 'Üç kişisel panonu ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da tarayıcı verilerini temizlediğinde bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
+    h('p.note', 'Üç kişisel panonu ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da uygulamayı silip yeniden kurduğunda bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
     toggle('Araç verilerini de ekle (notlar, listeler, zamanlayıcılar)', false, v => { withTools = v; }).el,
     h('div.group.row2', btn('Dışa aktar', doExport, 'primary'), btn('İçe aktar', () => file.click())),
     preview,

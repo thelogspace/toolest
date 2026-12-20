@@ -64,17 +64,17 @@ export function readAll() {
     const t = b.charging ? dur(b.chargingTime) : dur(b.dischargingTime);
     m.rate = rate != null
       ? { label: b.charging ? 'Şarj hızı' : 'Tüketim', tag: tag + '/sa', short: `${rate > 0 ? '+' : ''}${fmt1(rate)}%`, value: `${rate > 0 ? '+' : ''}${rate.toFixed(1)} %/sa`, sub: b.charging && rate > 0 ? `Dolmasına ~${dur((1 - b.level) * 100 / rate * 3600)}` : !b.charging && rate < 0 ? `Bitmesine ~${dur(b.level * 100 / -rate * 3600)}` : 'ölçülen', ok: true }
-      : { label: b.charging ? 'Şarj hızı' : 'Tüketim', tag, short: t ? null : '…', value: t || 'ölçülüyor…', sub: t ? (b.charging ? 'dolmasına (tarayıcı)' : 'bitmesine (tarayıcı)') : 'pil %1–2 değişince hesaplanır', ok: true };
+      : { label: b.charging ? 'Şarj hızı' : 'Tüketim', tag, short: t ? null : '…', value: t || 'ölçülüyor…', sub: t ? (b.charging ? 'dolmasına (sistem tahmini)' : 'bitmesine (sistem tahmini)') : 'pil %1–2 değişince hesaplanır', ok: true };
   } else {
-    m.battery = { label: 'Pil', value: '—', sub: 'Bu tarayıcı pil bilgisini vermiyor', ok: false };
+    m.battery = { label: 'Pil', value: '—', sub: 'Bu cihaz pil bilgisini vermiyor', ok: false };
     m.rate = { label: 'Şarj hızı', tag: 'Şarj', value: '—', sub: 'Pil bilgisi yok', ok: false };
   }
   const load = cpuLoad();
   // not the system's CPU: how much slower than its best this page's own timer runs (an estimate, marked with ~)
   m.cpu = { label: 'İşlemci yükü (tahmini)', tag: 'İşlemci', value: load == null ? 'ölçülüyor…' : `~%${Math.round(load * 100)}`, short: load == null ? '…' : null, pct: load ?? 0, sub: `tahmin: bu sayfanın zamanlayıcı gecikmesinden · ${nav.hardwareConcurrency || '?'} çekirdek`, ok: true };
   const mem = performance.memory;
-  m.ram = { label: 'RAM', value: nav.deviceMemory ? `≈ ${nav.deviceMemory} GB` : '—', sub: nav.deviceMemory ? 'tarayıcının yuvarladığı toplam' : 'Bu tarayıcı bellek boyutunu vermiyor', ok: !!nav.deviceMemory };
-  m.heap = mem ? { label: 'Uygulama belleği', tag: 'Bellek', value: gb(mem.usedJSHeapSize), pct: mem.usedJSHeapSize / mem.jsHeapSizeLimit, sub: `sınır ${gb(mem.jsHeapSizeLimit)}`, ok: true } : { label: 'Uygulama belleği', value: '—', sub: 'yalnızca Chromium tarayıcılarda', ok: false };
+  m.ram = { label: 'RAM', value: nav.deviceMemory ? `≈ ${nav.deviceMemory} GB` : '—', sub: nav.deviceMemory ? 'sistemin yuvarladığı toplam' : 'Bu cihaz bellek boyutunu vermiyor', ok: !!nav.deviceMemory };
+  m.heap = mem ? { label: 'Uygulama belleği', tag: 'Bellek', value: gb(mem.usedJSHeapSize), pct: mem.usedJSHeapSize / mem.jsHeapSizeLimit, sub: `sınır ${gb(mem.jsHeapSizeLimit)}`, ok: true } : { label: 'Uygulama belleği', value: '—', sub: 'bu cihaz bildirmiyor', ok: false };
   m.net = c ? { label: 'Ağ', value: nav.onLine ? (c.effectiveType || 'bağlı').toUpperCase() : 'Çevrimdışı', sub: nav.onLine ? `${c.downlink != null ? `~${c.downlink} Mb/sn` : ''}${c.rtt != null ? ` · ${c.rtt} ms` : ''}${c.saveData ? ' · veri tasarrufu' : ''}` : 'bağlantı yok', ok: true }
     : { label: 'Ağ', value: nav.onLine ? 'Bağlı' : 'Çevrimdışı', sub: 'hız bilgisi yok', ok: true };
   m.storage = storage && storage.quota ? { label: 'Depolama', tag: 'Depo', value: gb(storage.usage || 0), pct: (storage.usage || 0) / storage.quota, sub: `Toolest için ayrılan ${gb(storage.quota)}`, ok: true } : { label: 'Depolama', value: '—', sub: 'bilinmiyor', ok: false };

@@ -169,9 +169,10 @@ function room(occ, C, R, x, y) {   // how many free cells can be reached from (x
   for (let i = 0; i < q.length; i++) { const c = q[i], cx = c % C, cy = (c / C) | 0; for (const [dx, dy] of D4) { const X = cx + dx, Y = cy + dy; if (X < 0 || Y < 0 || X >= C || Y >= R) continue; const n = Y * C + X; if (occ[n] || seen[n]) continue; seen[n] = 1; q.push(n); } }
   return q.length;
 }
-// The cube's autopilot: the shortest way to the berry, unless it would leave too little room
-export function snakeAuto(body, food, C, R, dir) {
-  const occ = new Uint8Array(C * R); body.forEach(([x, y], i) => { if (i < body.length - 1) occ[y * C + x] = 1; });
+// The autopilot (the cube and the game's menu): the shortest way to the berry, unless it would leave too little room.
+// walls: a maze's cells (Uint8Array C*R), if any
+export function snakeAuto(body, food, C, R, dir, walls = null) {
+  const occ = walls ? walls.slice() : new Uint8Array(C * R); body.forEach(([x, y], i) => { if (i < body.length - 1) occ[y * C + x] = 1; });
   const [hx, hy] = body[0], start = hy * C + hx, goal = food[1] * C + food[0], prev = new Int32Array(C * R).fill(-1), q = [start]; prev[start] = start;
   for (let i = 0; i < q.length && prev[goal] < 0; i++) { const c = q[i], cx = c % C, cy = (c / C) | 0; for (const [dx, dy] of D4) { const X = cx + dx, Y = cy + dy; if (X < 0 || Y < 0 || X >= C || Y >= R) continue; const n = Y * C + X; if (occ[n] || prev[n] >= 0) continue; prev[n] = c; q.push(n); } }
   if (prev[goal] >= 0) {

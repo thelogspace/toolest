@@ -499,7 +499,7 @@ export const FACES = {
   '07.04': { mount(el, api) { // network state (big: type, speed, delay, data saver)
     const v = dh('cf-mid'), s = dh('cf-sub'), info = bigSplit(el, api, v, s);
     const set = () => { const c = navigator.connection; v.textContent = navigator.onLine ? 'Çevrimiçi' : 'Çevrimdışı'; v.classList.toggle('bad', !navigator.onLine); s.textContent = c ? [c.effectiveType && c.effectiveType.toUpperCase(), c.downlink ? `~${c.downlink} Mb/sn` : ''].filter(Boolean).join(' · ') : 'Ağ durumu';
-      setRows(info, c ? [['Tür', c.type ? ({ wifi: 'Wi-Fi', cellular: 'Hücresel', ethernet: 'Kablolu', none: 'Yok' }[c.type] || c.type) : (c.effectiveType || '—').toUpperCase()], ['Hız', c.downlink ? `~${c.downlink} Mb/sn` : '—'], ['Gecikme', c.rtt != null ? `~${c.rtt} ms` : '—'], ['Tasarruf', c.saveData ? 'Açık' : 'Kapalı']] : [['Ayrıntı', 'Tarayıcı bildirmiyor']]); };
+      setRows(info, c ? [['Tür', c.type ? ({ wifi: 'Wi-Fi', cellular: 'Hücresel', ethernet: 'Kablolu', none: 'Yok' }[c.type] || c.type) : (c.effectiveType || '—').toUpperCase()], ['Hız', c.downlink ? `~${c.downlink} Mb/sn` : '—'], ['Gecikme', c.rtt != null ? `~${c.rtt} ms` : '—'], ['Tasarruf', c.saveData ? 'Açık' : 'Kapalı']] : [['Ayrıntı', 'Cihaz bildirmiyor']]); };
     set(); return { update: set };
   } },
 

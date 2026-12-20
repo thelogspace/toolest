@@ -1,6 +1,7 @@
 // 07 System — device & network diagnostics. Shows only what the browser actually exposes; never invents values.
 import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, fmtFixed, toast, copy, gate, requestMotion, errorText, gauge, canvasBox, list, li, measInfo } from '../ui.js';
 import { motionStart } from './metric.js';
+import { SITE_URL } from '../version.js';
 
 css('system', `
 .nt-main{display:flex;flex-direction:column;gap:8px;min-height:0}
@@ -37,8 +38,9 @@ export function runScreenTests(ctx, done) {
 const kv = pairs => h('dl.kv', pairs.flatMap(([k, v]) => [h('dt', k), h('dd', v ?? '—')]));
 const bytes = n => !Number.isFinite(n) ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${fmt(n / 1024, 1)} KB` : n < 1073741824 ? `${fmt(n / 1048576, 1)} MB` : `${fmt(n / 1073741824, 2)} GB`;
 async function timed(url, opt = {}) { const t0 = performance.now(); const r = await fetch(url, { cache: 'no-store', ...opt }); if (opt.mode !== 'no-cors') await r.arrayBuffer(); return { ms: performance.now() - t0, r }; }
-// Toolest's own server (wherever the app is served from): a 1-byte file for latency, 4 MB of random bytes for speed
-const OWN = { ping: new URL('../../net/ping.txt', import.meta.url).href, blob: new URL('../../net/blob.bin', import.meta.url).href };
+// Toolest's own server: a 1-byte file for latency, 4 MB of random bytes for speed. Always the site, never the app's
+// own files: inside the store app those are on the phone, and timing them would measure the phone, not the network.
+const OWN = { ping: SITE_URL + 'net/ping.txt', blob: SITE_URL + 'net/blob.bin' };
 // RFC 3492 punycode decoding, for showing international domain names as people write them
 function punyDecode(input) {
   const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700; let n = 128, i = 0, bias = 72; const out = [];
@@ -139,7 +141,7 @@ export default {
     const goB = btn('Testi başlat', test, 'primary big'), watchB = btn('Gecikmeyi izle', watch, 'ghost');
     ctx.cleanup(() => { watching = false; abort?.abort(); });
     ctx.el.append(h('section.card.grow.nt-main', h('div.nt-g', g.el), ch.wrap, info), card(h('div.nt-st', ...Object.values(s).map(x => x.el)), mi.el), row(watchB, goB),
-      card(note('Tarayıcılar ICMP ping gönderemez: gecikme, Toolest’in kendi sunucusuna (uygulamanın yüklendiği adres) yapılan HTTPS isteklerinin süresidir; ilk istek bağlantıyı kurduğu için sayılmaz. Dalgalanma ardışık ölçümler arasındaki ortalama farktır, kayıp 3 saniyede yanıt gelmeyen isteklerin oranıdır. İndirme testi sıkıştırılamayan bir dosyayı dört paralel akışla en çok 8 saniye ya da 36 MB indirir. Üçüncü taraf bir servise bağlanılmaz, genel IP adresin gösterilmez. Tür bilgisi tarayıcının Network Information API’sinden gelir; her tarayıcı sunmaz.')));
+      card(note('Gecikme, Toolest’in kendi sunucusuna yapılan HTTPS isteklerinin süresidir (ICMP ping değil); ilk istek bağlantıyı kurduğu için sayılmaz. Dalgalanma ardışık ölçümler arasındaki ortalama farktır, kayıp 3 saniyede yanıt gelmeyen isteklerin oranıdır. İndirme testi sıkıştırılamayan bir dosyayı dört paralel akışla en çok 8 saniye ya da 36 MB indirir. Üçüncü taraf bir servise bağlanılmaz, genel IP adresin gösterilmez. Bağlantı türünü her cihaz bildirmez.')));
   } },
 
   '07.07': { mount(ctx) { // URL çözümleyici — everything runs on the device (WHATWG URL parser)
@@ -173,7 +175,7 @@ export default {
   } },
 
   '07.08': { mount(ctx) { // BLE
-    if (!navigator.bluetooth) { ctx.el.append(card(h('h3', 'Desteklenmiyor'), note('Web Bluetooth yalnızca Android ve masaüstünde Chrome/Edge tarayıcılarında vardır. iOS’ta hiçbir tarayıcı desteklemez.'))); return; }
+    if (!navigator.bluetooth) { ctx.el.append(card(h('h3', 'Desteklenmiyor'), note('Bu cihazda Bluetooth taraması kullanılamıyor.'))); return; }
     const out = h('div.list'), info = note('');
     const pick = async () => {
       try { const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ['battery_service', 'device_information'] });

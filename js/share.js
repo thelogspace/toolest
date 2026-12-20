@@ -4,6 +4,7 @@
 // its big readouts, its stat rows and its main canvas. Nothing is made up.
 import { glyphSvg } from './icons.js';
 import { APP_NAME, SLOGAN } from './version.js';
+import { download } from './ui.js';
 
 const W = 1080, H = 1350;
 const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -146,11 +147,7 @@ export async function shareFile(file, title) {
   }
   return saveFile(file);
 }
-export function saveFile(file) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  return 'downloaded';
-}
+export const saveFile = file => download(file, file.name);
 export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
   const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0;top:0';

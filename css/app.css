@@ -83,6 +83,8 @@ svg { display: block; }
 .home-foot { height:calc(var(--safe-b) + 62px); display:flex; justify-content:space-between; align-items:center; position:relative; z-index:2; padding:0 calc(14px + var(--safe-r)) var(--safe-b) calc(18px + var(--safe-l)); }
 .home-search { border:0; display:inline-flex; flex:none; align-items:center; gap:9px; font-size:15px; font-weight:600; min-height:44px; padding:0 18px; color:var(--ink); border-radius:24px; background:var(--fill2); }
 .home-search svg { width:19px; height:19px; color:var(--accent); }
+#libBtn { flex:1 1 auto; max-width:440px; min-height:52px; margin-right:12px; padding:0 20px; font-size:17px; border-radius:26px; }
+#libBtn svg { width:22px; height:22px; }
 .home.editing #cancelEdit,.home.editing #addCube { display:inline-flex; }
 .home.editing #cancelEdit { background:var(--fill2); }
 .home-foot .dots { gap:clamp(2px,1.8vw,8px); min-height:44px; min-width:0; }
@@ -91,6 +93,7 @@ svg { display: block; }
   .hh-text h1 { font-size:24px; }
   .hh-actions { gap:4px; }
   .home-foot { height:calc(var(--safe-b) + 50px); }
+  #libBtn { min-height:44px; font-size:16px; }
 }
 .dots { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-radius: 20px; touch-action: none; transition: background .25s, transform var(--pop-ms) var(--pop); cursor: pointer; }
 .dots i { width: 8px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 26%, transparent); transition: width var(--pop-ms) var(--pop), background .3s; }
@@ -554,8 +557,8 @@ details.card.fold:not([open]) > :not(summary) { display:none; }
 .lib-search .ico { width: 19px; height: 19px; flex: 0 0 auto; }
 .lib-input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: 17px var(--font); outline: none; }
 .lib-input::-webkit-search-cancel-button, .wp-search input::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
-.clear-x { all: unset; flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; margin-right: -6px; border-radius: 50%; cursor: pointer; color: var(--muted); }
-.clear-x span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fill); font-size: 11px; font-weight: 700; line-height: 1; }
+.clear-x { all: unset; flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; margin-right: -8px; border-radius: 50%; cursor: pointer; color: var(--muted); }
+.clear-x span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fill); font-size: 12px; font-weight: 700; line-height: 1; }
 .clear-x[hidden] { display: none; }
 .alib.kb .alib-bar { padding-bottom: 8px; }
 .lib-cats { display: flex; gap: 8px; overflow-x: auto; padding: 14px 2px 6px; margin: 0 -18px; padding-left: 18px; padding-right: 18px; scrollbar-width: none; }

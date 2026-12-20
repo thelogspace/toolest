@@ -1,4 +1,4 @@
-// What the device can do for the tools that need it: support, and the browser's permission state.
+// What the device can do for the tools that need it: support, and the permission state.
 // Nothing here asks for a permission: tools ask when they are used (sensors and GPS on arrival, camera and mic on their button).
 import { NEEDS } from './registry.js';
 
@@ -18,13 +18,13 @@ const iosMotion = () => typeof window.DeviceOrientationEvent?.requestPermission 
 export function support(cap) {
   switch (cap) {
     case 'cam': case 'mic':
-      if (!window.isSecureContext) return { ok: false, why: 'Güvenli bağlantı (HTTPS) gerekir.' };
-      return navigator.mediaDevices?.getUserMedia ? { ok: true } : { ok: false, why: 'Bu tarayıcı kamera ve mikrofona erişim vermiyor.' };
-    case 'gps': return 'geolocation' in navigator ? { ok: true } : { ok: false, why: 'Bu tarayıcıda konum servisi yok.' };
+      if (!window.isSecureContext) return { ok: false, why: 'Kamera ve mikrofona bu ortamda erişilemiyor.' };
+      return navigator.mediaDevices?.getUserMedia ? { ok: true } : { ok: false, why: 'Bu cihaz kamera ve mikrofona erişim vermiyor.' };
+    case 'gps': return 'geolocation' in navigator ? { ok: true } : { ok: false, why: 'Bu cihazda konum servisi yok.' };
     case 'motion':
-      if (!('DeviceOrientationEvent' in window) && !('DeviceMotionEvent' in window)) return { ok: false, why: 'Bu tarayıcı hareket sensörlerini desteklemiyor.' };
+      if (!('DeviceOrientationEvent' in window) && !('DeviceMotionEvent' in window)) return { ok: false, why: 'Bu cihazda hareket sensörü yok.' };
       return touch() ? { ok: true } : { ok: null, why: 'Bilgisayarlarda bu sensörler genellikle yoktur.' };
-    case 'battery': return 'getBattery' in navigator ? { ok: true } : { ok: false, why: 'Bu tarayıcı pil bilgisini paylaşmıyor (iPhone, iPad ve Firefox).' };
+    case 'battery': return 'getBattery' in navigator ? { ok: true } : { ok: false, why: 'Bu cihaz pil bilgisini paylaşmıyor (iPhone ve iPad).' };
   }
   return { ok: null };
 }
@@ -39,7 +39,7 @@ export async function permission(cap) {
 
 export const PERM_TEXT = {
   granted: 'İzin verildi',
-  denied: 'Engellendi: tarayıcının site ayarlarından açabilirsin',
+  denied: 'Engellendi: telefonun Ayarlar bölümünden Toolest’e izin verebilirsin',
   prompt: 'Araç ilk kullanıldığında sorulur',
   none: 'İzin gerekmez',
 };

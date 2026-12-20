@@ -456,7 +456,7 @@ export default {
       bar.firstChild.style.width = `${(elapsed() / total()) * 100}%`; bar.firstChild.style.background = p.c;
     });
     build();
-    ctx.el.append(card(phaseEl, disp.el, roundEl, bar, h('div.spacer'), row(rs, go)), card(grid(2, f.prep.el, f.work.el, f.rest.el, f.rounds.el), note('Son 3 saniyede kısa bip, aşama değişiminde uzun bip. Ekranı açık tut: tarayıcılar arka planda sesi kısıtlayabilir.')));
+    ctx.el.append(card(phaseEl, disp.el, roundEl, bar, h('div.spacer'), row(rs, go)), card(grid(2, f.prep.el, f.work.el, f.rest.el, f.rounds.el), note('Son 3 saniyede kısa bip, aşama değişiminde uzun bip. Ekranı açık tut: sistem arka planda sesi kısıtlayabilir.')));
   } },
 
   '01.13': { mount(ctx) { // Kum saati — every grain is simulated (lib/sandglass.js); the timer decides only how many may pass the neck

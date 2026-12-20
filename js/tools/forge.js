@@ -277,7 +277,7 @@ export default {
     const file = h('input', { type: 'file', hidden: true, onchange: async () => { const f = file.files[0]; if (!f) return; setText(fpick2.lastChild, f.name); if (f.size > 2e8) return toast('En fazla 200 MB'); info.textContent = 'Okunuyor…'; bytes = new Uint8Array(await f.arrayBuffer()); fname = f.name; run(); } });
     const fpick2 = btn('Dosya seç', () => file.click(), 'ghost'); fpick2.append(h('small.fp-name'));
     ta.addEventListener('input', () => { bytes = null; fname = null; setText(fpick2.lastChild, ''); run(); }); cmp.input.addEventListener('input', paint); run();
-    ctx.el.append(card(ta, h('div.spacer'), label('VEYA DOSYA'), file, row(fpick2), info), card(alg.el,out), card(cmp.el, note('SHA ailesi tarayıcının Web Crypto API’siyle hesaplanır. Dosyalar cihazdan çıkmaz. İndirdiğin bir dosyanın yayımlanan hash’ini yukarıya yapıştırarak doğrulayabilirsin.')));
+    ctx.el.append(card(ta, h('div.spacer'), label('VEYA DOSYA'), file, row(fpick2), info), card(alg.el,out), card(cmp.el, note('SHA ailesi cihazın yerleşik şifreleme kitaplığıyla (Web Crypto) hesaplanır. Dosyalar cihazdan çıkmaz. İndirdiğin bir dosyanın yayımlanan hash’ini yukarıya yapıştırarak doğrulayabilirsin.')));
   } },
 
   '13.10': { mount(ctx) { // Gradyan (the Gradyan tab of 05.01 Renk stüdyosu: its first stop is the studio's colour)

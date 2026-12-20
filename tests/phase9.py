@@ -158,7 +158,7 @@ assert len(p.locator('.pp-row b').all_text_contents())==2
 
 p.context.grant_permissions(['microphone'])
 go('03.06')
-tap('Mikrofonu aç')
+p.wait_for_selector('#tool .gate',state='detached',timeout=3000)   # the microphone starts by itself (1.0.82)
 p.wait_for_timeout(550)
 tap('Kaydet')
 p.wait_for_timeout(1200)
@@ -171,7 +171,7 @@ p.locator('details summary').first.tap()
 tap('Analizörde referans al')
 p.wait_for_timeout(700)
 assert p.url.endswith('/03.02/spec')
-tap('Mikrofonu aç')
+p.wait_for_selector('#tool .gate',state='detached',timeout=3000)   # the microphone starts by itself (1.0.82)
 p.wait_for_timeout(900)
 assert 'HEDEF' in body().upper()
 assert not errors,errors

@@ -85,7 +85,7 @@ export const HOWTO = {
     'Duraklatıp devam edebilir ya da baştan alabilirsin.',
   ], tips: [
     'Aşama bitmeden son 3 saniyede kısa bip, aşama değişince uzun bip çalar.',
-    'Ekranı açık tut; tarayıcılar arka planda sesi kısabilir.',
+    'Ekranı açık tut; sistem arka planda sesi kısabilir.',
   ] },
   '01.12': { steps: [
     'Üstte şu anın Unix zaman damgası canlı akar; Kopyala ile al.',
@@ -117,7 +117,7 @@ export const HOWTO = {
     'İlk kullanımda Ayar sekmesine geç: telefon modelini seç ya da banka kartını ekrandaki çerçeveye hizala.',
     'Daha uzun ölçüm için Tam ekran’a dokun.',
   ], tips: [
-    'Tarayıcı ekranın gerçek boyutunu bilmez; ayar yapılmadan ölçüm yaklaşıktır.',
+    'Sistem ekranın gerçek boyutunu bildirmez; ayar yapılmadan ölçüm yaklaşıktır.',
     'Ayar bu cihazda saklanır, bir kez yapman yeter.',
   ] },
   '02.02': { steps: [
@@ -158,7 +158,7 @@ export const HOWTO = {
     'Basınçtan sekmesinde bir barometreden okuduğun basıncı yaz; tahmini rakım hesaplanır.',
     'Daha doğru sonuç için deniz seviyesi basıncını (hava raporundaki QNH) ve sıcaklığı da gir.',
   ], tips: [
-    'Tarayıcılar telefonun basınç sensörünü açmaz; bu yüzden basıncı elle girersin.',
+    'Telefonun basınç sensörü uygulamalara açık değil; bu yüzden basıncı elle girersin.',
     'Birimi hPa, mmHg, inHg ya da kPa olarak seçebilirsin.',
   ] },
   '02.09': { steps: [
@@ -168,7 +168,7 @@ export const HOWTO = {
     'Bitince durdur; GPX indir ile rotayı dosya olarak kaydet.',
   ], tips: [
     'Hız birimini km/sa, mph, m/s ya da knot seçebilirsin.',
-    'Açık havada GPS daha doğrudur; ekran kapanırsa tarayıcı konumu durdurabilir.',
+    'Açık havada GPS daha doğrudur; ekran kapanırsa sistem konumu durdurabilir.',
   ] },
   '02.10': { steps: [
     'Telefonu hareket ettir; üç eksendeki ivme canlı çizilir.',
@@ -376,7 +376,7 @@ export const HOWTO = {
     ['Fener', [
       'Büyük düğmeye dokun; telefonun flaşı yanar.',
       'Sabit, Flaş ya da SOS modunu seç.',
-    ], ['Tarayıcılar flaşa yalnızca kamera üzerinden erişebildiği için kamera izni istenir. Görüntü alınmaz; fener sönünce kamera kapatılır.']],
+    ], ['Fener açılınca flaş hemen yanar; flaşı olmayan cihazda ekran ışığı açılır.', 'Flaş kameranın parçası olduğu için kamera izni istenir. Görüntü alınmaz; fener sönünce kamera kapatılır.']],
     ['Ekran ışığı', [
       'Işığı aç’a dokun; ekran tam ekran ışık olur.',
       'Parlaklığı ve renk sıcaklığını ayarlayarak sıcak ya da soğuk ışık elde et. Kapat ile çık.',
@@ -449,10 +449,10 @@ export const HOWTO = {
     'Bağlantı açılmaz ve hiçbir yere gönderilmez.',
   ] },
   '07.08': { steps: [
-    'Cihaz ara’ya dokun; tarayıcı yakındaki Bluetooth LE cihazların listesini açar.',
+    'Cihaz ara’ya dokun; yakındaki Bluetooth LE cihazların listesi açılır.',
     'Bir cihaz seç; Seçilen cihazlar altına eklenir. Destekliyorsa pil düzeyi ve üretici bilgisi okunur.',
   ], tips: [
-    'Bu özellik Android’de Chrome’da çalışır; iPhone’da desteklenmez.',
+    'Bluetooth taramasını her cihaz desteklemez.',
     'Klasik Bluetooth cihazları (bazı kulaklıklar) listede görünmeyebilir.',
   ] },
   '07.10': { parts: [
@@ -478,7 +478,7 @@ export const HOWTO = {
     'Pil, donanım, depolama, bellek ve performans bilgilerini tek ekranda gör.',
     'Şarjdayken şarj hızı ve dolma süresi tahmini hesaplanır.',
   ], tips: [
-    'Tarayıcılar bazı bilgileri gizler ya da yuvarlar; değerler bu yüzden yaklaşık olabilir.',
+    'Sistem bazı bilgileri gizler ya da yuvarlar; değerler bu yüzden yaklaşık olabilir.',
   ] },
 
   // ── Metin ─────────────────────────────────────────────────────────────
@@ -800,11 +800,12 @@ export const HOWTO = {
     'Klavyede ← → kaydırır, ↑ döndürür, C saklar, P duraklatır.',
   ] },
   '14.02': { steps: [
-    'Duvarlı ya da Geçişli kenar ve hızı seç; Başla’ya dokun.',
+    'Duvarlı ya da Geçişli kenar, hız ve labirenti seç (Açık, Çerçeve, Koridor, Sütun, Köşe); Başla’ya dokun.',
     'Alanın sol yarısına dokun: yılan kendi soluna döner. Sağ yarısı: sağa.',
     'Meyveleri topla ve uza; altın meyve 5 puan.',
-    'Kendine ya da (Duvarlı modda) duvara çarparsan oyun biter.',
+    'Kendine, labirent duvarına ya da (Duvarlı modda) kenara çarparsan oyun biter.',
   ], tips: [
+    'Her kip ve labirentin rekoru ayrı tutulur.',
     'Klavyede ← ve → ile döndür.',
   ] },
   '14.03': { steps: [

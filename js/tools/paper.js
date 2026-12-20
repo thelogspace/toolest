@@ -82,6 +82,19 @@ async function loadPicture(file, max = 3000) {
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
   return c;
 }
+// A page waiting in a list is kept as a compressed picture, not a live canvas: a full-size canvas is 20–30 MB,
+// and a few dozen of them are more than an iPhone allows a page (pages went blank, or the app was closed).
+async function keep(cv) {
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .95));
+  if (!blob) throw new Error('Sayfa saklanamadı');
+  return { width: cv.width, height: cv.height, blob };
+}
+// the page as a canvas again, only while it is being written
+async function canvasOf(p) {
+  if (p.getContext) return p;
+  const bmp = await createImageBitmap(p.blob), c = document.createElement('canvas'); c.width = p.width; c.height = p.height;
+  c.getContext('2d').drawImage(bmp, 0, 0); bmp.close(); return c;
+}
 const thumbOf = (src, H = 160) => { const k = H / src.height, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(src.width * k)); c.height = H; c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; };
 // where a picture sits on a page: the page A4 (turned to the picture) with a margin, or the picture's own size
 function place(w, hh, paper, margin) {
@@ -143,7 +156,7 @@ function setupProject(ctx) {
       for(const [pages,out] of [[s.scanPages,data.scan],[s.imagePages,data.images]]) {
         for (const p of pages||[]) {
           save.textContent = 'Kaydediliyor · '+(out.length+1)+' / '+pages.length;
-          const blob = await new Promise(resolve=>p.cv.toBlob(resolve,'image/png'));
+          const blob = p.cv.blob || await new Promise(resolve=>p.cv.toBlob(resolve,'image/png'));
           if (!blob) throw Error('Görsel kaydedilemedi');
           out.push({name:p.name,blob});
         }
@@ -161,8 +174,8 @@ function setupProject(ctx) {
         const restored = {scanPages:[],imagePages:[],pdfJoin:[],edit:null,compact:old.compact};
         for (const [files,out] of [[old.scan,restored.scanPages],[old.images,restored.imagePages]]) {
           for (const f of files) {
-            const cv = await loadPicture(f.blob);
-            out.push({cv,name:f.name,th:thumbOf(cv)});
+            const cv = await loadPicture(f.blob), th = thumbOf(cv);
+            out.push({cv:await keep(cv),name:f.name,th});
           }
         }
         for (const f of old.files) restored.pdfJoin.push({name:f.name,size:f.b.byteLength,doc:await PdfDoc.open(f.b)});
@@ -196,7 +209,8 @@ async function picturesPdf(cvs, paper, margin,ctx) {
   const out = [];
   for (const c of cvs) {
     if (cvs.length>1) toast('PDF hazırlanıyor · '+(out.length+1)+' / '+cvs.length,1000);
-    const jpeg = await jpegBytes(c, ctx.session.compact ? .62 : .85); out.push({ jpeg, w: c.width, h: c.height, ...place(c.width, c.height, paper, margin) }); }
+    const cv = await canvasOf(c), jpeg = await jpegBytes(cv, ctx.session.compact ? .62 : .85); cv.width = cv.height = 0;
+    out.push({ jpeg, w: c.width, h: c.height, ...place(c.width, c.height, paper, margin) }); }
   return imagesPdf(out);
 }
 // the save and share buttons for a tab's dock
@@ -230,12 +244,12 @@ export default {
     const bShoot = btn('Fotoğraf çek', () => shoot.click(), 'primary'), bGal = btn('Galeriden', () => gallery.click(), 'ghost');
     const bAuto = btn('Otomatik bul', () => { quad = findSheet(src) || defaultQuad(src.width, src.height); draw(); ctx.fb.tick(); }, 'ghost');
     const bFix = btn('Düzelt', () => straighten(), 'primary'), bAgain = btn('Kırpmaya dön', () => { mode = 'crop'; sync(); }, 'ghost'), bCancel = btn('Vazgeç', () => next(), 'ghost');
-    const bAdd = btn('Sayfa ekle', () => { pages.push({ cv: result, th: thumbOf(result) }); ctx.fb.success(); toast(`${pages.length}. sayfa eklendi`); renderStrip(); next(); }, 'primary');
+    const bAdd = btn('Sayfa ekle', async () => { const th = thumbOf(result), cv = await keep(result); pages.push({ cv, th }); ctx.fb.success(); toast(`${pages.length}. sayfa eklendi`); renderStrip(); next(); }, 'primary');
     const rowStart = row(bGal, bShoot), rowCrop = row(bCancel, bAuto, bFix), rowDone = h('div.ps-tools', looks.el, row(bAgain, bAdd));
     const out = outRow(ctx, 'PDF kaydet', async () => { if (!pages.length) { toast('Önce bir sayfa ekle'); return []; } return [await picturesPdf(pages.map(p => p.cv), 'scan', 'none',ctx), `tarama-${stamp()}.pdf`, 'application/pdf']; });
     const bJpg = btn('JPEG', () => busy(bJpg, async () => { if (!pages.length) return toast('Önce bir sayfa ekle');
-      if (pages.length === 1) return give(await jpegBytes(pages[0].cv, .9), `tarama-${stamp()}.jpg`, 'image/jpeg', 'save');
-      const files = []; for (let i = 0; i < pages.length; i++) files.push({ name: `tarama-${String(i + 1).padStart(2, '0')}.jpg`, data: await jpegBytes(pages[i].cv, .9) });
+      if (pages.length === 1) return give(await jpegBytes(await canvasOf(pages[0].cv), .9), `tarama-${stamp()}.jpg`, 'image/jpeg', 'save');
+      const files = []; for (let i = 0; i < pages.length; i++) files.push({ name: `tarama-${String(i + 1).padStart(2, '0')}.jpg`, data: await jpegBytes(await canvasOf(pages[i].cv), .9) });
       give(zip(files), `tarama-${stamp()}.zip`, 'application/zip', 'save'); }), 'ghost');
     out.el.prepend(bJpg);
     const tools = h('div.ps-tools');
@@ -311,7 +325,7 @@ export default {
     const top = card(pick, main); top.classList.add('grow', 'fcg', 'pp-shrink'); ctx.el.append(top, card(opts, out.el, out.merge));
     dropZone(main, f => f.type.startsWith('image/'), add);
     async function add(files) {
-      for (const f of files) { try { const cv = await loadPicture(f, 2600); items.push({ cv, th: thumbOf(cv, 240), name: f.name }); } catch (e) { toast(`${f.name}: ${e.message}`); } }
+      for (const f of files) { try { const cv = await loadPicture(f, 2600), th = thumbOf(cv, 240); items.push({ cv: await keep(cv), th, name: f.name }); } catch (e) { toast(`${f.name}: ${e.message}`); } }
       ctx.fb.success(); render();
     }
     function render() {

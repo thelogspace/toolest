@@ -35,7 +35,7 @@ css('arcade', `
 .ga-dock{display:grid;gap:8px;max-width:760px;margin:0 auto}
 .ga-dock .btn{padding:0;display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none}
 .ga-dock .btn svg{width:26px;height:26px;stroke-width:2.3}
-@media (max-height:600px){.ga-hud .ga-st{padding:3px 9px 4px}.ga-st b{font-size:16px}.ga-ov{gap:8px}}
+@media (max-height:600px){.ga-hud .ga-st{padding:3px 9px 4px}.ga-st b{font-size:16px}.ga-ov{gap:6px}.ga-ov .ga-opt{display:none}}
 /* a phone on its side: the keys leave the bottom strip and sit at the thumbs, over the field's lower corners */
 .ga-side{display:none}
 @media (orientation:landscape) and (max-height:560px){
@@ -372,15 +372,36 @@ function blocks(ctx) {
 
 // ————————————————————————————— 14.02 Yılancık —————————————————————————————
 const PACE = { r: 5.2, n: 7, f: 9.5 };
+// Mazes, drawn from the grid's own size so they fit every screen. The start row always stays open.
+const MAZES = [['none', 'Açık'], ['frame', 'Çerçeve'], ['bars', 'Koridor'], ['pillars', 'Sütun'], ['corners', 'Köşe']];
+function mazeOf(k, C, R) {
+  const W = new Uint8Array(C * R), put = (x, y) => { if (x >= 0 && y >= 0 && x < C && y < R) W[y * C + x] = 1; };
+  const line = (x0, y0, x1, y1) => { for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) put(x, y); };
+  const mx = C >> 1, my = R >> 1;
+  if (k === 'frame') {   // a box with a door in the middle of each side
+    line(2, 2, C - 3, 2); line(2, R - 3, C - 3, R - 3); line(2, 2, 2, R - 3); line(C - 3, 2, C - 3, R - 3);
+    for (let d = -1; d <= 1; d++) { W[2 * C + mx + d] = W[(R - 3) * C + mx + d] = W[(my + d) * C + 2] = W[(my + d) * C + C - 3] = 0; }
+  } else if (k === 'bars') { const a = Math.round(R / 4), b = R - 1 - a; line(3, a, C - 4, a); line(3, b, C - 4, b); }
+  else if (k === 'pillars') { for (let y = 2; y < R - 2; y += 4) for (let x = 2; x < C - 2; x += 4) { put(x, y); put(x + 1, y); put(x, y + 1); put(x + 1, y + 1); } }
+  else if (k === 'corners') {
+    const lx = Math.max(3, Math.round(C / 4)), ly = Math.max(3, Math.round(R / 4));
+    for (const [rx, ry] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = rx ? C - 3 : 2, y = ry ? R - 3 : 2; line(x, y, rx ? x - lx + 1 : x + lx - 1, y); line(x, y, x, ry ? y - ly + 1 : y + ly - 1); }
+  }
+  W.fill(0, my * C, my * C + C);
+  return W;
+}
 function snake(ctx) {
   const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['len', 'Boy']], fieldBg('#1f7a5a'));
   const { cv, S, tone } = sh;
-  let mode = S.get('mode', 'wall'), pace = S.get('pace', 'n'), bestOf = () => S.get('best_' + mode, 0);
+  let mode = S.get('mode', 'wall'), pace = S.get('pace', 'n'), maze = S.get('maze', 'none'), walls = null;
+  if (!MAZES.some(m => m[0] === maze)) maze = 'none';
+  const bestKey = () => 'best_' + mode + (maze === 'none' ? '' : '_' + maze), bestOf = () => S.get(bestKey(), 0);
+  const mazeName = () => MAZES.find(m => m[0] === maze)[1];
   let C = 15, R = 19, body = [], prev = [], dir = [1, 0], q = [], food = [0, 0], gold = null, grow = 0, acc = 0, rate = 7, score = 0, eaten = 0;
   let state = 'ready', dying = 0, parts = [], pops = [], t = 0, ms = 0, blink = 3, mouth = 0, mAng = 0, L = null, bg = null, gridKey = '';
   const ew = () => sideKeys() ? Math.max(cv.w * .5, cv.w - 160) : cv.w;   // the width left between the side keys
-  const pickGrid = () => { const base = Math.min(ew(), cv.h) / 15.5; C = clamp(Math.floor(ew() / base), 11, 30); R = clamp(Math.floor(cv.h / base), 11, 36); };
-  const free = () => { const occ = new Set(body.map(([x, y]) => y * C + x)); if (gold) occ.add(gold.y * C + gold.x); const f = []; for (let i = 0; i < C * R; i++) if (!occ.has(i) && i !== food[1] * C + food[0]) f.push(i); return f; };
+  const pickGrid = () => { const base = Math.min(ew(), cv.h) / 15.5; C = clamp(Math.floor(ew() / base), 11, 30); R = clamp(Math.floor(cv.h / base), 11, 36); walls = maze === 'none' ? null : mazeOf(maze, C, R); };
+  const free = () => { const occ = new Set(body.map(([x, y]) => y * C + x)); if (gold) occ.add(gold.y * C + gold.x); const f = []; for (let i = 0; i < C * R; i++) if (!occ.has(i) && !(walls && walls[i]) && i !== food[1] * C + food[0]) f.push(i); return f; };
   const placeFood = () => { const f = free(); if (!f.length) return false; const i = f[Math.floor(Math.random() * f.length)]; food = [i % C, Math.floor(i / C)]; return true; };
   function reset() {
     const hx = Math.max(4, Math.floor(C * .32)), hy = Math.floor(R / 2);
@@ -395,10 +416,11 @@ function snake(ctx) {
     q.push(side < 0 ? [dy, -dx] : [-dy, dx]); tone(side < 0 ? 520 : 600, .03, .05, 0, 'triangle');
   };
   function step(auto) {
-    if (auto) dir = snakeAuto(body, food, C, R, dir); else if (q.length) dir = q.shift();
+    if (auto) dir = snakeAuto(body, food, C, R, dir, walls); else if (q.length) dir = q.shift();
     let nx = body[0][0] + dir[0], ny = body[0][1] + dir[1];
     if (mode === 'wrap' && !auto) { nx = (nx + C) % C; ny = (ny + R) % R; }
     else if (nx < 0 || ny < 0 || nx >= C || ny >= R) return die(auto);
+    if (walls && walls[ny * C + nx]) return die(auto);
     const n = body.length - (grow > 0 ? 0 : 1);
     for (let i = 0; i < n; i++) if (body[i][0] === nx && body[i][1] === ny) return die(auto);
     prev = body.map(p => p.slice()); body.unshift([nx, ny]);
@@ -419,11 +441,11 @@ function snake(ctx) {
     if (auto) { reset(); return; }
     state = 'dying'; dying = 0; q = [];
     tone(220, .15, .18, 0, 'triangle'); tone(150, .3, .18, .12, 'triangle'); ctx.fb.haptic([24, 50, 24]);
-    const rec = score > bestOf(); if (rec) S.set('best_' + mode, score);
+    const rec = score > bestOf(); if (rec) S.set(bestKey(), score);
     S.set('games', S.get('games', 0) + 1); S.set('best', Math.max(S.get('best', 0), score));
     ctx.later(() => { if (state === 'dying') { state = 'over'; over(rec); } }, 900);
   }
-  function win() { state = 'over'; S.set('best_' + mode, Math.max(bestOf(), score)); S.set('best', Math.max(S.get('best', 0), score)); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .14, .14, i * .1)); sh.show('', h('h2', 'Kusursuz!'), h('div.ga-big', n0(score)), h('p', 'Bütün alanı doldurdun.'), playBtn('Yeniden oyna', start)); }
+  function win() { state = 'over'; S.set(bestKey(), Math.max(bestOf(), score)); S.set('best', Math.max(S.get('best', 0), score)); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .14, .14, i * .1)); sh.show('', h('h2', 'Kusursuz!'), h('div.ga-big', n0(score)), h('p', 'Bütün alanı doldurdun.'), playBtn('Yeniden oyna', start)); }
   function start() { pickGrid(); fitGrid(); reset(); state = 'play'; ms = 0; parts = []; pops = []; sh.hide(); tone(523, .07, .1); tone(784, .09, .1, .06); ctx.fb.tick(true); }
   const pause = () => { if (state !== 'play') return; state = 'pause'; sh.show('', h('h2', 'Duraklatıldı'), rows([['Puan', n0(score)], ['Boy', String(body.length)]]), playBtn('Devam et', resume), ghostBtn('Baştan başla', start), ghostBtn('Ana menü', ready)); };
   const resume = () => { if (state !== 'pause') return; state = 'play'; sh.hide(); ctx.fb.tick(); };
@@ -432,13 +454,14 @@ function snake(ctx) {
     const bl = h('p.ga-help'), showBest = () => { const b = bestOf(); bl.textContent = b ? `Rekor ${n0(b)}` : ''; };
     const m = segmented([['wall', 'Duvarlı'], ['wrap', 'Geçişli']], mode, v => { mode = v; S.set('mode', v); showBest(); sh.set('best', n0(bestOf())); fitGrid(); });
     const p = segmented([['r', 'Yavaş'], ['n', 'Normal'], ['f', 'Hızlı']], pace, v => { pace = v; S.set('pace', v); });
+    const z = segmented(MAZES, maze, v => { maze = v; S.set('maze', v); pickGrid(); reset(); fitGrid(); showBest(); sh.set('best', n0(bestOf())); });
     showBest();
-    sh.show('', h('h2', 'Yılancık'), h('p', 'Meyveleri topla, uzadıkça hızlan. Duvara da kendi kuyruğuna da çarpma.'), m.el, p.el, playBtn('Başla', start),
-      h('p.ga-help', 'İki tuşla oynanır: yılan kendi soluna ya da sağına döner. Alanın sol ya da sağ yarısına dokunmak da olur. Altın meyve 5 puan.'), bl);
+    sh.show('', h('h2', 'Yılancık'), h('p', 'Meyveleri topla, uzadıkça hızlan. Duvara da kendi kuyruğuna da çarpma.'), m.el, p.el, h('p.ga-help.ga-opt', 'Labirent'), z.el, playBtn('Başla', start),
+      h('p.ga-help.ga-opt', 'İki tuşla oynanır: yılan kendi soluna ya da sağına döner. Alanın sol ya da sağ yarısına dokunmak da olur. Altın meyve 5 puan.'), bl);
   }
   function over(rec) {
     sh.show('', h('h2', 'Yılancık yoruldu'), h('div.ga-big', n0(score)), rec && score ? h('div.ga-rec', 'YENİ REKOR') : h('p.ga-help', `Rekor ${n0(bestOf())}`),
-      rows([['Boy', String(body.length)], ['Meyve', String(eaten)], ['Süre', mmss(ms)], ['Kip', mode === 'wall' ? 'Duvarlı' : 'Geçişli']]), playBtn('Yeniden oyna', start), ghostBtn('Ayarlar', ready));
+      rows([['Boy', String(body.length)], ['Meyve', String(eaten)], ['Süre', mmss(ms)], ['Kip', mode === 'wall' ? 'Duvarlı' : 'Geçişli'], ['Labirent', mazeName()]]), playBtn('Yeniden oyna', start), ghostBtn('Ayarlar', ready));
   }
   sh.pauseB.onclick = () => { if (state === 'play') { pause(); ctx.fb.tick(); } else if (state === 'pause') resume(); };
   sh.autoPause(pause);
@@ -452,7 +475,8 @@ function snake(ctx) {
     for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) { g.fillStyle = T.ink((x + y) % 2 ? .028 : .055); g.fillRect(ox + x * s, oy + y * s, s, s); }
     rrect(g, ox - 2, oy - 2, s * C + 4, s * R + 4, 6); g.lineWidth = 2;
     if (mode === 'wall') { g.strokeStyle = edge + '.45)'; g.stroke(); } else { g.setLineDash([6, 6]); g.strokeStyle = edge + '.3)'; g.stroke(); g.setLineDash([]); }
-    bg = c; gridKey = `${cv.w}x${cv.h}|${C}x${R}|${mode}`;
+    if (walls) { g.fillStyle = edge + '.5)'; for (let i = 0; i < C * R; i++) if (walls[i]) { rrect(g, ox + (i % C) * s + 1, oy + ((i / C) | 0) * s + 1, s - 2, s - 2, s * .22); g.fill(); } }
+    bg = c; gridKey = `${cv.w}x${cv.h}|${C}x${R}|${mode}|${maze}`;
   }
   cv.onResize = () => { if (state === 'ready') { pickGrid(); reset(); } fitGrid(); }; sh.onTheme(() => { if (L) { fitGrid(); draw(0); } });
 
@@ -537,7 +561,7 @@ function snake(ctx) {
   cv.wrap.append(h('div.ga-side.l', tl()), h('div.ga-side.r', tr()));
   keyboard(ctx, { ArrowLeft: [() => turn(-1)], ArrowRight: [() => turn(1)], KeyA: [() => turn(-1)], KeyD: [() => turn(1)],
     KeyP: [() => state === 'play' ? pause() : resume()], Enter: [() => { if (state === 'ready' || state === 'over') start(); else if (state === 'pause') resume(); }] });
-  ctx.share = () => ({ value: `${n0(score)} puan`, sub: 'Yılancık', rows: [['Rekor', n0(bestOf())], ['Boy', String(body.length)], ['Kip', mode === 'wall' ? 'Duvarlı' : 'Geçişli']], image: cv.c });
+  ctx.share = () => ({ value: `${n0(score)} puan`, sub: 'Yılancık', rows: [['Rekor', n0(bestOf())], ['Boy', String(body.length)], ['Kip', mode === 'wall' ? 'Duvarlı' : 'Geçişli'], ['Labirent', mazeName()]], image: cv.c });
   requestAnimationFrame(() => ready());
 }
 

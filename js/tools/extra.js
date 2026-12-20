@@ -117,7 +117,7 @@ export default {
     const gridEl = h('div.dv-grid.dc-grid'), extra = h('div.dc-extra');
     // tab details
     const bst = stat('Durum'), bfull = stat('Dolmasına'), bempty = stat('Bitmesine');
-    const sUsed = stat('Toolest’in kullandığı'), sQuota = stat('Tarayıcının ayırdığı'), sLs = stat('Ayarlar ve notlar'), sPers = stat('Kalıcı depolama');
+    const sUsed = stat('Toolest’in kullandığı'), sQuota = stat('Uygulamaya ayrılan'), sLs = stat('Ayarlar ve notlar'), sPers = stat('Kalıcı depolama');
     const nav = navigator, uad = nav.userAgentData, mq = q => matchMedia(q).matches;
     const bytes = n => !Number.isFinite(n) ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${fmt(n / 1024, 1)} KB` : n < 1073741824 ? `${fmt(n / 1048576, 1)} MB` : `${fmt(n / 1073741824, 2)} GB`;
     const kv = pairs => h('dl.dc-kv', pairs.flatMap(([k, v]) => [h('dt', k), h('dd', v ?? '—')]));
@@ -126,14 +126,14 @@ export default {
       ['Platform', uad?.platform || nav.platform], ['Tarayıcı', uad?.brands?.filter(b => !/Not.?A.?Brand/i.test(b.brand)).map(b => `${b.brand} ${b.version}`).join(', ') || nav.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)?.[0]],
       ['Ekran (CSS px)', `${screen.width} × ${screen.height} · ${fmt(devicePixelRatio, 2)}x`], ['Renk', `${mq('(color-gamut: p3)') ? 'Display P3' : 'sRGB'}${mq('(dynamic-range: high)') ? ' · HDR' : ''} · ${screen.colorDepth} bit`],
       ['Dokunma noktası', nav.maxTouchPoints], ['GPU', gpu], ['Dil · saat dilimi', `${nav.language} · ${Intl.DateTimeFormat().resolvedOptions().timeZone}`],
-      ['Uygulama modu', mq('(display-mode: standalone)') || nav.standalone ? 'Yüklü (PWA)' : 'Tarayıcı sekmesi'],
+      ['Uygulama modu', mq('(display-mode: standalone)') || nav.standalone ? 'Uygulama' : 'Web sayfası'],
     ];
     const refreshStore = async () => {
       let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += (k.length + (localStorage.getItem(k) || '').length) * 2; } sLs.set(bytes(n));
       const e = await refreshStorage(); if (e) { sUsed.set(bytes(e.usage)); sQuota.set(bytes(e.quota)); } else { sUsed.set('desteklenmiyor'); sQuota.set('desteklenmiyor'); }
       sPers.set(nav.storage?.persisted ? (await nav.storage.persisted() ? 'Evet' : 'Hayır') : '—'); paint();
     };
-    const ask = btn('Kalıcı depolama iste', async () => { if (!nav.storage?.persist) return toast('Desteklenmiyor'); const ok = await nav.storage.persist(); toast(ok ? 'Veriler kalıcı olarak işaretlendi' : 'Tarayıcı reddetti'); refreshStore(); }, 'ghost');
+    const ask = btn('Kalıcı depolama iste', async () => { if (!nav.storage?.persist) return toast('Desteklenmiyor'); const ok = await nav.storage.persist(); toast(ok ? 'Veriler kalıcı olarak işaretlendi' : 'Sistem reddetti'); refreshStore(); }, 'ghost');
     const DETAIL = {
       bat: () => [h('div.stat-row', bst.el, bfull.el, bempty.el)],
       hw: () => [kv(hwRows()), row(btn('Tümünü kopyala', () => copy(hwRows().map(([k, v]) => `${k}: ${v}`).join('\n')), 'ghost'))],
@@ -141,7 +141,7 @@ export default {
       mem: () => [],
       perf: () => [],
     };
-    const mi = measInfo(ctx,{src:'Tarayıcı bilgileri ve uygulamanın yerel örnekleri',short:'Cihaz · tarayıcı verileri',unit:'Pil ve tahmini yük %, kapasite MB/GB',sensor:'Pil, bellek ve donanım bilgileri tarayıcı tarafından gizlenebilir.',cal:'Depolama sadece uygulama kotasıdır. Zaman, panelin son yenilemesini gösterir.',acc:'İşlemci yükü dolaylı tahmindir. Bellek bilgisi yuvarlanabilir.'});
+    const mi = measInfo(ctx,{src:'Sistemin verdiği cihaz bilgileri ve uygulamanın yerel örnekleri',short:'Cihaz · sistem verileri',unit:'Pil ve tahmini yük %, kapasite MB/GB',sensor:'Pil, bellek ve donanım bilgileri sistem tarafından gizlenebilir.',cal:'Depolama sadece uygulama kotasıdır. Zaman, panelin son yenilemesini gösterir.',acc:'İşlemci yükü dolaylı tahmindir. Bellek bilgisi yuvarlanabilir.'});
     const tabs = segmented(TABS, tab, v => { tab = v; S.set('sec', v); build(); }); tabs.el.classList.add('dc-tabs');
     function build() { gridEl.replaceChildren(...OF[tab].map(k => cards[k])); extra.replaceChildren(...DETAIL[tab]()); if (tab === 'store') refreshStore(); paint(); }
     const spark = () => {
@@ -172,7 +172,7 @@ export default {
     ctx.every(paint, 1000); ctx.every(refreshStorage, 30000);
     const main = card(tabs.el, gridEl, extra, h('div.dc-fill'), mi.el, chosen);
     main.classList.add('mt-card', 'grow', 'dc-card');
-    ctx.el.append(main, card(note('Değerler tarayıcının verdiği kadardır: model, tam bellek ve GPU gizli ya da yuvarlanmış olabilir. İşlemci yükü kısa bir ölçüm döngüsünün ne kadar hızlı koştuğundan tahmin edilir; şarj hızı pil yüzdesi değiştikçe ölçülür. Web uygulamaları diskin toplamını göremez: depolama, tarayıcının Toolest’e ayırdığı kotadır.')));
+    ctx.el.append(main, card(note('Değerler sistemin verdiği kadardır: model, tam bellek ve GPU gizli ya da yuvarlanmış olabilir. İşlemci yükü kısa bir ölçüm döngüsünün ne kadar hızlı koştuğundan tahmin edilir; şarj hızı pil yüzdesi değiştikçe ölçülür. Uygulamalar diskin toplamını göremez: depolama, sistemin Toolest’e ayırdığı kotadır.')));
     build();
     ctx.share = () => { const m = readAll(); return { value: m.battery.value, unit: '', sub: m.battery.sub, rows: ['rate', 'cpu', 'ram', 'net', 'screen'].map(k => [m[k].label, m[k].value]) }; };
   } },
