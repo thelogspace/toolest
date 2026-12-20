@@ -14,7 +14,6 @@ import { store } from './store.js';
 import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, brick, slab, theme } from './lib/arcade.js';
 import { TOOL_ICONS } from './toolicons.js';
 
-const NS = 'http://www.w3.org/2000/svg';
 const pad = n => String(n).padStart(2, '0');
 const dh = (s, html = '') => { const e = document.createElement('div'); e.className = s; e.innerHTML = html; return e; };
 const svgEl = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -620,7 +619,6 @@ export const FACES = {
     const main = size !== 's' ? dh('cf-col') : el, items = size !== 's' ? dh('cf-items') : null;
     const rb = dh('cf-ringbox'); rb.append(ring, v); main.append(rb);
     if (items) { el.classList.add('split'); el.append(main, items); }
-    const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const set = () => { const S=api.store('13.04'), shop=(api.tab || S.get('hub','check'))==='shop', L = shop ? [...S.get('shopping',[])].sort((a,b)=>Number(a.d)-Number(b.d)) : S.get('list', []), d = L.filter(x => x.d).length; v.textContent = L.length ? `${d}/${L.length}` : '+'; ring.querySelector('.fg').style.strokeDasharray = `${L.length ? d / L.length * 100 : 0} 100`;
       if (items) items.innerHTML = L.slice(0, size === 't' ? 9 : 5).map(x => `<div class="${x.d ? 'done' : ''}">${x.d ? '✓' : '○'} ${esc(x.t)}${shop ? ' · '+esc(String(x.qty)+' '+x.unit) : ''}</div>`).join(''); };
     set(); return { update: set };

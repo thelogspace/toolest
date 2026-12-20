@@ -89,7 +89,6 @@ function micGate(ctx, onReady, fft) {
 }
 const logX = (f, W, f0 = 20, f1 = 20000) => Math.log(f / f0) / Math.log(f1 / f0) * W;
 function inferno(t) { t = Math.max(0, Math.min(1, t)); const r = Math.round(255 * Math.min(1, 1.6 * t + .05)), g = Math.round(255 * Math.max(0, Math.min(1, 1.8 * t - .55))), b = Math.round(255 * Math.max(0, Math.min(1, t < .4 ? .2 + t * 1.2 : 1.4 - t * 1.6 + Math.max(0, t - .85) * 4))); return [r, g, b]; }
-function rmsDb(buf) { let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return 10 * Math.log10(s / buf.length + 1e-12); }
 
 // Pitch: normalized autocorrelation with parabolic interpolation (ACF2+).
 function pitch(buf, sr) {

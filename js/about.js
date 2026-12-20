@@ -8,17 +8,18 @@
 //   (the files under net/ on the same host); the latency test can also reach an address the user types;
 // - sharing goes through the device's own share sheet; map links are only text the user chooses to share;
 // - the site is hosted on GitHub Pages.
+// Loaded only when the About sheet opens. The version number lives in js/version.js.
 import { h } from './ui.js';
+import { APP_NAME, SLOGAN, APP_VERSION, LEGAL_CONTACT } from './version.js';
 
-export const APP_NAME = 'Toolest';
-export const SLOGAN = 'The Best Toolset';
-export const APP_VERSION = '1.0.80';
-export const LEGAL_CONTACT = 'info@logspace.xyz';
 export const LEGAL_UPDATED = '2026-12-20';
-export const SITE_URL = 'https://thelogspace.github.io/toolest/';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.81', date: '2026-12-20', title: 'Performans iyileştirmeleri', notes: [
+    'Uygulama daha hızlı açılır: sürüm notları, yasal metinler ve “?” yardım metinleri yalnızca açtığında yüklenir.',
+    'Kullanılmayan kod, stil ve eski araç simgeleri kaldırıldı; uygulama daha hafif.',
+  ] },
   { v: '1.0.80', date: '2026-12-20', title: 'Kişisel kartlar ve belge taslağı', notes: [
     'Panolarına ad ver. İş ve ev listelerini, şehir saatlerini, geri sayımları ve hesaplarını bağımsız kart olarak ekle.',
     'İşlem araması genişledi. Paylaşılan bağlantılar desteklenen araçlarda açık sekmeye gider.',

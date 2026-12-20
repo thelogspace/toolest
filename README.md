@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.81 · Performans iyileştirmeleri
+
+- Açılışta yüklenmeyenler: `js/about.js` (sürüm notları, yasal metinler) Hakkında açılınca, `js/howto.js` ilk “?” ya da ⓘ dokunuşunda, `js/guide.js` Rehberi göster ile yüklenir. Sürüm numarası artık `js/version.js` içinde.
+- Kullanılmayan kod, CSS kuralları ve emekli araçlara ait 58 simge silindi.
+
 ## 1.0.80
 
 - Pano isimleri düzenlenebilir. Geri sayım, dünya saati, etkinlik, ticari hesap, kontrol listesi ve zaman çizelgesi bağımsız kişisel kartlar destekler. Kişisel değerleri taşımak için araç verileri dahil yedek al.

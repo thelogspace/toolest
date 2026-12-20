@@ -56,7 +56,6 @@ export function geoWatch(ctx, onPos, onErr, mi) {
   ctx.cleanup(() => navigator.geolocation.clearWatch(id));
   return status;
 }
-const normAngle = a => { while (a > 90) a -= 180; while (a < -90) a += 180; return a; };
 
 css('metric', `
 .rose{position:relative;width:min(82vw,320px);aspect-ratio:1;margin:6px auto}

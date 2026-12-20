@@ -2,23 +2,20 @@
 import { SYSTEMS, TOOLS, toolById, search, clearWinner, NEEDS, MERGED, tabFor } from './registry.js';
 import { Board, emptyPage, luminance, SIZES, pageCells } from './cubes.js';
 import { FACES } from './faces.js';
-import { HOWTO, MEASURED } from './howto.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
-import { store, flush, onSave } from './store.js';
-import { shortcut } from './store.js';
+import { store, flush, onSave, shortcut } from './store.js';
 import { claimEntrance, revealTool } from './entrance.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
 import { h, toast, copy, download, segmented, startTab, toggle, select, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers, parkStray } from './timers.js';
 import { warmFonts } from './warm.js';
-import { WHERE, MODULE_OF } from './tools/index.js';
+import { MODULE_OF } from './tools/index.js';
 import { stats } from './stats.js';
-import { openGuide } from './guide.js';
 import { CAPS, CAP_ORDER, support, permission, PERM_TEXT, mainNeed } from './caps.js';
-import { APP_NAME, SLOGAN, APP_VERSION, SITE_URL, LEGAL_CONTACT, aboutPane, notesPane, legalPane } from './about.js';
+import { APP_NAME, SLOGAN, APP_VERSION, SITE_URL, LEGAL_CONTACT } from './version.js';
 import { collect, hasContent, shareCard, renderCard, fileBase, resultText, resultCsv, textFile, shareFile, saveFile, copyText } from './share.js';
 
 const $ = id => document.getElementById(id);
@@ -67,7 +64,6 @@ function useTemplate(k) {
 }
 
 const PALETTE = ['#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#63E6BE', '#5AC8FA', '#0A84FF', '#7D7AFF', '#BF5AF2', '#FF6FD8', '#E3C08D', '#8E8E93', '#F2F2F7', '#1C1C1E'];
-const ACCENTS = ['#0A84FF', '#5AC8FA', '#30D158', '#FFD60A', '#FF9F0A', '#FF453A', '#FF375F', '#BF5AF2', '#7D7AFF', '#F2F2F7'];
 
 const homeEl = $('home'), stage = $('stage'), dim = $('homeDim');
 let board, tv, editStart;
@@ -146,7 +142,7 @@ document.addEventListener('click', e => {
   else openTool(id, null);
 });
 
-// ——— tool code: loaded when a tool opens, and module by module in idle time after start-up ———
+// ——— tool code: loaded when a tool opens; the modules of the board's cubes and recent tools also in idle time after start-up ———
 const loading = {};
 function loadModule(m) {
   return loading[m] ||= import(`./tools/${m}.js`).then(x => {
@@ -155,8 +151,9 @@ function loadModule(m) {
 }
 const loadTool = id => IMPL[id] ? Promise.resolve() : loadModule(MODULE_OF[id]);
 function preloadTools() {
-  // the cubes on the board and the recent tools first, then the rest; one module per idle slot
-  const order = [...new Set([...store.pinned(), ...store.recents].map(id => MODULE_OF[id]).filter(Boolean).concat(Object.keys(WHERE)))];
+  // only what is likely to open next: the cubes on the board and the recent tools; one module per idle slot.
+  // Every other tool loads when it opens (the service worker has it cached, so offline too).
+  const order = [...new Set([...store.pinned(), ...store.recents].map(id => MODULE_OF[id]).filter(Boolean))];
   const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 120));
   const next = () => { const m = order.shift(); if (m) idle(() => loadModule(m).then(next)); };
   next();
@@ -674,7 +671,7 @@ function mountTool(id, body, instance) {
   if (!ctx.fit) { const hero = ctx.hero || [...body.children].find(c => c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
   if (dock && !docked && !impl.noDock) autoDock(body, dock, cleanups);
   active.help = impl.keepNotes ? null : takeHelp(body, cleanups);
-  tv.setInfo(!!active.help || !!HOWTO[active.id]);
+  tv.setInfo(true);   // every tool has a how-to (js/howto.js)
   if (ctx.currentTab) {
     queueMicrotask(syncToolPath);
     ctx.listen(body,'click',()=>queueMicrotask(syncToolPath));
@@ -775,7 +772,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
     body.dataset.view = t[2];
     if (!s.fit) { const hero = s.hero || [...body.children].find(c => c !== bar && c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
     if (dock && !impl.noDock && !dock.children.length) autoDock(body, dock, cl);
-    if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); tv.setInfo(!!active.help || !!HOWTO[active.id]); }
+    if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); }
     body.parentElement?.classList.remove('compact');
     opt.onShow && opt.onShow(k, s);
     revealTool(body,t[2].replace(/^x/,''),claimEntrance('tab:'+ctx.id+':'+k),ctx.id);
@@ -810,7 +807,7 @@ function takeHelp(body, cleanups) {
   const restore = rec => {
     if (rec.card && !rec.card.el.isConnected) rec.card.parent.insertBefore(rec.card.el, rec.card.next && rec.card.next.parentNode === rec.card.parent ? rec.card.next : null);
     rec.parent.insertBefore(rec.n, rec.next && rec.next.parentNode === rec.parent ? rec.next : null);
-    moved.splice(moved.indexOf(rec), 1); if (!moved.length && active) { active.help = null; tv.setInfo(!!HOWTO[active.id]); }
+    moved.splice(moved.indexOf(rec), 1); if (!moved.length && active) active.help = null;
   };
   const mo = new MutationObserver(recs => { for (const r of recs) { const n = (r.target.nodeType === 1 ? r.target : r.target.parentNode).closest('p.note'); const rec = moved.find(x => x.n === n); if (rec) restore(rec); } });
   mo.observe(box, { childList: true, characterData: true, subtree: true });
@@ -819,7 +816,10 @@ function takeHelp(body, cleanups) {
 }
 // The how-to of one tool (js/howto.js): its steps and tips. On a cube's “?” it comes with “Aracı aç”; in the tool's ⓘ
 // it heads the tool's own notes. One text for both, so a change to the tool is written once.
-function howtoBlock(id) {
+// js/howto.js is loaded on the first “?” or ⓘ, not at startup.
+const howto = () => import('./howto.js').catch(() => ({ HOWTO: {}, MEASURED: new Set() }));   // offline miss: the blurb stands in
+async function howtoBlock(id) {
+  const { HOWTO, MEASURED } = await howto();
   const H = HOWTO[id]; if (!H) return null;
   const t = toolById[id], box = h('div.howto');
   if (t && t.blurb) box.append(h('p.howto-lead', t.blurb));
@@ -831,22 +831,22 @@ function howtoBlock(id) {
   if (MEASURED.has(id)) box.append(h('p.howto-mi', 'Ölçüm bilgisi: ölçüm ekranının altındaki satır verinin kaynağını, birimini ve belirsizliğini gösterir; yeşil nokta veri geldiğini, sarı nokta bir sorun olduğunu söyler. Dokununca sensör desteği, kalibrasyon durumu ve son güncelleme zamanıyla birlikte ayrıntılar açılır.'));
   return box;
 }
-function showHowto(id) {
+async function showHowto(id) {
   const t = toolById[id]; if (!t) return;
   const s = sheet({ title: t.name, detent: 'half' });
-  const b = howtoBlock(id); if (b) s.body.append(b); else s.body.append(h('p', t.blurb || ''));
+  const b = await howtoBlock(id); if (b) s.body.append(b); else s.body.append(h('p', t.blurb || ''));
   const nd = t.needs || [];
   if (nd.length) s.body.append(h('p.note', `Gerekenler: ${nd.map(n => CAPS[n.cap].name + (n.need ? '' : ' (isteğe bağlı)')).join(', ')}.`));
   s.body.append(btn('Aracı aç', () => backThen(() => openTool(id)), 'primary'));
 }
-function showHelp() {
-  if (!active || (!active.help && !HOWTO[active.id])) return;
+async function showHelp() {
+  const a = active; if (!a) return;
   const s = sheet({ title: 'Nasıl kullanılır', detent: 'half' });
-  const hb = howtoBlock(active.id); if (hb) s.body.append(hb);
-  if (active.help) { if (hb) s.body.append(h('h4.howto-h', 'Notlar')); s.body.append(active.help); }
-  const nd = toolById[active.id].needs || [];
+  const hb = await howtoBlock(a.id); if (hb) s.body.append(hb);
+  if (a.help) { if (hb) s.body.append(h('h4.howto-h', 'Notlar')); s.body.append(a.help); }
+  const nd = toolById[a.id].needs || [];
   if (nd.length) s.body.append(h('p.note', `Gerekenler: ${nd.map(n => CAPS[n.cap].name + (n.need ? '' : ' (isteğe bağlı)')).join(', ')}. İzin durumu: Ayarlar › İzinler ve cihaz desteği.`));
-  const id = active.id;
+  const id = a.id;
   s.body.append(btn('Bu araçla ilgili sorun bildir', () => backThen(() => openReport(id)), 'ghost'));
 }
 // One-handed use: a tool's main action row (big or primary buttons) moves to the dock at the bottom of
@@ -1327,8 +1327,7 @@ function openSettings() {
       link('shield', 'İzinler ve cihaz desteği', 'Kamera, mikrofon, konum, sensörler', () => backThen(() => openCaps())),
       link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
       link('play', 'Rehberi göster', 'Kartlar ve arama', () => backThen(() => {
-        const guide = openGuide({ count:available.size, onExit:back });
-        pushLayer('guide',guide.close);
+        import('./guide.js').then(m => { const guide = m.openGuide({ count:available.size, onExit:back }); pushLayer('guide',guide.close); });
       })),
       link('info', 'Hakkında', `${APP_NAME} ve LogSpace`, () => backThen(() => openAbout('about'))),
       link('list', 'Sürüm notları', `Şu an ${VERSION}`, () => backThen(() => openAbout('notes'))),
@@ -1528,7 +1527,8 @@ function openTemplates() {
 function openAbout(tab = 'about') {
   const s = sheet({ title: 'Hakkında', detent: 'full', cls: 'about' });
   const pane = h('div.ab-pane');
-  const show = k => { pane.replaceChildren(k === 'notes' ? notesPane() : k === 'legal' ? legalPane() : aboutPane({ count: available.size })); s.body.scrollTop = 0; };
+  // js/about.js (release notes, legal texts) is loaded only here
+  const show = k => import('./about.js').then(m => { pane.replaceChildren(k === 'notes' ? m.notesPane() : k === 'legal' ? m.legalPane() : m.aboutPane({ count: available.size })); s.body.scrollTop = 0; });
   s.body.append(segmented([['about', 'Hakkında'], ['notes', 'Sürüm notları'], ['legal', 'Yasal']], tab, v => show(v)).el, pane);
   show(tab);
 }
@@ -1622,7 +1622,6 @@ function openStats() {
 }
 
 // ——— theme ———
-const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 // A theme is a set of colours (css/app.css, html[data-skin]); data-theme says only whether it is light or dark.
 const SKINS = { light: { name: 'Minimal', bg: '#ebebed', card: '#f6f6f7', acc: '#3B82F6', dark: false }, obsidian: { name: 'Obsidyen', bg: '#16181e', card: '#1b1d22', acc: '#22C3EE', dark: true }, field: { name: 'Saha', bg: '#33362a', card: '#4a4e3a', acc: '#F2A93B', dark: true } };
 function applyTheme() {

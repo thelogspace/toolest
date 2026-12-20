@@ -121,7 +121,6 @@ export function applyEasingVars(root = document.documentElement) {
   }
 }
 
-export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
 export const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 // iOS-style rubber band: displacement beyond a limit grows logarithmically.

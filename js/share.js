@@ -3,7 +3,7 @@
 // The data comes from the tool itself (ctx.share) or, by default, from what the tool shows:
 // its big readouts, its stat rows and its main canvas. Nothing is made up.
 import { glyphSvg } from './icons.js';
-import { APP_NAME, SLOGAN } from './about.js';
+import { APP_NAME, SLOGAN } from './version.js';
 
 const W = 1080, H = 1350;
 const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });

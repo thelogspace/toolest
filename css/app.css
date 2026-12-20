@@ -37,7 +37,7 @@ html.tool-on { background-image: radial-gradient(120% 34% at 50% -6%, var(--bg-g
 }
 html { touch-action: manipulation; }   /* pinch zoom stays available (accessibility); a double tap does not zoom */
 body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font-size: 17px; letter-spacing: -.01em; }
-input, textarea, select, .selectable { user-select: text; -webkit-user-select: text; }
+input, textarea, select { user-select: text; -webkit-user-select: text; }
 button { font: inherit; color: inherit; cursor: pointer; letter-spacing: inherit; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -810,11 +810,6 @@ html[data-skin="light"] .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh)
 .li .grow { flex: 1; min-width: 0; }
 .li .mono { color: var(--muted); }
 .li small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
-.tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
-.tbl th, .tbl td { padding: 9px 8px; border-bottom: .5px solid var(--line2); text-align: left; }
-.tbl th { font-size: 12px; letter-spacing: .03em; color: var(--muted); text-transform: uppercase; }
-.tbl td.num, .tbl th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.scroll-x { overflow-x: auto; }
 /* Keep small secondary actions usable on compact touch screens. */
 .tool-body .li > .ghost-btn { min-width:40px;min-height:40px;padding:6px 10px;border:0;border-radius:12px;background:var(--fill2);color:var(--ink);cursor:pointer }
 .tool-body .mt-tools button, .tool-body .gr-add, .tool-body .kr-cp { min-height:36px; min-width:40px; box-sizing:border-box }
@@ -828,7 +823,6 @@ html[data-skin="light"] .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh)
 }
 .swatch { height: 64px; border-radius: 14px; display: flex; align-items: flex-end; padding: 8px; font: 600 12px var(--mono); cursor: pointer; box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--fill2); font-size: 13px; color: var(--muted); }
-.big-emoji { font-size: 72px; text-align: center; line-height: 1.1; }
 .out { font: 15px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--fill2); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .14), inset 0 0 0 1px var(--line); border-radius: 14px; padding: 12px 14px; min-height: 48px; user-select: text; -webkit-user-select: text; }
 .kbd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .kbd button { min-height: 66px; border-radius: 18px; border: 0; background: linear-gradient(180deg, var(--btn-hi), var(--btn-lo)); color: var(--ink); box-shadow: inset 0 1px 0 var(--card-rim), 0 0 0 .5px var(--line), 0 3px 6px var(--soft-sh); font: 400 28px var(--font); transition: filter .25s, transform .08s; }
@@ -847,7 +841,6 @@ html[data-skin="light"] .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh)
 .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; border: 0; background: linear-gradient(180deg, var(--btn-hi), var(--btn-lo)); box-shadow: inset 0 1px 0 var(--card-rim), 0 0 0 .5px var(--line); min-height: 38px; font-size: 15px; transition: transform var(--pop-ms) var(--pop), background .2s; }
 .chip:active { transform: scale(.94); transition-duration: .08s; }
 .chip.on { background: var(--accent-fill, var(--accent)); color: var(--accent-ink); }
-.chip-id { font: 600 11px var(--mono); color: var(--accent-text, var(--accent)); }
 .chip-n { font-size: 15px; font-weight: 500; }
 .gate h3 { font-size: 19px; }
 
@@ -941,7 +934,6 @@ html[data-skin="light"] .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh)
   .templates .sheet-body { padding-bottom:calc(var(--safe-b) + 8px); }
   .board-presets .set-link { min-height:44px; padding-block:5px; }
 }
-.set-links { background: var(--sc, var(--surface)); border-radius: 16px; overflow: hidden; }
 .set-link { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 13px; padding: 12px 14px; min-height: 56px; cursor: pointer; background: var(--sc, var(--surface)); border-radius: 14px; transition: background .2s; }
 .group > .set-link + .set-link { margin-top: 2px; }
 .set-link:active { background: var(--surface3); transition-duration: 0s; }

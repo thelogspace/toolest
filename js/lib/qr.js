@@ -92,8 +92,3 @@ export function qrToCanvas(qr, canvas, scale = 8, margin = 4, dark = '#000', lig
   for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) if (qr.modules[y][x]) g.fillRect((x + margin) * scale, (y + margin) * scale, scale, scale);
   return canvas;
 }
-export function qrToSvg(qr, margin = 4) {
-  const n = qr.size + margin * 2; let d = '';
-  for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) if (qr.modules[y][x]) d += `M${x + margin},${y + margin}h1v1h-1z`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
-}

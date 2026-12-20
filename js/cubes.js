@@ -781,5 +781,4 @@ export class Board {
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-export const SLOTS_PER_PAGE = SLOTS;
 export { emptyPage };

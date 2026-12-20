@@ -77,7 +77,6 @@ export function compile(src, opts = {}) {
   const f = parse(0); if (p < toks.length) throw new Error('Fazladan karakter');
   return f;
 }
-export const evaluate = (src, vars, opts) => compile(src, opts)(vars || {});
 export const clean = x => Number.isFinite(x) ? parseFloat(x.toPrecision(12)) : x;
 export function fmtNum(x, max = 10) {
   if (!Number.isFinite(x)) return Number.isNaN(x) ? 'Tanımsız' : (x > 0 ? '∞' : '−∞');
