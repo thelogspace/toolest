@@ -244,8 +244,8 @@ export const HOWTO = {
     'Listede olmayan enstrümanlar için Kromatik’i kullan.',
   ] },
   '03.06': { steps: [
-    'Mikrofonu aç’a dokun ve izin ver.',
-    'Kayıt düğmesine dokun; Durdur ile bitirince kayıt listeye eklenir.',
+    'Kaydı başlat’a dokun ve mikrofon izni ver.',
+    'Durdur ile bitirince kayıt listeye eklenir.',
     'Listeden dinle, ⇩ ile indir.',
   ], tips: [
     'Kayıtlar yalnızca bu oturumda tutulur; araçtan çıkmadan önce sakla.',
@@ -370,13 +370,13 @@ export const HOWTO = {
     'Arka kamera büyüteç, Ön kamera ayna olur.',
     'Kaydırıcıyla yakınlaştır; Dondur ile görüntüyü sabitle ve rahatça incele.',
   ], tips: [
-    'Işık düğmesi arka kamerada feneri, ön kamerada ekranı halka ışık yapar.',
+    'Ön kamerada Halka ışık ile yüzünü ekran ışığıyla aydınlatabilirsin.',
   ] },
   '05.06': { parts: [
     ['Fener', [
       'Büyük düğmeye dokun; telefonun flaşı yanar.',
       'Sabit, Flaş ya da SOS modunu seç.',
-    ], ['Fener açılınca flaş hemen yanar; flaşı olmayan cihazda ekran ışığı açılır.', 'Flaş kameranın parçası olduğu için kamera izni istenir. Görüntü alınmaz; fener sönünce kamera kapatılır.']],
+    ], ['Telefon uygulamasında Fener kartına dokunarak ışığı açıp kapat. Ayarlar için basılı tut.', 'Android flaş için kamera izni isteyebilir. Görüntü alınmaz. Flaş yoksa Ekran ışığı seçebilirsin.']],
     ['Ekran ışığı', [
       'Işığı aç’a dokun; ekran tam ekran ışık olur.',
       'Parlaklığı ve renk sıcaklığını ayarlayarak sıcak ya da soğuk ışık elde et. Kapat ile çık.',

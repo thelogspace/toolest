@@ -117,7 +117,8 @@ export const fb = {
     const k = HAPTIC_SCALE[lvl] || 1;
     const p = Array.isArray(pattern) ? pattern.map((x, i) => i % 2 ? x : Math.max(3, Math.round(x * k))) : Math.max(3, Math.round(pattern * k));
     if (!touched()) return;
-    if (canVibrate) { try { navigator.vibrate(p); } catch {} }
+    if (globalThis.ToolestDevice?.haptic) globalThis.ToolestDevice.haptic(p);
+    else if (canVibrate) { try { navigator.vibrate(p); } catch {} }
     else { const l = hackLabel(); if (l) l.click(); } // iOS 18+ switch haptic
   },
 
@@ -158,5 +159,5 @@ export const fb = {
       if (reg) reg.showNotification(title, { body, icon: 'assets/icon-192.png', tag: 'toolest' }); else new Notification(title, { body });
     } catch {}
   },
-  async askNotify() { try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch {} },
+  async askNotify() { if(globalThis.ToolestDevice?.timer)return; try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch {} },
 };

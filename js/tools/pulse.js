@@ -1,5 +1,5 @@
 // 03 Pulse — audio. Web Audio API; mic data never leaves the device and is not stored unless the user records.
-import { h, card, row, grid, btn, readout, stat, segmented, note, label, gate, gauge, knob, canvasBox, css, fmt, fmtFixed, toast, field, num, download, errorText, startTab, setText, measInfo } from '../ui.js';
+import { mediaSession, permissionHelp, settingsButton, h, card, row, grid, btn, readout, stat, segmented, note, label, gate, gauge, knob, canvasBox, css, fmt, fmtFixed, toast, field, num, download, errorText, startTab, setText, measInfo } from '../ui.js';
 
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 function noteOf(f, a4 = 440) { if (!(f > 0)) return null; const n = 12 * Math.log2(f / a4) + 69, r = Math.round(n); return { name: NOTES[(r % 12 + 12) % 12], oct: Math.floor(r / 12) - 1, cents: (n - r) * 100, midi: r, target: a4 * Math.pow(2, (r - 69) / 12) }; }
@@ -40,16 +40,20 @@ css('tuner', `.tu-card{gap:0}.tu-disp{flex:1 1 auto;min-height:84px;display:flex
 .tu-row{display:flex;margin-top:10px}.tu-row[hidden]{display:none}.tu-set{flex:1 1 auto;min-width:0;min-height:40px}
 .tu-a4{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}.tu-a4 .btn{min-height:40px;min-width:40px;padding:0;font-size:20px}.tu-a4 b{font-size:14px;min-width:66px;text-align:center;cursor:pointer}`);
 
-async function openMic(ctx, fft = 2048) {
+async function openMic(ctx, device, fft = 2048) {
   const ac = ctx.fb.ctx; if (!ac) throw new Error('Bu cihazda ses işleme desteklenmiyor.');
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Bu cihazda mikrofona erişilemiyor.');
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  const src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(); an.fftSize = fft; an.smoothingTimeConstant = 0; src.connect(an);
+  const stream = await device.acquire({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  let src,an;
+  try {
+    src=ac.createMediaStreamSource(stream); an=ac.createAnalyser();
+    an.fftSize=fft; an.smoothingTimeConstant=0; src.connect(an);
+  } catch(e) { device.stop(); throw e; }
   // opened without a tap (a link, a restored tab): audio may wait for one, so the first touch lets it run
   if (ac.state !== 'running') { ac.resume().catch(() => {}); ctx.listen(document, 'pointerdown', () => { if (ac.state !== 'running') ac.resume().catch(() => {}); }); }
   ctx.fb.micActive = true;
-  ctx.cleanup(() => { stream.getTracks().forEach(t => t.stop()); try { src.disconnect(); } catch {} ctx.fb.micActive = false; });
-  return { ac, an, stream, src };
+  const release=()=>{try{src.disconnect();}catch{} ctx.fb.micActive=false;};
+  return {stream,ac,an,release};
 }
 // Keep the recorder mounted. A recording measures digital amplitude, never acoustic SPL.
 async function analyzeRecording(ctx,item) {
@@ -87,7 +91,16 @@ async function analyzeRecording(ctx,item) {
 }
 
 function micGate(ctx, onReady, fft) {
-  return gate({ title: 'Mikrofon', text: ctx.id==='03.06' ? 'Kaydet’e dokunduğunda kayıt başlar. Kayıtları çıkmadan önce indir.' : 'Bu araç mikrofonu canlı analiz eder. Ses kaydedilmez ve cihazdan çıkmaz.', button: 'Mikrofonu aç', run: async () => onReady(await openMic(ctx, fft)) });
+  let current;
+  const device=mediaSession(ctx,()=>{
+    if (current) { current.release(); current=null; onReady(null); }
+    g.hidden=false;
+  });
+  const g=gate({title:'Mikrofon',text:'Ses bu cihazda analiz edilir ve kaydedilmez.',button:'Mikrofonu aç',run:async()=>{
+    current=await openMic(ctx,device,fft);
+    onReady(current);
+  }});
+  return g;
 }
 const logX = (f, W, f0 = 20, f1 = 20000) => Math.log(f / f0) / Math.log(f1 / f0) * W;
 function inferno(t) { t = Math.max(0, Math.min(1, t)); const r = Math.round(255 * Math.min(1, 1.6 * t + .05)), g = Math.round(255 * Math.max(0, Math.min(1, 1.8 * t - .55))), b = Math.round(255 * Math.max(0, Math.min(1, t < .4 ? .2 + t * 1.2 : 1.4 - t * 1.6 + Math.max(0, t - .85) * 4))); return [r, g, b]; }
@@ -211,7 +224,7 @@ export default {
     // ── the screen ──
     const cv = canvasBox(ctx, .75, 'sa-cv');
     const g = micGate(ctx, m => {
-      mic = m; sr = m.ac.sampleRate; binHz = sr / FFT; td = new Float32Array(FFT); fd = new Float32Array(m.an.frequencyBinCount); ph = new Float32Array(fd.length).fill(-200);
+      mic = m; if (!m) { mi.reset(); info(); return; } sr = m.ac.sampleRate; binHz = sr / FFT; td = new Float32Array(FFT); fd = new Float32Array(m.an.frequencyBinCount); ph = new Float32Array(fd.length).fill(-200);
       aw = new Float32Array(fd.length); for (let i = 1; i < fd.length; i++) aw[i] = aWeight(i * binHz);
       info(); ctx.fb.success && ctx.fb.success();
     }, FFT);
@@ -494,7 +507,7 @@ export default {
       acc: 'Sabit, temiz bir tonda ≈ ±1 cent; yeşil gösterge ±4 cent. Çok pes tellerde (< 60 Hz) ve gürültülü ortamda okuma oynar.' });
     const miCal = () => mi.set({ cal: `Referans A4 = ${a4} Hz${a4 === 440 ? ' (standart)' : ''}. Mikrofon için kalibrasyon gerekmez: frekans, cihazın saatine göre ölçülür.` });
     miCal();
-    const g = micGate(ctx, m => { mic = m; mi.set({ sensor: `Mikrofon açık · ${fmt(m.ac.sampleRate / 1000, 1)} kHz örnekleme` }); }, 4096);
+    const g = micGate(ctx, m => { mic = m; if (!m) { mi.reset(); mi.set({sensor:'Mikrofon kapalı'}); return; } mi.set({ sensor: `Mikrofon açık · ${fmt(m.ac.sampleRate / 1000, 1)} kHz örnekleme` }); }, 4096);
     const buf = new Float32Array(4096); let sm = 0, hist = [], inTune = false, quiet = 0;
     ctx.loop(() => {
       if (!mic) return; mic.an.getFloatTimeDomainData(buf); const f = pitch(buf, mic.ac.sampleRate);
@@ -523,30 +536,62 @@ export default {
   } },
 
   '03.06': { mount(ctx) { // Ses kaydedici
-    let mic = null, rec = null, chunks = [], t0 = 0; const items = [];
+    let mic = null, rec = null, t0 = 0, closed=false;
+    const items=[];
     const cv = canvasBox(ctx, .35), time = readout('00:00', '', 'mid'), listEl = h('div.list');
-    const go = btn('Kaydet', () => rec ? stop() : start(), 'primary big'); go.disabled = true;
-    const g = micGate(ctx, m => { mic = m; go.disabled = false; }, 2048);
+    const go = btn('Kaydı başlat', () => rec ? stop() : start(), 'primary big');
+    const g = h('p.note.keep',{role:'status'},'Kayıtlar bu oturumda kalır. Çıkmadan önce kaydet.');
+    const device=mediaSession(ctx,()=>{
+      if (rec) stop();
+      mic?.release(); mic=null;
+    });
     const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(m => window.MediaRecorder?.isTypeSupported?.(m)) || '';
-    function start() {
-      if (!window.MediaRecorder) return toast('Bu cihaz ses kaydını desteklemiyor');
-      chunks = []; rec = new MediaRecorder(mic.stream, mime ? { mimeType: mime } : undefined); rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-      rec.onstop = () => { const blob = new Blob(chunks, { type: rec?.mimeType || mime || 'audio/webm' }), url = URL.createObjectURL(blob), n = items.length + 1, dur = (Date.now() - t0) / 1000; items.unshift({ url, blob, n, dur }); render(); };
-      rec.start(250); t0 = Date.now(); go.textContent = 'Durdur'; go.classList.add('danger'); ctx.fb.select();
+    async function start() {
+      if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return toast('Bu cihazda ses kaydı kullanılamıyor');
+      go.disabled=true;
+      g.textContent='Mikrofon bekleniyor…';
+      try {
+        ctx.fb.unlock();
+        mic=await openMic(ctx,device);
+        const r=new MediaRecorder(mic.stream,mime?{mimeType:mime}:undefined);
+        const parts=[];
+        r.ondataavailable=e=>{if(e.data.size) parts.push(e.data);};
+        r.onstop=()=>{
+          if (closed) return;
+          const blob=new Blob(parts,{type:r.mimeType || mime || 'audio/webm'});
+          if (blob.size) {
+            items.unshift({url:URL.createObjectURL(blob),blob,n:items.length+1,dur:(Date.now()-t0)/1000});
+            render();
+          }
+          rec=null; device.stop();
+          go.disabled=false; go.textContent='Kaydı başlat'; go.classList.remove('danger');
+          g.textContent=blob.size?'Kayıt hazır. Çıkmadan önce kaydet.':'Ses alınamadı. Tekrar dene.';
+        };
+        r.start(250); rec=r; t0=Date.now(); go.textContent='Durdur'; go.classList.add('danger');
+        g.textContent='Kayıt sürüyor'; ctx.fb.select();
+      } catch(e) {
+        device.stop();
+        const denied=e.name==='NotAllowedError';
+        g.textContent=denied?permissionHelp('Mikrofon'):e.name==='AbortError'?'Kayıt başlatılmadı.':errorText(e);
+        if (denied && globalThis.ToolestDevice?.settings) g.append(settingsButton());
+      } finally { go.disabled=false; }
     }
-    function stop() { const r = rec; rec = null; r.stop(); go.textContent = 'Kaydet'; go.classList.remove('danger'); ctx.fb.success(); }
+    function stop() {
+      if (!rec || rec.state==='inactive') return;
+      go.disabled=true; rec.stop(); ctx.fb.success();
+    }
     function render() {
       const ext = (mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm');
-      listEl.replaceChildren(...items.map(it => h('div.li', h('div.grow', h('div', `Kayıt ${it.n}`), h('small', `${fmtFixed(it.dur, 1)} sn · ${fmt(it.blob.size / 1024, 0)} KB`)), h('audio', { controls: true, src: it.url, style: { maxWidth: '50%' } }), h('button.ghost-btn', { 'aria-label':'Kaydı analiz et',onclick:()=>analyzeRecording(ctx,it) },'∿'), h('button.ghost-btn', { onclick: () => download(it.blob, `toolest-kayit-${it.n}.${ext}`) }, '⇩'))));
+      listEl.replaceChildren(...items.map(it => h('div.li', h('div.grow', h('div', `Kayıt ${it.n}`), h('small', `${fmtFixed(it.dur, 1)} sn · ${fmt(it.blob.size / 1024, 0)} KB`)), h('audio', { controls: true, src: it.url, style: { maxWidth: '50%' } }), h('button.ghost-btn', { 'aria-label':'Kaydı analiz et',onclick:()=>analyzeRecording(ctx,it) },'∿'), h('button.ghost-btn', { 'aria-label':'Kaydı kaydet',onclick: () => download(it.blob, `toolest-kayit-${it.n}.${ext}`) }, '⇩'))));
     }
-    ctx.cleanup(() => { if (rec) try { rec.stop(); } catch {} items.forEach(i => URL.revokeObjectURL(i.url)); });
+    ctx.cleanup(() => { closed=true; stop(); items.forEach(i => URL.revokeObjectURL(i.url)); });
     const buf = new Float32Array(2048);
     ctx.loop(() => {
       if (rec) time.set(new Date(Date.now() - t0).toISOString().substr(14, 5));
       const G = cv.g, W = cv.w, H = cv.h; G.clearRect(0, 0, W, H); if (!mic) return; mic.an.getFloatTimeDomainData(buf);
       G.strokeStyle = rec ? '#ff6b6b' : ctx.color; G.lineWidth = 2; G.beginPath(); for (let i = 0; i < buf.length; i += 4) { const x = i / buf.length * W, y = H / 2 + buf[i] * H * .9; i ? G.lineTo(x, y) : G.moveTo(x, y); } G.stroke();
     });
-    ctx.el.append(card(cv.wrap, h('div.spacer'), time.el, row(go)), g, card(label('KAYITLAR (BU OTURUM)'), listEl, note('Kayıtlar yalnızca bu oturumda bellekte tutulur ve araçtan çıkınca silinir. Saklamak için ⇩ ile indir.')));
+    ctx.el.append(card(cv.wrap, h('div.spacer'), time.el, g, row(go)), card(label('KAYITLAR (BU OTURUM)'), listEl, note('Kayıtlar yalnızca bu oturumda bellekte tutulur ve araçtan çıkınca silinir. Saklamak için ⇩ ile indir.')));
   } },
 
   '03.08': { mount(ctx) { // Gürültü üreteci (beyaz ve pembe gürültü bir araçta, kahverengi, mavi ve mor da)

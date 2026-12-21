@@ -4,7 +4,7 @@
 // its big readouts, its stat rows and its main canvas. Nothing is made up.
 import { glyphSvg } from './icons.js';
 import { APP_NAME, SLOGAN } from './version.js';
-import { download } from './ui.js';
+import { download, toast } from './ui.js';
 
 const W = 1080, H = 1350;
 const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -141,6 +141,10 @@ export function resultCsv(tool, d, when = new Date()) {
 export const textFile = (tool, text, ext, type) => new File([text], `${fileBase(tool)}.${ext}`, { type });
 // the phone's share sheet where it takes files, otherwise a download
 export async function shareFile(file, title) {
+  if (globalThis.ToolestDevice?.share) {
+    try { return await globalThis.ToolestDevice.share(file,file.name); }
+    catch { toast('Dosya paylaşılamadı'); return 'failed'; }
+  }
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title }); return 'shared'; }
     catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }

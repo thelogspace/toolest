@@ -99,7 +99,20 @@ export default {
       query.oninput = render;
       panel.body.append(query,results); render();
     }
-    const textActions = row(btn('Analiz',()=>ctx.sendText('08.02',ta.value),'ghost'), btn('Kopyala', () => copy(ta.value)), btn('İndir', () => download(ta.value, 'not.txt')), navigator.share ? btn('Paylaş', () => navigator.share({ text:ta.value }).catch(() => {})) : null,del);
+    const more=btn('Diğer',()=>{
+      const menu=ctx.sheet({title:'Not işlemleri',detent:'half'});
+      menu.body.append(btn('Analiz',()=>ctx.afterSheet(()=>ctx.sendText('08.02',ta.value))),
+        btn('Listeye dönüştür',()=>{
+          const lines=ta.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+          if (!lines.length) return toast('Önce bir satır yaz');
+          const S=ctx.listStore();
+          const items=S.get('list',[]);
+          S.set('list',[...items,...lines.map(t=>({t,d:false}))]);
+          menu.close(); toast(lines.length+' madde kontrol listesine eklendi');
+        }),btn('İndir',async()=>{await download(ta.value,'not.txt');},'ghost'),
+        btn('Sil',()=>ctx.afterSheet(()=>del.click()),'danger'));
+    },'ghost');
+    const textActions = row(btn('Kopyala', () => copy(ta.value)), navigator.share ? btn('Paylaş', () => navigator.share({text:ta.value}).catch(()=>{})) : null,more);
     const initial = S.get('tab',null) || ((!get().text && get().ink?.length) ? 'draw':'text');
     ctx.currentTab = () => ta.hidden ? {tab:'draw',label:'Çizim'} : {tab:'text',label:'Metin'};
     S.set('tab',null);

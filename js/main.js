@@ -9,7 +9,7 @@ import { store, flush, onSave, shortcut } from './store.js';
 import { claimEntrance, revealTool } from './entrance.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
-import { h, toast, copy, download, segmented, startTab, toggle, select, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
+import { torch, h, toast, copy, download, segmented, startTab, toggle, select, scrubber, swatches, holdButton, btn, primeMotion, clearButton, placeText, DEFAULT_PLACE } from './ui.js';
 import { checkTimers, parkStray } from './timers.js';
 import { warmFonts } from './warm.js';
 import { MODULE_OF } from './tools/index.js';
@@ -99,10 +99,11 @@ addEventListener('popstate', e => {
     location.reload(); return;
   }
   const depth = (e.state && e.state.depth) || 0;
-  if (depth<layers.length && top()?.kind==='tool' && active?.ctx?.session?.dirty?.() &&
-      !confirm('PDF projesinde kaydedilmemiş değişiklikler var. Kaydetmeden çıkılsın mı? İptal edip Proje menüsünden taslağı kaydedebilirsin.')) {
+  if (depth<layers.length && top()?.kind==='tool' && active?.ctx?.session?.dirty?.() && !active.ctx.session.discard) {
     history.pushState({depth:layers.length},'',toolPath(active.id));
     afterPop.length=0;
+    closeV=null;
+    active.ctx.session.exit();
     return;
   }
   // close only what was open when Back was pressed: a close may open something new (a tool opened from the
@@ -165,9 +166,28 @@ async function boot() {
   available = new Set(TOOLS.filter(t => MODULE_OF[t.id]).map(t => t.id));
   store.layout = sanitize(store.layout);
 
+  window.addEventListener('toolest:light',()=>{
+    stage.classList.toggle('torch-on',torch.on);
+    stage.querySelectorAll('.flash-card').forEach(el=>el.setAttribute('aria-label',torch.on?'Feneri kapat':'Feneri aç'));
+  });
+  window.addEventListener('toolest:back',()=>{
+    if (document.activeElement?.matches('input,textarea,[contenteditable=true]')) {document.activeElement.blur();return;}
+    if (layers.length) back();
+    else if (torch.running) torch.stop();
+    else globalThis.ToolestDevice?.minimize();
+  });
   board = new Board(stage, {
+    onTorchSettings:info=>{store.tool('05.06').set('tab','torch');openTool(info.id,info);},
     onOpen: info => {
       const data = info.block.data;
+      if (info.id==='05.06' && (!data.tab || data.tab==='torch') && globalThis.ToolestDevice?.torch) {
+        if(torch.running) torch.stop();
+        else torch.start().catch(e=>{
+          toast(e.message || 'Fener kullanılamıyor');
+          if(!layers.length && !document.hidden) {store.tool(info.id).set('tab','screen');openTool(info.id,info);}
+        });
+        return;
+      }
       info.instance = data.instance;
       if (data.tab) store.tool(instanceKey(info.id,data.instance)).set('tab',data.tab);
       openTool(info.id, info);
@@ -340,6 +360,7 @@ function ambient() {   // the themes paint their own quiet ground (css/app.css .
 const askSensors = id => { if (NEEDS.motion.need.includes(id)) primeMotion(); };
 function openTool(id, from) {
   const t = toolById[id]; if (!t || tv.isOpen) return;
+  if(id!=='05.06') torch.stop();
   fb.unlock(); askSensors(id);
   const info = from || launchFromBoard(id) || { tool: t, color: t.sys.color, rect: centerRect(), radius: 28 };
   info.tool = from?.instance ? {...t,name:from.block.data.label} : t;
@@ -361,6 +382,7 @@ function launchFromBoard(id) { const b = board.find(id); return b ? board.launch
 function centerRect() { const s = Math.min(innerWidth, innerHeight) * .3; return { left: (innerWidth - s) / 2, top: (innerHeight - s) / 2, width: s, height: s }; }
 function closeTool() {
   if (!tv.isOpen) return;
+  window.dispatchEvent(new Event('toolest:pause'));
   const id = active && active.id, v = closeV; closeV = null;
   board.setVisible(true);
   document.documentElement.classList.remove('tool-on');
@@ -391,6 +413,7 @@ function nextHint() {
   hintSeen(x.k); toast(isTouch() ? x.touch : x.desk, 4200);
 }
 function swapTool(id) {
+  window.dispatchEvent(new Event('toolest:pause'));
   const t = toolById[id], prev = active && active.id;
   const order = TOOLS.findIndex(x => x.id === id) >= TOOLS.findIndex(x => x.id === prev) ? 1 : -1;
   syncPin(id); askSensors(id);
@@ -417,7 +440,7 @@ function openShare(t, data, opts, canvas) {
   const s = sheet({ title: 'Sonucu paylaş', detent: 'full', cls: 'share' });
   const when = new Date(), text = resultText(t, data, when), title = `${t.name} · ${APP_NAME}`, out = store.tool('_outputs');
   const remember = () => { const L = out.get('list', []); if (!L.some(x => x.text === text)) out.set('list', [{ id: t.id, at: when.toISOString(), text }, ...L].slice(0, OUT_MAX)); };
-  const done = (r, msg) => { if (r === 'cancelled') return; stats.share(); remember(); if (r === 'downloaded') toast(msg); };
+  const done = (r, msg) => { if (r === 'cancelled' || r === 'failed') return; stats.share(); remember(); if (r === 'downloaded') toast(msg); };
   const png = () => new Promise(r => canvas.toBlob(b => r(new File([b], `${fileBase(t, when)}.png`, { type: 'image/png' })), 'image/png'));
   canvas.classList.add('sh-card');
   const hist = h('div.sh-hist');
@@ -522,17 +545,25 @@ function togglePin() {
         const pos = find();
         if (pos) board.setSize(pos.page,pos.slot,v==='s'?null:v);
       });
-      return h('div.group',h('div.group-l',title+' · Kart boyutu'),sizes.el,action);
+      return h('div.group',
+        btn(title+' kartını göster · '+(sp.page+1)+'. sayfa',()=>backThen(()=>backThen(()=>{
+          const pos=find(); if(pos)board.goPage(pos.page);
+        })),'primary'),
+        h('details.card.fold',h('summary','Kartı düzenle'),h('div.group-l','Kart boyutu'),sizes.el,action));
     };
+    if (target) s.body.append(option(target,target.label),h('p.note','Bu kart doğrudan '+target.label+' sekmesini açar.'));
     if (personal) {
-      s.body.append(btn('Kişisel kart oluştur',()=>backThen(()=>addPersonalCard(ctx,target)),'primary'));
+      s.body.append(btn(target?'Mevcut değerlerle kaydet':'Kişisel kart oluştur',()=>backThen(()=>addPersonalCard(ctx,target)),target?'ghost':'primary'));
       const saved = store.personal(id).filter(x=>!spotsOf(id).some(p=>p.data.instance===x.instance));
       if (saved.length) s.body.append(h('details.card.fold',h('summary','Kayıtlı kartlar · '+saved.length),
         ...saved.map(x=>option(x,x.label))));
       const own = spotsOf(id).find(p=>ctx.instance && p.data.instance===ctx.instance);
       if (own) s.body.append(option(own.data,own.data.label));
     }
-    if (target) s.body.append(option(target,target.label), h('p.note','Bu kart her zaman seçtiğin sekmeyi açar.'));
+    if (target) {
+      s.body.append(h('details.card.fold',h('summary','Genel kart ve boyut'),option({},toolById[id].name)));
+      return;
+    }
     s.body.append(
       option({},toolById[id].name), h('p.note','Genel kart son kullanılan sekmeyi açar.'));
     return;
@@ -632,7 +663,7 @@ function mountTool(id, body, instance) {
     id, tool: t, el: body, color: t.sys.color, fb,
     transferOptions: transfer?.id === id ? transfer.options : {},
     incoming: transfer?.id === id ? transfer.value : undefined,
-    sendText, sendData,
+    sendText, sendData, afterSheet:backThen, leaveTool:()=>backThen(back), listStore:()=>store.tool('13.04'),
     planEvent: (name,date)=>sendData('01.10','datetime',{name,at:date.getTime()}),
     sendImage: (id,file,tab)=>backThen(()=>sendData(id,'image',file,{tab})),
     animateEntry: claimEntrance('tool:'+id),
@@ -971,6 +1002,9 @@ function winner(q, cat, keep = () => true) {
 }
 const actionLabels = {
   '03.02': {level:'Ses seviyesini ölç',spec:'Spektrumu gör',wave:'Dalga biçimi',gram:'Spektrogram'},
+  '04.13':{mass:'Profil ağırlığı hesapla',scale:'Çizim ölçeği',elec:'Elektrik hesapları'},
+  '06.03':{teams:'Takım oluştur',lots:'Kura çek',order:'Sırala'},
+  '05.06':{torch:'Fener',screen:'Ekran ışığı',red:'Kırmızı ışık'},
   '13.14': {scan:'Belge tara',join:'PDF’leri birleştir',img:'Görselleri PDF yap',pages:'PDF sayfalarını düzenle'},
   '04.03': {fuel:'Yakıt ve yol masrafı',kdv:'KDV hesapla',disc:'İndirim hesapla',profit:'Kâr hesapla',pct:'Yüzde hesapla',chg:'Değişim hesapla'},
   '05.04': {read:'QR kodu okut',make:'QR kodu oluştur'},

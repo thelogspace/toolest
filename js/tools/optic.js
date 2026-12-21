@@ -1,5 +1,5 @@
 // 05 Optic — light, colour, camera. Camera frames are processed locally and never uploaded.
-import { h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, gate, css, fmt, copy, toast, download, textarea, errorText, startTab, swatches, scrubber, toggle } from '../ui.js';
+import { mediaSession, torch as lamp, permissionHelp, settingsButton, h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, gate, css, fmt, copy, toast, download, textarea, errorText, startTab, swatches, scrubber, toggle } from '../ui.js';
 import { metadata } from '../lib/exif.js';
 import { encodeQR } from '../lib/qr.js';
 import { STYLE, PRESETS, DOTS, EYES, dotPaths, eyePaths, qrCanvas, qrSvg } from '../lib/qrstyle.js';
@@ -13,11 +13,12 @@ const lum = rgb => { const [r, g, b] = rgb.map(v => { v /= 255; return v <= .040
 export const contrast = (a, b) => { const L1 = lum(a), L2 = lum(b); return (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05); };
 function kelvinRgb(K) { const t = K / 100; let r, g, b; if (t <= 66) { r = 255; g = 99.4708025861 * Math.log(t) - 161.1195681661; b = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307; } else { r = 329.698727446 * Math.pow(t - 60, -.1332047592); g = 288.1221695283 * Math.pow(t - 60, -.0755148492); b = 255; } return [r, g, b].map(x => Math.max(0, Math.min(255, x))); }
 
-async function openCam(ctx, facing = 'environment', extra = {}) {
+async function openCam(device, facing = 'environment', extra = {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Bu cihazda kameraya erişilemiyor.');
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, ...extra }, audio: false });
-  ctx.cleanup(() => stream.getTracks().forEach(t => t.stop()));
+  const stream = await device.acquire({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, ...extra }, audio: false });
+
   const video = h('video.video', { playsInline: true, muted: true, autoplay: true }); video.setAttribute('playsinline', ''); video.srcObject = stream; await video.play().catch(() => {});
+  if (!stream.active) throw new DOMException("Kapalı","AbortError");
   return { stream, video, track: stream.getVideoTracks()[0] };
 }
 const colorRows = rgb => { const hsl = rgbHsl(rgb), c = cmyk(rgb), hex = rgbHex(rgb); return [['HEX', hex], ['RGB', `rgb(${rgb.map(Math.round).join(', ')})`], ['HSL', `hsl(${Math.round(hsl[0])}, ${Math.round(hsl[1])}%, ${Math.round(hsl[2])}%)`], ['CMYK', c.join('%, ') + '%']].map(([k, v]) => h('div.li', { style: { cursor: 'pointer' }, onclick: () => copy(v) }, h('div', { style: { width: '64px', color: 'var(--muted)', fontSize: '12px', fontWeight: 700 } }, k), h('div.grow.mono', v))); };
@@ -107,10 +108,10 @@ export default {
     function set(c) { rgb = c; sw.style.background = rgbHex(c); hexL.textContent = rgbHex(c); sw.classList.toggle('lt', rgbHsl(c)[2] > 62); list.replaceChildren(...colorRows(c)); S.set('c', rgbHex(c)); input.value = rgbHex(c).toLowerCase(); }
     const tools = row();
     if (window.EyeDropper) tools.append(btn('Damlalık', async () => { try { const r = await new EyeDropper().open(); set(hexRgb(r.sRGBHex)); ctx.fb.success(); } catch {} }));
-    const camBox = h('div');
+    const camBox = h('div'), device=mediaSession(ctx,()=>camBox.replaceChildren());
     tools.append(btn('Kamera', async () => {
       try {
-        const { video } = await openCam(ctx); const reticle = h('div.reticle'), wrap = h('div.cam-wrap', video, reticle); camBox.replaceChildren(wrap, note('Hedef halkadaki renk canlı okunur. Dokunarak dondur.'));
+        const { video } = await openCam(device); const reticle = h('div.reticle'), wrap = h('div.cam-wrap', video, reticle); camBox.replaceChildren(wrap, note('Hedef halkadaki renk canlı okunur. Dokunarak dondur.'));
         const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); let frozen = false;
         wrap.addEventListener('click', () => { frozen = !frozen; ctx.fb.tick(true); frozen ? video.pause() : video.play(); });
         ctx.loop(() => { if (frozen || !video.videoWidth) return; c.width = 9; c.height = 9; g.drawImage(video, video.videoWidth / 2 - 4, video.videoHeight / 2 - 4, 9, 9, 0, 0, 9, 9); const d = g.getImageData(0, 0, 9, 9).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const n = d.length / 4; set([r / n, gg / n, b / n]); });
@@ -142,13 +143,18 @@ export default {
 
   '05.03': { mount(ctx) { // QR okuyucu
     const out = h('div'), camBox = h('div');
-    const supported = 'BarcodeDetector' in window;
-    const g = gate({ title: 'QR okuyucu', text: 'Kamera görüntüsü cihazda çözülür, hiçbir yere gönderilmez.', button: 'Kamerayı aç', unsupported: supported ? null : 'Bu cihazda yerleşik QR çözücü yok. Telefonun kendi kamera uygulaması QR okuyabilir.', run: async () => {
-      const det = new BarcodeDetector({ formats: ['qr_code'] }); const { video } = await openCam(ctx); camBox.replaceChildren(h('div.cam-wrap', video, h('div.reticle', { style: { width: '220px', height: '220px', margin: '-110px', borderRadius: '24px' } })));
+    let scan;
+    const device=mediaSession(ctx,()=>{clearInterval(scan);camBox.replaceChildren();g.hidden=false;});
+    const supported = !!globalThis.ToolestDevice?.decodeQR || 'BarcodeDetector' in window;
+    const detector=()=>globalThis.ToolestDevice?.decodeQR
+      ? {detect:globalThis.ToolestDevice.decodeQR}
+      : new BarcodeDetector({formats:['qr_code']});
+    const g = gate({ kind:'Kamera',title: 'QR okuyucu', text: 'Kamera görüntüsü cihazda çözülür, hiçbir yere gönderilmez.', button: 'Kamerayı aç', unsupported: supported ? null : 'Bu cihazda yerleşik QR çözücü yok. Telefonun kendi kamera uygulaması QR okuyabilir.', run: async () => {
+      const det = detector(); const { video } = await openCam(device); camBox.replaceChildren(h('div.cam-wrap', video, h('div.reticle', { style: { width: '220px', height: '220px', margin: '-110px', borderRadius: '24px' } })));
       let last = '', busy = false;
-      ctx.every(async () => {
-        if (busy || !video.videoWidth) return; busy = true;
-        try { const r = await det.detect(video); if (r[0] && r[0].rawValue !== last) { last = r[0].rawValue; ctx.fb.success(); show(last); } } catch {} busy = false;
+      scan=setInterval(async () => {
+        if (busy || !video.isConnected || !video.videoWidth) return; busy = true;
+        try { const r = await det.detect(video); if (video.isConnected && r[0] && r[0].rawValue !== last) { last = r[0].rawValue; ctx.fb.success(); show(last); } } catch {} busy = false;
       }, 220);
     } });
     function show(v) {
@@ -157,6 +163,17 @@ export default {
       const isUrl = /^https?:\/\//i.test(v);
       out.replaceChildren(card(label('SONUÇ'), h('div.out', v), h('div.spacer'), row(btn('Kopyala', () => copy(v)), isUrl ? btn('Bağlantıyı aç', () => { if (confirm(`Bu bağlantı açılsın mı?\n\n${v}`)) window.open(v, '_blank', 'noopener'); }, 'primary') : null), isUrl ? note('Bağlantıyı açmadan önce adresi kontrol et.') : null));
     }
+    const file=h('input',{type:'file',accept:'image/*',hidden:true,onchange:async()=>{
+      const f=file.files[0]; file.value=''; if (!f) return;
+      let bitmap;
+      try {
+        bitmap=await createImageBitmap(f);
+        const [r]=await detector().detect(bitmap);
+        if(!file.isConnected)return;
+        if(r) { device.stop(); show(r.rawValue); } else toast('Görselde QR kodu bulunamadı');
+      } catch {toast('Görsel okunamadı');} finally {bitmap?.close();}
+    }});
+    if (supported) g.append(file,btn('Görselden okut',()=>file.click(),'ghost'));
     ctx.el.append(g, camBox, out);
   } },
 
@@ -290,30 +307,40 @@ export default {
     draw();
   } },
 
-  '05.05': { mount(ctx) { // Kamera yardımcısı: back or front camera, zoom, freeze, light (the torch at the back, a ring light at the front)
+  '05.05': { mount(ctx) { // Kamera yardımcısı, ön kamerada halka ışık
     ctx.fit = true;
     const S = ctx.store; let face = startTab(S, 'face', 'environment', ['environment', 'user']);
-    let stream = null, track = null, video = null, hw = null, zoom = S.get('zoom', 1), frozen = false, torch = false, ring = null;
+    let stream = null, track = null, video = null, hw = null, zoom = S.get('zoom', 1), frozen = false, ring = null;
     const view = h('section.card.grow.cm-view');
     const zl = h('b.mono', '1×'), sl = h('input', { type: 'range', min: 1, max: 8, step: .1, value: zoom, 'aria-label': 'Yakınlık', oninput: () => setZoom(+sl.value) });
     const faceSeg = segmented([['environment', 'Arka kamera'], ['user', 'Ön kamera']], face, v => { face = v; S.set('face', v); if (stream) start(); });
     const frzB = btn('Dondur', () => freeze(!frozen), 'primary big'), litB = btn('Işık', () => light(), 'ghost');
     const mirror = () => face === 'user' ? ' scaleX(-1)' : '';
     function stop() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = track = null; }
+    const camera=mediaSession(ctx,()=>{
+      stop(); video=null; ring?.remove(); ring=null;
+      view.replaceChildren(btn('Kamerayı aç',start,'primary'));
+    });
     async function start() {
-      stop(); frozen = false; torch = false; frzB.textContent = 'Dondur'; litB.classList.remove('on');
+      stop(); frozen = false; frzB.textContent = 'Dondur'; litB.classList.remove('on');
       if (!navigator.mediaDevices?.getUserMedia) { view.replaceChildren(h('p.note', 'Kamera erişimi için uygulama HTTPS üzerinden açılmalı.')); return; }
       try {
-        const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: face }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        const st = await camera.acquire({ video: { facingMode: { ideal: face }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
         if (!view.isConnected) { st.getTracks().forEach(t => t.stop()); return; }
         stream = st; track = st.getVideoTracks()[0]; S.set('ok', true);
         video = h('video.video', { playsInline: true, muted: true, autoplay: true }); video.setAttribute('playsinline', ''); video.srcObject = st; await video.play().catch(() => {});
+        if (stream!==st || !st.active) return;
         video.addEventListener('click', () => freeze(!frozen));
         view.replaceChildren(video);
         const caps = track.getCapabilities?.() || {}; hw = caps.zoom || null;
         sl.min = hw ? hw.min : 1; sl.max = hw ? Math.min(hw.max, 10) : 8; setZoom(Math.max(+sl.min, Math.min(+sl.max, zoom)));
-        litB.textContent = face === 'user' ? 'Halka ışık' : 'Işık'; litB.disabled = face !== 'user' && !caps.torch;
-      } catch (e) { view.replaceChildren(h('p.note.center', errorText(e)), btn('Tekrar dene', start, 'primary')); }
+        litB.textContent = 'Halka ışık'; litB.hidden = face !== 'user';
+      } catch (e) {
+        if(e.name==='AbortError')return;
+        const denied=e.name==='NotAllowedError';
+        view.replaceChildren(h('p.note.center',denied?permissionHelp('Kamera'):errorText(e)),btn('Tekrar dene',start,'primary'));
+        if(denied && globalThis.ToolestDevice?.settings)view.append(settingsButton());
+      }
     }
     ctx.cleanup(() => { stop(); if (ring) ring.remove(); });
     function setZoom(z) {
@@ -329,63 +356,39 @@ export default {
         ring.addEventListener('click', () => { ring.remove(); ring = null; view.prepend(video); video.play(); setZoom(zoom); });
         document.body.append(ring); wakeLock(ctx); return;
       }
-      torch = !torch; track.applyConstraints({ advanced: [{ torch }] }).then(() => litB.classList.toggle('on', torch)).catch(() => { torch = false; toast('Işık açılamadı'); });
     }
     view.append(h('div.cm-gate', h('p', 'Yakınlaştır, dondur, ışık aç: arka kamera büyüteç, ön kamera ayna olur. Görüntü kaydedilmez.'), btn('Kamerayı aç', start, 'primary')));
-    if (S.get('ok', false)) start();
+    litB.hidden=true;
     ctx.el.append(view, card(faceSeg.el, h('div.cm-z', h('span', 'Yakınlık'), sl, zl)), row(litB, frzB));
   } },
 
-  'x05.06': { mount(ctx) { // El feneri (a tab of 05.06 Aydınlatma)
-    // The flash belongs to a camera track. So the torch opens the back camera that actually has a flash, at the
-    // lowest resolution, with no preview, and lets go of the camera a few seconds after the light goes off.
-    // Opening the torch turns it on at once, like the phone's own torch; a device without a flash gets the screen light.
-    let track = null, stream = null, on = false, mode = 'steady', timer = 0, idle = 0, busy = false;
-    const S = ctx.store, big = h('button.torch-toggle', { type: 'button', 'aria-label':'Feneri aç veya kapat','aria-pressed':'false' }, 'KAPALI'), msg = note('');
-    const fallback = h('button.btn.ghost', { type: 'button', hidden: true, onclick: () => ctx.showTab('screen') }, 'Ekran ışığını aç');
-    const release = () => { clearTimeout(idle); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; track = null; };
-    async function acquire() {
-      if (track && track.readyState === 'live') return track;
-      if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('Bu cihazda flaşa erişilemiyor.'), { name: 'NoTorch' });
-      const lo = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 5 } };
-      const tryDev = async id => { const st = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, ...lo } : { facingMode: { ideal: 'environment' }, ...lo }, audio: false }); const t = st.getVideoTracks()[0]; if ((t.getCapabilities?.() || {}).torch) return { st, t }; st.getTracks().forEach(x => x.stop()); return null; };
-      let got = S.get('dev', null) ? await tryDev(S.get('dev')).catch(() => null) : null;
-      if (!got) got = await tryDev(null);
-      if (!got) {      // several back cameras: find the one with the flash
-        const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-        for (const d of devs) { got = await tryDev(d.deviceId).catch(() => null); if (got) break; }
+  'x05.06': { mount(ctx) {
+    const big=h('button.torch-toggle',{type:'button','aria-label':'Feneri aç veya kapat'});
+    const msg=h('p.note.center',{role:'status'});
+    const fallback=btn('Ekran ışığını aç',()=>ctx.showTab('screen'),'primary');
+    const mode=segmented([['steady','Sabit'],['strobe','Flaş'],['sos','SOS']],'steady',()=>lamp.stop());
+    const render=()=>{
+      big.textContent=lamp.running?'KAPAT':'AÇ';
+      big.setAttribute('aria-pressed',String(lamp.running));
+      big.classList.toggle('hit',lamp.on);
+    };
+    big.onclick=async()=>{
+      if(lamp.running) return lamp.stop();
+      msg.replaceChildren();
+      try { await lamp.start(mode.value); }
+      catch(e) {
+        msg.textContent=e.message || 'Fener kullanılamıyor';
+        if(e.code==='DENIED' && globalThis.ToolestDevice?.settings) msg.append(settingsButton());
+        fallback.hidden=false;
       }
-      if (!got) throw Object.assign(new Error('Bu cihazda flaşa erişilemiyor.'), { name: 'NoTorch' });
-      stream = got.st; track = got.t; const id = track.getSettings?.().deviceId; if (id) S.set('dev', id);
-      return track;
-    }
-    async function setTorch(v) {
-      on = v; big.textContent = v ? 'AÇIK' : 'KAPALI'; big.classList.toggle('hit', v); big.setAttribute('aria-pressed',String(v));
-      clearTimeout(idle);
-      if (v) { try { await acquire(); await track.applyConstraints({ advanced: [{ torch: true }] }); } catch (e) { on = false; big.textContent = 'KAPALI'; big.classList.remove('hit'); big.setAttribute('aria-pressed','false'); throw e; } }
-      else if (track) { await track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); if (mode === 'steady') idle = setTimeout(release, 6000); }
-    }
-    const fail = e => { msg.textContent = e.name === 'NoTorch' ? e.message : errorText(e); fallback.hidden = !ctx.showTab; ctx.fb.error(); stop(); };
-    const seg = segmented([['steady', 'Sabit'], ['strobe', 'Flaş'], ['sos', 'SOS']], mode, v => { mode = v; run(); });
-    const stop = () => { clearInterval(timer); clearTimeout(timer); };
-    async function run() {
-      stop(); if (mode === 'steady') return;
-      try { await acquire(); } catch (e) { return fail(e); }
-      if (mode === 'strobe') { let s = false; timer = setInterval(() => { s = !s; setTorch(s).catch(() => {}); }, 120); return; }
-      const P = '...---...'.split('').flatMap(c => [[true, c === '.' ? 200 : 600], [false, 200]]).concat([[false, 1400]]); let i = 0;
-      const step = () => { const [v, d] = P[i++ % P.length]; setTorch(v).catch(() => {}); timer = setTimeout(step, d); }; step();
-    }
-    big.addEventListener('click', async () => {
-      if (busy) return; busy = true; stop(); mode = 'steady'; seg.set('steady');
-      try { await setTorch(!on); msg.textContent = ''; ctx.fb.tick(true); } catch (e) { fail(e); } finally { busy = false; }
-    });
-    ctx.listen(document, 'visibilitychange', () => { if (document.hidden && !on) release(); });
-    ctx.cleanup(() => { stop(); if (track) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); release(); });
-    ctx.el.append(card(big, seg.el, msg, row(fallback)), card(note('Flaş kameranın parçasıdır: ilk açılışta kamera izni istenir ve fener yanarken telefon kamera göstergesini yakar. Görüntü alınmaz, kaydedilmez; fener söndükten birkaç saniye sonra kamera kapatılır.')));
-    busy = true;
-    setTorch(true).then(() => ctx.fb.tick(true), e => {
-      if (e.name === 'NoTorch' && ctx.showTab) { toast('Bu cihazda flaş yok: ekran ışığı açıldı'); ctx.showTab('screen'); } else fail(e);
-    }).finally(() => { busy = false; });
+    };
+    const available=!!globalThis.ToolestDevice?.torch;
+    fallback.hidden=available;
+    if(!available) msg.textContent='Fener telefon uygulamasında kullanılabilir. Ekranı ışık olarak kullanabilirsin.';
+    ctx.listen(window,'toolest:light',render);
+    ctx.cleanup(()=>lamp.stop());
+    render();
+    ctx.el.append(card(...(available?[big,mode.el]:[]),msg,row(fallback)));
   } },
 
   '05.07': { mount(ctx) { // Ekran ışığı
@@ -410,9 +413,9 @@ export default {
     const preview = h('img',{hidden:true,alt:'Seçilen fotoğraf',style:{maxWidth:'100%',maxHeight:'24vh',objectFit:'contain',borderRadius:'14px'}});
     const summary = h('p.note.keep',{role:'status'},'JPEG, PNG veya WebP seç. Fotoğrafın bu cihazda kalır.');
     const facts = h('div.list'), selectFile = btn('Fotoğraf seç',() => input.click(),'primary');
-    const clean = btn('EXIF temizle ve indir', () => {
+    const clean = btn('EXIF temizle ve indir', async () => {
       if (!output) return;
-      download(output, 'temiz.' + output.type.split('/')[1].replace('jpeg','jpg'));
+      if(await download(output, 'temiz.' + output.type.split('/')[1].replace('jpeg','jpg'))!=='downloaded')return;
       summary.textContent = 'Temiz kopya indiriliyor. Asıl dosya değişmedi.';
       facts.replaceChildren(...labels.map(([k,l]) => li(l, details?.[k] ? 'Kopyadan silindi' : details ? 'Bulunmadı' : 'Kopyada yok')));
     },'primary big');
@@ -513,7 +516,7 @@ export default {
         const sheet = ctx.sheet({title:'Görseli aktar',detent:'half'});
         sheet.body.append(btn('PDF oluştur',()=>ctx.sendImage('13.14',out,'img'),'primary'),
           btn('Renk paleti çıkar',()=>ctx.sendImage('05.01',out,'pal')));
-      }),btn('İndir', () => { if (!img) return pick(); if (!out) return toast('Görüntü hazırlanıyor'); download(out, `${name}-${+w.value | 0}x${+hh.value | 0}.${ext()}`); ctx.fb.success(); }, 'primary big')));
+      }),btn('İndir', async () => { if (!img) return pick(); if (!out) return toast('Görüntü hazırlanıyor'); if(await download(out, `${name}-${+w.value | 0}x${+hh.value | 0}.${ext()}`)==='downloaded')ctx.fb.success(); }, 'primary big')));
   } },
 
   '05.10': { mount(ctx) { // Renk paleti (the Palet tab of 05.01 Renk stüdyosu: built round the studio's colour)

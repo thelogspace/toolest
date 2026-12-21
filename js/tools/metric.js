@@ -1,5 +1,5 @@
 // 02 Metric — sensors. Every reading shows its uncertainty / source; permission denial keeps the tool alive.
-import { h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast, setText, startTab, field, num, clamp, measInfo } from '../ui.js';
+import { permissionHelp, settingsButton, h, card, row, grid, btn, readout, stat, segmented, toggle, note, label, requestMotion, errorText, gauge, canvasBox, css, fmt, fmtFixed, toast, setText, startTab, field, num, clamp, measInfo } from '../ui.js';
 import { SCREENS, GROUPS, screenById, screenInfo, detectScreen, pxinOf, estimate } from '../lib/screens.js';
 import { lineChart } from '../lib/chart.js';
 import { haversine } from '../lib/astro.js';
@@ -17,6 +17,9 @@ export function motionStart(ctx, start, status) {
       status.textContent = 'Sensörleri başlatmak için ekrana bir kez dokun.';
       const once = () => { document.removeEventListener('touchend', once); document.removeEventListener('click', once); status.textContent = ''; start().catch(e2 => { status.textContent = errorText(e2); }); };
       ctx.listen(document, 'touchend', once); ctx.listen(document, 'click', once);
+    } else if(e.message==='denied' || e.name==='NotAllowedError') {
+      status.textContent=permissionHelp('Hareket sensörü');
+      if(globalThis.ToolestDevice?.settings) status.append(settingsButton());
     } else status.textContent = errorText(e);
   });
   go();
@@ -50,10 +53,17 @@ export function sensors(ctx, handlers, mi, name = 'Sensör') {
 export function geoWatch(ctx, onPos, onErr, mi) {
   // starts on arrival (the browser asks once if it has to); the position is used on this screen only, never stored
   const status = note('Konum aranıyor… Konum yalnızca bu ekranda işlenir, saklanmaz.');
-  if (!navigator.geolocation) { status.textContent = 'Konum servisi desteklenmiyor.'; mi && mi.set({ sensor: 'Konum servisi bu cihazda yok' }); return status; }
+  if (!globalThis.ToolestDevice?.watch && !navigator.geolocation) { status.textContent = 'Konum servisi desteklenmiyor.'; mi && mi.set({ sensor: 'Konum servisi bu cihazda yok' }); return status; }
   mi && mi.set({ sensor: 'Konum servisi var · konum aranıyor' });
-  const id = navigator.geolocation.watchPosition(p => { status.textContent = ''; if (mi) { mi.stamp(); mi.set({ sensor: `Konum servisi açık · son doğruluk ±${fmt(p.coords.accuracy, 0)} m` }); } onPos(p); }, e => { status.textContent = errorText(e); mi && mi.set({ sensor: `Konum alınamadı: ${errorText(e)}` }); onErr && onErr(e); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
-  ctx.cleanup(() => navigator.geolocation.clearWatch(id));
+  const success=p => { status.textContent = ''; if (mi) { mi.stamp(); mi.set({ sensor: `Konum servisi açık · son doğruluk ±${fmt(p.coords.accuracy, 0)} m` }); } onPos(p); }, failure=e=>{ status.textContent = errorText(e);
+    if(globalThis.ToolestDevice?.settings && e?.code==='OS-PLUG-GLOC-0003') status.append(settingsButton());
+    mi && mi.set({ sensor: `Konum alınamadı: ${errorText(e)}` }); onErr && onErr(e); };
+  const options={enableHighAccuracy:true,maximumAge:0,timeout:20000};
+  if(globalThis.ToolestDevice?.watch) ctx.cleanup(globalThis.ToolestDevice.watch(options,success,failure));
+  else {
+    const id=navigator.geolocation.watchPosition(success,failure,options);
+    ctx.cleanup(()=>navigator.geolocation.clearWatch(id));
+  }
   return status;
 }
 

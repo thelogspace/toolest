@@ -103,7 +103,7 @@ const RAW = [
 // What a tool needs from the device, said before it is opened (library badge, Settings › İzinler ve cihaz
 // desteği). need: the tool's main job needs it; opt: it adds something (GPS button, tilt to flip…).
 export const NEEDS = {
-  cam: { need: ['05.05', '05.06'], opt: ['05.01', '05.04'] },
+  cam: { need: ['05.05'], opt: ['05.01', '05.04'] },
   mic: { need: ['03.02', '03.05', '03.06'], opt: [] },
   gps: { need: ['02.09', '09.01'], opt: ['02.08', '09.03', '09.10', '11.02'] },
   motion: { need: ['02.03', '02.06', '02.10', '02.11', '07.12'], opt: ['01.13', '10.07', '09.06', '11.02'] },

@@ -63,6 +63,10 @@ export async function copy(text) {
 // Resolves to 'shared', 'cancelled' or 'downloaded'.
 export async function download(data, name, type = 'text/plain') {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
+  if (globalThis.ToolestDevice?.save) {
+    try { return await globalThis.ToolestDevice.save(blob,name); }
+    catch { toast('Dosya kaydedilemedi. Depolama alanını kontrol et.');return 'failed'; }
+  }
   if (IN_APP) {
     const f = blob instanceof File && blob.name === name ? blob : new File([blob], name, { type: blob.type || type });
     if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; } }
@@ -223,9 +227,9 @@ export function segmented(options, value, onChange) {
   const set = v => { value = v; btns.forEach(b => b.setAttribute('aria-checked', b.dataset.v === String(v))); place(); };
   options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; const b = h('button', { type: 'button', role: 'radio', 'data-v': v, 'aria-label': typeof t === 'string' ? t : null }, t); btns.push(b); el.append(b); });
   let drag = null;
-  const at = x => btns.find(b => { const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right; });
+  const at = (x,y) => btns.find(b => { const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right && y>=r.top && y<=r.bottom; });
   el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; drag = { start: value, moved: false }; el.setPointerCapture(e.pointerId); el.classList.add('pressing'); if (b.dataset.v !== String(value)) { set(b.dataset.v); fb.tick(); } });
-  el.addEventListener('pointermove', e => { if (!drag) return; const b = at(e.clientX); if (b && b.dataset.v !== String(value)) { drag.moved = true; set(b.dataset.v); fb.tick(); } });
+  el.addEventListener('pointermove', e => { if (!drag) return; const b = at(e.clientX,e.clientY); if (b && b.dataset.v !== String(value)) { drag.moved = true; set(b.dataset.v); fb.tick(); } });
   const end = () => { if (!drag) return; const d = drag; drag = null; el.classList.remove('pressing'); if (String(d.start) !== String(value)) { const o = options.map(x => Array.isArray(x) ? x[0] : x).find(x => String(x) === String(value)); onChange && onChange(o ?? value); } };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('click', e => { if (e.detail !== 0) return; const b = e.target.closest('button'); if (b && b.dataset.v !== String(value)) { set(b.dataset.v); fb.tick(); onChange && onChange(options.map(x => Array.isArray(x) ? x[0] : x).find(x => String(x) === b.dataset.v)); } });
@@ -491,11 +495,105 @@ export function measInfo(ctx, o = {}) {
   return { el, sample, reset() { t=0; readings=[]; reference=null; paint(); }, set(p) { Object.assign(st, p); paint(); }, warn(on) { el.classList.toggle('warn', !!on); }, stamp(at) { t = at || Date.now(); if (el.classList.contains('warn')) el.classList.remove('warn'); if (!live || at) paint(); } };
 }
 
-// A sensor the tool needs: it starts as soon as the tool is on screen (the system asks for permission the first
-// time); the button stays only to try again. auto: false where the platform wants a tap first (AR).
-export function gate({ title, text, button = 'Başlat', run, unsupported, auto = true }) {
+// A permission dialog can outlive its tool. Invalidate the request before teardown.
+export const torch = {
+  on:false, running:false, generation:0, timer:0,
+  publish(on) {
+    this.on=on;
+    window.dispatchEvent(new Event('toolest:light'));
+  },
+  stop() {
+    this.generation++;
+    clearTimeout(this.timer);
+    const needed=this.running || this.on;
+    this.running=false;
+    if (needed) globalThis.ToolestDevice?.torch(false).catch(()=>toast('Fener kapatılamadı'));
+    this.publish(false);
+  },
+  async start(mode='steady') {
+    const native=globalThis.ToolestDevice;
+    if (!native?.torch || document.hidden) throw Error('Fener için telefon uygulaması gerekiyor.');
+    const id=++this.generation;
+    const delays=mode==='sos' ? [...'...---...'].flatMap(c=>[c==='.'?200:600,200]) : [350,350];
+    if (mode==='sos') delays[delays.length-1]=1800;
+    this.running=true;
+    const step=async i=>{
+      if (id!==this.generation || document.hidden) return;
+      try {
+        const enabled=await native.torch(i%2===0);
+        if (id!==this.generation || document.hidden) {
+          if (!this.running && enabled) await native.torch(false);
+          return;
+        }
+        this.publish(enabled);
+        if(mode!=='steady') this.timer=setTimeout(()=>step((i+1)%delays.length),delays[i]);
+      } catch(e) {
+        if(id!==this.generation) return;
+        this.stop();
+        if(i===0) throw e;
+        toast('Fener durduruldu');
+      }
+    };
+    await step(0);
+  }
+};
+window.addEventListener('pagehide',()=>torch.stop());
+window.addEventListener('toolest:pause',()=>torch.stop());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)torch.stop();});
+export function mediaSession(ctx, onStop) {
+  let serial=0, current=null, closed=false;
+  function stop() {
+    serial++;
+    current?.getTracks().forEach(t=>t.stop());
+    current=null;
+    onStop?.();
+  }
+  const hide=()=>{ if (document.hidden) stop(); };
+  ctx.listen(document,'visibilitychange',hide);
+  ctx.listen(window,'pagehide',stop);
+  ctx.listen(window,'toolest:pause',stop);
+  ctx.cleanup(()=>{closed=true;stop();});
+  return {
+    stop,
+    async acquire(options) {
+      if (closed || document.hidden) throw new DOMException('Kapalı','AbortError');
+      const request=++serial;
+      const stream=await navigator.mediaDevices.getUserMedia(options);
+      if (closed || document.hidden || request!==serial) {
+        stream.getTracks().forEach(t=>t.stop());
+        throw new DOMException('Kapalı','AbortError');
+      }
+      current?.getTracks().forEach(t=>t.stop());
+      current=stream;
+      for(const t of stream.getTracks()) t.addEventListener?.('ended',()=>{if(current===stream)stop();},{once:true});
+      return stream;
+    }
+  };
+}
+
+export function permissionHelp(kind) {
+  return globalThis.ToolestDevice?.settings
+    ? kind+' izni kapalı. Ayarlar’dan izin verip tekrar deneyebilirsin.'
+    : kind+' izni kapalı. Site izinlerinden erişimi açıp tekrar dene.';
+}
+export function settingsButton() {
+  return btn('Ayarları aç',()=>globalThis.ToolestDevice?.settings().catch(()=>toast('Telefon ayarlarından Toolest’i aç')),'ghost');
+}
+
+export function gate({ title, text, button = 'Başlat', run, unsupported, auto = false, kind = title }) {
   const msg = h('p.note');
-  const start = async () => { if (b.disabled) return; b.disabled = true; msg.textContent = ''; try { await run(); el.remove(); } catch (e) { b.disabled = false; msg.textContent = errorText(e); fb.error(); } };
+  const start = async () => {
+    if (b.disabled || !el.isConnected || document.hidden) return;
+    b.disabled=true; msg.textContent='';
+    try { await run(); el.hidden=true; }
+    catch(e) {
+      if (!el.isConnected || e.name==='AbortError') return;
+      const denied=e.name==='NotAllowedError' || e.name==='PermissionDeniedError';
+      msg.textContent=denied ? permissionHelp(kind) : errorText(e);
+      if (denied && globalThis.ToolestDevice?.settings) msg.append(settingsButton());
+      fb.error();
+    } finally { b.disabled=false; }
+  };
   const b = btn(button, start, 'primary');
   const el = h('section.card.gate', h('h3', title), h('p', text), unsupported ? h('p.note.warn', unsupported) : b, msg);
   // starts when the card is actually on screen (a tool's page can be built before it is shown). Not a simulated
@@ -507,8 +605,9 @@ export function gate({ title, text, button = 'Başlat', run, unsupported, auto =
   return el;
 }
 export function errorText(e) {
+  if(e?.code===1 || e?.code==='OS-PLUG-GLOC-0003') return permissionHelp('Konum');
   const n = e && (e.name || '');
-  if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || e?.code === 1) return 'İzin verilmedi. Telefonun Ayarlar bölümünden Toolest’e izin verebilirsin; araç izinsiz modda çalışmaya devam eder.';
+  if (n === 'NotAllowedError' || n === 'PermissionDeniedError') return 'İzin verilmedi. Erişimi ayarlardan açıp tekrar deneyebilirsin.';
   if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Gerekli donanım bulunamadı.';
   if (n === 'NotReadableError') return 'Donanım başka bir uygulama tarafından kullanılıyor.';
   if (e?.code === 3) return 'Konum zaman aşımına uğradı. Açık alanda tekrar dene.';
@@ -550,6 +649,7 @@ export async function requestMotion() {
   if (M && typeof M.requestPermission === 'function') { const r = await M.requestPermission(); if (r !== 'granted') throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); }
 }
 export function getPosition(opts = {}) {
+  if(globalThis.ToolestDevice?.position) return globalThis.ToolestDevice.position({enableHighAccuracy:true,timeout:15000,maximumAge:30000,...opts});
   return new Promise((res, rej) => {
     if (!navigator.geolocation) return rej(new Error('Konum servisi desteklenmiyor.'));
     navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000, ...opts });

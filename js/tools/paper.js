@@ -64,11 +64,12 @@ function dropZone(el, accept, onFiles) {
   el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drag'); const f = [...e.dataTransfer.files].filter(accept); if (f.length) onFiles(f); });
 }
 // save the file, or hand it to another app (the phone's share sheet)
-const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], 'a.pdf', { type: 'application/pdf' })] })); } catch { return false; } };
+const canShareFiles = () => { if(globalThis.ToolestDevice?.share)return true; try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], 'a.pdf', { type: 'application/pdf' })] })); } catch { return false; } };
 async function give(data, name, type, how) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
-  if (how === 'share') { try { await navigator.share({ files: [new File([blob], name, { type })], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  download(blob, name, type); toast(`${name} · ${size(blob.size)}`);
+  if (how==='share' && globalThis.ToolestDevice?.share) return globalThis.ToolestDevice.share(blob,name);
+  if (how === 'share') { try { await navigator.share({ files: [new File([blob], name, { type })], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; throw Error('Dosya paylaşılamadı'); } }
+  if (await download(blob,name,type)==='downloaded') toast(`${name} · ${size(blob.size)}`);
 }
 // a long job: the button waits, an error is said in words
 async function busy(b, job) { if (b.disabled) return; const t = b.textContent; b.disabled = true; b.textContent = 'Hazırlanıyor…'; try { await new Promise(r => setTimeout(r, 30)); await job(); } catch (e) { console.error(e); toast(e && e.message ? e.message : 'Olmadı'); } finally { b.disabled = false; b.textContent = t; } }
@@ -137,16 +138,22 @@ function setupProject(ctx) {
   const project = btn('Proje',open,'ghost');
   project.classList.add('pp-project');
   bar.append(project);
-  async function open() {
-    const panel = ctx.sheet({title:'Belge projesi',detent:'half'});
+  s.exit=()=>open(true);
+  async function open(exiting=false) {
+    exiting=exiting===true;
+    const panel = ctx.sheet({title:exiting?'Kaydedilmemiş değişiklikler':'Belge projesi',detent:'half'});
     const status = note('Taslak kontrol ediliyor…');
     const compact = toggle('Görsel PDF’lerinde daha küçük dosya',!!s.compact,v=>s.compact=v);
-    panel.body.append(compact.el,status);
+    if(exiting) {
+      panel.body.append(status,btn('Düzenlemeye dön',()=>panel.close(),'ghost'),
+        btn('Kaydetmeden çık',()=>{s.discard=true;ctx.leaveTool();},'danger'));
+    } else panel.body.append(compact.el,status);
     let old;
     try { old = await draftDB('get'); }
     catch { status.textContent='Bu tarayıcıda yerel taslak açılamadı.'; return; }
     status.textContent = old ? 'Kayıt · '+new Date(old.at).toLocaleString('tr-TR') : 'Henüz kayıt yok.';
-    const save = btn('Taslağı kaydet',()=>busy(save,async()=>{
+    if(s.dirty()) status.textContent+=' · Kaydedilmemiş değişiklikler';
+    const save = btn(exiting?'Kaydet ve çık':'Taslağı kaydet',()=>busy(save,async()=>{
       if (s.uncommitted) return toast('Önce taramayı tamamlayıp Sayfa ekle’ye dokun');
       if (old && !confirm('Cihazdaki önceki taslak değiştirilsin mi?')) return;
       const snapshot = stamp();
@@ -164,9 +171,10 @@ function setupProject(ctx) {
       if (snapshot!==stamp()) throw Error('Proje değişti. Yeniden kaydet.');
       await draftDB('put',data);
       saved=snapshot;
-      if (panel.body.isConnected) panel.onRequestClose();
+      if (panel.body.isConnected) {if(exiting)ctx.leaveTool();else panel.onRequestClose();}
       toast('Taslak bu cihaza kaydedildi');
     }),'primary');
+    if(exiting) { status.after(save); return; }
     panel.body.append(save);
     if (old) {
       const load = btn('Taslağı aç',()=>busy(load,async()=>{
@@ -250,7 +258,7 @@ export default {
     const bJpg = btn('JPEG', () => busy(bJpg, async () => { if (!pages.length) return toast('Önce bir sayfa ekle');
       if (pages.length === 1) return give(await jpegBytes(await canvasOf(pages[0].cv), .9), `tarama-${stamp()}.jpg`, 'image/jpeg', 'save');
       const files = []; for (let i = 0; i < pages.length; i++) files.push({ name: `tarama-${String(i + 1).padStart(2, '0')}.jpg`, data: await jpegBytes(await canvasOf(pages[i].cv), .9) });
-      give(zip(files), `tarama-${stamp()}.zip`, 'application/zip', 'save'); }), 'ghost');
+      await give(zip(files), `tarama-${stamp()}.zip`, 'application/zip', 'save'); }), 'ghost');
     out.el.prepend(bJpg);
     const tools = h('div.ps-tools');
     const top = card(shoot, gallery, h('div.pp-card.fcg', wrap, tools), strip, sum, out.el, out.merge); top.classList.add('grow', 'fcg', 'pp-card', 'pp-shrink'); ctx.el.append(top);

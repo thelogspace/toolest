@@ -817,7 +817,22 @@ html[data-skin="light"] .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh)
 .tool-body .li > .ghost-btn { min-width:40px;min-height:40px;padding:6px 10px;border:0;border-radius:12px;background:var(--fill2);color:var(--ink);cursor:pointer }
 .tool-body .mt-tools button, .tool-body .gr-add, .tool-body .kr-cp { min-height:36px; min-width:40px; box-sizing:border-box }
 .tool-body .tb-pill { height:36px;border-radius:18px }
-.tool-body .biz-tabs button { min-width:32px }
+.tool-body .biz-tabs button { min-width:40px }
+#stage.torch-on .flash-card { box-shadow:inset 0 0 0 3px #ffc348; background:#604716; color:white }
+#stage.torch-on .flash-card .cf-live > * { visibility:hidden }
+#stage.torch-on .flash-card .cf-live::after { content:"Açık"; position:absolute; inset:0; display:grid; place-items:center; color:#fff5cf; font-weight:700 }
+.tool-body button.mi, .tool-body .calc-card .calc-mode button,
+.tool-body :is(.tu-inst,.qr-chips,.fr-places) button.chip,
+.tool-body :is(.cd-l,.te-step,.te-chain,.ac-row) button { min-height:40px; min-width:40px }
+@media (max-width:420px) {
+  .tool-body .seg.biz-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .tool-body .biz-tabs .seg-thumb { display:none }
+  .tool-body .biz-tabs button[aria-checked=true] { background:var(--thumb); box-shadow:inset 0 -2px var(--accent) }
+  .tool-body .seg.biz-tabs button { min-height:40px; font-size:14px }
+}
+@media (pointer:coarse) {
+  input:not([type=range]):focus, textarea:focus, select:focus { font-size:max(16px,1em) }
+}
 @media(max-width:365px){
   .tool-body .biz-tabs button { padding:0 1px; font-size:12px }
   .tool-body .pd-row { display:grid; grid-template-columns:1fr 1fr;gap:6px }

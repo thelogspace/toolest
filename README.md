@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.84 · Mobil deneyim
+
+[Android ve iOS proje kurulumu](mobile/README.md). Fener, dosya dışa aktarımı ve zamanlayıcı bildirimleri için yerel bağlantılar eklendi. Web sürümünde fener kamera açmaz. PDF çıkışında taslak kaydetme, doğrudan kart sabitleme ve daha geniş dokunma alanları eklendi.
+
 ## 1.0.83 · Sayaç ve yeni bloklar
 
 - Sayaç (13.01) otomatik sayımı saate bağlı: `js/lib/tally.js` mağazada `auto = { at, base, rate, step }` tutar; değer `base + ⌊geçen sn · rate⌋ · step` ile hesaplanır. Araç kapalıyken, ana ekranda ve uygulama kapalıyken de sayar; küp (`faces.js` 13.01) her saniye canlı değeri gösterir. Elle artırma, hız ya da adım değişince sayım o değerden devam eder (`tallyRebase`). Hedefe ulaşınca durur.

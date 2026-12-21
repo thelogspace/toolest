@@ -237,7 +237,14 @@ export const store = {
   tool(id) {
     return {
       get: (k, d) => (state.tools[id] && k in state.tools[id]) ? state.tools[id][k] : d,
-      set: (k, v) => { (state.tools[id] ||= {})[k] = v; save(); },
+      set: (k, v) => { (state.tools[id] ||= {})[k] = v; save();
+        const device=globalThis.ToolestDevice;
+        if(device?.timer && v){
+          if(k==='timer' && /^(01\.02(@.*)?|01\.03)$/.test(id)) device.timer(id,state.tools[id].silent?[]:[{...v,name:state.tools[id].cardName||(id==='01.03'?'Odak':'Geri sayım')}],state.settings.volume);
+          if(id==='01.14' && k==='list') device.timer(id,v,state.settings.volume);
+          if(id==='01.13' && k==='hg') device.timer(id,[{...v,deadline:v.t+v.top*v.dur}],state.settings.volume);
+        }
+       },
     };
   },
 };

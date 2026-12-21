@@ -1,0 +1,99 @@
+import {registerPlugin} from '@capacitor/core';
+import {App} from '@capacitor/app';
+import {Haptics, ImpactStyle} from '@capacitor/haptics';
+import {Filesystem as fs,Directory} from '@capacitor/filesystem';
+import {Share} from '@capacitor/share';
+import {LocalNotifications as alerts} from '@capacitor/local-notifications';
+import {Geolocation} from '@capacitor/geolocation';
+import {Keyboard} from '@capacitor/keyboard';
+
+const plugin=registerPlugin('Toolest');
+const directory=Directory.Cache;
+const clean=path=>fs.rmdir({directory,path,recursive:true}).catch(()=>{});
+async function exportFile(blob,filename,share=false){
+  const name=filename.replace(/[\\/]/g,'_');
+  const folder='exports/'+crypto.randomUUID(),path=folder+'/'+name;
+  let keep=false;
+  try{
+    await fs.mkdir({directory,path:folder,recursive:true});
+    const chunk=384*1024;
+    for(let i=0;i<blob.size || i===0;i+=chunk){
+      const data=await new Promise((resolve,reject)=>{
+        const r=new FileReader();
+        r.onload=()=>resolve(r.result.split(',')[1]);
+        r.onerror=reject;
+        r.readAsDataURL(blob.slice(i,i+chunk));
+      });
+      if(i) await fs.appendFile({directory,path,data});
+      else await fs.writeFile({directory,path,data});
+    }
+    const {uri}=await fs.getUri({directory,path});
+    if(!share) return (await plugin.save({uri,name,mime:blob.type||'application/octet-stream'})).status;
+    await Share.share({files:[uri]});
+    keep=true;
+    return 'shared';
+  }catch(e){
+    if(/cancel|dismiss/i.test(e.message)) return 'cancelled';
+    throw e;
+  }finally{ if(!keep) await clean(folder); }
+}
+fs.readdir({directory,path:'exports'}).then(({files})=>{
+  for(const f of files) if(Date.now()-f.mtime>86400000) clean('exports/'+f.name);
+}).catch(()=>{});
+
+let queue=Promise.resolve();
+function timer(key,items,volume){
+  items=items.map(t=>({...t}));
+  queue=queue.then(async()=>{
+    const prev=JSON.parse(localStorage.getItem('alarms:'+key)||'[]');
+    if(prev.length) await alerts.cancel({notifications:prev});
+    localStorage.removeItem('alarms:'+key);
+    if(!items.some(t=>t.running))return;
+    let {display}=await alerts.checkPermissions();
+    if(display==='prompt') ({display}=await alerts.requestPermissions());
+    if(display!=='granted')return;
+    const notifications=[];
+    for(const t of items){
+      if(!t.running || !(t.deadline>Date.now()))continue;
+      const id=Array.from(key+'-'+(t.id||'')).reduce((a,c)=>(31*a+c.charCodeAt(0))&2147483647,1)||1;
+      notifications.push({id,title:t.name||'Toolest',body:'Süre doldu',sound:volume?'default':undefined,
+        schedule:{at:new Date(t.deadline),allowWhileIdle:true}});
+    }
+    if(!notifications.length)return;
+    localStorage.setItem('alarms:'+key,JSON.stringify(notifications.map(({id})=>({id}))));
+    await alerts.schedule({notifications});
+  }).catch(e=>console.warn('Bildirim planlanamadı',e));
+}
+async function decodeQR(image){
+  const {default:decode}=await import('jsqr');
+  const width=image.videoWidth||image.width,height=image.videoHeight||image.height;
+  if(!width||!height)return [];
+  const ratio=Math.min(1,(image.videoWidth?720:1800)/Math.max(width,height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  const result=decode(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+  return result?[{rawValue:result.data}]:[];
+}
+globalThis.ToolestDevice={
+  decodeQR,
+  watch(options,success,failure){
+    let closed=false;
+    const id=Geolocation.watchPosition(options,(p,e)=>{
+      if(!closed) p?success(p):failure(e);
+    }).catch(e=>{if(!closed)failure(e);});
+    return ()=>{closed=true;id.then(id=>id && Geolocation.clearWatch({id})).catch(()=>{});};
+  },
+  torch:async enabled=>(await plugin.torch({enabled})).enabled,
+  settings:()=>plugin.settings(), minimize:()=>App.minimizeApp(),
+  save:exportFile,share:(blob,name)=>exportFile(blob,name,true),
+  haptic:p=>Haptics.impact({style:p>20?ImpactStyle.Medium:ImpactStyle.Light}).catch(()=>{}),
+  position:options=>Geolocation.getCurrentPosition(options),
+  timer
+};
+const emit=name=>window.dispatchEvent(new Event('toolest:'+name));
+App.addListener('backButton',()=>emit('back'));
+App.addListener('pause',()=>emit('pause'));
+Keyboard.addListener('keyboardDidShow',()=>document.activeElement?.scrollIntoView({block:'nearest'})).catch(()=>{});
+import('./js/main.js');

@@ -379,6 +379,10 @@ export class Board {
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : '') + (live && data.id.startsWith('14.') ? ' game' : '') + (live && F.bare ? ' bare' : '') + ' size-' + (b.size || 's'));
     // Live and static faces share the same header.
     const head = div('cf-head', `<span class="cf-ic">${toolMarkup(t)}</span><div class="cf-name">${esc(data.label || t.name)}</div>`), body = div('cf-live'), foot = div('cf-foot');
+    if(data.id==='05.06' && (!data.tab || data.tab==='torch')) {
+      faceEl.classList.add('flash-card');
+      if (globalThis.ToolestDevice?.torch) head.querySelector('.cf-name').textContent='Fener';
+    } else faceEl.classList.remove('flash-card');
     const plc = live && F.place ? placeOf() : null;
     if (plc) { cf.classList.add('placed'); foot.append(div('cf-cat place', esc(plc.short))); }
     else if (!live) { cf.classList.add('still'); body.append(div('cf-blurb', esc(t.blurb))); }
@@ -596,6 +600,9 @@ export class Board {
   }
   longPress(g) {
     if (this.g !== g || g.mode !== 'pending' || !g.b) return;
+    if (!this.edit && g.b.data.id==='05.06' && (!g.b.data.tab || g.b.data.tab==='torch') && globalThis.ToolestDevice?.torch) {
+      g.mode='none'; this.releaseBlock(g.b,false); fb.lift(); this.cb.onTorchSettings(this.launchInfo(g.b));return;
+    }
     if (g.act) { g.act.classList.remove('down'); g.act = null; }
     fb.lift();
     if (!this.edit) this.setEdit(true, g.b);

@@ -16,6 +16,11 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.84', date: '2026-12-21', title: 'Mobil kullanım ve izinler', notes: [
+    'Fener telefon uygulamasında görüntü akışı açmadan çalışır. Mikrofonu ve kamerayı gerektiğinde sen açarsın.',
+    'PDF çalışmasından çıkarken taslağı kaydedebilir, düzenlemeye dönebilir veya kaydetmeden çıkabilirsin.',
+    'Kişisel kartlar, arama sonuçları ve hızlı not işlemleri sadeleşti. Küçük ekranlarda dokunma alanları genişledi.',
+  ] },
   { v: '1.0.83', date: '2026-12-21', title: 'Sayaç ve yeni bloklar', notes: [
     'Sayaç’ta Otomatik say açıkken ana ekrandayken ve uygulama kapalıyken de sayım sürer; ana ekrandaki küp canlı sayıyı gösterir. Hedefe ulaşınca kendiliğinden durur.',
     'Blok Yağmuru’nda yeni parça takımı: 2, 3, 4, 5 ve 6 kareden oluşan 11 şekil (ikili, çubuk, köşe, kare, tepe, bayrak, kova, artı, büyük köşe, tuğla, merdiven). En büyük silme artık üç satır: “Üçlü!”.',
