@@ -102,6 +102,7 @@ addEventListener('popstate', e => {
   if (depth<layers.length && top()?.kind==='tool' && active?.ctx?.session?.dirty?.() && !active.ctx.session.discard) {
     history.pushState({depth:layers.length},'',toolPath(active.id));
     afterPop.length=0;
+    if (closeV) tv.restoreAfterSwipe();
     closeV=null;
     active.ctx.session.exit();
     return;
@@ -144,11 +145,11 @@ document.addEventListener('click', e => {
 });
 
 // ——— tool code: loaded when a tool opens; the modules of the board's cubes and recent tools also in idle time after start-up ———
-const loading = {};
+const loading = {}, retries = {};
 function loadModule(m) {
-  return loading[m] ||= import(`./tools/${m}.js`).then(x => {
+  return loading[m] ||= import(`./tools/${m}.js${retries[m] ? '?retry='+retries[m] : ''}`).then(x => {
     for (const [k, v] of Object.entries(x.default || {})) { if (MODULE_OF[k] !== m) console.error(`tools/index.js: ${k} is in ${m}`); IMPL[k] = v; }
-  }).catch(e => { console.error(m, e); delete loading[m]; });
+  }).catch(e => { console.warn(m, e); retries[m]=(retries[m]||0)+1; delete loading[m]; });
 }
 const loadTool = id => IMPL[id] ? Promise.resolve() : loadModule(MODULE_OF[id]);
 function preloadTools() {
@@ -156,7 +157,18 @@ function preloadTools() {
   // Every other tool loads when it opens (the service worker has it cached, so offline too).
   const order = [...new Set([...store.pinned(), ...store.recents].map(id => MODULE_OF[id]).filter(Boolean))];
   const idle = fn => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 120));
-  const next = () => { const m = order.shift(); if (m) idle(() => loadModule(m).then(next)); };
+  const next = () => {
+    if (!order.length) return;
+    if (document.hidden) {
+      document.addEventListener('visibilitychange',next,{once:true});
+      return;
+    }
+    idle(() => {
+      if (document.hidden) return next();
+      if (tv.isOpen) return; // Leave the CPU to the open tool.
+      loadModule(order.shift()).then(next);
+    });
+  };
   next();
 }
 
@@ -177,6 +189,7 @@ async function boot() {
     else globalThis.ToolestDevice?.minimize();
   });
   board = new Board(stage, {
+    onIntent: id => { if (MODULE_OF[id] && !(id==='05.06' && globalThis.ToolestDevice?.torch)) loadTool(id); },
     onTorchSettings:info=>{store.tool('05.06').set('tab','torch');openTool(info.id,info);},
     onOpen: info => {
       const data = info.block.data;
@@ -245,7 +258,7 @@ async function boot() {
   setInterval(() => { parkStray(active && active.id, onHome); checkTimers(instanceKey(active?.id,active?.ctx?.instance)); }, 1000);
   // pay the one-off font fallback cost while idle, after the cubes have landed
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmFonts(), { timeout: 3000 }), 1600);
-  setTimeout(preloadTools, 900);
+  if (!navigator.connection?.saveData) setTimeout(preloadTools, 900);
   addEventListener('pointerdown', () => fb.unlock(), { once: true, capture: true });
   const hint = store.tool('_app');
   // Start on the actual board. The tour stays available from Settings.
@@ -525,6 +538,7 @@ function addPersonalCard(ctx,target) {
 }
 function togglePin() {
   const id = active && active.id; if (!id) return;
+  if (active.pending) return toast('Araç açıldıktan sonra kartı düzenleyebilirsin');
   const target = active.ctx?.currentTab?.();
   const personal = ['01.02','01.04','01.10','04.03','13.04','13.05'].includes(id);
   if (target || personal) {
@@ -624,10 +638,26 @@ function removedToast(page, slot, data) {
 }
 
 const instanceKey = (id,instance) => instance ? id+'@'+instance : id;
+// Keep fast loads free of placeholder flashes. Never attach a late tool to a closing page.
+async function prepareTool(id, body, current, retry) {
+  const valid=()=>current() && tv.isOpen && body.isConnected;
+  const status=h('p.note.keep',{role:'status'},'Açılıyor…');
+  const timer=setTimeout(()=>{ if(valid()) body.append(status); },180);
+  await loadTool(id);
+  clearTimeout(timer);
+  status.remove();
+  if(!valid()) return false;
+  if(IMPL[id]) return true;
+  const panel=h('section.card',h('p.note.keep',{role:'alert'},'Bu bölüm yüklenemedi.'),
+    btn('Tekrar dene',()=>{panel.remove();retry();},'primary'));
+  body.append(panel);
+  return false;
+}
 function mountTool(id, body, instance) {
   if (!IMPL[id]) {   // its code has not loaded yet (opened right after start-up): mount it as soon as it has
     const wait = { id, cleanups: [], ctx: null, pending: true }; active = wait;
-    loadTool(id).then(() => { if (active === wait && body.isConnected && IMPL[id]) mountTool(id, body, instance); });
+    const mount=()=>mountTool(id,body,instance);
+    prepareTool(id,body,()=>active===wait,mount).then(ok=>{ if(ok && active===wait && tv.isOpen) mount(); });
     return;
   }
   const t = toolById[id], impl = IMPL[id];
@@ -792,7 +822,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
     for (const c of body.children) c.classList.remove('hero');
     if (dock) dock.replaceChildren();
     const t = tabs.find(x => x[0] === k), my = ++token;
-    await loadTool(t[2]); if (my !== token || !body.isConnected || !IMPL[t[2]]) return;
+    if (!await prepareTool(t[2],body,()=>my===token && active?.ctx===ctx,()=>show(k,true))) return;
     const cl = [], impl = IMPL[t[2]], sid = t[3] || t[2];
     const s = Object.assign(Object.create(ctx), runners(cl), { id: sid, store: sid===ctx.id ? ctx.store : store.tool(sid), fit: false, hero: null, sub: true,
       dock: (...els) => { if (dock) dock.append(...els); }, hub: undefined }, opt.share || {});
@@ -1235,7 +1265,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
     // coming back from a tool: the page is already there, as it was left, under the closing tool
     input.value = restore.q || ''; sp.set(0); render(true); scroll.scrollTop = restore.scroll || 0;
   } else {
-    requestAnimationFrame(() => sp.to(0, { kind: 'ui' }).then(() => { if (focus) input.focus({ preventScroll: true }); }));
+    requestAnimationFrame(() => sp.to(0, { kind: 'ui' }));
     render();
   }
   // swipe right anywhere (outside the category strip and the search field) to go back

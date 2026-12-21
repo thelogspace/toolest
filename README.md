@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.85 · Araç geçişleri
+
+Kartlara dokunulduğunda modül yüklemesi başlar. Geçişlerdeki fazladan kart kopyalama kaldırıldı. Kesilen yüklemelerde aynı sayfadan tekrar deneme eklendi.
+
 ## 1.0.84 · Mobil deneyim
 
 [Android ve iOS proje kurulumu](mobile/README.md). Fener, dosya dışa aktarımı ve zamanlayıcı bildirimleri için yerel bağlantılar eklendi. Web sürümünde fener kamera açmaz. PDF çıkışında taslak kaydetme, doğrudan kart sabitleme ve daha geniş dokunma alanları eklendi.

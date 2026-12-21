@@ -41,6 +41,23 @@ export class ToolView {
     this.rect = new Spring([0, 0, 1, 1, 0], { precision: .25, kind: 'ui', onUpdate: v => this.apply(v) });
     this.gestures();
   }
+  async moveRect(target,options) {
+    // At low frame rates the spring can take much longer than the gesture.
+    // A new gesture calls rect.set(), which cancels this promise and its deadline.
+    const motion=this.rect.to(target,options);
+    let finished=false;
+    const limit=setTimeout(()=>{ finished=true; this.rect.set(target); },280);
+    const ok=await motion;
+    clearTimeout(limit);
+    return ok || finished;
+  }
+  restoreAfterSwipe(vx=0,vy=0) {
+    if (!this.open_) return;
+    if (reduced()) { this.rect.set(this.full()); this.settle(); return; }
+    this.moveRect(this.full(), { v:[vx,vy,0,0,0], kind:'pop' }).then(ok=>{
+      if (ok && this.open_) this.settle();
+    });
+  }
   get isOpen() { return this.open_; }
   get W() { if (!this._w) { this._w = innerWidth; this._h = innerHeight; } return this._w; }
   get H() { return this.W && this._h; }
@@ -72,29 +89,6 @@ export class ToolView {
     this.pinBtn.classList.toggle('on', on); this.pinBtn.setAttribute('aria-pressed', on);
   }
 
-  // A still copy of the cube's real face (same classes, same CSS, canvases copied), so the tool grows out
-  // of exactly what was on the cube and shrinks back into exactly what will be there.
-  snapFace(face) {
-    this.dropSnap();
-    if (!face || !face.isConnected) return;
-    const block = face.closest('.block'), stage = face.closest('.stage'); if (!block || !stage) return;
-    const wrap = div('tv-snap ' + [...stage.classList].filter(c => c.startsWith('style-')).join(' '));
-    const bl = div([...block.classList].filter(c => !['launched', 'pressed', 'dragging', 'leaving'].includes(c)).join(' '));
-    const ss = getComputedStyle(stage), bs = getComputedStyle(block);
-    for (const k of ['--cw', '--ch', '--fw', '--fh', '--r', '--sw', '--tw', '--e']) wrap.style.setProperty(k, ss.getPropertyValue(k));
-    bl.style.setProperty('--c', bs.getPropertyValue('--c'));
-    const c = face.cloneNode(true); c.removeAttribute('tabindex'); c.removeAttribute('role');
-    c.querySelectorAll('.rm').forEach(e => e.remove());
-    const src = face.querySelectorAll('canvas'), dst = c.querySelectorAll('canvas');
-    src.forEach((cv, i) => { const d = dst[i]; if (!d) return; d.width = cv.width; d.height = cv.height; try { d.getContext('2d').drawImage(cv, 0, 0); } catch {} });
-    bl.append(c); wrap.append(bl);
-    this.snapW = face.offsetWidth; this.snapH = face.offsetHeight;
-    wrap.style.width = this.snapW + 'px'; wrap.style.height = this.snapH + 'px';
-    this.morph.style.background = getComputedStyle(face).backgroundImage.replace(/^none$/, '') || '';
-    this.morph.append(wrap); this.snap = wrap; this.el.classList.add('has-snap');
-  }
-  dropSnap() { if (this.snap) { this.snap.remove(); this.snap = null; } this.morph.style.background = ''; this.el.classList.remove('has-snap'); }
-
   apply([x, y, w, h, r]) {
     const W = this.W, H = this.H, src = this.src;
     const sx = Math.max(.01, w / W), sy = Math.max(.01, h / H);
@@ -116,10 +110,6 @@ export class ToolView {
     this.card.style.opacity = smooth(0, .1, p);
     const gs = Math.max(.4, Math.min(w, h) * .34 / 64);
     this.glyph.style.transform = `translate3d(${x + w / 2 - 32}px, ${y + h / 2 - 32}px, 0) scale(${gs})`;
-    if (this.snap && mo > 0) {      // the face keeps its own proportions: fit the width, centre it vertically
-      const u = w / this.snapW, ty = (h - u * this.snapH) / 2 / sy;
-      this.snap.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${(u / sx).toFixed(5)}, ${(u / sy).toFixed(5)})`;
-    }
     this.cb.onProgress && this.cb.onProgress(p);
   }
 
@@ -130,17 +120,12 @@ export class ToolView {
     this.cube.replaceChildren(pg.scroll); this.cur = pg;
     this.barTitle.textContent = t.name; this.barTitle.classList.remove('show'); this.bar.classList.remove('scrolled');
     this.theme(info);
-    this.snapFace(info.block && info.block.face);
-    if (!this.snap && info.bg) this.morph.style.background = info.bg;     // e.g. a library tile
     this.el.hidden = false;
     mount(pg.body);
-    this.dropSnap(); this.rect.set(this.full());       // a plain page: it fades in, growing a touch, over the home screen
+    this.rect.set(this.full());       // a plain page: it fades in, growing a touch, over the home screen
     this.fadeSet(0);
     fb.open();
-    void this.card.offsetHeight;                       // lay the tool out now, not inside the first frame
-    await new Promise(requestAnimationFrame);
-    if (!this.open_) return;
-    const ok = await this.fade(0, 1, 240);
+    const ok = await this.fade(0, 1, 170);
     if (ok && this.open_) this.settle();
   }
   // The open / close transition: opacity and a small scale on the whole view, and the home screen recedes with it.
@@ -157,14 +142,14 @@ export class ToolView {
       const t0 = performance.now();
       const step = now => {
         if (this.fadeId !== id) return res(false);
-        const k = Math.min(1, (now - t0) / ms), e = 1 - (1 - k) ** 3;
+        const k = clamp01((now - t0) / ms), e = 1 - (1 - k) ** 3;
         this.fadeSet(from + (to - from) * e, Math.max(from, to));
         if (k < 1) requestAnimationFrame(step); else res(true);
       };
       requestAnimationFrame(step);
     });
   }
-  settle() { this.slide = false; this.dropSnap(); this.clip.style.transform = 'none'; this.clip.style.borderRadius = '0'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
+  settle() { this.slide = false; this.clip.style.transform = 'none'; this.clip.style.borderRadius = '0'; this.card.style.transform = 'none'; this.el.classList.add('settled'); this.cb.onSettled && this.cb.onSettled(); }
   // Jump straight in (deep link / reload).
   show(info, mount) {
     this.src = info; this.open_ = true;
@@ -180,21 +165,21 @@ export class ToolView {
   async close(target, unmount, opt = null) {
     if (!this.open_) return;
     this.open_ = false; this.el.classList.remove('settled');
-    if (opt && opt.slide) {
+    if (opt && opt.slide && !reduced()) {
       const [x, y, w, h, r] = this.rect.value;
       this.slide = true; fb.close();
-      await this.rect.to([this.W + 24, y, w, h, r], { kind: 'ui', v: [Math.max(0, opt.v ? opt.v[0] : 0), 0, 0, 0, 0] });
+      await this.moveRect([this.W + 24, y, w, h, r], { kind: 'ui', v: [Math.max(0, opt.v ? opt.v[0] : 0), 0, 0, 0, 0] });
       if (this.open_) return;
-      this.slide = false; this.el.hidden = true; this.cube.replaceChildren(); this.dropSnap();
+      this.slide = false; this.el.hidden = true; this.cube.replaceChildren();
       unmount && unmount(); this.cb.onClosed && this.cb.onClosed();
       return;
     }
     this.slide = false;
     fb.close();
     // a plain close: the page fades out shrinking a little, from wherever a pull left it; the home screen comes forward
-    const ok = await this.fade(this.p == null ? 1 : Math.min(1, this.p), 0, 200);
+    const ok = await this.fade(this.p == null ? 1 : Math.min(1, this.p), 0, 150);
     if (this.open_ || !ok) return; // reopened meanwhile
-    this.el.hidden = true; this.cube.replaceChildren(); this.dropSnap(); this.fadeSet(1); this.cb.onProgress && this.cb.onProgress(0);
+    this.el.hidden = true; this.cube.replaceChildren(); this.fadeSet(1); this.cb.onProgress && this.cb.onProgress(0);
     unmount && unmount();
     this.cb.onClosed && this.cb.onClosed();
   }
@@ -208,9 +193,9 @@ export class ToolView {
     if (reduced()) { this.cube.replaceChildren(pg.scroll); return; }
     this.cube.append(pg.scroll);
     fb.page();
-    const timing = {duration:260, easing:'cubic-bezier(.2,.75,.25,1)'};
-    const incoming = pg.scroll.animate([{opacity:0,transform:`translateX(${dir*28}px)`},{opacity:1,transform:'none'}],timing);
-    const outgoing = old.scroll.animate([{opacity:1},{opacity:0,transform:`translateX(${-dir*22}px)`}],timing);
+    const timing = {duration:185, easing:'cubic-bezier(.2,.75,.25,1)'};
+    const incoming = pg.scroll.animate([{opacity:0,transform:`translateX(${dir*18}px)`},{opacity:1,transform:'none'}],timing);
+    const outgoing = old.scroll.animate([{opacity:1},{opacity:0,transform:`translateX(${-dir*14}px)`}],timing);
     await Promise.allSettled([incoming.finished,outgoing.finished]);
     old.scroll.remove();
   }
@@ -232,6 +217,8 @@ export class ToolView {
   gestures() {
     let g = null; const vel = new Velocity();
     const begin = (e, kind) => { g = { kind, x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false }; vel.reset(); vel.add(e.clientX, e.clientY); };
+    // A fresh contact is never the synthetic click of the preceding swipe.
+    this.el.addEventListener('pointerdown', () => { this.blockClick = null; }, true);
     this.el.addEventListener('pointerdown', e => {
       if (!this.open_ || g) return;
       if ((e.target === this.edge || e.clientX < 22) && e.pointerType !== 'mouse') { begin(e, 'edge'); e.stopPropagation(); try { this.el.setPointerCapture(e.pointerId); } catch {} return; }
@@ -274,14 +261,15 @@ export class ToolView {
       const [vx, vy] = vel.get(), [x, y, w, h] = this.rect.value, W = this.W;
       const side = was.kind !== 'head';
       const q = side ? x / W : 1 - w / W;
-      if (side ? (vx > 400 || (q > .28 && vx > -200)) : (was.armed || q > .14 || vy > 700)) {
+      if (e.type === 'pointerup' && (side ? (vx > 400 || (q > .28 && vx > -200)) : (was.armed || q > .14 || vy > 700))) {
         this.cb.onBack && this.cb.onBack(side ? { slide: true, v: [vx, 0, 0, 0, 0] } : { v: [vx, vy, -Math.abs(vx + vy) * .3, -Math.abs(vx + vy) * .3, 0] });
       } else {
-        this.rect.to(this.full(), { v: [vx, vy, 0, 0, 0], kind: 'pop' }).then(ok => { if (ok && this.open_) this.settle(); });
+        if (e.type==='pointercancel') this.restoreAfterSwipe();
+        else this.restoreAfterSwipe(vx,vy);
       }
     };
     this.el.addEventListener('pointerup', end); this.el.addEventListener('pointercancel', end);
-    this.el.addEventListener('click', e => { if (performance.now() - (this.blockClick || 0) < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+    this.el.addEventListener('click', e => { if (e.detail && this.blockClick != null && performance.now() - this.blockClick < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
     addEventListener('resize', () => { if (this.open_ && !this.rect.moving && this.el.classList.contains('settled')) { this.rect.set(this.full()); this.settle(); } });
   }
 }

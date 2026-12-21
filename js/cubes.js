@@ -523,6 +523,7 @@ export class Board {
     else if (act) { act.classList.add('down'); this.pressAt(b, e, .25); g.lp = setTimeout(() => this.longPress(g), LONG_PRESS); }
     else if (b && !rm) {
       this.pressAt(b, e, this.edit ? .5 : 1);
+      if (!this.edit) this.cb.onIntent?.(b.data.id);
       g.lp = setTimeout(() => this.longPress(g), LONG_PRESS);
     } else if (!b) g.lp = setTimeout(() => { if (this.g === g && g.mode === 'pending' && !this.edit) { g.mode = 'none'; this.setEdit(true); fb.lift(); } }, LONG_PRESS + 120);
   }

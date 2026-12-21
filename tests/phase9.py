@@ -142,10 +142,14 @@ doc.close()
 p.locator('#tool input[type=file]').first.set_input_files([file,file])
 p.wait_for_timeout(550)
 assert len(p.locator('.pp-row b').all_text_contents())==2
-p.go_back()
+p.evaluate("""()=>{
+ const edge=document.querySelector('.tv-edge');
+ for(const [type,x] of [['pointerdown',5],['pointermove',205],['pointerup',225]])
+   edge.dispatchEvent(new PointerEvent(type,{pointerId:41,pointerType:'touch',clientX:x,clientY:210,bubbles:true}));
+}""")
 p.get_by_text('Düzenlemeye dön',exact=True).tap()
 p.wait_for_timeout(350)
-assert 'A.pdf' in body()
+assert 'A.pdf' in body() and p.locator('#tool.settled').is_visible()
 tap('Proje')
 p.get_by_text('Taslağı kaydet',exact=True).tap()
 p.wait_for_timeout(700)
