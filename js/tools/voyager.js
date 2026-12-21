@@ -193,14 +193,15 @@ export default {
       for (const e of ev) {
         if (filt !== 'all' && e.k !== filt) continue;
         const m = e.t.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }); if (m !== mo) { rows.push(h('div.ac-mo', m)); mo = m; }
-        rows.push(h('div.ac-row' + (e.tone ? '.' + e.tone : ''), h('button.ghost-btn',{type:'button','aria-label':e.name+' için geri sayım',onclick:()=>ctx.planEvent(e.name,e.t)},'+'), h('div', h('b', e.name), h('small', e.sub)),
+        rows.push(h('div.ac-row' + (e.tone ? '.' + e.tone : ''), h('button.ghost-btn',{type:'button','aria-label':e.name+' için geri sayım',title:'Etkinliğe geri sayım ekle',onclick:()=>ctx.planEvent(e.name,e.t)},'Geri sayım'), h('div', h('b', e.name), h('small', e.sub)),
           h('div.ac-when', h('span', e.t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short' })), h('small', e.k === 'met' ? left(e.t) : `${fmtTime(e.t)} · ${left(e.t)}`))));
       }
       list.replaceChildren(...rows);
     }
-    const seg = segmented([['all', 'Tümü'], ['met', 'Meteor'], ['moon', 'Ay'], ['sea', 'Mevsim']], filt, v => { filt = v; S.set('filt', v); render(); list.scrollTop = 0; });
+    const seg = select('Etkinlik türü',[['all', 'Tüm etkinlikler'], ['met', 'Meteor'], ['moon', 'Ay'], ['sea', 'Mevsim']], filt, v => { filt = v; S.set('filt', v); render(); list.scrollTop = 0; });
     render();
-    ctx.el.append(h('section.card.grow.ac-card', seg.el, list),
+    seg.input.setAttribute('aria-label','Etkinlik türü');
+    ctx.el.append(h('section.card.grow.ac-card', seg.input, list),
       card(note('Meteor tepe geceleri Uluslararası Meteor Organizasyonu (IMO) takvimindeki tipik tarihlerdir ve ±1 gün kayabilir; yeşil satırlar Ay’ın az aydınlık olduğu, gözlem için iyi gecelerdir. Ay evreleri ve ekinoks-gündönümü anları cihazının saat diliminde, astronomik formüllerle hesaplanır.')));
   } },
 

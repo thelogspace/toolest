@@ -77,7 +77,31 @@ async function decodeQR(image){
   return result?[{rawValue:result.data}]:[];
 }
 globalThis.ToolestDevice={
-  decodeQR,
+  native:true,decodeQR,
+  async recognize(canvas,progress,signal) {
+    const {createWorker}=(await import('tesseract.js')).default;
+    const path=new URL('ocr/',document.baseURI).href;
+    const worker=await createWorker('tur',1,{workerPath:path+'worker.min.js',corePath:path+'core.wasm.js',
+      langPath:path.slice(0,-1),workerBlobURL:false,gzip:false,cacheMethod:'none',
+      logger:m=>{if(m.status==='recognizing text')progress(Math.round(100*m.progress));}});
+    const stop=()=>worker.terminate();
+    try {
+      if(signal.aborted)return '';
+      signal.addEventListener('abort',stop,{once:true});
+      return (await worker.recognize(canvas)).data.text.trim();
+    } finally {signal.removeEventListener('abort',stop);await worker.terminate();}
+  },
+  async annotate(bytes,index,png,x,y) {
+    const {PDFDocument}=await import('pdf-lib');
+    const pdf=await PDFDocument.load(bytes);
+    const page=pdf.getPage(index);
+    if(page.getRotation().angle%360)throw Error('Önce sayfa dönüşünü düzleştir.');
+    const box=page.getCropBox(),mark=await pdf.embedPng(png);
+    const width=box.width*.38,height=width*mark.height/mark.width;
+    if(height>box.height)throw Error('Sayfa çok kısa.');
+    page.drawImage(mark,{x:box.x+(box.width-width)*x,y:box.y+(box.height-height)*y,width,height});
+    return pdf.save();
+  },
   watch(options,success,failure){
     let closed=false;
     const id=Geolocation.watchPosition(options,(p,e)=>{
@@ -88,7 +112,7 @@ globalThis.ToolestDevice={
   torch:async enabled=>(await plugin.torch({enabled})).enabled,
   settings:()=>plugin.settings(), minimize:()=>App.minimizeApp(),
   save:exportFile,share:(blob,name)=>exportFile(blob,name,true),
-  haptic:p=>Haptics.impact({style:p>20?ImpactStyle.Medium:ImpactStyle.Light}).catch(()=>{}),
+  haptic:p=>Haptics.impact({style:Array.isArray(p)?ImpactStyle.Heavy:p>=14?ImpactStyle.Medium:ImpactStyle.Light}).catch(()=>{}),
   position:options=>Geolocation.getCurrentPosition(options),
   timer
 };
@@ -96,4 +120,13 @@ const emit=name=>window.dispatchEvent(new Event('toolest:'+name));
 App.addListener('backButton',()=>emit('back'));
 App.addListener('pause',()=>emit('pause'));
 Keyboard.addListener('keyboardDidShow',()=>document.activeElement?.scrollIntoView({block:'nearest'})).catch(()=>{});
-import('./js/main.js');
+const destination=url=>/^toolest:\/\/open\/(01\.02|04\.01|08\.01|05\.04)$/.exec(url||'')?.[1];
+App.addListener('appUrlOpen',({url})=>{
+  const id=destination(url);
+  if(id)window.dispatchEvent(new CustomEvent('toolest:open',{detail:id}));
+});
+App.getLaunchUrl().catch(()=>null).then(data=>{
+  const id=destination(data?.url);
+  if(id)history.replaceState(null,'','#/t/'+id);
+  return import('./js/main.js');
+});

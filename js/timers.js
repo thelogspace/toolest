@@ -127,7 +127,7 @@ export function checkTimers(openId) {
       toast(name+' bitti');
     }
   }
-  if (openId !== '01.14') for (const t of multi.due(now)) { fb.alarm(); fb.notify(t.name, 'Süre doldu'); toast(`${t.name} bitti`); }
+  if (openId !== '01.14') for (const t of multi.due(now)) { if(t.tone!=='silent'){fb.alarm(t.tone==='soft'?1:3); fb.notify(t.name, 'Süre doldu');} toast(`${t.name} bitti`); }
   if (openId !== '01.13' && hourglass.done()) {
     fb.alarm(); fb.notify('Kum saati', 'Kumlar bitti'); toast('Kum saati bitti');
   }

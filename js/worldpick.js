@@ -1,6 +1,7 @@
 // "Dünya" place picker: a globe you spin, zoom and tap, a city search and the GPS button.
 // Opens in a sheet; resolves with { lat, lon, name, cc, tz } or null when closed without a choice.
 import { h, css, btn, getPosition, errorText, fmt, clearButton } from './ui.js';
+import { store } from './store.js';
 import { fb } from './feedback.js';
 import { reduced } from './motion.js';
 import { icon } from './icons.js';
@@ -99,7 +100,23 @@ export async function pickPlace(openSheet, current, opts = {}) {
     const selRow = h('div.wp-sel', h('span', { style: { fontSize: '22px' }, 'aria-hidden': 'true' }, '📍'), h('div', selName, selSub));
     const gpsBtn = btn('Konumumu kullan', useGps);
     const okBtn = btn('Bu konumu kullan', () => { fb.success && fb.success(); finish(sel); s.close(); }, 'primary');
-    s.body.append(search, stage, listEl, selRow, opts.view ? h('div.wp-acts', btn('Koordinatları kopyala', () => { navigator.clipboard && navigator.clipboard.writeText(`${sel.lat.toFixed(5)}, ${sel.lon.toFixed(5)}`).then(() => fb.success && fb.success()).catch(() => {}); })) : h('div.wp-acts', gpsBtn, okBtn));
+    const places=store.tool('_global');
+    const saved=btn('★',()=>{
+      const p=openSheet({title:'Gözlem noktalarım',detent:'half'});
+      const points=places.get('points',[]);
+      const render=()=>p.body.replaceChildren(
+        btn('Seçili konumu kaydet',()=>{
+          if(points.some(v=>v.lat===sel.lat&&v.lon===sel.lon))return;
+          if(points.length>=30)return;
+          points.unshift({...sel});places.set('points',points);render();
+        },'primary'),
+        ...points.map((v,i)=>h('div.row',btn(v.name||v.lat.toFixed(3)+', '+v.lon.toFixed(3),()=>{choose(v);p.close();}),
+          btn('Sil',()=>{points.splice(i,1);places.set('points',points);render();},'ghost'))));
+      render();
+    },'ghost');
+    saved.setAttribute('aria-label','Gözlem noktalarım');
+    if(!opts.view) {const parent=h('div.row',search,saved);search.style.flex='1';parent.style.flex='none';s.body.append(parent);}
+    s.body.append(...(opts.view?[search]:[]), stage, listEl, selRow, opts.view ? h('div.wp-acts', btn('Koordinatları kopyala', () => { navigator.clipboard && navigator.clipboard.writeText(`${sel.lat.toFixed(5)}, ${sel.lon.toFixed(5)}`).then(() => fb.success && fb.success()).catch(() => {}); })) : h('div.wp-acts', gpsBtn, okBtn));
 
     function showSel() {
       selName.textContent = placeLabel(sel);

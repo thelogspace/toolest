@@ -470,7 +470,9 @@ export default {
     let turning = false;
     // gravity on the screen: straight down, or the phone's real tilt when the sensor is on
     let gsx = 0, gsy = 1;
-    const settle = sec => { const ang = (turn.value + tilt.value) * Math.PI / 180, c = Math.cos(ang), s_ = Math.sin(ang); for (let t = 0; t < sec; t += 1 / 60) sim.step(1 / 60, gsx * c + gsy * s_, -gsx * s_ + gsy * c, null); };
+    // Spread settling over frames instead of simulating 30 frames before first paint.
+    let settling=0;
+    const settle=seconds=>{settling=Math.ceil(seconds*60);dirty=true;};
     const reseed = () => { sim.seed(HG.top(st), -1); settle(.5); };
     reseed();
     async function flip() {
@@ -543,12 +545,18 @@ export default {
       // far from what the clock says (the app was in the background, or the timer was changed elsewhere): lay the sand anew
       if (!turning && Math.abs(sim.upperCount - target) > sim.n * .05 && (open || !st.running)) { sim.seed(HG.top(st, now), sim.upper); settle(.3); }
       const busy = open || turning || turn.moving || tilt.moving || sim.awake > 0 || Math.hypot(gsx, gsy - 1) > .05;
-      if (!busy && !dirty) return;
+      if (!busy && !dirty && !settling) return false;
       dirty = false;
-      sim.step(Math.min(dt, 1 / 30), gx, gy, open ? target : null);
+      if (settling && !open && !turning) {
+        settling--;
+        sim.step(1/60,gx,gy,null);
+      } else {
+        settling=0;
+        sim.step(Math.min(dt, 1 / 30), gx, gy, open ? target : null);
+      }
       const g = cv.g; g.clearRect(0, 0, cv.w, cv.h);
       sim.draw(g, cv.w, cv.h, turn.value + tilt.value, COLORS, open && HG.top(st, now) > 0 ? { gy } : null);
-    }, { fps: 0 });   // every frame the screen has: the sand is the point of this tool
+    }, { fps: 60 });
     cv.onResize = () => { dirty = true; };
     css('hourglass', `
 .hg-card { position: relative; display: grid; grid-template-rows: minmax(150px, 1fr) auto auto auto auto; gap: 10px; }

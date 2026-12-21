@@ -1,5 +1,17 @@
 import AVFoundation
 
+extension SceneDelegate {
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(openShortcut(shortcutItem))
+    }
+
+    func openShortcut(_ item: UIApplicationShortcutItem) -> Bool {
+        guard let url=URL(string:"toolest://open/"+item.type) else {return false}
+        return ApplicationDelegateProxy.shared.application(UIApplication.shared,open:url,options:[:])
+    }
+}
+
 class ToolestController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(ToolestPlugin())

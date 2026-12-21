@@ -1,4 +1,5 @@
 // DesignSystem — shared components. Model-independent: every control takes values + callbacks.
+import { tr, locale } from './locale.js';
 import { fb } from './feedback.js';
 import { openSheet } from './sheet.js';
 import { IN_APP } from './version.js';
@@ -22,8 +23,8 @@ export function h(tag, props, ...kids) {
 function append(el, kids) { for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k instanceof Node ? k : document.createTextNode(String(k))); }
 export const svg = (tag, attrs = {}, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); kids.forEach(k => el.append(k)); return el; };
 
-export const fmt = (n, d = 2) => Number.isFinite(n) ? n.toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: 0 }) : '—';
-export const fmtFixed = (n, d = 1) => Number.isFinite(n) ? n.toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: d }) : '—';
+export const fmt = (n, d = 2) => Number.isFinite(n) ? n.toLocaleString(locale, { maximumFractionDigits: d, minimumFractionDigits: 0 }) : '—';
+export const fmtFixed = (n, d = 1) => Number.isFinite(n) ? n.toLocaleString(locale, { maximumFractionDigits: d, minimumFractionDigits: d }) : '—';
 export const pad = (n, w = 2) => String(Math.floor(n)).padStart(w, '0');
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const num = v => { if (typeof v === 'number') return v; const s = String(v).trim().replace(/\s/g, ''); return parseFloat(/,\d*$/.test(s) && !/\.\d*,/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '')); };
@@ -82,8 +83,27 @@ export const row = (...kids) => h('div.row', ...kids);
 export const grid = (cols, ...kids) => h('div.grid', { style: { '--cols': cols } }, ...kids);
 export const label = t => h('div.label', t);
 export const note = t => h('p.note', t);
+// The native dialog provides modal focus, Escape and screen-reader isolation.
+export function ask(message, accept='Devam et') {
+  if(document.querySelector('dialog.tool-question[open]'))return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const dialog=h('dialog.tool-question',{'aria-labelledby':'question-text'});
+    const finish=ok=>{dialog.close(ok?'accept':'cancel');};
+    const cancel=btn('Vazgeç',()=>finish(false),'ghost');
+    dialog.append(h('p',{id:'question-text'},message),row(cancel,btn(accept,()=>finish(true),'primary')));
+    const dismiss=()=>finish(false);
+    dialog.onclose=()=>{
+      window.removeEventListener('popstate',dismiss);
+      dialog.remove();
+      resolve(dialog.returnValue==='accept');
+    };
+    document.body.append(dialog);
+    window.addEventListener('popstate',dismiss,{once:true});
+    dialog.showModal();cancel.focus({preventScroll:true});
+  });
+}
 export function btn(text, onClick, variant = '') {
-  return h('button.btn' + (variant ? '.' + variant.split(' ').join('.') : ''), { type: 'button', onclick: e => { fb.select(); onClick && onClick(e); } }, text);
+  return h('button.btn' + (variant ? '.' + variant.split(' ').join('.') : ''), { type: 'button', onclick: e => { fb.select(); onClick && onClick(e); } }, tr(text));
 }
 // Write text only when it changes: an identical write still dirties layout on every animation frame.
 // A merged tool remembers its tab under `key`. The app may leave a one-shot 'tab' hint (an old tool's link, a
@@ -141,7 +161,7 @@ export function stat(labelText, value = '—') {
 
 export function field(labelText, attrs = {}, unit) {
   const input = h('input.input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: false, ...attrs });
-  const el = h('label.field', h('span.field-l', labelText), h('span.field-box', input, unit ? h('span.field-u', unit) : null));
+  const el = h('label.field', h('span.field-l', tr(labelText)), h('span.field-box', input, unit ? h('span.field-u', unit) : null));
   if (input.type === 'text' && input.inputMode !== 'text') scrubNumber(el, input);
   return { el, input, get value() { return input.value; }, set value(v) { input.value = v; }, get num() { return num(input.value); } };
 }
@@ -218,14 +238,14 @@ export function textarea(attrs = {}) { return h('textarea.input.area', { spellch
 // Segmented control with a sliding thumb. One finger: tap an option, or press and slide across.
 export function segmented(options, value, onChange) {
   const thumb = h('i.seg-thumb', { 'aria-hidden': 'true' });
-  const el = h('div.seg', { role: 'radiogroup' }, thumb);
+  const el = h('div.seg', { role: 'radiogroup', 'aria-label':options.map(x=>tr(Array.isArray(x)?x[1]:x)).filter(x=>typeof x==='string').join(' · ')||'Seçenekler' }, thumb);
   const btns = [];
   const place = () => {
     const b = btns.find(x => x.dataset.v === String(value)); if (!b || !b.offsetWidth) return;
     thumb.style.width = b.offsetWidth + 'px'; thumb.style.transform = `translateX(${b.offsetLeft - 3}px)`;
   };
-  const set = v => { value = v; btns.forEach(b => b.setAttribute('aria-checked', b.dataset.v === String(v))); place(); };
-  options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; const b = h('button', { type: 'button', role: 'radio', 'data-v': v, 'aria-label': typeof t === 'string' ? t : null }, t); btns.push(b); el.append(b); });
+  const set = v => { value = v; btns.forEach(b => {const checked=b.dataset.v===String(v);b.setAttribute('aria-checked',checked);b.tabIndex=checked?0:-1;}); place(); };
+  options.forEach(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; const b = h('button', { type: 'button', role: 'radio', 'data-v': v, 'aria-label': typeof t === 'string' ? tr(t) : null }, tr(t)); btns.push(b); el.append(b); });
   let drag = null;
   const at = (x,y) => btns.find(b => { const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right && y>=r.top && y<=r.bottom; });
   el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; drag = { start: value, moved: false }; el.setPointerCapture(e.pointerId); el.classList.add('pressing'); if (b.dataset.v !== String(value)) { set(b.dataset.v); fb.tick(); } });
@@ -476,8 +496,8 @@ export function measInfo(ctx, o = {}) {
             reference=reference==null ? last.value : null; render();
           },'ghost'));
       }
-      if (log.length) box.append(h('b','Kayıtlar · Ortalama'),...log.map(x=>h('div.li',new Date(x.at).toLocaleString('tr-TR')+' · '+format(x.avg)+' '+x.unit)),
-        btn('Ölçüm geçmişini temizle',()=>{if(confirm('Bu aracın ölçüm geçmişi silinsin mi?')){log.length=0;ctx.store.set('measurementLog',[]);render();}},'danger'));
+      if (log.length) box.append(h('b','Kayıtlar · Ortalama'),...log.map(x=>h('div.li',new Date(x.at).toLocaleString(locale)+' · '+format(x.avg)+' '+x.unit)),
+        btn('Ölçüm geçmişini temizle',async()=>{if(await ask('Bu aracın ölçüm geçmişi silinsin mi?')){log.length=0;ctx.store.set('measurementLog',[]);render();}},'danger'));
     }
     render();
   }

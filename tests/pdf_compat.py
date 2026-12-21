@@ -49,8 +49,8 @@ def makepdf(kind):
     return dict(name=kind+'.pdf',mimeType='application/pdf',buffer=data)
 p.set_default_timeout(6500)
 for kind,expect in [('encrypted','Şifreli'),('form','Form'),('annotations','eklenmedi'),('many',None),('large',None)]:
-    if kind=='annotations':p.once('dialog',lambda d:d.dismiss())
     p.locator('#tool input[type=file]').first.set_input_files(makepdf(kind))
+    if kind=='annotations':p.locator('dialog').get_by_text('Vazgeç').click()
     p.wait_for_timeout(450)
     msg=p.locator('#toast').inner_text()
     if expect:assert expect in msg,(kind,msg,body()[:90])

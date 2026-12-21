@@ -1,5 +1,6 @@
 // PDF merkezi: scan a document with the camera, make a PDF from pictures, join PDFs, take pages out of one.
 // Everything happens on the phone: no file leaves it. The PDF code and the scanner are Toolest's own (lib/pdf.js, lib/scan.js).
+import { ask } from '../ui.js';
 import { h, card, row, btn, note, css, fmt, toast, download, segmented, toggle, canvasBox, field, setText } from '../ui.js';
 import { PdfDoc, assemble, imagesPdf, parseRanges, zip } from '../lib/pdf.js';
 import { findSheet, warp, look, jpegBytes, defaultQuad } from '../lib/scan.js';
@@ -123,6 +124,67 @@ async function draftDB(mode,value) {
     });
   } finally { db.close(); }
 }
+function documentActions(ctx,host) {
+  const device=globalThis.ToolestDevice;
+  if(!device?.recognize && !device?.annotate)return;
+  const menu=h('details.card.fold',h('summary','Metin ve imza'));
+  host.append(menu);
+  if(device.recognize){
+    const text=h('textarea.input',{rows:5,'aria-label':'Okunan metin'});
+    const result=h('div',{hidden:true},text,row(btn('Kopyala',()=>navigator.clipboard.writeText(text.value).catch(()=>toast('Kopyalanamadı'))),
+      btn('Metin indir',()=>download(text.value,'metin.txt'))));
+    const photo=h('input',{type:'file',accept:'image/*',hidden:true});
+    const read=btn('Görselden metin oku',()=>photo.click());
+    photo.onchange=()=>{
+      const file=photo.files[0];photo.value='';if(!file)return;
+      busy(read,async()=>{
+        const cv=await loadPicture(file,2100);
+        const controller=new AbortController();
+        const observer=new MutationObserver(()=>{
+          if(!host.isConnected){controller.abort();observer.disconnect();}
+        });
+        observer.observe(document.body,{childList:true,subtree:true});
+        try {
+          if(!host.isConnected)return;
+          const value=await device.recognize(cv,p=>read.textContent='Okunuyor · %'+p,controller.signal);
+          if(!host.isConnected)return;
+          if(!value)return toast('Metin bulunamadı');
+          text.value=value;result.hidden=false;
+        } finally {observer.disconnect();cv.width=cv.height=0;}
+      });
+    };
+    menu.append(note('Türkçe OCR cihazda çalışır. Sonucu kontrol et.'),photo,read,result);
+  }
+  if(!device.annotate)return;
+  const pick=h('input',{type:'file',accept:'application/pdf',hidden:true});
+  const page=h('input.input',{type:'number',min:1,value:1,'aria-label':'Sayfa numarası'});
+  const line=h('input.input',{placeholder:'Metin veya ad',maxLength:64,'aria-label':'PDF metni'});
+  const pad=h('canvas',{width:800,height:180,style:{width:'100%',background:'white',touchAction:'none',borderRadius:'12px'},'aria-label':'İmza çizim alanı'});
+  const g=pad.getContext('2d');
+  let pen=null,ink=false;
+  const point=e=>{const r=pad.getBoundingClientRect();return [(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*180/r.height];};
+  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pen=e.pointerId;g.beginPath();g.moveTo(...point(e));};
+  pad.onpointermove=e=>{if(pen!==e.pointerId)return;ink=true;g.strokeStyle='#153063';g.lineWidth=4;g.lineCap='round';g.lineTo(...point(e));g.stroke();};
+  pad.onlostpointercapture=()=>pen=null;
+  const pos=segmented([['left','Sol alt'],['right','Sağ alt'],['top','Sağ üst']],'right',()=>{});
+  const save=btn('İşaretli kopyayı kaydet',()=>busy(save,async()=>{
+    const file=pick.files[0],n=Number(page.value);
+    if(!file || (!ink&&!line.value.trim()))return toast('PDF seçip metin veya imza ekle');
+    const bytes=await file.arrayBuffer(),doc=await openPDF(bytes);
+    if(!Number.isInteger(n)||n<1||n>doc.pages.length)return toast('Sayfa numarasını kontrol et');
+    const cv=h('canvas',{width:800,height:ink?240:64}),c=cv.getContext('2d');
+    if(ink)c.drawImage(pad,0,0);
+    c.font='40px sans-serif';c.fillStyle='#102046';c.fillText(line.value,10,cv.height-16,780);
+    const png=await new Promise(r=>cv.toBlob(r));
+    const data=await device.annotate(bytes,n-1,await png.arrayBuffer(),pos.value==='left'?.06:.94,pos.value==='top'?.94:.06);
+    await give(data,'isaretli.pdf','application/pdf','save');
+  }),'primary');
+  const choose=btn('PDF seç',()=>pick.click());
+  pick.onchange=()=>choose.textContent=pick.files[0]?.name||'PDF seç';
+  menu.append(note('İmza görsel olarak eklenir. Elektronik imza değildir. Çıktıda yerleşimi kontrol et.'),pick,choose,
+    h('label','Sayfa',page),line,pad,btn('İmzayı temizle',()=>{ink=false;g.clearRect(0,0,800,180);},'ghost'),pos.el,save);
+}
+
 function setupProject(ctx) {
   const s = ctx.session;
   if (s.dirty) return;
@@ -147,7 +209,7 @@ function setupProject(ctx) {
     if(exiting) {
       panel.body.append(status,btn('Düzenlemeye dön',()=>panel.close(),'ghost'),
         btn('Kaydetmeden çık',()=>{s.discard=true;ctx.leaveTool();},'danger'));
-    } else panel.body.append(compact.el,status);
+    } else {panel.body.append(compact.el,status);documentActions(ctx,panel.body);}
     let old;
     try { old = await draftDB('get'); }
     catch { status.textContent='Bu tarayıcıda yerel taslak açılamadı.'; return; }
@@ -155,7 +217,7 @@ function setupProject(ctx) {
     if(s.dirty()) status.textContent+=' · Kaydedilmemiş değişiklikler';
     const save = btn(exiting?'Kaydet ve çık':'Taslağı kaydet',()=>busy(save,async()=>{
       if (s.uncommitted) return toast('Önce taramayı tamamlayıp Sayfa ekle’ye dokun');
-      if (old && !confirm('Cihazdaki önceki taslak değiştirilsin mi?')) return;
+      if (old && !await ask('Cihazdaki önceki taslak değiştirilsin mi?')) return;
       const snapshot = stamp();
       const data = {at:Date.now(),tab:ctx.currentTab().tab,compact:s.compact,scan:[],images:[],
         files:(s.pdfJoin||[]).map(f=>({name:f.name,b:f.doc.b})),
@@ -178,7 +240,7 @@ function setupProject(ctx) {
     panel.body.append(save);
     if (old) {
       const load = btn('Taslağı aç',()=>busy(load,async()=>{
-        if (s.dirty() && !confirm('Kaydedilmemiş çalışma yerine taslak açılsın mı?')) return;
+        if (s.dirty() && !await ask('Kaydedilmemiş çalışma yerine taslak açılsın mı?')) return;
         const restored = {scanPages:[],imagePages:[],pdfJoin:[],edit:null,compact:old.compact};
         for (const [files,out] of [[old.scan,restored.scanPages],[old.images,restored.imagePages]]) {
           for (const f of files) {
@@ -196,7 +258,7 @@ function setupProject(ctx) {
         toast('Taslak açıldı');
       }));
       panel.body.append(load,btn('Kayıtlı taslağı sil',async()=>{
-        if (!confirm('Cihazdaki PDF taslağı silinsin mi?')) return;
+        if (!await ask('Cihazdaki PDF taslağı silinsin mi?')) return;
         try { await draftDB('delete'); saved=empty; panel.onRequestClose(); toast('Taslak silindi'); }
         catch { toast('Taslak silinemedi'); }
       },'danger'));
@@ -209,7 +271,7 @@ async function openPDF(data) {
   const root = doc.get(doc.trailer.get('Root'));
   if (root.has('AcroForm')) throw Error('Form veya imza içeren PDF düzenlenemiyor. Önce düzleştirilmiş bir kopya oluştur.');
   if (root.has('OCProperties') || doc.pages.some(p=>p.dict.has('Annots'))) {
-    if (!confirm('Bu PDF katmanlar, bağlantılar veya açıklamalar içeriyor. Bunlar çıktıda değişebilir. Bir kopyayla devam edilsin mi?')) throw Error('Belge eklenmedi');
+    if (!await ask('Bu PDF katmanlar, bağlantılar veya açıklamalar içeriyor. Bunlar çıktıda değişebilir. Bir kopyayla devam edilsin mi?')) throw Error('Belge eklenmedi');
   }
   return doc;
 }
@@ -416,7 +478,7 @@ export default {
     dropZone(main, f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name), f => open(f[0]));
     async function open(f) {
       try {
-        if (!f.doc && doc && !confirm('Açık PDF ve sayfa seçimi değiştirilsin mi?')) return;
+        if (!f.doc && doc && !await ask('Açık PDF ve sayfa seçimi değiştirilsin mi?')) return;
         doc = f.doc || await openPDF(await f.arrayBuffer());
         name = f.name;
         rng.value = f.range || '';

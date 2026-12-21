@@ -16,6 +16,12 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.86', date: '2026-12-21', title: 'Kısayollar ve kişisel kayıtlar', notes: [
+    'Çoklu zamanlayıcılara renk ve ses seçimi, QR koleksiyonu, kayıtlı formüller ve gözlem noktaları eklendi.',
+    'Toplu fotoğraf işlemleri, ses ölçümü kayıtları, kişisel panel ve görev araması geliştirildi.',
+    'Mobil uygulamada görselden Türkçe metin okuma ve PDF kopyasına metin veya imza görseli ekleme seçenekleri var.',
+    'Ortak arayüzde İngilizce önizleme ve küçük ekran düzenlemeleri eklendi.'
+  ] },
   { v: '1.0.85', date: '2026-12-21', title: 'Daha hızlı araç geçişleri', notes: [
     'Kartına dokunduğunda araç yüklenmeye başlar. Açılış ve geri dönüş geçişleri kısaldı.',
     'Kaydırmadan sonraki dokunuşlar daha hızlı yanıt verir. Yüklenemeyen bir bölümü aynı ekrandan tekrar deneyebilirsin.',

@@ -12,12 +12,12 @@ css('extra', `
 .mt.run .mt-fill{background:color-mix(in srgb,var(--accent) 30%,transparent)}
 .mt.done{background:color-mix(in srgb,var(--accent) 55%,var(--fill2));animation:mtPulse 1s ease-in-out infinite alternate}
 @keyframes mtPulse{to{background:color-mix(in srgb,var(--accent) 30%,var(--fill2))}}
-.mt-name{all:unset;position:relative;font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 64px);cursor:text}
+.mt-name{all:unset;position:relative;font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 44px);cursor:text}
 .mt-name:focus{outline:1.5px solid var(--accent);border-radius:6px;padding:0 4px}
 .mt-time{position:relative;font:500 clamp(28px,9vw,40px)/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .mt-sub{position:relative;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
 .mt-x{position:absolute;top:6px;right:6px;display:flex;gap:2px}
-.mt-x button{all:unset;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:17px;cursor:pointer}
+.mt-x button{all:unset;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:17px;cursor:pointer}
 .mt-x button:active{background:var(--fill)}
 .mt-empty{display:grid;place-items:center;text-align:center;color:var(--muted);font-size:15px;line-height:1.5;padding:20px;grid-column:1/-1;grid-row:1/3}
 .mt-add{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:2px}
@@ -54,6 +54,26 @@ export default {
       const reset = h('button', { type: 'button', 'aria-label': 'Sıfırla', title: 'Sıfırla' }, '↺'), del = h('button', { type: 'button', 'aria-label': 'Sil', title: 'Sil' }, '✕');
       const el = h('div.mt', { role: 'button', tabindex: '0' }, fill, h('div.mt-x', reset, del), name, time, sub);
       const r = roller(time);
+      const prefs=btn('•••',e=>{
+        e.stopPropagation();
+        const s=ctx.sheet({title:'Zamanlayıcı ayarları',detent:'half'});
+        const current=multi.list().find(x=>x.id===t.id);
+        if(!current)return;
+        const title=h('input.input',{value:current.name,maxLength:42,'aria-label':'Zamanlayıcı adı'});
+        const color=h('input',{type:'color',value:current.color||'#3283ee',style:{width:'100%',height:'48px'},'aria-label':'Renk'});
+        const tone=segmented([['alarm','Alarm'],['soft','Kısa'],['silent','Sessiz']],current.tone||'alarm',()=>{});
+        s.body.append(title,color,tone.el,note('Kısa ses uygulama açıkken çalar. Arka planda sistemin bildirim sesi geçerlidir.'),
+          btn('Kaydet',()=>{
+            const label=title.value.trim()||current.name;
+            multi.save(multi.list().map(x=>x.id===t.id?{...x,name:label,color:color.value,tone:tone.value}:x));
+            name.textContent=label;el.style.setProperty('--accent',color.value);s.close();
+          },'primary'),row(btn('Sıfırla',()=>{reset.click();s.close();}),
+            btn('Sil',()=>{del.click();s.close();},'danger')));
+      });
+      prefs.setAttribute('aria-label','Zamanlayıcı ayarları');
+      prefs.onkeydown=e=>e.stopPropagation();
+      el.querySelector('.mt-x').replaceChildren(prefs);
+      if(t.color)el.style.setProperty('--accent',t.color);
       name.addEventListener('click', e => e.stopPropagation());
       name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } e.stopPropagation(); });
       name.addEventListener('blur', () => { multi.rename(t.id, name.textContent.trim()); });
@@ -75,7 +95,7 @@ export default {
     }
     function draw() {
       const now = Date.now();
-      for (const t of multi.due(now)) { ctx.fb.alarm(); toast(`${t.name} bitti`); }
+      for (const t of multi.due(now)) { if(t.tone!=='silent')ctx.fb.alarm(t.tone==='soft'?1:3); toast(`${t.name} bitti`); }
       for (const t of multi.list()) {
         const v = tiles.get(t.id); if (!v) continue;
         const rem = multi.rem(t, now);

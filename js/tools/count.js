@@ -1,4 +1,5 @@
 // Counting: Sayaç (13.01, formerly Tık sayacı + Sonsuz sayaç) and Zikirmatik (13.13).
+import { ask } from '../ui.js';
 import { h, card, row, btn, roller, segmented, toggle, css, fmt, toast } from '../ui.js';
 import { tallyNow, tallyRebase } from '../lib/tally.js';
 
@@ -14,7 +15,7 @@ css('count', `.sy-card{display:flex;flex-direction:column;align-items:center;jus
 .sy-line{display:flex;align-items:center;gap:10px;min-height:40px}.sy-line>span{flex:1;font-size:15px}
 .sy-line input{width:110px;text-align:right;background:var(--fill2);border:0;border-radius:10px;color:var(--ink);font:600 16px var(--font);padding:8px 10px}
 .sy-set>.seg button{padding:0 2px;min-width:0;font-size:clamp(12px,3.6vw,14px)}.sy-line .seg{flex:1;min-width:0}.sy-line .seg button{flex:1 1 0;padding:0 3px;min-width:0;min-height:36px;font-size:13px}
-.sy-line .switch{flex:1;min-width:0;gap:6px;font-size:14px}
+.sy-line .seg.rate-options{flex:0 0 182px}.sy-line .seg.rate-options button{min-width:44px}.sy-line .switch{flex:1;min-width:0;gap:6px;font-size:14px}
 .tv-scroll.fit .tool-body>.sy-card.grow{min-height:170px}
 @media(max-width:365px){.sy-line{gap:6px}.sy-line .seg button{padding:0 1px;font-size:12px}.sy-line .seg{flex:1.12}}
 .sy-set .switch{min-height:36px}
@@ -126,12 +127,12 @@ export default {
     function retime() { if (!auto) return; tick(); if (!auto) return; n = tallyNow(S).n; S.set('auto', { at: Date.now(), base: n, rate, step }); clearInterval(timer); timer = setInterval(tick, 1000 / rate); show(); }
     if (auto) setAuto(true);
     ctx.cleanup(() => clearInterval(timer));
-    const rateSeg = segmented([[1, '1/sn'], [2, '2'], [5, '5'], [10, '10']], rate, v => { rate = +v; S.set('rate', rate); retime(); }); rateSeg.el.querySelectorAll('button').forEach(b => { b.style.minWidth = '38px'; });
+    const rateSeg = segmented([[1, '1/sn'], [2, '2'], [5, '5'], [10, '10']], rate, v => { rate = +v; S.set('rate', rate); retime(); }); rateSeg.el.classList.add('rate-options');
     const stepSeg = segmented([[1, '×1'], [10, '×10'], [100, '×100'], [1000, '×1000'], [1000000, '×1 mn']], step, v => { step = +v; S.set('step', step); retime(); show(); });
     const goalIn = h('input', { type: 'text', inputmode: 'numeric', value: goal || '', placeholder: 'yok', 'aria-label': 'Hedef' });
     goalIn.addEventListener('change', () => { goal = Math.max(0, Math.round(Number(goalIn.value.replace(/\D/g, ''))) || 0); goalIn.value = goal || ''; S.set('goal', goal); show(); });
     const wordsT = toggle('Büyük sayıyı yazıyla göster', wordsOn, v => { wordsOn = v; S.set('words', v); show(); });
-    const reset = btn('Sıfırla', () => { if (!n) return; if (confirm('Sayaç sıfırlansın mı?')) { setAuto(false); n = 0; show(-1); } }, 'ghost');
+    const reset = btn('Sıfırla', async () => { if (!n) return; if (await ask('Sayaç sıfırlansın mı?')) { setAuto(false); n = 0; show(-1); } }, 'ghost');
     show();
     ctx.el.append(big, row(btn('−', () => add(-1), 'big'), btn('+', () => add(1), 'primary big')),
       card(h('div.sy-set', stepSeg.el, h('div.sy-line', h('span', 'Hedef'), goalIn, reset), h('div.sy-line', autoT.el, rateSeg.el), wordsT.el)));
@@ -210,7 +211,7 @@ export default {
         return h('div.zk-row' + (z.id === cur ? '.cur' : ''),
           h('div.zk-nm', { onclick: () => { cur = z.id; save(); build(); show(); renderList(); pan.close(); } }, h('b', z.name), h('small', `${fmt(z.n, 0)} sayıldı`)),
           t,
-          h('button.x', { type: 'button', 'aria-label': `${z.name} sil`, html: X, onclick: () => { if (L.length <= 1) return toast('En az bir zikir kalmalı'); if (z.n && !confirm(`“${z.name}” silinsin mi?`)) return; L = L.filter(x => x !== z); if (cur === z.id) cur = L[0].id; save(); build(); show(); renderList(); } }));
+          h('button.x', { type: 'button', 'aria-label': `${z.name} sil`, html: X, onclick: async () => { if (L.length <= 1) return toast('En az bir zikir kalmalı'); if (z.n && !await ask(`“${z.name}” silinsin mi?`)) return; L = L.filter(x => x !== z); if (cur === z.id) cur = L[0].id; save(); build(); show(); renderList(); } }));
       }));
     }
     const nIn = h('input', { type: 'text', placeholder: 'Yeni zikir', maxLength: 40, enterkeyhint: 'done', 'aria-label': 'Yeni zikir adı' }), tIn = h('input.t', { type: 'text', inputmode: 'numeric', placeholder: '33', 'aria-label': 'Hedef' });
@@ -218,7 +219,7 @@ export default {
     nIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addZ(); } }); tIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addZ(); } });
     const addRow = h('div.zk-add', nIn, tIn, btn('Ekle', addZ));
     const seqT = toggle('Hedefe ulaşınca sıradakine geç (tesbihat)', seq, v => { seq = v; S.set('seq', v); });
-    pan.foot.append(addRow, seqT.el, btn('Tüm sayaçları sıfırla', () => { if (!confirm('Bütün zikirlerin sayısı sıfırlansın mı? (Bugün ve toplam kalır)')) return; L.forEach(z => { z.n = 0; }); cur = L[0].id; save(); build(); show(); renderList(); }, 'ghost'));
+    pan.foot.append(addRow, seqT.el, btn('Tüm sayaçları sıfırla', async () => { if (!await ask('Bütün zikirlerin sayısı sıfırlansın mı? (Bugün ve toplam kalır)')) return; L.forEach(z => { z.n = 0; }); cur = L[0].id; save(); build(); show(); renderList(); }, 'ghost'));
 
     build(); show();
     ctx.el.append(h('div.zk-top', nameBtn), big, stats,

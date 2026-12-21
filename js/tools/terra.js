@@ -1,4 +1,5 @@
 // 09 Terra — geography & sun/moon on Earth. All astronomy from lib/astro.js (validated against PyEphem).
+import { ask } from '../ui.js';
 import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, fmtFixed, toast, copy, download, locationCard, canvasBox, getPosition, errorText, num, list, li, toggle, gauge, hms, startTab, measInfo } from '../ui.js';
 import { store } from '../store.js';
 import { sunTimes, sunHorizontal, moonTimes, moonPhases, PHASE_NAMES, PHASE_ICONS, haversine, bearing, vincenty, KAABA, fmtTime, fmtDate, fmtDur, compass, localMidnight } from '../lib/astro.js';
@@ -273,7 +274,7 @@ export default {
       const G = segs().filter(s => s.length > 1); if (!G.length) return toast('Kaydedilmiş rota yok');
       download(`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Toolest" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Toolest rota</name>${G.map(s => `<trkseg>\n${s.map(p => `<trkpt lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}">${p[2] != null ? `<ele>${p[2].toFixed(1)}</ele>` : ''}<time>${new Date(p[3]).toISOString()}</time></trkpt>`).join('\n')}\n</trkseg>`).join('')}</trk></gpx>`, `toolest-rota-${new Date().toISOString().slice(0, 10)}.gpx`, 'application/gpx+xml');
     };
-    const reset = () => { if (has() && !confirm('Kayıt silinsin mi?')) return; if (rec) stop(); pts = []; top = 0; S.set('track', pts); S.set('top', 0); stats(); draw(); goB.textContent = 'Başlat'; info.textContent = 'Başlat: hız, mesafe ve rota birlikte kaydedilir.'; };
+    const reset = async () => { if (has() && !await ask('Kayıt silinsin mi?')) return; if (rec) stop(); pts = []; top = 0; S.set('track', pts); S.set('top', 0); stats(); draw(); goB.textContent = 'Başlat'; info.textContent = 'Başlat: hız, mesafe ve rota birlikte kaydedilir.'; };
     const unitBox = h('div.mt-unit', unitSeg.el);
     function show() { gWrap.hidden = unitBox.hidden = view !== 'speed'; cv.wrap.hidden = view !== 'route'; if (view === 'route') requestAnimationFrame(draw); }
     cv.onResize = draw;

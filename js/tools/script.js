@@ -1,4 +1,5 @@
 // 08 Script — text tools. Everything runs locally; Turkish-aware (İ/ı, locale casing and sorting).
+import { ask } from '../ui.js';
 import { sketch } from '../lib/sketch.js';
 import { h, card, row, grid, btn, stat, field, segmented, note, label, css, fmt, toast, copy, download, textarea, toggle, select, list, li } from '../ui.js';
 
@@ -75,7 +76,7 @@ export default {
     const go = d => { const i = notes.indexOf(get()) + d; if (i < 0 || i >= notes.length) return; ta.value === get().text || save(); cur = notes[i].id; ta.value = notes[i].text; save(false); drawing.refresh(); ctx.fb.tick(); };
     ta.addEventListener('input', save);
     const ro = new ResizeObserver(fitType); ro.observe(ta); ctx.cleanup(() => ro.disconnect());
-    const del = btn('Sil', () => { if (!confirm('Bu not ve varsa çizimi silinsin mi?')) return; const i = notes.findIndex(n => n.id === cur); notes.splice(i, 1); if (!notes.length) notes.push({ id: Date.now(), text: '', t: Date.now() }); cur = notes[Math.min(i, notes.length - 1)].id; ta.value = get().text; save(false); drawing.refresh(); }, 'ghost danger');
+    const del = btn('Sil', async () => { if (!await ask('Bu not ve varsa çizimi silinsin mi?')) return; const i = notes.findIndex(n => n.id === cur); notes.splice(i, 1); if (!notes.length) notes.push({ id: Date.now(), text: '', t: Date.now() }); cur = notes[Math.min(i, notes.length - 1)].id; ta.value = get().text; save(false); drawing.refresh(); }, 'ghost danger');
     ta.value = get().text; save(false);
     const drawing = sketch(get,save);
     function browse() {
@@ -99,9 +100,15 @@ export default {
       query.oninput = render;
       panel.body.append(query,results); render();
     }
+    for(const [button,label] of [[prev,'Önceki not'],[next,'Sonraki not'],[add,'Yeni not']])button.setAttribute('aria-label',label);
     const more=btn('Diğer',()=>{
       const menu=ctx.sheet({title:'Not işlemleri',detent:'half'});
       menu.body.append(btn('Analiz',()=>ctx.afterSheet(()=>ctx.sendText('08.02',ta.value))),
+        btn('Etkinlik planla',()=>{
+          const name=ta.value.trim().split('\n')[0].slice(0,80);
+          if(!name)return toast('Önce not yaz');
+          ctx.afterSheet(()=>ctx.planEvent(name,new Date(Date.now()+86400000)));
+        }),
         btn('Listeye dönüştür',()=>{
           const lines=ta.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
           if (!lines.length) return toast('Önce bir satır yaz');

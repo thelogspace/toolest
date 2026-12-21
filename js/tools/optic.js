@@ -1,4 +1,5 @@
 // 05 Optic — light, colour, camera. Camera frames are processed locally and never uploaded.
+import { ask } from '../ui.js';
 import { mediaSession, torch as lamp, permissionHelp, settingsButton, h, card, row, grid, btn, readout, stat, field, select, segmented, note, label, gate, css, fmt, copy, toast, download, textarea, errorText, startTab, swatches, scrubber, toggle } from '../ui.js';
 import { metadata } from '../lib/exif.js';
 import { encodeQR } from '../lib/qr.js';
@@ -37,7 +38,7 @@ css('optic', `.cs-sw{position:relative;display:flex;flex-direction:column;justif
 .ring{position:fixed;inset:0;z-index:80;background:#fff;display:grid;place-items:center}.ring video{width:78vw;max-width:520px;border-radius:50%;aspect-ratio:1;object-fit:cover;transform:scaleX(-1)}
 .qr-out{background:#fff;border-radius:18px;padding:12px;display:grid;place-items:center}.qr-out canvas{width:100%;max-width:340px;image-rendering:pixelated;height:auto}
 .qr-prev{display:flex;flex-direction:column}.tv-scroll.fit .tool-body>.card.grow.qr-prev{min-height:auto}.qr-pane .area{min-height:0;height:70px;resize:none}
-.qr-dl{flex-wrap:nowrap;gap:8px}.qr-dl .btn{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
+.qr-dl{flex-wrap:nowrap;gap:8px}.qr-dl .btn{font-size:clamp(12px,3.5vw,15px);padding-inline:2px;flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
 .qr-stage{position:relative;flex:1 1 auto;min-height:150px}
 .qr-stage canvas{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;border-radius:12px;box-shadow:0 8px 24px -14px rgba(0,0,0,.6)}
 .qr-stage.clear canvas{background:repeating-conic-gradient(#d9dbe0 0 25%,#fff 0 50%) 0 0/14px 14px}
@@ -161,7 +162,7 @@ export default {
       const H = ctx.store.get('hist', []).filter(x => x.v !== v); H.unshift({ v, t: Date.now() }); ctx.store.set('hist', H.slice(0, 30));
       const k = qrKind(v); if (k) { out.replaceChildren(card(label(k.title), k.view, h('div.spacer'), row(...k.acts))); return; }
       const isUrl = /^https?:\/\//i.test(v);
-      out.replaceChildren(card(label('SONUÇ'), h('div.out', v), h('div.spacer'), row(btn('Kopyala', () => copy(v)), isUrl ? btn('Bağlantıyı aç', () => { if (confirm(`Bu bağlantı açılsın mı?\n\n${v}`)) window.open(v, '_blank', 'noopener'); }, 'primary') : null), isUrl ? note('Bağlantıyı açmadan önce adresi kontrol et.') : null));
+      out.replaceChildren(card(label('SONUÇ'), h('div.out', v), h('div.spacer'), row(btn('Kopyala', () => copy(v)), isUrl ? btn('Bağlantıyı aç', async () => { if (await ask(`Bu bağlantı açılsın mı?\n\n${v}`)) window.open(v, '_blank', 'noopener'); }, 'primary') : null), isUrl ? note('Bağlantıyı açmadan önce adresi kontrol et.') : null));
     }
     const file=h('input',{type:'file',accept:'image/*',hidden:true,onchange:async()=>{
       const f=file.files[0]; file.value=''; if (!f) return;
@@ -295,15 +296,34 @@ export default {
 
     const panes = { txt: pTxt, pre: pPre, dot: pDot, col: pCol, logo: pLogo };
     const show = k => { tab = k; S.set('sec', k); for (const [key, el] of Object.entries(panes)) el.hidden = key !== k; };
-    const tabs = segmented(TABS, tab, show);
+    const tabs=select('QR düzenleme bölümü',TABS.map(([v,t])=>[v,v==='txt'?'İçerik ve tasarım':t]),tab,show).input;
+    tabs.style.marginBottom='8px';
+    tabs.setAttribute('aria-label','QR düzenleme bölümü');
     show(tab);
 
     const png = px => new Promise(res => { const c = document.createElement('canvas'); qrCanvas(c, qr, st, logo(), px, img); c.toBlob(res, 'image/png'); });
-    const dl = h('div.row.qr-dl',
+    const archive=btn('Kayıtlar',()=>{
+      const panel=ctx.sheet({title:'QR koleksiyonu',detent:'half'});
+      const list=S.get('savedCodes',[]);
+      const name=h('input.input',{placeholder:'QR adı',maxLength:48,'aria-label':'QR adı'});
+      function render(){
+        panel.body.replaceChildren(name,note('QR içeriği cihazda ve yedeklerde saklanır. Parola içeren kodları kaydetme.'),
+          btn('Kodu kaydet',()=>{
+            if(!qr || !ta.value.trim())return toast('Önce içerik ekle');
+            if(list.length>=30)return toast('Önce bir kaydı sil');
+            list.unshift({title:name.value.trim()||'QR '+(list.length+1),value:ta.value});
+            name.value='';S.set('savedCodes',list);render();
+          },'primary'),...list.map((item,i)=>row(
+            btn(item.title,()=>{ta.value=item.value;draw();panel.close();}),
+            btn('Sil',()=>{list.splice(i,1);S.set('savedCodes',list);render();},'ghost'))));
+      }
+      render();
+    });
+    const dl = h('div.row.qr-dl',archive,
       btn('PNG indir', async () => { if (qr) download(await png(1024), 'toolest-qr.png'); }),
       btn('SVG indir', () => qr && download(qrSvg(qr, st, logo()), 'toolest-qr.svg', 'image/svg+xml'), 'ghost'),
       navigator.share ? btn('Paylaş', async () => { if (!qr) return; const f = new File([await png(1024)], 'toolest-qr.png', { type: 'image/png' }); try { if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else toast('Bu cihaz resim paylaşmayı desteklemiyor'); } catch {} }, 'ghost') : null);
-    ctx.el.append(h('section.card.grow.qr-prev', stage, info, dl), card(tabs.el, ...Object.values(panes)));
+    ctx.el.append(h('section.card.grow.qr-prev', stage, info, dl), card(tabs, ...Object.values(panes)));
     draw();
   } },
 
@@ -452,7 +472,47 @@ export default {
       } catch { if (mine===version) summary.textContent='Kopya oluşturulamadı. Daha küçük bir JPEG, PNG veya WebP seç.'; }
       finally { bitmap?.close(); }
     }
-    ctx.el.append(h('section.card.privacy-card',input,preview,selectFile,summary,facts,clean,h('p.note.keep','Yalnızca görüntü yeniden kodlanır. Kaynak dosya değişmez. Kalite değişebilir, hareketli dosyalarda tek kare alınır.')));
+    const batch=btn('Toplu temizle ve boyutlandır',()=>{
+      const panel=ctx.sheet({title:'Toplu fotoğraf',detent:'half'});
+      const files=h('input',{type:'file',accept:'image/*',multiple:true,hidden:true});
+      const limit=h('input.input',{type:'number',min:64,max:8000,placeholder:'Özgün boyut','aria-label':'Uzun kenar (piksel)'});
+      const status=note('En fazla 30 fotoğraf. Hareketli görsellerde ilk kare alınır. Saydam alanlar beyaz olur.');
+      const start=btn('Fotoğrafları seç',()=>files.click(),'primary');
+      files.onchange=async()=>{
+        const selection=Array.from(files.files),max=Number(limit.value);files.value='';
+        if(!selection.length)return;
+        if(selection.length>30||selection.reduce((n,f)=>n+f.size,0)>80000000)return toast('Daha az fotoğraf seç · en fazla 30 dosya ve 80 MB');
+        if(limit.value&&(!Number.isInteger(max)||max<64||max>8000))return toast('64 ile 8000 arasında bir değer gir');
+        const output=[];
+        start.disabled=true;
+        try{
+          const {zip}=await import('../lib/pdf.js');
+          let total=0;
+          for(const [i,file] of selection.entries()){
+            if(!start.isConnected)return;
+            status.textContent='İşleniyor · '+(i+1)+' / '+selection.length;
+            const bmp=await createImageBitmap(file);
+            const cv=document.createElement('canvas');
+            try {
+              const r=max?Math.min(1,max/Math.max(bmp.width,bmp.height)):1;
+              if(bmp.width*bmp.height*r*r>24000000)throw Error('Daha küçük bir uzun kenar seç');
+              cv.width=Math.max(1,Math.round(bmp.width*r));cv.height=Math.max(1,Math.round(bmp.height*r));
+              const g=cv.getContext('2d');g.fillStyle='white';g.fillRect(0,0,cv.width,cv.height);g.drawImage(bmp,0,0,cv.width,cv.height);
+            }finally{bmp.close();}
+            const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));cv.width=cv.height=0;
+            if(!blob)throw Error('Fotoğraf dönüştürülemedi');
+            total+=blob.size;if(total>60000000)throw Error('Çıktı büyük. Daha küçük boyut seç');
+            output.push({name:'foto-'+String(i+1).padStart(2,'0')+'.jpg',data:new Uint8Array(await blob.arrayBuffer())});
+          }
+          if(!start.isConnected)return;
+          const result=await download(zip(output),'temiz-fotograflar.zip','application/zip');
+          status.textContent=result==='downloaded'?output.length+' temiz JPEG hazır.':'Dosyalar değişmedi.';
+        }catch(e){status.textContent=e.message||'Fotoğraflar işlenemedi';}
+        finally{start.disabled=false;}
+      };
+      panel.body.append(h('label','Uzun kenar (piksel)',limit),note('EXIF silinir. JPEG kopyalar ZIP olarak kaydedilir. Orijinaller değişmez.'),files,start,status);
+    },'ghost');
+    ctx.el.append(h('section.card.privacy-card',input,preview,selectFile,summary,facts,clean,batch,h('p.note.keep','Yalnızca görüntü yeniden kodlanır. Kaynak dosya değişmez. Kalite değişebilir, hareketli dosyalarda tek kare alınır.')));
     ctx.cleanup(() => { version++; if (src) URL.revokeObjectURL(src); });
     if (ctx.session.photo) load(ctx.session.photo);
   } },

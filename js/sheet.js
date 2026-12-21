@@ -6,13 +6,14 @@ import { icon } from './icons.js';
 
 const div = (cls) => { const e = document.createElement('div'); e.className = cls; return e; };
 
+import { tr } from './locale.js';
 export function openSheet({ title = '', detent = 'half', cls = '', onClose, headerExtra = null } = {}) {
   const root = div('sheet-root ' + cls), scrim = div('scrim'), panel = div('sheet'), grab = div('grabber'), head = div('sheet-head'), body = div('sheet-body');
-  const h2 = document.createElement('h2'); h2.textContent = title;
-  const close = document.createElement('button'); close.className = 'round-btn'; close.setAttribute('aria-label', 'Kapat'); close.append(icon('close'));
+  const h2 = document.createElement('h2'); h2.textContent = tr(title);
+  const close = document.createElement('button'); close.className = 'round-btn'; close.setAttribute('aria-label', tr('Kapat')); close.append(icon('close'));
   head.append(h2); if (headerExtra) head.append(headerExtra); head.append(close);
   panel.append(grab, head, body); root.append(scrim, panel);
-  panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', title);
+  panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', tr(title));
   // A sheet opened on pointerup can receive the same touch's synthesized
   // click. Only accept touch clicks whose press began inside this sheet.
   let pressed = false;
@@ -21,7 +22,21 @@ export function openSheet({ title = '', detent = 'half', cls = '', onClose, head
     if (!pressed && e.pointerType === 'touch') { e.preventDefault(); e.stopImmediatePropagation(); }
     pressed = false;
   }, true);
+  const previousFocus=document.activeElement;
+  panel.setAttribute('aria-modal','true');
+  panel.tabIndex=-1;
   document.body.append(root);
+  if(previousFocus?.matches(':focus-visible') && !previousFocus.matches('input,textarea'))panel.focus({preventScroll:true});
+  panel.addEventListener('keydown',event=>{
+    if(event.key!=='Tab')return;
+    const items=Array.from(panel.querySelectorAll('button,a[href],input,textarea,select,summary,[tabindex="0"]'))
+      .filter(el=>!el.disabled && el.tabIndex>=0 && el.getClientRects().length);
+    const first=items[0],last=items.at(-1);
+    if(!first)return;
+    if(event.shiftKey && (document.activeElement===first||document.activeElement===panel)){
+      event.preventDefault();last.focus();
+    } else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  });
 
   const H = () => innerHeight;
   const top = () => Math.max(10, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0) + 10;
@@ -42,7 +57,9 @@ export function openSheet({ title = '', detent = 'half', cls = '', onClose, head
     if (closing) return; closing = true;
     root.classList.add('closing'); removeEventListener('resize', onResize);
     await y.to(H() + 40, { v, kind: 'sheet' });
-    root.remove(); onClose && onClose();
+    const restore=root.contains(document.activeElement);
+    root.remove(); if(restore && previousFocus?.isConnected && previousFocus.matches('button,a,[tabindex]'))previousFocus.focus({preventScroll:true});
+    onClose && onClose();
   }
   const api = { el: root, panel, body, head, opened, get state() { return state; }, close: () => (api.onRequestClose ? api.onRequestClose() : dismiss()), dismiss, setDetent(d) { state = d; setOff(); y.to(stops()[d]); } };
   scrim.addEventListener('click', () => api.close());

@@ -5,6 +5,7 @@
 
 
 import { BLURB } from './blurbs.js';
+import { english } from './locale.js';
 export const SYSTEMS = [
   { code: '01', key: 'time',    name: 'Zaman',      en: 'Time',         color: '#5AC8FA', desc: 'Ölç, say, hatırla.' },
   { code: '02', key: 'measure', name: 'Ölçüm',      en: 'Measure',      color: '#FFD60A', desc: 'Sensörlerle dünyayı ölç.' },
@@ -138,10 +139,11 @@ const USE = {
 const SYS_ALIAS = { '12': '11' };
 const TOOL_SYS = { '06.11': '14', '10.05': '14',};   // a tool moved to another category keeps its id
 const sysIndexOf = id => { const c = TOOL_SYS[id] || id.slice(0, 2); return SYSTEMS.findIndex(s => s.code === (SYS_ALIAS[c] || c)); };
+if(english)for(const system of SYSTEMS)system.name=system.en;
 export const TOOLS = RAW.map(([id, tr, en, kw]) => {
   const sysIndex = sysIndexOf(id), sys = SYSTEMS[sysIndex];
   if (sys.key === 'sky') kw += ' gökyüzü gezegenler gezegen uzay sky planets';
-  return { id, name: tr, en, blurb: BLURB[id] || sys.desc, sys, sysIndex, net: NEEDS_NET[id] || null, needs: needsOf(id), keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
+  return { id, name: english?en:tr, en, blurb: BLURB[id] || sys.desc, sys, sysIndex, net: NEEDS_NET[id] || null, needs: needsOf(id), keywords: `${tr} ${en} ${kw} ${USE[id] || ''} ${sys.name} ${sys.en}${NEEDS_NET[id] ? ' internet çevrimiçi online' : ''}` };
 });
 
 // Retired ids (merged in 1.0.36) → [the tool that took them over, the tab it opens on]. Old layouts, recents and links follow it.
@@ -280,6 +282,11 @@ const near = (w, words) => {
 // Match independent Turkish word stems in any order. Require both concepts
 // for a shortcut so a generic query like "PDF" keeps all matching tools.
 const TASKS = [
+  ['09.05','phase','ay moon','evre phase'],
+  ['09.04','rise','gun gunes sun','dogum dogus batim batis rise set'],
+  ['01.04',null,'saat zaman time','fark dilim difference zone'],
+  ['04.06',null,'santim santimetre cm','inc inch'],
+  ['03.06',null,'ses audio','kaydet kaydi record'],
   ['04.03','disc','indirim iskonto','kadar hesap fiyat yuzde'],
   ['04.13','scale','cizim plan harita','olcek olceg'],
   ['06.03','teams','kisi grup ekip ayir bol','takim'],
@@ -305,6 +312,9 @@ const TASKS = [
 ].map(([id,tab,...groups]) => ({id,tab,groups:groups.map(g=>g.split(' '))}));
 function taskMatch(q) {
   const words = q.match(/[a-z0-9]+/g) || [];
+  if(/^(sarj|pil|batarya|sarj durumu|pil durumu)$/.test(q))return {id:'07.13',tab:'bat',fuzzy:false};
+  if(/^(hiz olc|hizimi olc|hiz olcer|hizolcer|hiz olcumu)$/.test(q))return {id:'02.09',fuzzy:false};
+  if(q==='tara')return {id:'13.14',tab:'scan',fuzzy:false};
   if (words.length < 2) return;
   for (const fuzzy of [false,true]) {
     for (const {id,tab,groups} of TASKS) {
@@ -326,6 +336,7 @@ export function search(q, available) {
   // the start of the name counts most, then the start of a word in it, a whole keyword, a keyword's start
   const exact = pool.map(x => {
     let score = x.name === q ? 5 : 0;
+    if(['oyun','oyunlar','games','game'].includes(q) && x.t.id.startsWith('14.'))return {t:x.t,score:30};
     const nw = x.name.split(/\s+/);
     for (const w of words) {
       if (!x.hay.includes(w)) return null;

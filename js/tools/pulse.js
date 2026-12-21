@@ -263,6 +263,22 @@ export default {
     // ── measurement info (the standard block) ──
     const reference = ctx.incoming?.unit==='Hz' ? ctx.incoming.value : null;
     const mi = measInfo(ctx,{actions:body=>{
+      const sessions=S.get('analysisSessions',[]);
+      const group=h('div.group');
+      const render=()=>{
+        group.replaceChildren(...sessions.map((item,i)=>row(
+          btn(new Date(item.at).toLocaleString('tr-TR')+' · CSV',()=>{
+            const csv='Saniye;'+item.unit+';Kalibrasyon (dB)\n'+item.values.map((x,j)=>[(j+1)/10,x,item.cal].join(';')).join('\n');
+            download(csv,'ses-'+item.at+'.csv','text/csv');
+          }),btn('Sil',()=>{sessions.splice(i,1);S.set('analysisSessions',sessions);render();},'ghost'))));
+      };
+      render();
+      if(mic && hist.length)body.append(btn('Son '+(hist.length/10).toFixed(1)+' sn ölçümünü kaydet',()=>{
+        if(sessions.length>=10)return toast('Önce bir oturum sil');
+        sessions.unshift({at:Date.now(),unit:wA?'dB(A)':'dB(Z)',cal,values:hist.map(x=>+x.toFixed(2))});
+        S.set('analysisSessions',sessions);render();
+      }));
+      body.append(group);
       if (!mic) return;
       body.append(btn('Grafiği indir',()=>cv.c.toBlob(blob=>blob && download(blob,'analiz.png','image/png'))));
       const profiles=S.get('profiles',[]);

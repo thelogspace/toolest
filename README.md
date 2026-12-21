@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.86 · Kısayollar ve kişisel kayıtlar
+
+Mobil PDF projesinde Türkçe OCR ve PDF üzerine görsel işaret ekleme, Android hızlı erişim widget’ı, QR koleksiyonu, toplu JPEG dışa aktarımı ve yeni görev aramaları. İngilizce arayüz önizleme aşamasında. [Mobil dağıtım notları](mobile/README.md).
+
 ## 1.0.85 · Araç geçişleri
 
 Kartlara dokunulduğunda modül yüklemesi başlar. Geçişlerdeki fazladan kart kopyalama kaldırıldı. Kesilen yüklemelerde aynı sayfadan tekrar deneme eklendi.

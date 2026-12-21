@@ -379,6 +379,7 @@ export class Board {
     const cf = div('cf' + (live ? (F.full ? ' full' : ' live') : '') + (live && data.id.startsWith('14.') ? ' game' : '') + (live && F.bare ? ' bare' : '') + ' size-' + (b.size || 's'));
     // Live and static faces share the same header.
     const head = div('cf-head', `<span class="cf-ic">${toolMarkup(t)}</span><div class="cf-name">${esc(data.label || t.name)}</div>`), body = div('cf-live'), foot = div('cf-foot');
+    if((data.label||t.name).split(/\s+/).some(w=>w.length>=10))head.querySelector('.cf-name').classList.add('long-word');
     if(data.id==='05.06' && (!data.tab || data.tab==='torch')) {
       faceEl.classList.add('flash-card');
       if (globalThis.ToolestDevice?.torch) head.querySelector('.cf-name').textContent='Fener';

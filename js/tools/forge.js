@@ -1,4 +1,5 @@
 // 13 Forge — personal productivity & developer tools. Local-only storage; crypto via Web Crypto.
+import { ask } from '../ui.js';
 import { h, card, row, grid, btn, readout, roller, stat, field, segmented, note, label, css, fmt, toast, copy, download, textarea, toggle, select, canvasBox, num, list, li, setText } from '../ui.js';
 import { compile } from '../lib/expr.js';
 import { sunTimes, moonIllumination, phaseName, fmtTime } from '../lib/astro.js';
@@ -58,7 +59,7 @@ export default {
     const render = () => { S.set('habits', H); box.replaceChildren(...H.map(hb => { const on = !!hb.days[todayKey()], s = streak(hb), total = Object.keys(hb.days).length;
       const heat = h('div.heat', Array.from({ length: 45 }, (_, i) => { const k = dayKeyOffset(44 - i); return h('i' + (hb.days[k] ? '.on' : '') + (i === 44 ? '.today' : ''), { title: k }); }));
       return card(h('div.habit', h('button.done' + (on ? '.on' : ''), { type: 'button', 'aria-label': 'Bugün yapıldı', onclick: () => { if (on) delete hb.days[todayKey()]; else hb.days[todayKey()] = 1; ctx.fb[on ? 'tick' : 'success'](); render(); } }, on ? '✓' : ''),
-        h('div.grow', h('div', { style: { fontWeight: 600 } }, hb.name), h('small', `🔥 ${s} gün seri · toplam ${total} gün`)), h('button.btn.ghost', { type: 'button', onclick: () => { if (confirm(`“${hb.name}” silinsin mi?`)) { H = H.filter(x => x !== hb); render(); } } }, '✕')), h('div.spacer'), heat); })); };
+        h('div.grow', h('div', { style: { fontWeight: 600 } }, hb.name), h('small', `🔥 ${s} gün seri · toplam ${total} gün`)), h('button.btn.ghost', { type: 'button', onclick: async () => { if (await ask(`“${hb.name}” silinsin mi?`)) { H = H.filter(x => x !== hb); render(); } } }, '✕')), h('div.spacer'), heat); })); };
     const add = () => { const n = nf.value.trim(); if (!n) return; H.push({ id: Date.now(), name: n, days: {} }); nf.value = ''; render(); ctx.fb.select(); };
     nf.input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); render();
     ctx.el.append(box, card(nf.el, row(btn('Ekle', add, 'primary'))), card(note('Her alışkanlık için son 45 gün ısı haritası olarak görünür. Veriler yalnızca bu cihazda saklanır.')));
@@ -67,7 +68,28 @@ export default {
   '13.03': { mount(ctx) { // Kişisel kontrol paneli
     const g = h('div.dash'); const loc = ctx.globalLoc() || { lat: 41.0082, lon: 28.9784 };
     const clock = h('b'), date = h('small'), dayP = h('i'), yearP = h('i'), dayT = h('small'), yearT = h('small'), sunE = h('div'), moonE = h('div'), weekE = h('div'), favs = h('div.dash-tools');
-    g.append(h('div.wide', h('small', 'ŞİMDİ'), clock, date), h('div', h('small', 'GÜN'), dayT, h('div.prog', dayP)), h('div', h('small', 'YIL'), yearT, h('div.prog', yearP)), h('div', h('small', 'GÜNEŞ'), sunE), h('div', h('small', 'AY'), moonE), h('div.wide', h('small', 'HAFTA'), weekE), h('div.wide', h('small', 'FAVORİLER'), favs));
+    g.append(h('div.wide', h('small', 'ŞİMDİ'), clock, date), h('div', h('small', 'GÜN'), dayT, h('div.prog', dayP)), h('div', h('small', 'YIL'), yearT, h('div.prog', yearP)), h('div', h('small', 'GÜNEŞ'), sunE), h('div', h('small', 'AY'), moonE), h('div.wide', h('small', 'HAFTA'), weekE), h('details.card.wide.fold',h('summary','Favoriler'),favs));
+    const daily=ctx.daily();
+    const links=h('div.dash-tools');
+    const options=[
+      ['notes','08.01',daily.notes+' not'],
+      ['tasks','13.04',daily.tasks+' açık görev'],
+      ['event','01.10',daily.event?daily.event.name+' · '+new Date(daily.event.at).toLocaleDateString():'Etkinlik ekle']
+    ];
+    const chosen=ctx.store.get('dashboardFields',['tasks','event']);
+    function refresh(){
+      links.replaceChildren(...options.filter(([key])=>chosen.includes(key)).map(([,id,text])=>
+        h('a.chip',{href:'#/t/'+id,style:{textDecoration:'none',color:'inherit',maxWidth:'100%',overflow:'hidden'}},text)));
+    }
+    const settings=btn('Günüm',()=>{
+      const panel=ctx.sheet({title:'Panelde göster',detent:'half'});
+      for(const [key,,label] of options)panel.body.append(toggle(label,chosen.includes(key),on=>{
+        if(on)chosen.push(key);else chosen.splice(chosen.indexOf(key),1);
+        ctx.store.set('dashboardFields',chosen);refresh();
+      }).el);
+    },'ghost');
+    refresh();
+    g.firstChild.after(h('div.wide',settings,links));
     const tick = () => { const n = new Date(), m0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()), y0 = new Date(n.getFullYear(), 0, 1), y1 = new Date(n.getFullYear() + 1, 0, 1);
       clock.textContent = n.toLocaleTimeString('tr-TR'); date.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
       const dp = (n - m0) / 864e5, yp = (n - y0) / (y1 - y0); dayP.style.width = dp * 100 + '%'; yearP.style.width = yp * 100 + '%'; dayT.textContent = `%${fmt(dp * 100, 1)} geçti`; yearT.textContent = `%${fmt(yp * 100, 2)} · ${Math.ceil((y1 - n) / 864e5)} gün kaldı`;
@@ -163,7 +185,7 @@ export default {
     const S = ctx.store; let E = S.get('ev', [{ t: 'Yılbaşı', d: `${new Date().getFullYear() + 1}-01-01` }]); const box = h('div.tline'), nf = field('Olay', { inputmode: 'text' }), df = h('input.input', { type: 'date' });
     const rel = d => { const days = Math.round((new Date(d + 'T00:00') - new Date(new Date().toDateString())) / 864e5); return days === 0 ? 'bugün' : days > 0 ? `${fmt(days, 0)} gün sonra` : `${fmt(-days, 0)} gün önce`; };
     const render = () => { E.sort((a, b) => a.d.localeCompare(b.d)); S.set('ev', E); const today = todayKey();
-      box.replaceChildren(...(E.length ? E.map((e, i) => h('div' + (e.d < today ? '.past' : ''), h('div.row.between', h('b', e.t), h('button.btn.ghost', { type: 'button', 'aria-label':'Olayı sil', style: { minHeight:'40px', minWidth:'40px', padding:'4px 10px', flex:'none' }, onclick: () => { E.splice(i, 1); render(); } }, '✕')), h('small', `${new Date(e.d + 'T00:00').toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} · ${rel(e.d)}`))) : [note('Henüz olay yok.')])); };
+      box.replaceChildren(...(E.length ? E.map((e, i) => h('div' + (e.d < today ? '.past' : ''), h('div.row.between', h('b', e.t), h('button.btn.ghost', { type: 'button', 'aria-label':'Olayı sil', style: { minHeight:'44px', minWidth:'44px', padding:'4px 10px', flex:'none' }, onclick: () => { const [removed]=E.splice(i,1); render(); toast('Olay silindi',4500,{label:'Geri al',run:()=>{E.splice(i,0,removed);render();}}); } }, '✕')), h('small', `${new Date(e.d + 'T00:00').toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} · ${rel(e.d)}`))) : [note('Henüz olay yok.')])); };
     const add = () => { if (!nf.value.trim() || !df.value) return toast('Olay ve tarih gir'); E.push({ t: nf.value.trim(), d: df.value }); nf.value = ''; render(); ctx.fb.success(); };
     render();
     ctx.el.append(card(nf.el, h('label.field', h('span.field-l', 'Tarih'), h('span.field-box', df)), row(btn('Ekle', add, 'primary'))), card(box), card(row(btn('JSON dışa aktar', () => download(JSON.stringify(E, null, 2), 'zaman-cizelgesi.json', 'application/json'), 'ghost'))));

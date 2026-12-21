@@ -49,7 +49,7 @@ const KEYS_SCI = ['DEG', '(', ')', 'AC', '⌫', 'sin', 'cos', 'tan', 'ln', 'log'
 function calculator(ctx) {
   const S = ctx.store; ctx.currentTab = () => sci ? {tab:'sci',label:'Bilimsel'} : {tab:'std',label:'Standart'};
   let sci = startTab(S, 'mode', 'std', ['std', 'sci']) === 'sci';
-  let expr = '', ans = S.get('ans', 0), deg = S.get('deg', true), hist = S.get('hist', []), justEval = false;
+  let expr = Number.isFinite(ctx.incoming) ? String(ctx.incoming) : '', ans = S.get('ans', 0), deg = S.get('deg', true), hist = S.get('hist', []), justEval = false;
   const exprEl = h('div.expr'), resEl = h('div.res', '0'), histEl = h('div.calc-hist');
   const prep = s => s.replace(/(\d+(?:\.\d+)?|\))%/g, '($1/100)').replace(/ans/gi, `(${ans})`);
   const pretty = s => s.replace(/\./g, ',').replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
@@ -65,9 +65,26 @@ function calculator(ctx) {
     resEl.style.fontSize = ''; const w = resEl.clientWidth, sw = resEl.scrollWidth; if (!w || sw <= w) return;
     const base = parseFloat(getComputedStyle(resEl).fontSize); resEl.style.fontSize = Math.max(22, Math.floor(base * w / sw)) + 'px';
   };
+  let lastFormula='';
+  ctx.formula=()=>{
+    const panel=ctx.sheet({title:'Formüllerim',detent:'half'});
+    const items=S.get('formulas',[]);
+    const name=h('input.input',{placeholder:'Formül adı',maxLength:50});
+    const value=justEval?lastFormula:expr;
+    const render=()=>panel.body.replaceChildren(name,h('p.note',pretty(value)||'Önce bir işlem yaz'),
+      btn('Formülü kaydet',()=>{
+        if(!value)return;
+        if(items.length>=40)return toast('Önce bir formül sil');
+        items.unshift({name:name.value.trim()||pretty(value),value});S.set('formulas',items);render();
+      },'primary'),...items.map((item,i)=>row(btn(item.name,()=>{
+        expr=item.value;justEval=false;show();ctx.afterSheet(()=>ctx.afterSheet(()=>{}));
+      }),btn('Sil',()=>{items.splice(i,1);S.set('formulas',items);render();},'ghost'))));
+    render();
+  };
   function equals() {
     try {
       const v = clean(compile(prep(expr), { deg })({})); const r = fmtNum(v);
+      lastFormula=expr;
       if (expr) { hist = [[expr, r], ...hist].slice(0, 12); S.set('hist', hist); renderHist(); }
       ans = v; S.set('ans', v); resEl.textContent = r; resEl.style.opacity = 1; fitRes(); exprEl.textContent = pretty(expr) + ' ='; expr = Number.isFinite(v) ? String(v) : ''; justEval = true; ctx.fb.success();
     } catch (e) { resEl.textContent = 'Hata'; resEl.style.opacity = 1; exprEl.textContent = e.message; ctx.fb.error(); }
@@ -161,7 +178,7 @@ export default {
     { // Yüzde
       let mode = S.get('pmode', 'of'); const a = keep(field('A', { value: 20 }), 'pa'), b = keep(field('B', { value: 250 }), 'pb'), out = readout('—', '', 'mid'), ex = note('');
       const labels = { of: ['Yüzde (%)', 'Sayı'], what: ['Parça', 'Bütün'], add: ['Sayı', 'Yüzde (%)'] };
-      const seg = segmented([['of', "Sayının %'si"], ['what', 'Yüzde kaçı'], ['add', '± Yüzde']], mode, v => { mode = v; S.set('pmode', v); relabel(); run(); });
+      const seg = select('İşlem',[['of', "Sayının %'si"], ['what', 'Yüzde kaçı'], ['add', '± Yüzde']], mode, v => { mode = v; S.set('pmode', v); relabel(); run(); });
       const relabel = () => { a.el.querySelector('.field-l').textContent = labels[mode][0]; b.el.querySelector('.field-l').textContent = labels[mode][1]; };
       const run = liveForm(ctx, [a, b], () => {
         const A = num(a.value), B = num(b.value); if (!Number.isFinite(A) || !Number.isFinite(B) || (mode === 'what' && B === 0)) { out.set('—'); ex.textContent = ''; return; }
@@ -169,7 +186,9 @@ export default {
         if (mode === 'what') { out.set('%' + fmtNum(A / B * 100)); ex.textContent = `${fmt(A)}, ${fmt(B)} sayısının yüzde kaçı`; }
         if (mode === 'add') { out.set(`${fmtNum(A * (1 + B / 100))}  /  ${fmtNum(A * (1 - B / 100))}`); ex.textContent = `${fmt(A)} + %${fmt(B)}  /  ${fmt(A)} − %${fmt(B)}`; }
       }, out.el);
-      relabel(); panes.pct = [card(seg.el, grid(2, a.el, b.el)), card(out.el, ex)];
+      seg.input.setAttribute('aria-label','Yüzde işlemi');
+      seg.input.style.marginBottom='10px';
+      relabel(); panes.pct = [card(seg.input, grid(2, a.el, b.el)), card(out.el, ex)];
     }
     { // Yüzde değişim
       const a = keep(field('Eski değer', { value: 80 }), 'ca'), b = keep(field('Yeni değer', { value: 100 }), 'cb'), out = readout('—', '', 'mid'), diff = stat('Fark'), back = stat('Eskiye dönmek için'), ex = note('');

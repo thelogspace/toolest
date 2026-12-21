@@ -1,3 +1,4 @@
+import { ask } from '../ui.js';
 import { h, btn, download, css } from '../ui.js';
 
 css('sketch', `
@@ -27,8 +28,8 @@ export function sketch(current, changed) {
   }
   erase(false);
   const undo = btn('Geri al', () => { current().ink?.pop(); refresh(); changed(); });
-  const clear = btn('Temizle', () => {
-    if (!confirm('Bu notun çizimi silinsin mi?')) return;
+  const clear = btn('Temizle', async () => {
+    if (!await ask('Bu notun çizimi silinsin mi?')) return;
     current().ink = []; refresh(); changed();
   },'ghost danger');
   const png = btn('PNG indir', () => canvas.toBlob(b => { if (b) download(b, 'kroki.png'); }), 'primary');

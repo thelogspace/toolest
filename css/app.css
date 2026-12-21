@@ -64,6 +64,24 @@ svg { display: block; }
 .ambient i.on { opacity: 1; }
 .home-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 18px) 0 calc(var(--safe-l) + 20px); position: relative; z-index: 2; }
 .hh-text { min-width: 0; }
+.hh-text small{overflow:hidden;text-overflow:ellipsis}
+.hh-actions #editBtn {width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 10px;border-radius:15px}
+.hh-actions #editBtn span {font-size:13px;font-weight:650}
+.home.editing .hh-actions #editBtn {display:none}
+@media(max-width:345px){.hh-actions #editBtn span{display:none}}
+dialog.tool-question{width:min(90vw,400px);padding:20px;border:1px solid var(--line);border-radius:24px;background:var(--bg);color:var(--ink);box-shadow:0 12px 64px #0005}
+dialog.tool-question::backdrop{background:rgba(0,0,0,.52)}
+dialog.tool-question p{font-size:17px;font-weight:600;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;max-height:48svh;overflow:auto;margin:0 0 18px}
+dialog.tool-question .btn{min-height:46px}
+.tool-body .ac-row button.ghost-btn{border:0;width:auto;min-width:62px;min-height:44px;font-size:12px;font-weight:650;line-height:1.2;color:var(--accent);background:var(--fill2);padding:4px 7px;border-radius:12px}
+.tool-body .ac-row button.ghost-btn:active{background:var(--fill)}
+@media (pointer:coarse){
+  .tool-body :is(.seg button,.hub-chip,button.mi){position:relative}
+  .tool-body :is(.seg button,.hub-chip,button.mi)::before{
+    content:"";position:absolute;inset:50% auto auto 50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);
+  }
+}
+
 .hh-text small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; white-space: nowrap; }
 .hh-text small::first-letter { text-transform: uppercase; }
 .hh-text h1 { margin: 2px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -.028em; line-height: 1.08; white-space: nowrap; }
@@ -153,6 +171,8 @@ html[data-skin="light"] .cb-face { box-shadow: none; }
 /* the head of every face, as on a widget (icon, title, actions): the tool's icon in a tinted tile, then its name.
    The same place and size on every cube; a long name takes a second line and is never shrunk */
 .cf-head { flex: 0 0 auto; display: flex; align-items: center; gap: 3.4cqmin; min-height: 13cqmin; min-width: 0; color: var(--ink); }
+.cf-head .cf-name:lang(tr) { text-wrap:balance }
+.cf-head:has(.cf-name.long-word) .cf-name { font-size:clamp(11px,7.4cqmin,22px); overflow-wrap:anywhere }
 .cf-ic { flex:none; width:18cqmin; height:18cqmin; border-radius:5.5cqmin; display:grid; place-items:center;
   color:var(--gc); background:color-mix(in oklab,var(--gc) 12%,var(--well));
   box-shadow:inset 0 0 0 .55cqmin color-mix(in oklab,var(--gc) 18%,transparent); }
@@ -161,7 +181,7 @@ html[data-skin="light"] .cb-face { box-shadow: none; }
 /* editing: the remove button takes the corner; the name keeps one line beside it, so nothing under it moves */
 .stage.editing .cf:not(.still, :has(> .cf-act)) .cf-head { padding-right: 22cqmin; }
 .stage.editing .cf:not(.still, :has(> .cf-act)) .cf-name { display: block; white-space: nowrap; text-overflow: ellipsis; }
-.cf-name { font-size: clamp(11px, 8.8cqmin, 25px); font-weight: 700; line-height: 1.18; letter-spacing: -.02em; min-width: 0; overflow: hidden; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cf-name { font-size: clamp(11px, 8.8cqmin, 25px); font-weight: 700; line-height: 1.18; letter-spacing: -.02em; min-width: 0; overflow: hidden; overflow-wrap: normal; hyphens: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .cf-live { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
 .cf-foot { flex: 0 0 auto; min-width: 0; }
 .cf-foot:empty { display: none; }
@@ -199,6 +219,13 @@ html[data-skin="light"] .cb-face { box-shadow: none; }
 /* in-place action on a face (play / pause, +1) */
 .cf-act { position: absolute; right: 7cqmin; top: 7cqmin; width: 19cqmin; height: 19cqmin; min-width: 30px; min-height: 30px; border-radius: 50%; display: grid; place-items: center; z-index: 2;
   background: var(--well); box-shadow: inset 0 0 0 .5cqmin var(--well-line); color: var(--gc); transition: transform .35s var(--pop), background .2s; }
+.cf-act::before {content:"";position:absolute;inset:-7px}
+@media(pointer:coarse) {
+  .cf-act {min-width:34px;min-height:34px}
+  .cf-act::before {inset:-5px}
+}
+.cf:has(>.cf-act) .cf-head:has(.long-word) .cf-ic{display:none}
+.cf:has(>.cf-act) .cf-head .cf-name.long-word{font-size:clamp(11px,8.3cqmin,20px);overflow-wrap:normal}
 .cf-act.on { background: var(--gc); color: var(--card); box-shadow: none; }
 .cf-act.down { transform: scale(.84); transition-duration: .06s; }
 .cf-act .ico { width: 52%; height: 52%; stroke-width: 2.4; }
@@ -265,7 +292,7 @@ html[data-theme="light"] .empty { opacity: .88; }
 /* the “?” on every cube: in the rounded corner, out of the content's way; gone in edit mode */
 .cf-q { position: absolute; right: 5.5cqmin; bottom: 5.5cqmin; width: 11cqmin; height: 11cqmin; min-width: 20px; min-height: 20px; border-radius: 50%; display: grid; place-items: center; z-index: 3;
   font: 700 clamp(10px, 6.6cqmin, 18px)/1 var(--font); color: var(--ink); opacity: .5; background: color-mix(in oklab, var(--ink) 9%, transparent); box-shadow: inset 0 0 0 .35cqmin color-mix(in oklab, var(--ink) 16%, transparent); transition: opacity .2s, transform .12s; }
-.cf-q::before { content: ''; position: absolute; inset: -7px; }   /* a finger-sized target around a small mark */
+ .cf-q::before { content: ''; position:absolute; width:44px;height:44px;right:-6px;bottom:-6px; }   /* a finger-sized target around a small mark */
 .cf-q.down { transform: scale(.88); opacity: .9; }
 .stage.editing .cf-q { display: none; }
 
@@ -814,6 +841,31 @@ html[data-skin="light"] .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh)
 .tool-body .mt-tools button, .tool-body .gr-add, .tool-body .kr-cp { min-height:36px; min-width:40px; box-sizing:border-box }
 .tool-body .tb-pill { height:36px;border-radius:18px }
 .tool-body .biz-tabs button { min-width:40px }
+.tool-body .row.qr-dl .btn {padding-inline:1px;font-size:clamp(12px,3.55vw,15px)}
+:where(button,[role=button],a,input,select,textarea):focus-visible {outline:3px solid var(--accent);outline-offset:2px}
+@media (pointer:coarse) and (min-height:780px) {
+  .tool-body :is(.mi,.seg button,.chip,.hub-chip),.tv-bar .round-btn {min-height:44px}
+  #tool :is(.seg button,.tb-pill,.te-step button,.te-add,.round-btn,.lv-top .btn,.sky-loc,.ie-lock,.zk-pick,.row.between .btn.ghost){min-width:44px;min-height:44px}
+  #tool .te-step{height:44px}
+  #tool .tool-body :is(.mi,button.ghost-btn,.btn.ghost,.seg button,.chip,.fr-b,.hg-chips button,.ie-pres button,.mt-tools button) {min-height:44px;min-width:44px}
+}
+@media(pointer:coarse) {
+  #tool .tv-bar :is(.round-btn,.pill-btn),.hh-actions :is(.round-btn,.pill-btn),.sheet-head .round-btn{min-width:44px;min-height:44px}
+  .tool-body .ac-card select.input{min-height:44px;flex:none}
+}
+@media (max-height:680px){
+  .tool-body:is([data-view="03.03"],[data-view="x06.09"]) .knob{max-width:25svh;max-height:25svh}
+  .tool-body[data-view="08.11"] textarea.area{height:130px;max-height:130px}
+  .tool-body[data-view="08.12"] textarea.area{max-height:42svh}
+  .tool-body[data-view="13.06"] textarea.area{height:86px;min-height:76px;max-height:86px}
+  .tool-body[data-view="x12.01"] .cv-wrap{max-height:40svh}
+  .tool-body .qr-prev .qr-stage{min-height:119px}
+  .tool-body .qr-prev .qr-info{margin-block:4px;font-size:12px}
+  .tool-body .qr-chips{gap:4px}
+  .tool-body .qr-chips .chip{padding-inline:6px;font-size:12px}
+  .tool-body .qr-pane textarea.input{min-height:44px;height:46px}
+  .tool-body .qr-prev .qr-dl .btn{min-height:40px;height:40px}
+}
 #stage.torch-on .flash-card { box-shadow:inset 0 0 0 3px #ffc348; background:#604716; color:white }
 #stage.torch-on .flash-card .cf-live > * { visibility:hidden }
 #stage.torch-on .flash-card .cf-live::after { content:"Açık"; position:absolute; inset:0; display:grid; place-items:center; color:#fff5cf; font-weight:700 }

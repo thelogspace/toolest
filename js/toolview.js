@@ -13,6 +13,7 @@ const paint = el => { for (const v of ['--accent', '--accent-ink', '--accent-fil
 
 const div = (cls, html) => { const e = document.createElement('div'); e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
+import {tr} from './locale.js';
 export class ToolView {
   constructor(el, cb) {
     this.el = el; this.cb = cb; this.open_ = false; this.src = null;
@@ -21,11 +22,11 @@ export class ToolView {
     this.morph = div('tv-morph'); this.glyph = div('tv-glyph');
     this.clip = div('tv-clip'); this.card = div('tv-card'); this.cube = div('tv-cube');
     this.bar = div('tv-bar');
-    this.backBtn = document.createElement('button'); this.backBtn.className = 'round-btn glass'; this.backBtn.setAttribute('aria-label', 'Geri'); this.backBtn.append(icon('back'));
+    this.backBtn = document.createElement('button'); this.backBtn.className = 'round-btn glass'; this.backBtn.setAttribute('aria-label', tr('Geri')); this.backBtn.append(icon('back'));
     this.barTitle = div('tv-bar-title');
     this.pinBtn = document.createElement('button'); this.pinBtn.className = 'pill-btn glass'; this.pinBtn.type = 'button';
-    this.shareBtn = document.createElement('button'); this.shareBtn.className = 'round-btn glass tv-share'; this.shareBtn.setAttribute('aria-label', 'Sonucu paylaş'); this.shareBtn.append(icon('share'));
-    this.infoBtn = document.createElement('button'); this.infoBtn.className = 'round-btn glass tv-info'; this.infoBtn.setAttribute('aria-label', 'Nasıl kullanılır'); this.infoBtn.append(icon('info')); this.infoBtn.hidden = true;
+    this.shareBtn = document.createElement('button'); this.shareBtn.className = 'round-btn glass tv-share'; this.shareBtn.setAttribute('aria-label', tr('Sonucu paylaş')); this.shareBtn.append(icon('share'));
+    this.infoBtn = document.createElement('button'); this.infoBtn.className = 'round-btn glass tv-info'; this.infoBtn.setAttribute('aria-label', tr('Nasıl kullanılır')); this.infoBtn.append(icon('info')); this.infoBtn.hidden = true;
     const right = div('tv-bar-r'); right.append(this.infoBtn, this.shareBtn, this.pinBtn);
     this.bar.append(this.backBtn, this.barTitle, right);
     this.card.append(this.cube, this.bar);
@@ -85,7 +86,8 @@ export class ToolView {
   }
   setInfo(on) { this.infoBtn.hidden = !on; this.bar.classList.toggle('has-info', !!on); }
   setPinned(on) {
-    this.pinBtn.replaceChildren(icon(on ? 'cubeFill' : 'cube'), document.createTextNode(on ? 'Kart ayarları' : 'Kart ekle'));
+    this.pinBtn.setAttribute('aria-label',tr(on?'Kart ayarları':'Kart ekle'));
+    this.pinBtn.replaceChildren(icon(on ? 'cubeFill' : 'cube'), document.createTextNode(tr(on ? 'Kart ayarları' : 'Kart ekle')));
     this.pinBtn.classList.toggle('on', on); this.pinBtn.setAttribute('aria-pressed', on);
   }
 
