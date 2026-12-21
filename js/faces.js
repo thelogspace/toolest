@@ -1,6 +1,7 @@
 // Live cube faces. Each entry draws real, current data into the cube's front face.
 // mount(el, api) → { update?(now), cleanup?() }. update runs ~1×/s while the face is visible.
 // api: { ink(), accent(), active(), store(id), loc(), size() }
+import {locale,tr,english} from './locale.js';
 import { flapClock } from './clockface.js';
 import { sunTimes, sunHorizontal, moonIllumination, phaseName, prayerTimes, fmtTime, helio, PLANETS, moonPhases, PHASE_NAMES } from './lib/astro.js';
 import { drawMoon } from './lib/sky.js';
@@ -100,7 +101,7 @@ function preview(id, content, caption) {
     const data = api.store(id), text = wrap.querySelector('small');
     const update = () => {
       const current = caption(data, wrap);
-      const value = api.target || current;
+      const value = api.target || (['04.01','05.04','04.06'].includes(id)?tr(current):current);
       if (text.textContent !== value) text.textContent = value;
     };
     update(); return { update };
@@ -121,7 +122,7 @@ function eventPreview(id, timeline) {
     const start = new Date(now).setHours(0,0,0,0);
     const next = events.reduce((a,e) => e.at >= (timeline ? start : +now) && (!a || e.at < a.at) ? e : a, null);
     const days = next && Math.round((new Date(next.at).setHours(0,0,0,0)-start)/86400000);
-    el.querySelector('strong').textContent = !next ? '+' : timeline ? new Date(next.at).toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit'}) : days ? days+' gün' : 'Bugün';
+    el.querySelector('strong').textContent = !next ? '+' : timeline ? new Date(next.at).toLocaleDateString(locale,{day:'2-digit',month:'2-digit'}) : days ? days+' gün' : 'Bugün';
     return next?.name || 'Etkinlik ekle';
   });
 }
@@ -217,9 +218,9 @@ export const FACES = {
   '13.07': preview('13.07','<strong>{ … }</strong>',s => lastTab(s,{convert:'CSV ↔ JSON'},'Biçimlendir')),
   '13.14': preview('13.14','<svg viewBox="0 0 108 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M37 37V3h25l9 9v25zM62 3v10h9M44 21h20M44 28h14"/></svg>',s => lastTab(s,{img:'Görselden',join:'Birleştir',pages:'Sayfalar'},'Belge tara')),
   '13.03': preview('13.03','<strong></strong>',(s,el) => {
-    const d=new Date(), value=d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'});
+    const d=new Date(), value=d.toLocaleDateString(locale,{day:'numeric',month:'short'});
     if (el.firstChild.textContent!==value) el.firstChild.textContent=value;
-    return d.toLocaleDateString('tr-TR',{weekday:'long'});
+    return d.toLocaleDateString(locale,{weekday:'long'});
   }),
   // ——— Zaman ———
   '01.05': { full: true, bare: true, mount(el, api) { // analog clock, no title: the dial says what it is (small: the date in the dial; big: the time in digits and the date beside or under it)
@@ -232,8 +233,8 @@ export const FACES = {
     if (side) el.append(side);
     const set = () => { const d = new Date(), sec = d.getSeconds(), m = d.getMinutes() + sec / 60, h = (d.getHours() % 12) + m / 60;
       hh.style.transform = `rotate(${h * 30}deg)`; mm.style.transform = `rotate(${m * 6}deg)`; ss.style.transform = `rotate(${sec * 6}deg)`;
-      if (side) { const [t, w, dt] = side.children; t.innerHTML = `${pad(d.getHours())}<i>:</i>${pad(d.getMinutes())}`; w.textContent = d.toLocaleDateString('tr-TR', { weekday: 'long' }); dt.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }); }
-      if (dtx) dtx.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }); };
+      if (side) { const [t, w, dt] = side.children; t.innerHTML = `${pad(d.getHours())}<i>:</i>${pad(d.getMinutes())}`; w.textContent = d.toLocaleDateString(locale, { weekday: 'long' }); dt.textContent = d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }); }
+      if (dtx) dtx.textContent = d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }); };
     set();
     return { update:set, enter() {
       set();
@@ -247,7 +248,7 @@ export const FACES = {
     const wrap = dh('cf-flaps'), date = dh('cf-sub cf-date');
     el.append(wrap,date);
     const clock = flapClock(wrap,() => ({seconds:wide && store.get('sec',true),h24:store.get('h24',true)}));
-    const format = new Intl.DateTimeFormat('tr-TR',{weekday:'long',day:'numeric',month:wide?'long':'short'});
+    const format = new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:wide?'long':'short'});
     const update = () => { clock.update(); date.textContent = format.format(new Date()); };
     update();
     return { ...clock, update };
@@ -259,7 +260,7 @@ export const FACES = {
     const draw = () => {
       const st = stopwatch.st(), ms = stopwatch.elapsed();
       t.textContent = clock(ms, true);
-      sub.textContent = st.running ? (st.laps.length ? `Tur ${st.laps.length + 1}` : 'Çalışıyor') : ms ? 'Durdu' : 'Hazır';
+      sub.textContent = st.running ? (st.laps.length ? `Tur ${st.laps.length + 1}` : tr('Çalışıyor')) : ms ? tr('Durdu') : tr('Hazır');
       if (laps) { const L = st.laps || []; setRows(laps, L.length ? L.map((x, i) => [`Tur ${i + 1}`, clock(x - (L[i - 1] || 0), true)]).slice(-nl).reverse() : [['Tur yok', '—']]); }
       act.innerHTML = st.running ? PAUSE : PLAY; act.classList.toggle('on', st.running);
       act.setAttribute('aria-label', st.running ? 'Durdur' : 'Başlat');
@@ -280,7 +281,7 @@ export const FACES = {
       const ms = busy ? r : countdownLast() * 1000;
       t.textContent = clock(ms); t.classList.toggle('l', ms < 3600000);
       bar.firstChild.style.width = (busy && st.total ? (1 - r / st.total) * 100 : 0) + '%';
-      sub.textContent = st.running ? `Bitiş ${fmtClock(new Date(st.deadline))}` : busy ? 'Duraklatıldı' : 'Hazır';
+      sub.textContent = st.running ? `${english?'Ends':'Bitiş'} ${fmtClock(new Date(st.deadline))}` : busy ? tr('Duraklatıldı') : tr('Hazır');
       const total = busy && st.total ? st.total : countdownLast() * 1000;
       setRows(info, [['Bitiş', st.running ? fmtClock(new Date(st.deadline)) : '—', st.running], ['Süre', clock(total)], ['Geçen', clock(busy ? total - r : 0)]]);
       act.innerHTML = st.running ? PAUSE : PLAY; act.classList.toggle('on', st.running); act.setAttribute('aria-label', st.running ? 'Duraklat' : 'Başlat');
@@ -338,7 +339,7 @@ export const FACES = {
       const update = () => {
         const now = new Date();
         time.textContent = now.toLocaleTimeString('tr-TR',{timeZone:personal,hour:'2-digit',minute:'2-digit'});
-        day.textContent = now.toLocaleDateString('tr-TR',{timeZone:personal,weekday:'short',day:'numeric',month:'short'});
+        day.textContent = now.toLocaleDateString(locale,{timeZone:personal,weekday:'short',day:'numeric',month:'short'});
       };
       update(); return {update};
     }
@@ -374,7 +375,7 @@ export const FACES = {
     main.append(w, d, m);
     if (big) { el.classList.add('split'); el.append(main, grid); }
     let shown = '';
-    const set = () => { const n = new Date(); w.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long' }); d.textContent = n.getDate(); m.textContent = n.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+    const set = () => { const n = new Date(); w.textContent = n.toLocaleDateString(locale, { weekday: 'long' }); d.textContent = n.getDate(); m.textContent = n.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
       if (grid && shown !== n.toDateString()) { shown = n.toDateString(); grid.innerHTML = monthGrid(n); } };
     set(); return { update: set };
   } },
@@ -507,7 +508,7 @@ export const FACES = {
   // ——— Metin ———
   '08.01': { mount(el, api) { // note preview
     const p = dh('cf-note cf-well'); el.append(p);
-    const set = () => { const S = api.store('08.01'), notes = S.get('notes', []), cur = S.get('cur', null), n = notes.find(x => x.id === cur) || notes[0]; const t = n && n.text.trim(); p.textContent = t || (n?.ink?.length ? 'Kroki · '+n.ink.length+' çizgi' : 'Not yaz veya çiz'); p.classList.toggle('empty', !t); };
+    const set = () => { const S = api.store('08.01'), notes = S.get('notes', []), cur = S.get('cur', null), n = notes.find(x => x.id === cur) || notes[0]; const t = n && n.text.trim(); p.textContent = t || (n?.ink?.length ? 'Kroki · '+n.ink.length+' çizgi' : tr('Not yaz veya çiz')); p.classList.toggle('empty', !t); };
     set(); return { update: set };
   } },
 
@@ -837,7 +838,7 @@ export const FACES = {
 function moonFace(el, api) {
   const box = dh('cf-moonbox'), s = dh('cf-sub'), big = sizeOf(api) !== 's', list = big ? dh('cf-pt cf-moonlist') : null; el.append(box, s); if (list) el.append(list);
   const cv = canvasIn(box, () => draw());
-  const day = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+  const day = d => d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   function draw() { const { g, w, h } = cv; if (!w) return; const now = new Date(), m = moonIllumination(now), r = Math.min(w, h) * .42; g.clearRect(0, 0, w, h); drawMoon(g, w / 2, h / 2, r, m.fraction, m.waxing, api.loc().lat < 0); s.textContent = `%${Math.round(m.fraction * 100)} · ${phaseName(m.elongation)}`;
     if (list) setRows(list, moonPhases(now, 4).map(p => [PHASE_NAMES[p.type], day(p.date)])); }
   let n = 0; return { update() { if (++n % 600 === 0) draw(); }, cleanup: cv.stop };

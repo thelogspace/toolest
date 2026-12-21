@@ -352,7 +352,7 @@ $('doneBtn').onclick = () => { fb.select(); board.setEdit(false); };
 // Page dots — tap or slide a finger along them. The last mark (a small grid) is the library.
 function renderDots(i, n) {
   const el = $('dots');
-  if (el.querySelectorAll('i').length !== n || !el.querySelector('b')) el.replaceChildren(...Array.from({ length: n }, (_, k) => h('i', { 'data-k': k })), h('b', { 'aria-label': 'Kitaplık' }, h('span'), h('em')));
+  if (el.querySelectorAll('i').length !== n || !el.querySelector('b')) el.replaceChildren(...Array.from({ length: n }, (_, k) => h('i', { 'data-k': k })), h('b', { 'aria-label': tr('Kitaplık') }, h('span'), h('em')));
   el.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i));
   el.setAttribute('aria-label', `Sayfa ${i + 1} / ${n}`);
 }
@@ -827,7 +827,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
   ctx.showTab = show;
   const bar = h('div.hub-bar' + (tabs.length > 4 ? '.many' : ''));
   const seg = tabs.length <= 4 ? segmented(tabs.map(t => [t[0], t[1]]), cur, v => show(v)) : null;
-  const chips = seg ? null : h('div.hub-chips', tabs.map(([k, label]) => h('button.hub-chip', { type: 'button', 'data-k': k, onclick: () => show(k) }, label)));
+  const chips = seg ? null : h('div.hub-chips', tabs.map(([k, label]) => h('button.hub-chip', { type: 'button', 'data-k': k, onclick: () => show(k) }, tr(label))));
   const mark = () => { if (seg) seg.set(cur); else chips.querySelectorAll('.hub-chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === cur)); };
   bar.append(seg ? seg.el : chips); if (opt.extra) bar.append(opt.extra);
   body.append(bar); mark();
@@ -1071,15 +1071,16 @@ function resultNodes(q, cat, keep, tile, { clearCat, clearQ, filtered = false })
   if (cat >= 0 && !inCat.length && all.length) { list = all; msg = `${cname} içinde yok · tüm araçlarda ${all.length} sonuç`; }
   else if (list.length) {
     msg = (all[0]?.fuzzy ? `Tam eşleşme yok · ${list.length} benzer sonuç` : `${list.length} sonuç`) + (cat >= 0 ? ` · yalnız ${cname}` : '');
-    if (cat >= 0 && all.length > inCat.length) more = h('button.lib-more', { type: 'button', onclick: clearCat }, `Tüm araçlarda ara (${all.length})`);
+    if (cat >= 0 && all.length > inCat.length) more = h('button.lib-more', { type: 'button', onclick: clearCat }, english?`Search all tools (${all.length})`:`Tüm araçlarda ara (${all.length})`);
   }
-  if (!list.length) return [h('div.lib-empty', h('b', `“${q}” için sonuç yok`),
-    h('p.note', 'Aracın adını, ne işe yaradığını ya da İngilizcesini yaz: “pusula”, “mutfak”, “compass”.'),
+  if(english)msg=list.length+(all[0]?.fuzzy?' similar':'')+(list.length===1?' result':' results')+(cat<0?'':inCat.length?' · '+cname:' · all tools');
+  if (!list.length) return [h('div.lib-empty', h('b', english?'No results for “'+q+'”':`“${q}” için sonuç yok`),
+    h('p.note', english?'Try a tool name or task, such as compass or merge PDF.':'Aracın adını, ne işe yaradığını ya da İngilizcesini yaz: “pusula”, “mutfak”, “compass”.'),
     h('div.lib-empty-act', cat >= 0 || filtered ? btn('Filtreyi temizle', clearCat) : null, btn('Aramayı temizle', clearQ, cat >= 0 || filtered ? 'ghost' : 'primary')))];
   return [h('div.lib-res', { role: 'status' }, h('span', msg), more), h('div.tiles.results', list.map(t => {
-    const el = tile(t), action = actionLabels[t.id]?.[tabFor(t.id,q)];
+    const el = tile(t), action = tr(actionLabels[t.id]?.[tabFor(t.id,q)]);
     const title = el.querySelector('.tile-name');
-    title.replaceChildren(h('b', action || t.name),h('small',action ? t.name : t.blurb));
+    title.replaceChildren(h('b', action || t.name),h('small',action ? t.name : english?t.sys.en:t.blurb));
     el.querySelector('.tile-cube').setAttribute('aria-label', action ? action+' · '+t.name : t.name);
     return el;
   }))];
@@ -1090,7 +1091,7 @@ function recentNodes(tile, keep, rerender, ids = null) {
   if (!ids.length) return null;
   const clear = () => { const old = store.recents.slice(); store.setRecents([]); fb.tick(); rerender(); toast('Son açılanlar temizlendi', 4500, { label: 'Geri al', run: () => { store.setRecents(old); rerender(); } }); };
   return h('section.lib-block.lib-recent', { style: { '--rows': Math.ceil(ids.length / 4) } },
-    h('div.lib-sec', h('span', { html: glyphMarkup('time') }), h('b', 'Son açılanlar'), h('button.lib-sec-act', { type: 'button', onclick: clear, 'aria-label': 'Son açılanları temizle' }, 'Temizle')),
+    h('div.lib-sec', h('span', { html: glyphMarkup('time') }), h('b', tr('Son açılanlar')), h('button.lib-sec-act', { type: 'button', onclick: clear, 'aria-label': tr('Son açılanları temizle') }, tr('Temizle'))),
     h('div.tiles', ids.map(id => tile(toolById[id]))));
 }
 
@@ -1104,7 +1105,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   const box = h('label.lib-search', icon('search'), input, clearButton(input));
   const info = h('p.lib-info');
   const seg = pick ? null : segmented([['all', 'Tümü'], ['off', 'Eklenmemiş'], ['on', 'Ana ekranda']], filter, v => { filter = v; fb.tick(); render(); });
-  const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1 }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
+  const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1 }, tr('Tümü')), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
   const list = h('div.lib-list.st-' + store.settings.style);
   s.body.append(box, ...(seg ? [seg.el] : []), info, chips, list);
   chips.addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; cat = +b.dataset.k; fb.tick(); render(); centerChip(chips, b); });
@@ -1125,7 +1126,7 @@ function openLibrary({ pick = null, title = 'Kitaplık', filter = 'all' } = {}) 
   function render() {
     const my = ++job, q = input.value.trim();
     [...chips.children].forEach(b => b.classList.toggle('on', +b.dataset.k === cat));
-    input.placeholder = cat < 0 ? `${available.size} araç içinde ara` : `${SYSTEMS[cat].name} içinde ara`;
+    input.placeholder = english?(cat<0?`Search ${available.size} tools`:`Search ${SYSTEMS[cat].en}`):cat < 0 ? `${available.size} araç içinde ara` : `${SYSTEMS[cat].name} içinde ara`;
     list.replaceChildren(); summary();
     if (q) { list.append(...resultNodes(q, cat, keep, tile, { clearCat: () => { cat = -1; if (seg) { filter = 'all'; seg.set('all'); } render(); }, clearQ: () => { input.value = ''; render(); input.focus(); } })); return; }
     if (cat < 0) { const r = recentNodes(tile, keep, render); if (r) list.append(r); }
@@ -1178,7 +1179,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   const W = () => innerWidth;
   const input = h('input.lib-input', { type: 'search', placeholder: english?'Search '+available.size+' tools':`${available.size} araç içinde ara`, autocomplete: 'off', spellcheck: false, enterkeyhint: 'search', 'aria-label': tr('Araç ara') });
   const box = h('label.lib-search', icon('search'), input, clearButton(input));
-  const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1, type: 'button' }, 'Tümü'), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, type: 'button', style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
+  const chips = h('div.lib-cats', [h('button.cat', { 'data-k': -1, type: 'button' }, tr('Tümü')), ...SYSTEMS.map((c, i) => h('button.cat', { 'data-k': i, type: 'button', style: { '--c': c.color } }, h('span', { html: glyphMarkup(c.key) }), c.name))]);
   const done = h('button.pill-btn.accent.alib-done', { type: 'button' }, 'Bitti');
   const seg = segmented([['all', 'Hepsi'], ['off', 'Eklenmemiş'], ['on', 'Ana ekranda']], filter, v => { filter = v; fb.tick(); render(); });
   const count = h('small');
@@ -1198,7 +1199,7 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
       h('span.tile-name', t.name),
       h('button.tile-add', { type: 'button', tabindex: quick ? 0 : -1, 'aria-label': `${t.name}: ${on ? 'ana ekrandan kaldır' : 'ana ekrana ekle'}` }, icon('plus'), icon('check')));
   };
-  const summary = () => { const p = store.layout.flat().filter(Boolean).length; count.textContent = editing ? `${p} kart ana ekranda · dokun: ekle / kaldır` : `${available.size} araç · basılı tut: düzenle`; };
+  const summary = () => { const p = store.layout.flat().filter(Boolean).length; count.textContent = english?(editing?`${p} cards · tap to add or remove`:`${available.size} tools · hold to edit`):editing ? `${p} kart ana ekranda · dokun: ekle / kaldır` : `${available.size} araç · basılı tut: düzenle`; };
   function render(sync = false) {
     const my = ++job, q = input.value.trim();
     [...chips.children].forEach(b => b.classList.toggle('on', +b.dataset.k === cat));
@@ -1373,21 +1374,21 @@ function editSlot({ page, slot, data }) {
 function themePicker(cur, onPick) {
   const btns = Object.entries(SKINS).map(([k, v]) => {
     const b = h('button.th-opt', { type: 'button', role: 'radio', 'aria-checked': String(k === cur), style: { '--tb': v.bg, '--tc': v.card, '--ta': v.acc } },
-      h('span.th-prev', { 'aria-hidden': 'true' }, h('i'), h('i'), h('b')), h('span.th-name', v.name));
+      h('span.th-prev', { 'aria-hidden': 'true' }, h('i'), h('i'), h('b')), h('span.th-name', tr(v.name)));
     b.onclick = () => { if (b.getAttribute('aria-checked') === 'true') return; btns.forEach(x => x.setAttribute('aria-checked', String(x === b))); fb.select(); onPick(k); };
     return b;
   });
-  return h('div.th-pick', { role: 'radiogroup', 'aria-label': 'Tema' }, ...btns);
+  return h('div.th-pick', { role: 'radiogroup', 'aria-label': tr('Tema') }, ...btns);
 }
 function openSettings() {
   const s = sheet({ title: 'Ayarlar', detent: 'tall', cls: 'settings' });
   const S = store.settings, set = (k, v) => store.setSetting(k, v);
   const group = (title, ...kids) => h('div.group', h('div.group-l', tr(title)), ...kids);
-  const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', text), sub ? h('small', sub) : null), icon('back', 'set-chev'));
+  const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', tr(text)), sub ? h('small', ['Konum','Pano şablonu'].includes(text)?sub:tr(sub)) : null), icon('back', 'set-chev'));
   const offLink = link('net', 'Çevrimdışı kullanım', 'Denetleniyor…', () => backThen(() => openOffline()));
-  offlineState().then(o => { const sm = offLink.querySelector('small'); if (sm) sm.textContent = o.sub; });
-  const locLink = link('earth', 'Konum', sharedLoc() ? placeText(sharedLoc()) : `${DEFAULT_PLACE.name} · varsayılan`, () => backThen(() => pickShared()));
-  const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast('Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · varsayılan`; forgetB.remove(); });
+  offlineState().then(o => { const sm = offLink.querySelector('small'); if (sm) sm.textContent = tr(o.sub); });
+  const locLink = link('earth', 'Konum', sharedLoc() ? placeText(sharedLoc()) : `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`, () => backThen(() => pickShared()));
+  const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast(english?'Location cleared · Istanbul is the default':'Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`; forgetB.remove(); });
   s.body.append(
     group('Görünüm',
       h('label',english?'Language · English preview':'Dil · İngilizce önizleme',
@@ -1396,15 +1397,15 @@ function openSettings() {
       themePicker(S.theme, v => { set('theme', v); applyTheme(); board.refreshFaces(); })),
     group('His',
       segmented([['soft', 'Yumuşak'], ['tok', 'Tok'], ['snappy', 'Çevik']], S.feel, v => { set('feel', v); applyEasingVars(); fb.thock(); }).el,
-      scrubber({ label: 'Ses', value: S.volume, format: v => v <= 0 ? 'Kapalı' : Math.round(v * 100) + '%', onInput: v => set('volume', v), onChange: () => { fb.unlock(); fb.thock(); } }).el,
-      h('div.sub-l', 'Titreşim'),
+      scrubber({ label:tr('Ses'), value: S.volume, format: v => v <= 0 ? tr('Kapalı') : Math.round(v * 100) + '%', onInput: v => set('volume', v), onChange: () => { fb.unlock(); fb.thock(); } }).el,
+      h('div.sub-l', tr('Titreşim')),
       segmented([[0, 'Kapalı'], [1, 'Hafif'], [2, 'Orta'], [3, 'Güçlü']], S.haptic, v => { set('haptic', +v); fb.thock(); }).el),
     group('Canlılık',
       toggle('Canlı kartlar', S.live, v => { set('live', v); board.refreshFaces(); }).el,
-      h('p.note', 'Canlı kartlar saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir.')),
+      h('p.note', english?'Live cards update clocks, counters, timers, sun, moon and battery readings in real time.':'Canlı kartlar saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir.')),
     group('Konum',
       locLink, sharedLoc() ? forgetB : null,
-      h('p.note', 'Namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile kartları aynı konumu kullanır; birinde değiştirirsen hepsi izler. Konum yalnızca bu cihazda saklanır.')),
+      h('p.note', english?'Prayer times, Qibla, sun, moon and sky tools share a location stored on this device. Changing it updates all of them.':'Namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile kartları aynı konumu kullanır; birinde değiştirirsen hepsi izler. Konum yalnızca bu cihazda saklanır.')),
     group('Düzen',
       link('edit', 'Kartları düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
@@ -1419,10 +1420,10 @@ function openSettings() {
       link('play', 'Rehberi göster', 'Kartlar ve arama', () => backThen(() => {
         import('./guide.js').then(m => { const guide = m.openGuide({ count:available.size, onExit:back }); pushLayer('guide',guide.close); });
       })),
-      link('info', 'Hakkında', `${APP_NAME} ve LogSpace`, () => backThen(() => openAbout('about'))),
-      link('list', 'Sürüm notları', `Şu an ${VERSION}`, () => backThen(() => openAbout('notes'))),
+      link('info', 'Hakkında', `${APP_NAME} ${english?'and':'ve'} LogSpace`, () => backThen(() => openAbout('about'))),
+      link('list', 'Sürüm notları', `${english?'Current version':'Şu an'} ${VERSION}`, () => backThen(() => openAbout('notes'))),
       link('shield', 'Gizlilik ve yasal metinler', 'Gizlilik, KVKK, kullanım koşulları', () => backThen(() => openAbout('legal')))),
-    h('p.note.center.dim', `${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
+    h('p.note.center.dim', english?`${APP_NAME} ${VERSION} · ${available.size} tools. No account required. Your data stays on this device.`:`${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
   );
 }
 
@@ -1486,7 +1487,7 @@ async function offlineState() {
   const netTools = TOOLS.filter(t => t.net && available.has(t.id)).length, all = available.size;
   let ready = IN_APP;   // the app's files come with it
   if (!IN_APP) try { ready = !!navigator.serviceWorker?.controller && await caches.has(`toolest-v${VERSION}`); } catch {}
-  return { ready, netTools, all, sub: ready ? `Hazır · ${all - netTools} araç internetsiz çalışır` : 'Bu sürüm henüz cihaza kaydedilmedi' };
+  return { ready, netTools, all, sub: ready ? (english?`Ready · ${all-netTools} tools work offline`:`Hazır · ${all - netTools} araç internetsiz çalışır`) : 'Bu sürüm henüz cihaza kaydedilmedi' };
 }
 async function openOffline() {
   const o = await offlineState();
@@ -1548,7 +1549,7 @@ async function pickShared() {
   store.tool('_global').set('loc', v); board.tickFaces(); fb.thock(); toast(`Konum: ${placeText(v)}`);
 }
 // A preset affects only the active personal board.
-const boardName = i => store.boardName(i) || 'Özelleştirilmiş '+(i+1);
+const boardName = i => store.boardName(i) || (english?'Custom ':'Özelleştirilmiş ')+(i+1);
 function openTemplates() {
   $('toast').classList.remove('show','act');
   const s = sheet({title:'Pano şablonu',detent:'full',cls:'templates'});

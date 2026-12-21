@@ -282,6 +282,21 @@ const near = (w, words) => {
 // Match independent Turkish word stems in any order. Require both concepts
 // for a shortcut so a generic query like "PDF" keeps all matching tools.
 const TASKS = [
+  ['01.08',null,'date dates','between difference days'],
+  ['04.03','disc','discount sale','calculate price percent how'],
+  ['05.08','exif','remove erase strip clear','exif metadata geotag location gps'],
+  ['04.13','scale','drawing map plan','scale ratio'],
+  ['13.14','img','pdf','image photo picture jpg png'],
+  ['13.14','join','pdf','merge combine join'],
+  ['13.14','scan','scan','document pdf'],
+  ['13.14','pages','pdf','edit rotate split reorder'],
+  ['06.03','teams','team','split divide people groups create'],
+  ['05.04','make','qr','create make generate'],
+  ['05.04','read','qr','read scan'],
+  ['07.04',null,'speed hiz','internet download test wifi'],
+  ['04.03','kdv','vat','calculate add remove'],
+  ['01.04',null,'time','difference zone'],
+  ['03.06',null,'record','audio voice sound'],
   ['09.05','phase','ay moon','evre phase'],
   ['09.04','rise','gun gunes sun','dogum dogus batim batis rise set'],
   ['01.04',null,'saat zaman time','fark dilim difference zone'],
@@ -312,6 +327,9 @@ const TASKS = [
 ].map(([id,tab,...groups]) => ({id,tab,groups:groups.map(g=>g.split(' '))}));
 function taskMatch(q) {
   const words = q.match(/[a-z0-9]+/g) || [];
+  if(/^(sunrise|sunset|sunrise time|sunset time)$/.test(q))return {id:'09.04',tab:'rise',fuzzy:false};
+  if(/^(speedometer|measure speed|gps speed)$/.test(q))return {id:'02.09',fuzzy:false};
+  if(/\bdiscount\b/.test(q) && /\d/.test(q))return {id:'04.03',tab:'disc',fuzzy:false};
   if(/^(sarj|pil|batarya|sarj durumu|pil durumu)$/.test(q))return {id:'07.13',tab:'bat',fuzzy:false};
   if(/^(hiz olc|hizimi olc|hiz olcer|hizolcer|hiz olcumu)$/.test(q))return {id:'02.09',fuzzy:false};
   if(q==='tara')return {id:'13.14',tab:'scan',fuzzy:false};

@@ -16,6 +16,10 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.87', date: '2026-12-21', title: 'İngilizce arama ve gezinme', notes: [
+    'Ayarlar, arama sonuçları, araç merkezi sekmeleri ve kartların bir bölümü İngilizce önizlemeye eklendi.',
+    'İngilizce işlem aramaları ilgili sekmeye yönlendirir. Dil değişse de kayıtlı değerler korunur.'
+  ] },
   { v: '1.0.86', date: '2026-12-21', title: 'Kısayollar ve kişisel kayıtlar', notes: [
     'Çoklu zamanlayıcılara renk ve ses seçimi, QR koleksiyonu, kayıtlı formüller ve gözlem noktaları eklendi.',
     'Toplu fotoğraf işlemleri, ses ölçümü kayıtları, kişisel panel ve görev araması geliştirildi.',

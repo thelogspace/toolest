@@ -229,8 +229,8 @@ export function pageResults(ctx,list,limit) {
 }
 
 export function select(labelText, options, value, onChange) {
-  const s = h('select.input', { onchange: () => onChange && onChange(s.value) }, options.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return h('option', { value: v, selected: String(v) === String(value) }, t); }));
-  const el = h('label.field', h('span.field-l', labelText), h('span.field-box', s));
+  const s = h('select.input', { onchange: () => onChange && onChange(s.value) }, options.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return h('option', { value: v, selected: String(v) === String(value) }, tr(t)); }));
+  const el = h('label.field', h('span.field-l', tr(labelText)), h('span.field-box', s));
   return { el, input: s, get value() { return s.value; }, set value(v) { s.value = v; } };
 }
 export function textarea(attrs = {}) { return h('textarea.input.area', { spellcheck: false, ...attrs }); }
@@ -259,7 +259,7 @@ export function segmented(options, value, onChange) {
 }
 export function toggle(labelText, checked, onChange) {
   const input = h('input', { type: 'checkbox', checked, onchange: () => { fb.tick(true); onChange && onChange(input.checked); } });
-  const el = h('label.switch', h('span.switch-l', labelText), input, h('span.switch-track', h('span.switch-knob')));
+  const el = h('label.switch', h('span.switch-l', tr(labelText)), input, h('span.switch-track', h('span.switch-knob')));
   return { el, input, get checked() { return input.checked; }, set checked(v) { input.checked = v; } };
 }
 

@@ -11,6 +11,7 @@
 // slid with the tilt filled some gaps and not others, so the spacing looked uneven.
 // The board is flat, with no 3D at all: pages slide side by side and cubes never lean. On iOS, 3D-turned
 // layers (page turns, leaning cubes) were left behind as stale, shifted copies under the cubes.
+import {tr} from './locale.js';
 import { Spring, Velocity, rubber, reduced } from './motion.js';
 import { fb } from './feedback.js';
 import { store } from './store.js';
@@ -102,7 +103,7 @@ export class Board {
   constructor(stage, cb = {}) {
     this.stage = stage; this.cb = cb;
     this.world = div('world'); this.float = div('float-layer');
-    this.beyond = div('beyond', '<span>Kitaplık</span><svg viewBox="0 0 24 24" class="ico"><path d="m9 6 6 6-6 6"/></svg>');
+    this.beyond = div('beyond', '<span>'+tr('Kitaplık')+'</span><svg viewBox="0 0 24 24" class="ico"><path d="m9 6 6 6-6 6"/></svg>');
     stage.append(this.world, this.float, this.beyond);
     this.pages = new Map();           // absolute index → { index, k, el, blocks: Map(slot→block), wells: [] }
     this.page = 0; this.edit = false; this.visible = true; this.g = null; this.first = true;
