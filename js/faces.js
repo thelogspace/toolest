@@ -11,6 +11,7 @@ import { fb } from './feedback.js';
 import { headingTracker } from './lib/heading.js';
 import { attitude } from './lib/attitude.js';
 import { store } from './store.js';
+import { tallyNow, tallyRebase } from './lib/tally.js';
 import { PAL, BOX, ROT, fits, bag, fullRows, collapse, bestMove, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, brick, slab, theme } from './lib/arcade.js';
 import { TOOL_ICONS } from './toolicons.js';
 
@@ -590,11 +591,12 @@ export const FACES = {
   '13.01': { mount(el, api) { // tally
     const v = dh('cf-huge mono'), s = dh('cf-sub'), big = sizeOf(api) !== 's', bar = big ? dh('cf-bar acc', '<i></i>') : null; el.append(v, s); if (bar) el.append(bar);
     const act = actButton(el); act.innerHTML = PLUS; act.setAttribute('aria-label', '1 artır');
-    const set = () => { const S = api.store('13.01'), n = S.get('n', 0), goal = S.get('goal', 0); v.textContent = n.toLocaleString('tr-TR'); s.textContent = goal ? (big ? `hedef ${goal.toLocaleString('tr-TR')} · %${Math.min(100, Math.round(n / goal * 100))}` : `hedef ${goal.toLocaleString('tr-TR')}`) : 'sayım';
+    let last = ''; // auto count goes on here too (it runs on the clock)
+    const set = () => { const S = api.store('13.01'), t = tallyNow(S), n = t.n, goal = S.get('goal', 0); if (t.hit) fb.success(); const key = n + '/' + goal + t.on; if (key === last) return; last = key; v.textContent = n.toLocaleString('tr-TR'); s.textContent = goal ? (big ? `hedef ${goal.toLocaleString('tr-TR')} · %${Math.min(100, Math.round(n / goal * 100))}` : `hedef ${goal.toLocaleString('tr-TR')}`) : t.on ? 'otomatik' : 'sayım';
       if (bar) { bar.hidden = !goal; bar.firstChild.style.width = (goal ? Math.min(100, n / goal * 100) : 0) + '%'; } };
     set();
     return { update: set, action() {
-      const S = api.store('13.01'), n = S.get('n', 0) + 1, goal = S.get('goal', 0); S.set('n', n); set();
+      const S = api.store('13.01'), n = tallyNow(S).n + 1, goal = S.get('goal', 0); tallyRebase(S, n); set();
       fb.tick(n % 10 === 0); if (goal && n === goal) fb.success();
       v.animate([{ transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
     } };
@@ -749,7 +751,7 @@ export const FACES = {
     function draw() {
       const { g, w, h } = cv; if (!w) return; const u = w / 100; Hh = h / u; hdr = Math.min(w, h) * .27 / u; const { tw, th, top } = geo(), py = Hh - 7;
       const T = theme(); g.clearRect(0, 0, w, h);   // no background: the cube's own card shows
-      for (const q of tiles) g.drawImage(brick(PAL[q.r % PAL.length], tw * u, th * u), (4 + q.c * (tw + 1.4)) * u, (top + q.r * (th + 1.4)) * u, tw * u, th * u);
+      for (const q of tiles) g.drawImage(brick(PAL[q.r % 7], tw * u, th * u), (4 + q.c * (tw + 1.4)) * u, (top + q.r * (th + 1.4)) * u, tw * u, th * u);
       tr.forEach(([x, y], i) => { g.fillStyle = `rgba(150,235,255,${i / tr.length * .35})`; g.beginPath(); g.arc(x * u, y * u, 2 * u * (.4 + .6 * i / tr.length), 0, 7); g.fill(); });
       const pw = 24 * u, pg = g.createLinearGradient(0, py * u, 0, (py + 2.6) * u); pg.addColorStop(0, '#fff'); pg.addColorStop(1, '#5fc9e0');
       rrect(g, px * u - pw / 2, py * u, pw, 2.6 * u, 1.3 * u); g.fillStyle = pg; g.fill();
@@ -810,7 +812,7 @@ export const FACES = {
     const deal = () => {
       const pick = []; while (pick.length < C * R / 2) { const k = ids[Math.floor(Math.random() * ids.length)]; if (!pick.includes(k)) pick.push(k); }
       const list = pick.flatMap((k, i) => [[k, i], [k, i]]); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-      cards = list.map(([k, i]) => { const e = document.createElement('i'); e.style.color = PAL[i % PAL.length]; e.innerHTML = `<svg viewBox="0 0 24 24">${TOOL_ICONS[k]}</svg>`; return { el: e, k, up: false, ok: false }; });
+      cards = list.map(([k, i]) => { const e = document.createElement('i'); e.style.color = PAL[i % 7]; e.innerHTML = `<svg viewBox="0 0 24 24">${TOOL_ICONS[k]}</svg>`; return { el: e, k, up: false, ok: false }; });
       grid.replaceChildren(...cards.map(c => c.el)); open = []; seen = new Map(); done = 0;
     };
     const note = c => { const l = seen.get(c.k) || []; if (!l.includes(c)) l.push(c); seen.set(c.k, l); };

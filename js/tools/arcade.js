@@ -3,7 +3,7 @@
 // Each keeps its best score in its own store ('best'); the home-screen cubes play themselves (js/faces.js).
 // Touch, on-screen keys and a keyboard all work; the game pauses itself when the page is hidden.
 import { h, card, css, canvasBox, segmented, setText, fmt, clamp } from '../ui.js';
-import { PAL, BOX, ROT, fits, landY, bag, fullRows, collapse, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, theme, onTheme, fieldBg } from '../lib/arcade.js';
+import { PAL, BOX, ROT, TOP, fits, landY, bag, fullRows, collapse, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, theme, onTheme, fieldBg } from '../lib/arcade.js';
 
 css('arcade', `
 .ga-card{display:flex;flex-direction:column;gap:8px;padding:10px}
@@ -133,7 +133,8 @@ export function padKey(ctx, label, icon, fn, { repeat = false, up = null } = {})
 const C1 = 9, R1 = 18;
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1], [-2, 0], [2, 0]];
 const fallTime = lv => Math.max(.04, .85 * Math.pow(.82, lv - 1));   // seconds per row
-const CLEAR = [0, 100, 250, 450, 800], CLEAR_NAME = ['', '', 'İkili', 'Üçlü', 'Dörtlü!'];
+// the tallest shape is three rows, so three rows at once is the big clear
+const CLEAR = [0, 100, 300, 600], CLEAR_NAME = ['', '', 'İkili', 'Üçlü!'], BIG = 3;
 
 function blocks(ctx) {
   const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['lvl', 'Seviye'], ['lines', 'Satır']], fieldBg('#3a44a8'));
@@ -149,7 +150,7 @@ function blocks(ctx) {
   function spawn(k) {
     while (queue.length < 4) queue.push(next());
     if (k == null) k = queue.shift();
-    cur = { k, r: 0, x: Math.floor((C1 - BOX[k]) / 2), y: k === 0 ? -1 : 0 };
+    cur = { k, r: 0, x: Math.floor((C1 - BOX[k]) / 2), y: -TOP[k] };
     lock = lockN = fall = 0;
     if (!fits(B, C1, R1, cells(cur), cur.x, cur.y)) { if (fits(B, C1, R1, cells(cur), cur.x, cur.y - 1)) cur.y--; else return gameOver(); }
   }
@@ -182,18 +183,18 @@ function blocks(ctx) {
     // a clear: score it, then the rows flash and burst before the rest falls in
     const n = full.length; chain++;
     let pts = CLEAR[n] * level;
-    if (n === 4) { if (b2b) pts = Math.round(pts * 1.5); b2b = true; } else b2b = false;
+    if (n === BIG) { if (b2b) pts = Math.round(pts * 1.5); b2b = true; } else b2b = false;
     if (chain > 0) pts += 50 * chain * level;
     const before = level; score += pts; lines += n; level = startLv + Math.floor(lines / 10);
     const empty = B.every((v, i) => v === 0 || full.includes(Math.floor(i / C1)));
     if (empty) { score += 2000 * level; pops.push({ text: 'Tertemiz! +' + n0(2000 * level), y: R1 * .3, t: 0, big: true }); }
-    pops.push({ text: (CLEAR_NAME[n] ? CLEAR_NAME[n] + ' ' : '') + '+' + n0(pts), y: full[0] - .5, t: 0, big: n === 4 });
+    pops.push({ text: (CLEAR_NAME[n] ? CLEAR_NAME[n] + ' ' : '') + '+' + n0(pts), y: full[0] - .5, t: 0, big: n === BIG });
     if (chain > 0) pops.push({ text: `Zincir ×${chain + 1}`, y: full[0] + 1.2, t: -.12 });
-    if (n === 4 && b2b && pts > CLEAR[4] * level) pops.push({ text: 'Art arda!', y: full[0] + 2.4, t: -.2 });
+    if (n === BIG && b2b && pts > CLEAR[BIG] * level) pops.push({ text: 'Art arda!', y: full[0] + 2.4, t: -.2 });
     if (level > before) { pops.push({ text: `Seviye ${level}`, y: R1 * .45, t: -.25, big: true }); [523, 659, 784, 1047].forEach((f, i) => tone(f, .12, .12, .3 + i * .07)); }
     for (const y of full) for (let x = 0; x < C1; x++) for (let j = 0; j < 2; j++) parts.push({ x: x + .5, y: y + .5, vx: (Math.random() - .5) * 9, vy: -Math.random() * 7 - 2, c: PAL[B[y * C1 + x] - 1], t: 0, max: .6 + Math.random() * .4 });
     [392, 494, 587, 784].slice(0, n).forEach((f, i) => tone(f * (1 + chain * .06), .14, .14, i * .05));
-    ctx.fb.haptic(n === 4 ? [14, 40, 14] : 12);
+    ctx.fb.haptic(n === BIG ? [14, 40, 14] : 12);
     clearing = { rows: full, t: 0 };
   }
   function gameOver() {

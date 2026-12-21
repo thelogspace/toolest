@@ -705,7 +705,7 @@ export const HOWTO = {
     'Sayaca dokun: bir artar. − ile azalt.',
     'Adımı seç (×1, ×10, ×100…).',
     'Hedef koyarsan ilerleme görünür ve hedefte haber verir.',
-    'Otomatik say ile saniyede 1, 2, 5 ya da 10 artar.',
+    'Otomatik say ile saniyede 1, 2, 5 ya da 10 artar; ana ekranda ve uygulama kapalıyken de saymaya devam eder.',
   ], tips: [
     'Ana ekrandaki kartın + düğmesi aracı açmadan sayar.',
     'Klavyede ↑ ve Enter artırır, ↓ azaltır. Büyük sayıları yazıyla da gösterebilir.',
@@ -797,6 +797,7 @@ export const HOWTO = {
     'Aşağı fırlat: bloğu hemen bırak. Yukarı fırlat: bloğu sakla.',
     'Dolan satırlar silinir; bloklar tepeye ulaşırsa oyun biter.',
   ], tips: [
+    'Parçalar 2 ile 6 kare arası 11 şekildir: ikiliden merdivene. Üç satırı birden silmek en çok puanı verir.',
     'Klavyede ← → kaydırır, ↑ döndürür, C saklar, P duraklatır.',
   ] },
   '14.02': { steps: [

@@ -1,5 +1,6 @@
 // Counting: Sayaç (13.01, formerly Tık sayacı + Sonsuz sayaç) and Zikirmatik (13.13).
 import { h, card, row, btn, roller, segmented, toggle, css, fmt, toast } from '../ui.js';
+import { tallyNow, tallyRebase } from '../lib/tally.js';
 
 css('count', `.sy-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation;position:relative;overflow:hidden}
 .sy-sub{color:var(--muted);font-size:15px;text-align:center;min-height:20px}
@@ -83,7 +84,8 @@ export default {
   '13.01': { mount(ctx) { // Sayaç: artır, azalt, adım, hedef, otomatik sayma, büyük sayı (yazıyla)
     ctx.fit = true;
     const S = ctx.store;
-    let n = Number(S.get('n', 0)) || 0, goal = S.get('goal', 0), step = S.get('step', 1), auto = false, rate = S.get('rate', 2), wordsOn = S.get('words', false), timer = 0;
+    let goal = S.get('goal', 0), step = S.get('step', 1), rate = S.get('rate', 2), wordsOn = S.get('words', false), timer = 0;
+    let { n, on: auto } = tallyNow(S);
     const num = h('div.sy-num', fmt(n, 0)), numR = roller(num), sub = h('div.sy-sub'), words = h('div.sy-words'), bar = h('div.sy-bar', h('i'));
     const big = h('section.card.grow.sy-card', { role: 'button', 'aria-label': 'Sayaca dokun: artır', tabIndex: 0 }, sub, num, bar, words);
     function show(d = 0) {
@@ -98,19 +100,34 @@ export default {
       if (d) num.animate([{ transform: `scale(${d > 0 ? 1.06 : .95})` }, { transform: 'none' }], { duration: 170, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
     }
     function add(d) {
+      if (auto) n = tallyNow(S).n;
       const was = n; n = Math.max(0, n + d * step); if (n === was) return;
+      if (auto) tallyRebase(S, n);
       if (goal && was < goal && n >= goal) { ctx.fb.success(); if (auto) setAuto(false); } else ctx.fb.tick(Math.floor(n / 10) !== Math.floor(was / 10));
       show(d);
     }
     big.addEventListener('click', () => add(1));
     big.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add(1); } });
     ctx.listen(document, 'keydown', e => { if (e.target.closest && e.target.closest('input')) return; if (e.key === 'ArrowUp' || e.key === '+') { e.preventDefault(); add(1); } if (e.key === 'ArrowDown' || e.key === '-') { e.preventDefault(); add(-1); } });
-    // otomatik: counts by itself while the tool is open (it stops at the goal, and when you leave)
-    const autoT = toggle('Otomatik say', false, v => setAuto(v));
-    function setAuto(v) { auto = v; clearInterval(timer); if (v) timer = setInterval(() => add(1), 1000 / rate); autoT.el.querySelector('input').checked = v; show(); }
+    // otomatik: counts on the clock (lib/tally.js), so it goes on on the home screen too; it stops at the goal
+    const autoT = toggle('Otomatik say', auto, v => setAuto(v));
+    function tick() {
+      const was = n, t = tallyNow(S); if (t.n === was && !t.hit) return;
+      n = t.n; if (t.hit) { ctx.fb.success(); setAuto(false); return; }
+      ctx.fb.tick(Math.floor(n / 10) !== Math.floor(was / 10)); show(1);
+    }
+    function setAuto(v) {
+      clearInterval(timer);
+      if (v) { if (!auto) S.set('auto', { at: Date.now(), base: n, rate, step }); timer = setInterval(tick, 1000 / rate); }
+      else if (auto) { n = tallyNow(S).n; S.set('auto', null); }
+      auto = v; autoT.el.querySelector('input').checked = v; show();
+    }
+    // a new rate or step while it runs: go on from the current value
+    function retime() { if (!auto) return; tick(); if (!auto) return; n = tallyNow(S).n; S.set('auto', { at: Date.now(), base: n, rate, step }); clearInterval(timer); timer = setInterval(tick, 1000 / rate); show(); }
+    if (auto) setAuto(true);
     ctx.cleanup(() => clearInterval(timer));
-    const rateSeg = segmented([[1, '1/sn'], [2, '2'], [5, '5'], [10, '10']], rate, v => { rate = +v; S.set('rate', rate); if (auto) setAuto(true); }); rateSeg.el.querySelectorAll('button').forEach(b => { b.style.minWidth = '38px'; });
-    const stepSeg = segmented([[1, '×1'], [10, '×10'], [100, '×100'], [1000, '×1000'], [1000000, '×1 mn']], step, v => { step = +v; S.set('step', step); show(); });
+    const rateSeg = segmented([[1, '1/sn'], [2, '2'], [5, '5'], [10, '10']], rate, v => { rate = +v; S.set('rate', rate); retime(); }); rateSeg.el.querySelectorAll('button').forEach(b => { b.style.minWidth = '38px'; });
+    const stepSeg = segmented([[1, '×1'], [10, '×10'], [100, '×100'], [1000, '×1000'], [1000000, '×1 mn']], step, v => { step = +v; S.set('step', step); retime(); show(); });
     const goalIn = h('input', { type: 'text', inputmode: 'numeric', value: goal || '', placeholder: 'yok', 'aria-label': 'Hedef' });
     goalIn.addEventListener('change', () => { goal = Math.max(0, Math.round(Number(goalIn.value.replace(/\D/g, ''))) || 0); goalIn.value = goal || ''; S.set('goal', goal); show(); });
     const wordsT = toggle('Büyük sayıyı yazıyla göster', wordsOn, v => { wordsOn = v; S.set('words', v); show(); });

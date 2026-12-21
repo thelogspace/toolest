@@ -1,22 +1,33 @@
 // Toolest games: what the three games (js/tools/arcade.js) and their live cubes (js/faces.js) share.
-// Toolest's own designs: the shapes are the seven ways four squares join edge to edge (plain geometry);
-// the palette, the block's look, the firefly, the reeds and every name here are drawn for Toolest.
+// Toolest's own designs: the shapes are plain geometry (squares joined edge to edge, two to six of them);
+// the set, the palette, the block's look, the firefly, the reeds and every name here are drawn for Toolest.
 
 // ——— Blok Yağmuru (14.01) ———
-// Colours by shape: bar, square, T, S, Z, J, L
-export const PAL = ['#FF6B6B', '#3DD6C4', '#FFB547', '#A78BFF', '#B5E655', '#FF7AC6', '#5AB0FF'];
+// Eleven shapes of 2 to 6 squares, each in a box of at most 3×3 (it turns inside it):
+// ikili, üçlü çubuk, üçlü köşe, kare, tepe, bayrak, kova, artı, büyük köşe, tuğla, merdiven
 const BASE = [
-  [4, [[0, 1], [1, 1], [2, 1], [3, 1]]],
+  [2, [[0, 0], [1, 0]]],
+  [3, [[0, 1], [1, 1], [2, 1]]],
+  [2, [[0, 0], [0, 1], [1, 1]]],
   [2, [[0, 0], [1, 0], [0, 1], [1, 1]]],
   [3, [[1, 0], [0, 1], [1, 1], [2, 1]]],
-  [3, [[1, 0], [2, 0], [0, 1], [1, 1]]],
-  [3, [[0, 0], [1, 0], [1, 1], [2, 1]]],
-  [3, [[0, 0], [0, 1], [1, 1], [2, 1]]],
-  [3, [[2, 0], [0, 1], [1, 1], [2, 1]]],
+  [3, [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]]],
+  [3, [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]]],
+  [3, [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]]],
+  [3, [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]]],
+  [3, [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]]],
+  [3, [[0, 0], [0, 1], [1, 1], [0, 2], [1, 2], [2, 2]]],
 ];
+// colours by shape (the first seven are shared with the other games)
+export const PAL = ['#FF6B6B', '#3DD6C4', '#FFB547', '#A78BFF', '#B5E655', '#FF7AC6', '#5AB0FF', '#FF8A4C', '#34C77B', '#FFE066', '#D79BFF'];
 export const BOX = BASE.map(b => b[0]);
-// ROT[shape][turn] = the four cells, turned clockwise inside the shape's own box
+// ROT[shape][turn] = the cells, turned clockwise inside the shape's own box
 export const ROT = BASE.map(([n, c]) => { const out = [c]; for (let r = 1; r < 4; r++) out.push(out[r - 1].map(([x, y]) => [n - 1 - y, x])); return out; });
+// how many of the four turns look different (the square: one, the bars and the brick: two)
+const shapeKey = c => { const x0 = Math.min(...c.map(p => p[0])), y0 = Math.min(...c.map(p => p[1])); return c.map(([x, y]) => (x - x0) + ',' + (y - y0)).sort().join(' '); };
+export const TURNS = ROT.map(rs => { const k0 = shapeKey(rs[0]); for (let r = 1; r < 4; r++) if (shapeKey(rs[r]) === k0) return r; return 4; });
+// the top row a shape uses (the bar sits in its box's middle row)
+export const TOP = ROT.map(rs => Math.min(...rs[0].map(p => p[1])));
 
 export function fits(B, C, R, cells, x, y) {
   for (const [cx, cy] of cells) {
@@ -27,10 +38,12 @@ export function fits(B, C, R, cells, x, y) {
   return true;
 }
 export const landY = (B, C, R, cells, x, y) => { while (fits(B, C, R, cells, x, y + 1)) y++; return y; };
-// every shape once in each round of seven, in a shuffled order: no long droughts, no floods
+// each round of fifteen holds every shape, the small ones (ikili, çubuk, köşe, tepe) twice, shuffled:
+// four squares a piece on average, no long droughts, no floods
+const ROUND = [0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10];
 export function bag(rand = Math.random) {
   let q = [];
-  return () => { if (!q.length) { q = [0, 1, 2, 3, 4, 5, 6]; for (let i = 6; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } } return q.pop(); };
+  return () => { if (!q.length) { q = ROUND.slice(); for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } } return q.pop(); };
 }
 export function fullRows(B, C, R) {
   const out = [];
@@ -45,7 +58,7 @@ export function collapse(B, C, R, rows) {
 // The cube's autopilot: tries every turn and column and keeps the flattest result
 export function bestMove(B, C, R, k) {
   let best = null; const T = new Uint8Array(B.length);
-  for (let r = 0; r < (k === 1 ? 1 : 4); r++) {
+  for (let r = 0; r < TURNS[k]; r++) {
     const cells = ROT[k][r];
     for (let x = -2; x < C; x++) {
       if (!fits(B, C, R, cells, x, 0)) continue;

@@ -16,6 +16,10 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.83', date: '2026-12-21', title: 'Sayaç ve yeni bloklar', notes: [
+    'Sayaç’ta Otomatik say açıkken ana ekrandayken ve uygulama kapalıyken de sayım sürer; ana ekrandaki küp canlı sayıyı gösterir. Hedefe ulaşınca kendiliğinden durur.',
+    'Blok Yağmuru’nda yeni parça takımı: 2, 3, 4, 5 ve 6 kareden oluşan 11 şekil (ikili, çubuk, köşe, kare, tepe, bayrak, kova, artı, büyük köşe, tuğla, merdiven). En büyük silme artık üç satır: “Üçlü!”.',
+  ] },
   { v: '1.0.82', date: '2026-12-20', title: 'Yayına hazırlık', notes: [
     'Alttaki arama düğmesi büyüdü. Arama kutusundaki ✕ yazılanı siler ve klavyeyi kapatır.',
     'Fener açılınca flaş hemen yanar; flaşı olmayan cihazda ekran ışığı açılır. QR okuyucu ve mikrofonlu araçlar ek dokunuş beklemeden başlar.',

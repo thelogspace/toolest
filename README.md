@@ -4,6 +4,11 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.83 · Sayaç ve yeni bloklar
+
+- Sayaç (13.01) otomatik sayımı saate bağlı: `js/lib/tally.js` mağazada `auto = { at, base, rate, step }` tutar; değer `base + ⌊geçen sn · rate⌋ · step` ile hesaplanır. Araç kapalıyken, ana ekranda ve uygulama kapalıyken de sayar; küp (`faces.js` 13.01) her saniye canlı değeri gösterir. Elle artırma, hız ya da adım değişince sayım o değerden devam eder (`tallyRebase`). Hedefe ulaşınca durur.
+- Blok Yağmuru (14.01) parçaları: 2–6 kareli 11 şekil, hepsi en fazla 3×3 kutuda döner (`BASE`, `TURNS`, `TOP` `js/lib/arcade.js`). Torba 15'lik: ikili, çubuk, köşe ve tepe iki kez, diğerleri bir kez (ortalama 4 kare). En uzun parça 3 satır olduğundan büyük silme `BIG = 3` (Üçlü!, art arda bonusu).
+
 ## 1.0.82 · Yayına hazırlık
 
 - `js/version.js` içindeki `IN_APP`: dosyalar bir iOS/Android uygulama kabuğunda (http(s) olmayan adres ya da Capacitor) çalışıyorsa doğrudur. Uygulamada kurulum satırı ve service worker yoktur, çevrimdışı durumu hazır sayılır, dosyalar `ui.download` ile sistem paylaşım sayfasına verilir.
@@ -329,7 +334,7 @@ Analog ve paletli saatlerin açılışı 00.00’dan başlar. Kart, araç ve sek
 ## 1.0.30: Üç oyun
 
 - **Oyun kategorisi (14):** `js/tools/arcade.js` (araçlar) ve `js/lib/arcade.js` (araçla küpün paylaştığı parçalar: parça şekilleri, 7'lik torba, blok sprite önbelleği, ateşböceği ve saz çizimi, küp otopilotları). Adlar, renkler, çizimler ve sesler Toolest'in kendi tasarımı; hiçbir oyunun adı, görünümü, sesi ya da bölümü kullanılmadı.
-- **14.01 Blok Yağmuru:** 9×18 kuyu, dört karelik yedi şekil, duvar itmeli döndürme, saklama, sıradaki üç parça, iniş göstergesi (köşe işaretleri + ışık), 0,5 sn kilit gecikmesi (15 harekete kadar yenilenir), satır puanı 100/250/450/800 × seviye, zincir ve art arda (×1,5) bonusu, temiz tahta bonusu, her 10 satırda seviye. Oyun bitince yığın dağılır. Dokunma hareketleri + 5 tuş (basılı tutunca tekrar) + klavye (← → ↓ ↑ Z X boşluk C P).
+- **14.01 Blok Yağmuru:** 9×18 kuyu, 2–6 kareli on bir şekil, duvar itmeli döndürme, saklama, sıradaki üç parça, iniş göstergesi (köşe işaretleri + ışık), 0,5 sn kilit gecikmesi (15 harekete kadar yenilenir), satır puanı 100/250/450/800 × seviye, zincir ve art arda (×1,5) bonusu, temiz tahta bonusu, her 10 satırda seviye. Oyun bitince yığın dağılır. Dokunma hareketleri + 5 tuş (basılı tutunca tekrar) + klavye (← → ↓ ↑ Z X boşluk C P).
 - **14.02 Yılancık:** ızgara ekrana göre seçilir; adımlar arası ara konumla akıcı çizim; 3 dönüşlük girdi kuyruğu; duvarlı/geçişli kip (rekor kip başına), üç hız, her meyvede hızlanma, 7 sn'lik altın meyve. Başlangıç ekranında otopilot oynar.
 - **14.03 Ateşböceği:** dünya 100 birim yüksekliğinde (her ekranda aynı zorluk); yerçekimi, kanat çırpma, daralan aralık ve artan hız; parıltılar +1; paralaks tepeler, ay, yıldızlar, çimen. Dokunma, boşluk/↑/W.
 - **Ortak:** puan satırı, ses aç/kapa (`fb.beep`, araç ses kanalı), duraklat; sayfa gizlenince ya da pencere odağı gidince duraklar; rekor `store.tool(id)` içinde `best`. Yatay telefonda (`orientation: landscape` ve `max-height: 560px`) alt tuş şeridi gizlenir, tuşlar alanın alt köşelerine geçer.
