@@ -29,11 +29,22 @@ p.evaluate("""() => {
 p.locator('#dots i').nth(2).tap()
 session = p.context.new_cdp_session(p)
 
-def swipe(xs):
+def swipe(xs, hold=False):
     for i,x in enumerate(xs):
         session.send('Input.dispatchTouchEvent', dict(type='touchMove' if i else 'touchStart',
                                                      touchPoints=[dict(x=x,y=310)]))
         p.wait_for_timeout(32)
+    if hold:
+        # Sample the actual canvas pixels while the contact is still down.
+        snapshot = """() => [...document.querySelectorAll('.page.turning')]
+          .find(el => el.querySelector('.cf-name')?.textContent === 'Blok Yağmuru')
+          ?.querySelector('canvas')?.toDataURL()"""
+        frames = []
+        for _ in range(8):
+            frames.append(p.evaluate(snapshot))
+            p.wait_for_timeout(100)
+        print(len(set(frames)), 'distinct frames before touchEnd')
+        assert all(frames) and len(set(frames)) >= 4
     session.send('Input.dispatchTouchEvent', dict(type='touchEnd', touchPoints=[]))
 
 def check_games(expected):
@@ -51,7 +62,7 @@ p.wait_for_function("""() => [...document.querySelectorAll('.page')].every(el =>
     el.style.visibility === 'hidden' || (!el.classList.contains('turning') &&
     el.querySelector('.cf-name')?.textContent !== 'Blok Yağmuru'))""")
 p.evaluate('samples.length = 0')
-swipe([290,230,140,50])
+swipe([290,230,140,85], hold=True)
 check_games(False)
 assert not errors, errors
 b.close()

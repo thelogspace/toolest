@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.88 · Canlı kart geçişleri
+
+Kaydırma sırasında görünen kartların canlı önizlemeleri çalışır. Hareketli önizlemeler geçiş boyunca saniyede en fazla 24 kare hedefler.
+
 ## 1.0.87 · İngilizce önizleme
 
 Ayarlar, ortak sekmeler ve görev araması için İngilizce kapsamı genişledi. Dil değişimini ve arama yönlendirmelerini denemek için `python tests/language.py` çalıştır.

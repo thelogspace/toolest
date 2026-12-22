@@ -119,7 +119,10 @@ export class Board {
     stage.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const b = this.blockOf(e.target); if (b) { e.preventDefault(); this.tap(b); } });
     stage.addEventListener('contextmenu', e => e.preventDefault());
     new ResizeObserver(() => this.relayout()).observe(stage);
-    setInterval(() => { this.tickFaces(); this.heal(); }, 1000);
+    setInterval(() => {
+      for (const p of this.pages.values()) if (p.el.style.visibility !== 'hidden') this.tickFaces(p);
+      this.heal();
+    }, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.heal(); });
 
   }
@@ -281,6 +284,7 @@ export class Board {
     for (const p of this.pages.values()) {
       const ang = a + p.k * 90, show = p.k === 0 || (turning && Math.abs(ang) < 90);
       if (show && p.el.style.visibility === 'hidden') {
+        for (const b of p.blocks.values()) b.wake?.();
         this.tickFaces(p);
         if (turning && p.k && this.visible && !this.edit) revealCards(p, false);
       }
@@ -405,7 +409,9 @@ export class Board {
         target: data.tab ? t.name : null, tab:data.tab, instance:data.instance,
         ink: () => (b.ink ||= getComputedStyle(faceEl).color),
         accent: () => (b.acc ||= cssColor(faceEl, 'var(--gc)')),
-        active: () => this.visible && b.page.index === this.page && !this.angle.moving && !(this.g && this.g.mode === 'page'),
+        active: () => this.visible && !document.hidden && b.page.el.style.visibility !== 'hidden',
+        sliding: () => Math.abs(this.angle.value) > .01,
+        onWake: fn => { b.wake = fn; },
         store: id => store.tool(data.instance && id===data.id ? id+'@'+data.instance : id),
         loc: () => store.tool('_global').get('loc', null) || DEFAULT_LOC,
         size: () => b.size || 's',   // s: one cell · w: wide (2×1) · t: tall (1×2)
@@ -416,7 +422,7 @@ export class Board {
     if (inst && b.el.isConnected) requestAnimationFrame(() => fitFace(b));
     return inst;
   }
-  unmountFace(b) { try { b.inst && b.inst.cleanup && b.inst.cleanup(); } catch {} b.inst = null; }
+  unmountFace(b) { b.wake = null; try { b.inst && b.inst.cleanup && b.inst.cleanup(); } catch {} b.inst = null; }
   // Safety net: with no finger down and nothing animating, the board must rest flat on one page. If a
   // turn was ever left half-way (an interrupted gesture, the app sent to the background mid-turn…),
   // ease it back instead of leaving the neighbour page standing on its edge over the cubes.

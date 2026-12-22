@@ -79,18 +79,26 @@ function eight() {
   return (EIGHT = out);
 }
 function animLoop(api, fps, fn) {
-  let on = true, last = 0;
-  // Wakes only when it has work: every frame at high rates, on a timer at low ones, and twice a second
-  // while the cube is off screen or covered (no frame callbacks at all then).
+  let on = true, last = 0, sleep = 0;
+  // A neighbour can enter mid-gesture. Replace its pending poll, never fork the loop.
+  api.onWake?.(() => {
+    if (!on || !sleep) return;
+    clearTimeout(sleep);
+    sleep = 0;
+    requestAnimationFrame(f);
+  });
   const later = ms => setTimeout(() => on && requestAnimationFrame(f), ms);
   const f = now => { if (!on) return;
-    if (!api.active()) { last = 0; later(400); return; }
-    if (last && now - last < 1000 / fps - 2) { requestAnimationFrame(f); return; } // 60 fps cap on 90/120 Hz screens
+    if (!api.active()) { last = 0;
+      sleep = setTimeout(() => { sleep = 0; if (on) requestAnimationFrame(f); }, 400);
+      return; }
+    const rate = api.sliding?.() ? Math.min(24, fps) : fps;
+    if (last && now - last < 1000 / rate - 2) { requestAnimationFrame(f); return; } // 60 fps cap on 90/120 Hz screens
     const r = fn(last ? Math.min(.1, (now - last) / 1000) : .016); last = now;
     if (r === false) later(500);   // nothing to show yet (a sensor that has not spoken): look again in a while
-    else if (fps >= 30) requestAnimationFrame(f); else later(1000 / fps - 8); };
+    else if (rate >= 30) requestAnimationFrame(f); else later(1000 / rate - 8); };
   requestAnimationFrame(f);
-  return () => { on = false; };
+  return () => { on = false; clearTimeout(sleep); };
 }
 
 // Use only local preferences and the current date. No recording or permission requests.
@@ -267,6 +275,9 @@ export const FACES = {
     };
     let tm = 0;
     const loop = () => { raf = 0; if (!stopwatch.st().running) return; if (api.active()) { draw(); raf = requestAnimationFrame(loop); } else tm = setTimeout(() => { tm = 0; if (!raf) raf = requestAnimationFrame(loop); }, 400); };
+    api.onWake?.(() => {
+      if (tm) { clearTimeout(tm); tm = 0; if (!raf) raf = requestAnimationFrame(loop); }
+    });
     const kick = () => { draw(); if (stopwatch.st().running && !raf && !tm) raf = requestAnimationFrame(loop); };
     kick();
     return { update: kick, action() { const on = stopwatch.toggle(); on ? fb.select() : fb.thock(.6); kick(); }, cleanup() { cancelAnimationFrame(raf); clearTimeout(tm); } };
