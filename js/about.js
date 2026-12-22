@@ -16,6 +16,10 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.90', date: '2026-12-22', title: 'Blok Yağmuru · Akıcı düşüş', notes: [
+    'Bloklar ekrana girdikleri andan itibaren seviyenin hızında düşüyor.',
+    'Bloklar zemine veya başka bir bloğa değince hafifçe sıkışıp yerine oturuyor.'
+  ] },
   { v: '1.0.89', date: '2026-12-22', title: 'Blok Yağmuru ve dokunma geri bildirimi', notes: [
     'Blok Yağmuru alanı 18 satırdan 20 satıra çıktı. Yeni bloklar yukarıdan süzülerek giriyor.',
     'Hızlı in düğmesini basılı tuttukça blok hızlanıyor. Düğmeyi bırakınca bloğun yukarı sıçraması düzeltildi.',

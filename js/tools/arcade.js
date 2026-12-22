@@ -3,6 +3,7 @@
 // Each keeps its best score in its own store ('best'); the home-screen cubes play themselves (js/faces.js).
 // Touch, on-screen keys and a keyboard all work; the game pauses itself when the page is hidden.
 import { h, card, css, canvasBox, segmented, setText, fmt, clamp } from '../ui.js';
+import { reduced } from '../motion.js';
 import { PAL, BOX, ROT, TOP, fits, landY, bag, fullRows, collapse, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, theme, onTheme, fieldBg } from '../lib/arcade.js';
 
 css('arcade', `
@@ -140,7 +141,7 @@ function blocks(ctx) {
   const { cv, S, tone } = sh, B = new Uint8Array(C1 * R1);
   let next = bag(), queue = [], cur = null, holdK = -1, canHold = true;
   let score = 0, lines = 0, level = 1, startLv = S.get('start', 1), chain = -1, b2b = false, best = S.get('best', 0);
-  let state = 'ready', entry = 0, lock = 0, lockN = 0, soft = false, softT = 0, slam = null, slide = 0, clearing = null, parts = [], pops = [], streaks = [], glow = null, shake = 0, ms = 0, L = null, bg = null, t = 0;
+  let state = 'ready', lock = 0, lockN = 0, soft = false, softT = 0, slam = null, slide = 0, clearing = null, parts = [], pops = [], streaks = [], glow = null, shake = 0, ms = 0, L = null, bg = null, t = 0;
   const cells = p => ROT[p.k][p.r];
   const live = () => state === 'play' && cur && !clearing && !slam;
   const grounded = () => !fits(B, C1, R1, cells(cur), cur.x, cur.y + 1);
@@ -152,8 +153,10 @@ function blocks(ctx) {
     cur = { k, r: 0, x: Math.floor((C1 - BOX[k]) / 2), y: -TOP[k] };
     lock = lockN = slide = softT = 0;
     if (!fits(B, C1, R1, cells(cur), cur.x, cur.y)) { if (fits(B, C1, R1, cells(cur), cur.x, cur.y - 1)) cur.y--; else return gameOver(); }
-    // Start just above the clipped well without changing spawn collision rules.
-    entry = Math.max(0, cur.y + 1 + Math.max(...cells(cur).map(([, y]) => y)));
+    // Enter through the same gravity loop as every other row.
+    cur.scoreFrom = cur.y;
+    cur.y = -1 - Math.max(...cells(cur).map(([, y]) => y));
+    cur.contact = null;
   }
   const move = dx => {
     if (!live() || !fits(B, C1, R1, cells(cur), cur.x + dx, cur.y)) return false;
@@ -164,10 +167,10 @@ function blocks(ctx) {
     const r = (cur.r + d + 4) % 4, c = ROT[cur.k][r];
     for (const [kx, ky] of KICKS) if (fits(B, C1, R1, c, cur.x + kx, cur.y + ky)) { cur.r = r; cur.x += kx; cur.y += ky; touched(); tone(560, .04, .07, 0, 'triangle'); return; }
   };
-  const down = () => { if (!live() || grounded()) return false; cur.y++; score++; slide = 0; return true; };
+  const down = () => { if (!live() || grounded()) return false; cur.y++; if (cur.y > cur.scoreFrom) score++; slide = 0; return true; };
   const hardDrop = () => {
     if (!live()) return;
-    entry = 0; slam = { y0: cur.y, acc: slide }; soft = false; tone(240, .12, .06, 0, 'triangle');   // it falls fast but visibly, then locks
+    slam = { y0: cur.y, acc: slide }; soft = false; tone(240, .12, .06, 0, 'triangle');   // it falls fast but visibly, then locks
   };
   const hold = () => {
     if (!live() || !canHold) return;
@@ -177,7 +180,7 @@ function blocks(ctx) {
   function lockPiece() {
     let above = false; const at = [];
     for (const [cx, cy] of cells(cur)) { const Y = cur.y + cy; if (Y < 0) above = true; else { B[Y * C1 + cur.x + cx] = cur.k + 1; at.push([cur.x + cx, Y]); } }
-    glow = { at, t: 0 }; canHold = true; ctx.fb.haptic(7);
+    glow = { at, t: 0, contact: cur.contact ?? ms, bottom: 1 + Math.max(...at.map(([, y]) => y)) }; canHold = true; ctx.fb.haptic(7);
     if (above) return gameOver();
     const full = fullRows(B, C1, R1); cur = null;
     if (!full.length) { chain = -1; tone(120, .07, .16, 0, 'triangle'); spawn(); return; }
@@ -252,6 +255,12 @@ function blocks(ctx) {
   }
   cv.onResize = layout; sh.onTheme(() => { if (L) { layout(); draw(); } });
 
+  // Compress toward the contact plane, then ease back without a bounce.
+  function compression(contact) {
+    if (contact == null || ms - contact >= 170 || reduced()) return 0;
+    const u = (ms - contact) / 170;
+    return .095 * Math.sin(Math.PI * Math.pow(u, .6));
+  }
   const piece = (g, k, r, x, y, s, a = 1) => { g.globalAlpha = a; const im = block(PAL[k], s); for (const [cx, cy] of ROT[k][r]) g.drawImage(im, x + cx * s, y + cy * s, s, s); g.globalAlpha = 1; };
   const preview = (g, k, cx, cy, s, a = 1) => {
     let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, y] of ROT[k][0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -266,13 +275,26 @@ function blocks(ctx) {
     if (state === 'play' && top < 5) { const a = (.1 + .06 * Math.sin(t * 7)) * (5 - top) / 5, gr = g.createLinearGradient(0, by, 0, by + s * 6); gr.addColorStop(0, `rgba(255,70,90,${a})`); gr.addColorStop(1, 'rgba(255,70,90,0)'); g.fillStyle = gr; g.fillRect(bx, by, bw, s * 6); }
     g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip();
     const cl = clearing ? Math.min(1, clearing.t / .3) : 0;
+    const impact = glow ? compression(glow.contact) : 0;
     for (let y = 0; y < R1; y++) {
       const gone = clearing && clearing.rows.includes(y), k = gone ? 1 - cl : 1;
-      for (let x = 0; x < C1; x++) { const v = B[y * C1 + x]; if (!v) continue; const z = s * k; g.drawImage(block(PAL[v - 1], s), bx + x * s + (s - z) / 2, by + y * s + (s - z) / 2, z, z); }
+      for (let x = 0; x < C1; x++) {
+        const v = B[y * C1 + x]; if (!v) continue;
+        const z = s * k;
+        const press = impact && glow.at.some(([gx, gy]) => gx === x && gy === y) ? impact : 0;
+        const offset = press ? (glow.bottom - y) * s * press : 0;
+        g.drawImage(block(PAL[v - 1], s), bx + x * s + (s - z) / 2, by + y * s + (s - z) / 2 + offset, z, z * (1 - press));
+      }
       if (gone) { g.fillStyle = `rgba(255,255,255,${.75 * (1 - cl)})`; g.fillRect(bx, by + y * s, bw, s); }
     }
     for (const q of streaks) { const a = Math.max(0, .35 - q.t * 1.4); if (a <= 0) continue; const gr = g.createLinearGradient(0, by + q.y0 * s, 0, by + (q.y1 + 1) * s); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, mix(q.c, '#ffffff', .3).replace('rgb', 'rgba').replace(')', `,${a})`)); g.fillStyle = gr; g.fillRect(bx + q.x * s + s * .15, by + q.y0 * s, s * .7, (q.y1 - q.y0 + 1) * s); }
-    if (glow && glow.t < .2) { g.fillStyle = `rgba(255,255,255,${.5 * (1 - glow.t / .2)})`; for (const [x, y] of glow.at) { rrect(g, bx + x * s + 1, by + y * s + 1, s - 2, s - 2, s * .22); g.fill(); } }
+    if (glow && glow.t < .2) {
+      g.save();
+      g.translate(0, (by + glow.bottom * s) * impact);
+      g.scale(1, 1 - impact);
+      g.fillStyle = `rgba(255,255,255,${.5 * (1 - glow.t / .2)})`; for (const [x, y] of glow.at) { rrect(g, bx + x * s + 1, by + y * s + 1, s - 2, s - 2, s * .22); g.fill(); }
+      g.restore();
+    }
     if (cur) {
       const ly = landY(B, C1, R1, cells(cur), cur.x, cur.y);
       if (ly > cur.y) {   // where it will land: a faint beam and the landing cells' corners
@@ -285,7 +307,13 @@ function blocks(ctx) {
           g.moveTo(x + s - m, y + s - m - e); g.lineTo(x + s - m, y + s - m); g.lineTo(x + s - m - e, y + s - m); g.moveTo(x + m + e, y + s - m); g.lineTo(x + m, y + s - m); g.lineTo(x + m, y + s - m - e); g.stroke(); }
         g.globalAlpha = 1;
       }
-      piece(g, cur.k, cur.r, bx + cur.x * s, by + (cur.y + slide - entry) * s, s, grounded() ? 1 - .3 * Math.min(1, lock / .5) * (.5 + .5 * Math.sin(t * 30)) : 1);
+      const press = compression(cur.contact);
+      if (press) {
+        const base = by + (cur.y + 1 + Math.max(...cells(cur).map(([, y]) => y))) * s;
+        g.save(); g.translate(0, base * press); g.scale(1, 1 - press);
+      }
+      piece(g, cur.k, cur.r, bx + cur.x * s, by + (cur.y + slide) * s, s, grounded() ? 1 - .3 * Math.min(1, lock / .5) * (.5 + .5 * Math.sin(t * 30)) : 1);
+      if (press) g.restore();
     }
     g.restore();
     // next three, and the kept one
@@ -307,11 +335,10 @@ function blocks(ctx) {
     t += dt;
     if (state === 'play') {
       ms += dt * 1000;
-      if (cur && entry > 0) entry = Math.max(0, entry - dt * (soft ? 16 : 8));
       if (clearing) { clearing.t += dt; if (clearing.t >= .3) { collapse(B, C1, R1, clearing.rows); clearing = null; spawn(); } }
       else if (cur && slam) {   // the hard drop: about 42 rows a second, drawn row by row
         slam.acc += dt * 42; slide = 0;
-        while (slam.acc >= 1 && !grounded()) { slam.acc--; cur.y++; score += 2; }
+        while (slam.acc >= 1 && !grounded()) { slam.acc--; cur.y++; if (cur.y > cur.scoreFrom) score += 2; }
         if (grounded()) { const n = cur.y - slam.y0; for (const [cx, cy] of cells(cur)) streaks.push({ x: cur.x + cx, y0: slam.y0 + cy, y1: cur.y + cy, c: PAL[cur.k], t: 0 }); shake = Math.min(.16, .05 + n * .008); slam = null; lockPiece(); }
         else slide = slam.acc;
       }
@@ -325,11 +352,12 @@ function blocks(ctx) {
           slide += dt / ft;
           while (slide >= 1 && !grounded()) {
             slide--; cur.y++;
-            if (soft) score++;
+            if (soft && cur.y > cur.scoreFrom) score++;
           }
           if (grounded()) slide = 0;
         }
       }
+      if (cur) cur.contact = grounded() ? (cur.contact ?? ms) : null;
     }
     for (const p of parts) { p.t += dt; if (p.t > 0) { p.vy += 26 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.a != null) p.a += p.va * dt; } }
     parts = parts.filter(p => p.t < p.max); pops.forEach(p => p.t += dt); pops = pops.filter(p => p.t < 1.2); streaks.forEach(q => q.t += dt); streaks = streaks.filter(q => q.t < .3);
