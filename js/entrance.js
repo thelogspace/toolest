@@ -85,8 +85,19 @@ export function revealCards(page,first) {
     const id = block.data.id;
     if (!allowed.has(id)) allowed.set(id,claimEntrance('card:'+id));
     if (!allowed.get(id)) continue;
+    // During a swipe keep previews opaque. One transform per face, no stagger or redraw.
+    if (!first) {
+      const [kind] = cue(id);
+      const start = kind === 'drop' ? {translate:'0 -5px'}
+        : kind === 'rise' ? {translate:'0 5px'}
+        : kind === 'orbit' || kind === 'turn' ? {rotate:'-3deg'}
+        : {scale:'.965'};
+      block.face.animate?.([start, {translate:'0 0',rotate:'0deg',scale:'1'}],
+        {id:'card-swipe', duration:240, easing:ease});
+      continue;
+    }
     const root = block.face, delay = order++ * 32;
-    if (first) play(block.bob,'lift',delay,400);
+    play(block.bob,'lift',delay,400);
     if (block.inst?.enter) { block.inst.enter(); continue; }
     const [group,rows,ms] = cue(id);
     const path = root.querySelector('.cf-preview path[pathLength]');

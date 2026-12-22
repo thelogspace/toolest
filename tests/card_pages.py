@@ -19,7 +19,8 @@ p.evaluate("""() => {
           !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x => x);
       });
       const replay = page.getAnimations({subtree:true}).some(a => a.effect.getTiming().fill === 'backwards');
-      samples.push([page.classList.contains('turning'), canvases.length, blank, replay]);
+      const entering = page.getAnimations({subtree:true}).some(a => a.id === "card-swipe");
+      samples.push([entering,page.classList.contains('turning'), canvases.length, blank, replay]);
     }
     requestAnimationFrame(frame);
   }
@@ -35,22 +36,23 @@ def swipe(xs):
         p.wait_for_timeout(32)
     session.send('Input.dispatchTouchEvent', dict(type='touchEnd', touchPoints=[]))
 
-def check_games():
-    p.wait_for_function('() => samples.some(s => !s[0])', timeout=5000)
+def check_games(expected):
+    p.wait_for_function('() => samples.some(s => !s[1])', timeout=5000)
     p.wait_for_timeout(200)
     rows = p.evaluate('samples.splice(0)')
-    assert any(row[0] for row in rows), rows
-    assert all(n and not blank and not replay for _,n,blank,replay in rows), rows
+    assert rows[0][:2] == [expected, True], rows
+    assert not any(row[0] for row in rows if not row[1]), rows
+    assert all(n and not blank and not replay for entering,_,n,blank,replay in rows), rows
     print(len(rows), 'frames checked')
 
-check_games()
+check_games(True)
 swipe([45,90,180,290])
 p.wait_for_function("""() => [...document.querySelectorAll('.page')].every(el =>
     el.style.visibility === 'hidden' || (!el.classList.contains('turning') &&
     el.querySelector('.cf-name')?.textContent !== 'Blok Yağmuru'))""")
 p.evaluate('samples.length = 0')
 swipe([290,230,140,50])
-check_games()
+check_games(False)
 assert not errors, errors
 b.close()
 pw.stop()

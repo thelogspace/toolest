@@ -280,7 +280,10 @@ export class Board {
     this.world.style.transform = t; this.float.style.transform = t;
     for (const p of this.pages.values()) {
       const ang = a + p.k * 90, show = p.k === 0 || (turning && Math.abs(ang) < 90);
-      if (show && p.el.style.visibility === 'hidden') this.tickFaces(p);
+      if (show && p.el.style.visibility === 'hidden') {
+        this.tickFaces(p);
+        if (turning && p.k && this.visible && !this.edit) revealCards(p, false);
+      }
       p.el.style.visibility = show ? '' : 'hidden';
       // flat: the pages slide side by side (no 3D: iOS left stale copies of 3D-turned layers on the board)
       if (turning && show) { p.el.classList.add('turning'); p.el.style.transform = `translateX(${(ang / 90 * this.slide()).toFixed(2)}px)`; }
