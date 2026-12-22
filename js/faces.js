@@ -550,7 +550,7 @@ export const FACES = {
   // ——— Deney ———
   '10.09': { full: true, mount(el, api) { // Game of Life, live
     const sz = sizeOf(api), NX = sz === 'w' ? 52 : 26, NY = sz === 't' ? 52 : 26;   // a big cube gets a board as long as itself
-    const cv = canvasIn(el); let a = new Uint8Array(NX * NY), b = new Uint8Array(NX * NY), gen = 0;
+    const cv = canvasIn(el, () => draw()); let a = new Uint8Array(NX * NY), b = new Uint8Array(NX * NY), gen = 0;
     const seed = () => { for (let i = 0; i < a.length; i++) a[i] = Math.random() < .3 ? 1 : 0; gen = 0; };
     seed();
     const draw = () => { const { g, w, h } = cv; if (!w) return; g.clearRect(0, 0, w, h); const s = Math.min(w / NX, h / NY), ox = (w - s * NX) / 2, oy = (h - s * NY) / 2; g.fillStyle = api.accent(); g.globalAlpha = .9; for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) if (a[y * NX + x]) g.fillRect(ox + x * s + .5, oy + y * s + .5, s - 1, s - 1); g.globalAlpha = 1; };
@@ -559,7 +559,7 @@ export const FACES = {
     return { cleanup() { stop(); cv.stop(); } };
   } },
   '10.01': { full: true, mount(el, api) { // double pendulum, live (RK4)
-    const cv = canvasIn(el); let s = [Math.PI * .75, Math.PI * .9, 0, 0]; const trail = [];
+    const cv = canvasIn(el, () => draw()); let s = [Math.PI * .75, Math.PI * .9, 0, 0]; const trail = [];
     const G = 9.81, L = 1, M = 1;
     const der = ([a1, a2, w1, w2]) => { const d = a1 - a2, den = 2 * M + M - M * Math.cos(2 * d);
       const dw1 = (-G * (2 * M + M) * Math.sin(a1) - M * G * Math.sin(a1 - 2 * a2) - 2 * Math.sin(d) * M * (w2 * w2 * L + w1 * w1 * L * Math.cos(d))) / (L * den);

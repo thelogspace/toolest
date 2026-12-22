@@ -254,8 +254,10 @@ export class Board {
     for (let i = 0; i < SLOTS; i++) { const w = div('well', '<span></span>'); el.append(w); p.wells.push(w); }   // one per cell; updateWells places them
     (this.layout[index] || []).forEach((d, i) => { if (d) this.makeBlock(p, i, d); });
     this.updateWells(p);
-    this.pages.set(index, p); this.world.append(el);
     el.style.visibility = p.k === 0 ? '' : 'hidden';
+    this.pages.set(index, p); this.world.append(el);
+    // Measure the complete page together, including neighbours prepared while idle.
+    fitFaces(p.blocks.values(), true);
     return p;
   }
   destroyPage(p) { for (const b of p.blocks.values()) this.unmountFace(b); p.el.remove(); }
@@ -278,6 +280,7 @@ export class Board {
     this.world.style.transform = t; this.float.style.transform = t;
     for (const p of this.pages.values()) {
       const ang = a + p.k * 90, show = p.k === 0 || (turning && Math.abs(ang) < 90);
+      if (show && p.el.style.visibility === 'hidden') this.tickFaces(p);
       p.el.style.visibility = show ? '' : 'hidden';
       // flat: the pages slide side by side (no 3D: iOS left stale copies of 3D-turned layers on the board)
       if (turning && show) { p.el.classList.add('turning'); p.el.style.transform = `translateX(${(ang / 90 * this.slide()).toFixed(2)}px)`; }
@@ -309,10 +312,8 @@ export class Board {
     this.turnTo = target;
     const ok = await this.angle.to(-dir * 90, { v, kind: 'page' });
     if (this.turnTo === target) this.turnTo = null;
-    if (ok) {
-      this.settle(target);
-      if (!this.edit) revealCards(this.cur(),false);
-    }
+    // The destination is already visible during the slide. Never restart its entrance.
+    if (ok) this.settle(target);
   }
   // A finger lands while a turn is still running. Past halfway the turn counts as done: commit it and
   // carry the angle over, so the new swipe continues to the following page instead of redoing this one.
@@ -409,7 +410,7 @@ export class Board {
       try { inst = F.mount(body, api) || {}; } catch (e) { console.error('face', data.id, e); }
     }
     b.inst = inst;
-    if (inst) requestAnimationFrame(() => fitFace(b));
+    if (inst && b.el.isConnected) requestAnimationFrame(() => fitFace(b));
     return inst;
   }
   unmountFace(b) { try { b.inst && b.inst.cleanup && b.inst.cleanup(); } catch {} b.inst = null; }
@@ -430,9 +431,9 @@ export class Board {
       if (Math.abs(bx - x) > .5 || Math.abs(by - y) > .5 || Math.abs(bs - 1) > .002 || Math.abs(bz - this.restZ()) > .02) { b.el.classList.remove('pressed'); b.lifted = false; b.sp.to([x, y, this.restZ(), 0, 0, 1], { kind: 'pop' }); }
     }
   }
-  tickFaces() {
+  tickFaces(p = this.cur()) {
     if (!this.visible || !store.settings.live || document.hidden) return;
-    const p = this.cur(); if (!p) return;
+    if (!p) return;
     const now = new Date();
     const live = [];
     for (const b of p.blocks.values()) if (b.inst && b.inst.update) { try { b.inst.update(now); this.placeLine(b); live.push(b); } catch (e) { console.error(e); } }
@@ -503,11 +504,9 @@ export class Board {
     fb.thock(.8);
   }
   setVisible(v) {
-    const returning = v && !this.visible;
     this.visible = v;
     this.stage.classList.toggle('inert', !v);
     if (v) this.tickFaces();
-    if (returning && !this.edit && !this.first) revealCards(this.cur(),false);
   }
 
   // ——— gestures ———
