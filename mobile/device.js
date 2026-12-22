@@ -1,4 +1,4 @@
-import {registerPlugin} from '@capacitor/core';
+import {Capacitor,registerPlugin} from '@capacitor/core';
 import {App} from '@capacitor/app';
 import {Haptics, ImpactStyle} from '@capacitor/haptics';
 import {Filesystem as fs,Directory} from '@capacitor/filesystem';
@@ -8,6 +8,18 @@ import {Geolocation} from '@capacitor/geolocation';
 import {Keyboard} from '@capacitor/keyboard';
 
 const plugin=registerPlugin('Toolest');
+let lastPulse=-Infinity;
+function haptic(p){
+  if(Capacitor.getPlatform()!=='android'){
+    return Haptics.impact({style:Array.isArray(p)?ImpactStyle.Heavy:p>=14?ImpactStyle.Medium:ImpactStyle.Light}).catch(()=>{});
+  }
+  // Collapse multi-pulse feedback into one short tap. The app already scales p by preference.
+  const now=performance.now();
+  if(now-lastPulse<85)return;
+  lastPulse=now;
+  const strength=Array.isArray(p)?Math.max(...p.filter((_,i)=>i%2===0)):p;
+  return plugin.tap({strength}).catch(()=>{});
+}
 const directory=Directory.Cache;
 const clean=path=>fs.rmdir({directory,path,recursive:true}).catch(()=>{});
 async function exportFile(blob,filename,share=false){
@@ -112,7 +124,7 @@ globalThis.ToolestDevice={
   torch:async enabled=>(await plugin.torch({enabled})).enabled,
   settings:()=>plugin.settings(), minimize:()=>App.minimizeApp(),
   save:exportFile,share:(blob,name)=>exportFile(blob,name,true),
-  haptic:p=>Haptics.impact({style:Array.isArray(p)?ImpactStyle.Heavy:p>=14?ImpactStyle.Medium:ImpactStyle.Light}).catch(()=>{}),
+  haptic,
   position:options=>Geolocation.getCurrentPosition(options),
   timer
 };

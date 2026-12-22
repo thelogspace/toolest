@@ -61,7 +61,6 @@ export const I = {
   rot: '<path d="M18.5 12.5a6.5 6.5 0 1 1-2-4.7"/><path d="M17.4 3.8v4.3h-4.3"/>',
   turnL: '<path d="M17 19v-6.5A4.5 4.5 0 0 0 12.5 8H6"/><path d="M9.5 4.5L6 8l3.5 3.5"/>', turnR: '<path d="M7 19v-6.5A4.5 4.5 0 0 1 11.5 8H18"/><path d="M14.5 4.5L18 8l-3.5 3.5"/>',
   soft: '<path d="M6 7l6 6 6-6M6 12.5l6 6 6-6"/>',
-  drop: '<path d="M12 4v10.5M7.5 10l4.5 4.5 4.5-4.5M5.5 19.5h13"/>',
 };
 export const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const SIDE_Q = '(orientation: landscape) and (max-height: 560px)';
@@ -130,7 +129,7 @@ export function padKey(ctx, label, icon, fn, { repeat = false, up = null } = {})
 }
 
 // ————————————————————————————— 14.01 Blok Yağmuru —————————————————————————————
-const C1 = 9, R1 = 18;
+const C1 = 9, R1 = 20;
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1], [-2, 0], [2, 0]];
 const fallTime = lv => Math.max(.04, .85 * Math.pow(.82, lv - 1));   // seconds per row
 // the tallest shape is three rows, so three rows at once is the big clear
@@ -141,7 +140,7 @@ function blocks(ctx) {
   const { cv, S, tone } = sh, B = new Uint8Array(C1 * R1);
   let next = bag(), queue = [], cur = null, holdK = -1, canHold = true;
   let score = 0, lines = 0, level = 1, startLv = S.get('start', 1), chain = -1, b2b = false, best = S.get('best', 0);
-  let state = 'ready', fall = 0, lock = 0, lockN = 0, soft = false, softT = 0, slam = null, slide = 0, clearing = null, parts = [], pops = [], streaks = [], glow = null, shake = 0, ms = 0, L = null, bg = null, t = 0;
+  let state = 'ready', entry = 0, lock = 0, lockN = 0, soft = false, softT = 0, slam = null, slide = 0, clearing = null, parts = [], pops = [], streaks = [], glow = null, shake = 0, ms = 0, L = null, bg = null, t = 0;
   const cells = p => ROT[p.k][p.r];
   const live = () => state === 'play' && cur && !clearing && !slam;
   const grounded = () => !fits(B, C1, R1, cells(cur), cur.x, cur.y + 1);
@@ -151,8 +150,10 @@ function blocks(ctx) {
     while (queue.length < 4) queue.push(next());
     if (k == null) k = queue.shift();
     cur = { k, r: 0, x: Math.floor((C1 - BOX[k]) / 2), y: -TOP[k] };
-    lock = lockN = fall = 0;
+    lock = lockN = slide = softT = 0;
     if (!fits(B, C1, R1, cells(cur), cur.x, cur.y)) { if (fits(B, C1, R1, cells(cur), cur.x, cur.y - 1)) cur.y--; else return gameOver(); }
+    // Start just above the clipped well without changing spawn collision rules.
+    entry = Math.max(0, cur.y + 1 + Math.max(...cells(cur).map(([, y]) => y)));
   }
   const move = dx => {
     if (!live() || !fits(B, C1, R1, cells(cur), cur.x + dx, cur.y)) return false;
@@ -163,10 +164,10 @@ function blocks(ctx) {
     const r = (cur.r + d + 4) % 4, c = ROT[cur.k][r];
     for (const [kx, ky] of KICKS) if (fits(B, C1, R1, c, cur.x + kx, cur.y + ky)) { cur.r = r; cur.x += kx; cur.y += ky; touched(); tone(560, .04, .07, 0, 'triangle'); return; }
   };
-  const down = () => { if (!live() || grounded()) return false; cur.y++; score++; fall = 0; return true; };
+  const down = () => { if (!live() || grounded()) return false; cur.y++; score++; slide = 0; return true; };
   const hardDrop = () => {
     if (!live()) return;
-    slam = { y0: cur.y, acc: 0 }; soft = false; tone(240, .12, .06, 0, 'triangle');   // it falls fast but visibly, then locks
+    entry = 0; slam = { y0: cur.y, acc: slide }; soft = false; tone(240, .12, .06, 0, 'triangle');   // it falls fast but visibly, then locks
   };
   const hold = () => {
     if (!live() || !canHold) return;
@@ -230,8 +231,8 @@ function blocks(ctx) {
 
   // ——— layout: the well, and beside it what comes next and what is kept ———
   function layout() {
-    const W = cv.w, H = cv.h, wide = W > H * 1.08, pad = 10, side = wide ? 8.4 : 3.9;
-    const s = Math.max(6, Math.floor(Math.min((W - pad * 2) / (C1 + side), (H - pad * 2) / R1)));
+    const W = cv.w, H = cv.h, wide = W > H * 1.08, pad = 7, side = wide ? 8.4 : 3.9;
+    const s = Math.max(6, Math.min((W - pad * 2) / (C1 + side), (H - pad * 2) / R1));
     const bw = s * C1, bh = s * R1, by = Math.round((H - bh) / 2);
     let bx, nx, hx, hy;
     if (wide) { bx = Math.round((W - bw) / 2); nx = bx + bw + s * .6; hx = bx - s * 4.2; hy = by; }
@@ -284,7 +285,7 @@ function blocks(ctx) {
           g.moveTo(x + s - m, y + s - m - e); g.lineTo(x + s - m, y + s - m); g.lineTo(x + s - m - e, y + s - m); g.moveTo(x + m + e, y + s - m); g.lineTo(x + m, y + s - m); g.lineTo(x + m, y + s - m - e); g.stroke(); }
         g.globalAlpha = 1;
       }
-      piece(g, cur.k, cur.r, bx + cur.x * s, by + (cur.y + slide) * s, s, grounded() ? 1 - .3 * Math.min(1, lock / .5) * (.5 + .5 * Math.sin(t * 30)) : 1);
+      piece(g, cur.k, cur.r, bx + cur.x * s, by + (cur.y + slide - entry) * s, s, grounded() ? 1 - .3 * Math.min(1, lock / .5) * (.5 + .5 * Math.sin(t * 30)) : 1);
     }
     g.restore();
     // next three, and the kept one
@@ -306,6 +307,7 @@ function blocks(ctx) {
     t += dt;
     if (state === 'play') {
       ms += dt * 1000;
+      if (cur && entry > 0) entry = Math.max(0, entry - dt * (soft ? 16 : 8));
       if (clearing) { clearing.t += dt; if (clearing.t >= .3) { collapse(B, C1, R1, clearing.rows); clearing = null; spawn(); } }
       else if (cur && slam) {   // the hard drop: about 42 rows a second, drawn row by row
         slam.acc += dt * 42; slide = 0;
@@ -316,7 +318,17 @@ function blocks(ctx) {
       else if (cur) {
         if (grounded()) { lock += dt; slide = 0; if (lock >= .5) lockPiece(); }
         // held soft drop speeds up step by step: about 6 rows/s at first, ~35 rows/s after 0.8 s
-        else { softT = soft ? softT + dt : 0; const ft = soft ? Math.min(fallTime(level), Math.max(.028, .16 / (1 + softT * 6))) : fallTime(level); fall += dt; while (cur && fall >= ft && !grounded()) { fall -= ft; cur.y++; if (soft) score++; } if (cur && grounded()) fall = 0; slide = cur && !grounded() ? Math.min(.999, fall / ft) : 0; }
+        else {
+          softT = soft ? softT + dt : 0;
+          const ft = soft ? Math.min(fallTime(level), Math.max(.028, .16 / (1 + softT * 6))) : fallTime(level);
+          // Keep progress in rows. A speed change affects only the next increment.
+          slide += dt / ft;
+          while (slide >= 1 && !grounded()) {
+            slide--; cur.y++;
+            if (soft) score++;
+          }
+          if (grounded()) slide = 0;
+        }
       }
     }
     for (const p of parts) { p.t += dt; if (p.t > 0) { p.vy += 26 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.a != null) p.a += p.va * dt; } }
@@ -357,13 +369,13 @@ function blocks(ctx) {
   cv.c.addEventListener('pointerup', end); cv.c.addEventListener('pointercancel', end);
 
   const keys = () => [padKey(ctx, 'Sola', 'left', () => move(-1), { repeat: true }), padKey(ctx, 'Sağa', 'right', () => move(1), { repeat: true }),
-    padKey(ctx, 'Hızlı in', 'soft', () => { if (live()) soft = true; }, { up: () => { soft = false; } }), padKey(ctx, 'Döndür', 'rot', () => rotate(1)), padKey(ctx, 'Bırak', 'drop', hardDrop)];
-  const [kl, kr, ks, kt, kd] = keys(), side = keys();
-  ctx.dock(h('div.ga-dock', { style: { gridTemplateColumns: 'repeat(5,1fr)' } }, kl, kt, kr, ks, kd));
-  cv.wrap.append(h('div.ga-side.l', side[0], side[1]), h('div.ga-side.r', side[2], side[3], side[4]));
+    padKey(ctx, 'Hızlı in', 'soft', () => { if (live() && !soft) { softT = 0; soft = true; } }, { up: () => { soft = false; } }), padKey(ctx, 'Döndür', 'rot', () => rotate(1))];
+  const [kl, kr, ks, kt] = keys(), side = keys();
+  ctx.dock(h('div.ga-dock', { style: { gridTemplateColumns: 'repeat(4,1fr)' } }, kl, kt, kr, ks));
+  cv.wrap.append(h('div.ga-side.l', side[0], side[1]), h('div.ga-side.r', side[2], side[3]));
   keyboard(ctx, {
     ArrowLeft: [() => move(-1), true], ArrowRight: [() => move(1), true], ArrowUp: [() => rotate(1)], KeyX: [() => rotate(1)], KeyZ: [() => rotate(-1)],
-    ArrowDown: [() => { if (live()) soft = true; }, false, () => { soft = false; }], Space: [() => { if (state === 'play') hardDrop(); else if (state !== 'pause') start(); }],
+    ArrowDown: [() => { if (live() && !soft) { softT = 0; soft = true; } }, false, () => { soft = false; }], Space: [() => { if (state === 'play') hardDrop(); else if (state !== 'pause') start(); }],
     KeyC: [hold], ShiftLeft: [hold], KeyP: [() => state === 'play' ? pause() : resume()], Enter: [() => { if (state === 'ready' || state === 'over') start(); else if (state === 'pause') resume(); }],
   });
   ctx.share = () => ({ value: `${n0(score)} puan`, sub: 'Blok Yağmuru', rows: [['Rekor', n0(best)], ['Satır', String(lines)], ['Seviye', String(level)]], image: cv.c });

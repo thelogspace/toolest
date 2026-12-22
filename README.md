@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.89 · Blok Yağmuru ve dokunma geri bildirimi
+
+Oyun alanı 20 satıra çıktı. Bloklar yukarıdan süzülerek giriyor. Tek hızlandırma düğmesini bırakınca blok kaldığı yerden düşmeye devam ediyor. Android’de dokunma titreşimleri kısaltıldı ve sık tekrarlanan titreşimler azaltıldı.
+
 ## 1.0.88 · Canlı kart geçişleri
 
 Kaydırma sırasında görünen kartların canlı önizlemeleri çalışır. Hareketli önizlemeler geçiş boyunca saniyede en fazla 24 kare hedefler.

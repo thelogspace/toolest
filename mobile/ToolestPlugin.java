@@ -5,6 +5,9 @@ import android.content.Intent;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.net.Uri;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.Settings;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.*;
@@ -18,6 +21,22 @@ public class ToolestPlugin extends Plugin {
     private String lit;
     private PluginCall waiting;
     private boolean inactive;
+
+    @PluginMethod public void tap(PluginCall call) {
+        int strength = Math.max(0, Math.min(24, call.getInt("strength", 0)));
+        Vibrator motor = getContext().getSystemService(Vibrator.class);
+        if (strength > 0 && motor != null && motor.hasVibrator() &&
+            Settings.System.getInt(getContext().getContentResolver(), Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0) {
+            int duration = 5 + strength / 2;
+            if (Build.VERSION.SDK_INT >= 26 && motor.hasAmplitudeControl()) {
+                motor.vibrate(VibrationEffect.createOneShot(duration, 24 + strength * 3));
+            } else {
+                // Fixed-amplitude motors need a shorter pulse.
+                motor.vibrate(3 + strength / 3);
+            }
+        }
+        call.resolve();
+    }
 
     private CameraManager manager() { return getContext().getSystemService(CameraManager.class); }
     private synchronized void off() throws Exception {
