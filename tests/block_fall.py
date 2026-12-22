@@ -1,8 +1,8 @@
-"""Track rendered block position across repeated touch releases."""
+"""Track rendered block position across speed changes and one-finger gestures."""
 from pathlib import Path
 exec(Path('tests/phase9.py').read_text(encoding='utf8').split('def go(id):')[0])
 src=(root/'js/tools/arcade.js').read_text(encoding='utf8')
-src=src.replace('piece(g, cur.k, cur.r,','window.positions.push([cur.y+slide,ms,soft,press,impact]); piece(g, cur.k, cur.r,')
+src=src.replace('piece(g, cur.k, cur.r,','window.positions.push([cur.y+slide,ms,soft,press,impact,cur.x,cur.r,holdK,L.s]); piece(g, cur.k, cur.r,')
 p.route('**/js/tools/arcade.js*',lambda r:r.fulfill(body=src,content_type='application/javascript'))
 p.add_init_script("window.positions=[]")
 p.emulate_media(reduced_motion='no-preference')
@@ -15,14 +15,11 @@ start=p.evaluate('positions')
 assert start[-1][1]-start[0][1]>2500
 for x,y in zip(start,start[1:]):
     assert abs((y[0]-x[0])-(y[1]-x[1])/850)<1e-6, (x,y)
-key=p.locator('[aria-label="Hızlı in"]:visible')
-assert key.count()==1 and not p.locator('[aria-label="Bırak"]').count()
-box=key.bounding_box()
-cdp=p.context.new_cdp_session(p)
+assert not p.locator('.ga-side,.ga-dock').count()
 for duration in [155,234,295]:
-    cdp.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[dict(x=box['x']+10,y=box['y']+10)]))
+    p.keyboard.down('ArrowDown')
     p.wait_for_timeout(duration)
-    cdp.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+    p.keyboard.up('ArrowDown')
     p.wait_for_timeout(130)
 a=p.evaluate('positions')
 print(len(a),a[:1],a[-1:],errors)
@@ -37,7 +34,26 @@ press=p.evaluate('positions.map(r=>r[3])')
 assert .06 < max(press) < .1 and press[-1]==0
 assert sum(x==0 and y>0 for x,y in zip(press,press[1:]))==1
 p.wait_for_timeout(400)
-p.keyboard.press('Space')
+cdp=p.context.new_cdp_session(p)
+def gesture(dx,dy):
+    box=p.locator('.ga-card canvas').first.bounding_box()
+    x,y=box['x']+box['width']*.45,box['y']+box['height']*.5
+    def send(kind,x,y):
+        cdp.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[dict(x=x,y=y)]))
+    send('touchStart',x,y)
+    if dx or dy: send('touchMove',x+dx,y+dy)
+    cdp.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+    p.wait_for_timeout(80)
+
+def last(): return p.evaluate('positions.at(-1)')
+gesture(0,0)
+assert last()[6]==1,last()
+before=last()
+gesture(before[8]*1.3,0)
+assert last()[5]==before[5]+1
+gesture(0,-before[8]*3)
+assert last()[7]>=0
+gesture(0,90)
 p.wait_for_function('positions.some(r=>r[4]>0)')
 assert not errors,errors
 print('Constant speed, touch releases, landing and hard drop OK')

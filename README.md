@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.91 · Blok Yağmuru
+
+Dikey ve yatay ekranlarda hareket düğmeleri kaldırıldı. Blokları tek parmakla veya fiziksel klavyeyle kontrol edebilirsiniz.
+
 ## 1.0.90 · Blok Yağmuru
 
 Bloklar girişte hız değiştirmeden düşüyor. Zemine veya başka bir bloğa temas ettiklerinde kısa bir oturma animasyonu oynuyor.

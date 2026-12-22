@@ -59,9 +59,8 @@ export const I = {
   mute: '<path d="M4 9.8v4.4h3.4L12 18V6L7.4 9.8z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
   left: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', right: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
   up: '<path d="M5.5 15L12 8.5l6.5 6.5"/>', down: '<path d="M5.5 9L12 15.5 18.5 9"/>',
-  rot: '<path d="M18.5 12.5a6.5 6.5 0 1 1-2-4.7"/><path d="M17.4 3.8v4.3h-4.3"/>',
   turnL: '<path d="M17 19v-6.5A4.5 4.5 0 0 0 12.5 8H6"/><path d="M9.5 4.5L6 8l3.5 3.5"/>', turnR: '<path d="M7 19v-6.5A4.5 4.5 0 0 1 11.5 8H18"/><path d="M14.5 4.5L18 8l-3.5 3.5"/>',
-  soft: '<path d="M6 7l6 6 6-6M6 12.5l6 6 6-6"/>',
+
 };
 export const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const SIDE_Q = '(orientation: landscape) and (max-height: 560px)';
@@ -222,7 +221,7 @@ function blocks(ctx) {
     state = 'ready';
     const lv = segmented([[1, 'Rahat'], [5, 'Orta'], [9, 'Hızlı']], startLv, v => { startLv = +v; S.set('start', startLv); });
     sh.show('', h('h2', 'Blok Yağmuru'), h('p', 'Düşen blokları yerleştir; dolan satır silinir. Yağmur hızlandıkça puan artar.'), lv.el, playBtn('Başla', start),
-      h('p.ga-help', 'Dokun: döndür · Sürükle: kaydır · Aşağı fırlat: bırak · Yukarı fırlat: sakla'),
+      h('p.ga-help', 'Dokunarak döndür, sürükleyerek taşı. Hızlıca aşağı kaydırarak bırak, yukarı kaydırarak sakla.'),
       best ? h('p.ga-help', `Rekor ${n0(best)}`) : null);
   }
   function over(rec) {
@@ -396,11 +395,6 @@ function blocks(ctx) {
   };
   cv.c.addEventListener('pointerup', end); cv.c.addEventListener('pointercancel', end);
 
-  const keys = () => [padKey(ctx, 'Sola', 'left', () => move(-1), { repeat: true }), padKey(ctx, 'Sağa', 'right', () => move(1), { repeat: true }),
-    padKey(ctx, 'Hızlı in', 'soft', () => { if (live() && !soft) { softT = 0; soft = true; } }, { up: () => { soft = false; } }), padKey(ctx, 'Döndür', 'rot', () => rotate(1))];
-  const [kl, kr, ks, kt] = keys(), side = keys();
-  ctx.dock(h('div.ga-dock', { style: { gridTemplateColumns: 'repeat(4,1fr)' } }, kl, kt, kr, ks));
-  cv.wrap.append(h('div.ga-side.l', side[0], side[1]), h('div.ga-side.r', side[2], side[3]));
   keyboard(ctx, {
     ArrowLeft: [() => move(-1), true], ArrowRight: [() => move(1), true], ArrowUp: [() => rotate(1)], KeyX: [() => rotate(1)], KeyZ: [() => rotate(-1)],
     ArrowDown: [() => { if (live() && !soft) { softT = 0; soft = true; } }, false, () => { soft = false; }], Space: [() => { if (state === 'play') hardDrop(); else if (state !== 'pause') start(); }],
