@@ -44,7 +44,7 @@ const emailErrors={
 };
 // A popup may close or stop reporting before Firebase publishes the session.
 // Subscribe first, keeping the actual popup call in the original tap handler.
-function googleSession(auth,sdk,start,signal,onSlow){
+function googleSession(auth,sdk,start,signal,onSlow,canRetry){
   const before=auth.currentUser?.uid;
   return new Promise((resolve,reject)=>{
     let done=false,unsubscribe,grace,timeout,attempt=0;
@@ -53,6 +53,8 @@ function googleSession(auth,sdk,start,signal,onSlow){
       if(done)return;
       done=true;
       clearTimeout(timeout);
+      window.removeEventListener('focus',resume);
+      document.removeEventListener('visibilitychange',resume);
       clearTimeout(grace);
       unsubscribe?.();
       signal.removeEventListener('abort',cancel);
@@ -64,21 +66,45 @@ function googleSession(auth,sdk,start,signal,onSlow){
     }
     signal.addEventListener('abort',cancel,{once:true});
     unsubscribe=sdk.onAuthStateChanged(auth,check);
+    function resume(){
+      if(done || document.hidden || !document.hasFocus())return;
+      check(auth.currentUser);
+      if(!done && attempt===1){
+        clearTimeout(timeout);
+        timeout=setTimeout(retry,2000);
+      }
+    }
+    function retry(){
+      if(done || document.hidden || !document.hasFocus())return;
+      check(auth.currentUser);
+      if(done)return;
+      if(!canRetry()){
+        timeout=setTimeout(retry,2000);
+        return;
+      }
+      run();
+    }
+    window.addEventListener('focus',resume);
+    document.addEventListener('visibilitychange',resume);
     function run(){
       if(done)return;
       const id=++attempt;
       clearTimeout(grace);
-      timeout=setTimeout(()=>{
+      timeout=setTimeout(id===1 ? retry : ()=>{
         check(auth.currentUser);
         if(!done)onSlow(run);
-      },3000);
-      // Do not launch another account picker without a user gesture.
+      },2000);
       start().then(({user})=>{
         if(id===attempt)finish(user);
       },error=>{
         if(done || id!==attempt)return;
         check(auth.currentUser);
         if(done)return;
+        if(id===2 && error.code==='auth/popup-blocked'){
+          clearTimeout(timeout);
+          onSlow(run);
+          return;
+        }
         if(error.code==='auth/popup-closed-by-user'){
           grace=setTimeout(()=>finish(null,error),350);
         }else finish(null,error);
@@ -162,10 +188,10 @@ export function openCloud(sheet){
     box.append(note('Giriş yaptığında değişen pano ve ayarların uygulama açıkken 5 dakikada bir yedeklenir. İstediğin zaman kapatabilirsin.'));
     firebase().then(({auth,sdk})=>{
       if(closed||!google.isConnected)return;
-      let start;
+      let start,token;
       if(IN_APP){
         start=async()=>{
-          const token=await device.googleToken();
+          token ??= await device.googleToken();
           if(closed || !google.isConnected)throw new Error('Giriş ekranı kapatıldı.');
           return sdk.signInWithCredential(auth,sdk.GoogleAuthProvider.credential(token));
         };
@@ -174,7 +200,11 @@ export function openCloud(sheet){
         provider.setCustomParameters({prompt:'select_account'});
         start=()=>sdk.signInWithPopup(auth,provider,sdk.browserPopupRedirectResolver);
       }
-      signIn=onSlow=>googleSession(auth,sdk,start,lifetime.signal,onSlow);
+      signIn=onSlow=>{
+        token=null;
+        return googleSession(auth,sdk,start,lifetime.signal,onSlow,()=>!IN_APP || !!token)
+          .finally(()=>{token=null;});
+      };
       google.disabled=false;
     }).catch(e=>{if(google.isConnected)status.textContent=e.message;});
   }

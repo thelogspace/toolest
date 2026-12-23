@@ -52,7 +52,7 @@ export function onAuthStateChanged(auth,cb){
 }
 export async function signInWithPopup(auth){
  window.googleCalls=(window.googleCalls||0)+1;
- if(window.noResponse)return new Promise(()=>{});
+ if(window.noResponse && window.googleCalls===1)return new Promise(()=>{});
  if(window.cancelGoogle)throw {code:"auth/popup-closed-by-user"};await new Promise(r=>setTimeout(r,800));auth.currentUser={email:'google@example.com',uid:'demo',emailVerified:true,providerData:[{providerId:'google.com'}],getIdToken:async()=>'demo-token'};
  if(window.stallPopup){window.authListener?.(auth.currentUser);return new Promise(()=>{})}
  return {user:auth.currentUser}}
@@ -94,10 +94,9 @@ assert not p.locator('.cloud-wait').count()
 assert not p.evaluate('!!window.authListener')
 p.evaluate('window.cancelGoogle=false;window.noResponse=true;window.googleCalls=0')
 tap('Google ile devam et')
-p.get_by_text('Tekrar dene',exact=True).wait_for(timeout=3800)
+p.wait_for_timeout(900)
 assert p.evaluate('window.googleCalls')==1
-p.evaluate('window.noResponse=false')
-tap('Tekrar dene')
+p.wait_for_function('window.googleCalls===2',timeout=1800)
 assert p.evaluate('window.googleCalls')==2
 p.locator('.cloud-account').wait_for()
 assert not p.evaluate('!!window.authListener')
