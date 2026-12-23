@@ -18,10 +18,12 @@ for w,h in [(360,740),(740,360)]:
     r=p.locator('.ga-card canvas').first.bounding_box()
     x,y=r['x']+r['width']/2,r['y']+r['height']/2
     swipe(0,0)
+    swipe(1,-5)
+    swipe(8,-8)
     swipe(-45,2)
     assert p.evaluate('heading()')==[[1,0],[],'play']
     for dx,dy in [(0,-1),(-1,0),(0,1),(1,0)]:
-        swipe(dx*44,dy*44)
+        swipe(dx*8,dy*8)
         p.wait_for_function('d=>heading()[0].join()==d.join()',arg=[dx,dy])
         swipe(-dx*45,-dy*45)
         assert p.evaluate('heading()')==[[dx,dy],[],'play']

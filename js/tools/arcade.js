@@ -511,7 +511,9 @@ function snake(ctx) {
     // scales: a darker dot every other cell
     g.fillStyle = 'rgba(0,40,40,.22)'; for (let i = 2; i < P.length; i += 4) { const [x, y] = P[i]; g.beginPath(); g.arc(X(x), Y(y), s * .12, 0, 7); g.fill(); }
     // the head: eyes that watch the berry, now and then a blink and a flick of the tongue
-    const [hx, hy] = P[0], cx = X(hx), cy = Y(hy), [dx, dy] = dir;
+    const [hx, hy] = P[0], cx = X(hx), cy = Y(hy);
+    // Show the accepted turn immediately, without advancing grid collisions.
+    const [dx, dy] = state === 'play' && q.length ? q[0] : dir;
     const ma = mAng, mo = dead ? 0 : mouth * .78;
     g.fillStyle = flash ? '#fff' : dead ? '#8a9a96' : SNAKE[0]; g.beginPath();
     if (mo > .03) { g.moveTo(cx, cy); g.arc(cx, cy, s * .46, ma + mo, ma - mo + Math.PI * 2); g.closePath(); } else g.arc(cx, cy, s * .46, 0, 7);
@@ -566,7 +568,9 @@ function snake(ctx) {
     if (!swipe || swipe.id !== e.pointerId) return;
     const x = e.clientX - swipe.x, y = e.clientY - swipe.y;
     const ax = Math.abs(x), ay = Math.abs(y);
-    if (Math.max(ax, ay) < 12 || Math.max(ax, ay) < Math.min(ax, ay) * 1.2) return;
+    const major = Math.max(ax, ay), minor = Math.min(ax, ay);
+    // Short, straight strokes can commit early. Wait for a clearer diagonal.
+    if (major < (major >= minor * 2 ? 7 : 10) || major < minor * 1.2) return;
     swipe = null;
     if (state !== 'play') return;
     const [dx, dy] = q.at(-1) || dir;
@@ -574,6 +578,7 @@ function snake(ctx) {
     if (dy && ax > ay) turn(-dy * Math.sign(x));
   };
   const release = e => { if (swipe?.id === e.pointerId) swipe = null; };
+  if ('onpointerrawupdate' in window) cv.c.addEventListener('pointerrawupdate', steer);
   cv.c.addEventListener('pointermove', steer);
   cv.c.addEventListener('pointerup', e => { steer(e); release(e); });
   cv.c.addEventListener('pointercancel', release);

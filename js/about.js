@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.98', date: '2026-12-23', title: 'Yılancık · Daha hızlı tepki', notes: [
+    'Düz kaydırmalarda daha kısa bir hareket yeterli. Yılanın başı bir sonraki adımı beklemeden dönüş yönüne bakıyor.'
+  ] },
   { v: '1.0.97', date: '2026-12-23', title: 'Yılancık · Kaydırarak oyna', notes: [
     'Yön düğmelerini kaldırdık. Yılan yatay giderken yukarı veya aşağı, dikey giderken sağa veya sola kaydırın.'
   ] },
