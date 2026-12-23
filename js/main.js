@@ -220,6 +220,7 @@ async function boot() {
     onEditStart: () => { editStart = { layout:structuredClone(store.layout), page:board.page }; },
     onEditChange: on => {
       homeEl.classList.toggle('editing', on);
+      $('hhVersion').hidden = on;
       $('hhTitle').textContent = on ? 'Düzenle' : 'Toolest';
       updateDate();
       if (on) {
@@ -325,6 +326,7 @@ function updateDate() {
     editTip ? (english?'Hold a card to edit':'Karta basılı tut · Düzenle') :
     d.toLocaleDateString(english?'en-US':'tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
+$('hhVersion').textContent = 'v' + APP_VERSION;
 $('libBtn').prepend(icon('search'));
 $('templatesBtn').append(icon('cube'));
 $('templatesBtn').onclick = () => { fb.select(); $('templatesBtn').classList.remove('discover'); openTemplates(); };

@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.95', date: '2026-12-23', title: 'Ana ekran', notes: [
+    'Sürüm numarasını ana ekranda Toolest adının altında görebilirsiniz.'
+  ] },
   { v: '1.0.94', date: '2026-12-23', title: 'Arama ve pano', notes: [
     'Tüm araçlar için herhangi bir pano sayfasını aşağı çekin. Doğrudan yazmak için Araç ara düğmesine dokunun.',
     'Son sayfadan sonra sola kaydırınca araç listesi açılmaz. Sayfa noktaları yalnızca panoları gösterir.',

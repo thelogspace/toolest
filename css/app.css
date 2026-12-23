@@ -64,6 +64,8 @@ svg { display: block; }
 .ambient i.on { opacity: 1; }
 .home-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 18px) 0 calc(var(--safe-l) + 20px); position: relative; z-index: 2; }
 .hh-text { min-width: 0; }
+#hhVersion { display: block; margin-top: 2px; font-size: 11px; line-height: 1.15; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+#hhVersion[hidden] { display: none; }
 .hh-text small{overflow:hidden;text-overflow:ellipsis}
 .hh-actions #editBtn {width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 10px;border-radius:15px}
 .hh-actions #editBtn span {font-size:13px;font-weight:650}
