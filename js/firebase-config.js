@@ -8,5 +8,4 @@ export const firebaseConfig = Object.freeze({
   appId: '1:980453943469:web:eb5fd9fec7c1ced489be24'
 });
 
-// Keep account creation off until the provider and owner-only Firestore rules are ready.
-export const cloudEnabled = false;
+export const cloudEnabled = true;

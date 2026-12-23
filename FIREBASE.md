@@ -1,6 +1,6 @@
 # Toolest için Firebase kurulumu
 
-İlk sürüm e-posta ile isteğe bağlı üyelik ve tek bir manuel pano yedeği kullanır. E-posta girişi ve veritabanı kuralları hazır olana kadar çevrimiçi menü gizlidir. Yeni bir proje için aşağıdaki adımlar yeterlidir.
+İlk sürüm e-posta ile isteğe bağlı üyelik ve tek bir manuel pano yedeği kullanır. Toolest projesinde menü Ayarlar › Veri yönetimi › Çevrimiçi yedek altında açılır. Yeni bir proje için aşağıdaki adımlar yeterlidir.
 
 ## 1. Web uygulamasını kaydet
 

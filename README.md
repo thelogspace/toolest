@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.106 · İsteğe bağlı üyelik
+
+Ayarlar › Veri yönetimi › Çevrimiçi yedek üzerinden doğrulanmış e-posta hesabıyla pano ve ayar yedeği oluşturulabilir. Yedekleme elle başlatılır. Notlar ve dosyalar cihazda kalır.
+
 ## 1.0.105 · Firebase web yapılandırması
 
 Toolest web projesi tanımlandı. Çevrimiçi üyelik ve yedekleme, e-posta sağlayıcısı ve Firestore erişim kuralları hazır olana kadar kapalıdır. [Kurulum adımları](FIREBASE.md)

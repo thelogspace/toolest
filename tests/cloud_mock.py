@@ -1,12 +1,16 @@
 from pathlib import Path
 exec(Path('tests/phase9.py').read_text(encoding='utf8').split('def go(id):')[0])
 import json
-p.route('**/js/firebase-config.js',lambda r:r.fulfill(content_type='application/javascript',body="export const cloudEnabled=true;export const firebaseConfig={apiKey:'demo',projectId:'demo-toolest'}"))
+verified=False
+sent=[]
 saved={}
 def cloud(r):
  req=r.request
- if 'signInWithPassword' in req.url: data=dict(localId='demo',email='test@example.com',idToken='demo-token')
- elif 'lookup' in req.url: data=dict(users=[dict(emailVerified=True)])
+ if 'sendOobCode' in req.url:
+    sent.append(req.post_data_json['requestType'])
+    data={}
+ elif 'signInWithPassword' in req.url or 'signUp' in req.url: data=dict(localId='demo',email='test@example.com',idToken='demo-token')
+ elif 'lookup' in req.url: data=dict(users=[dict(emailVerified=verified)])
  else:
     assert req.headers.get('authorization')=='Bearer demo-token'
     assert req.url.endswith('/users/demo/backups/layout')
@@ -24,6 +28,10 @@ p.locator('#setBtn').tap()
 p.wait_for_timeout(560)
 tap('Çevrimiçi yedek')
 p.get_by_placeholder('E-posta').fill('test@example.com')
+p.get_by_placeholder('Parola',exact=True).fill('not-a-real-account')
+tap('Hesap oluştur')
+assert sent==['VERIFY_EMAIL'] and not saved and not p.get_by_text('Şimdi yedekle',exact=True).count()
+verified=True
 p.get_by_placeholder('Parola',exact=True).fill('not-a-real-account')
 tap('Giriş yap')
 tap('Şimdi yedekle')

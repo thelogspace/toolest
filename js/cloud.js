@@ -54,6 +54,7 @@ export function openCloud(sheet){
       password.value='';
       if(closed)return;
       const account=await auth('lookup',{idToken:user.idToken});
+      if(closed)return;
       if(!account.users?.[0]?.emailVerified){
         await auth('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:user.idToken});
         return 'E-postana gelen bağlantıyla hesabını doğrula ve tekrar giriş yap.';
@@ -98,8 +99,9 @@ export function openCloud(sheet){
       }),
       action('Hesabı sil',async()=>{
         if(!await ask('Çevrimiçi yedek ve üyelik kalıcı olarak silinsin mi?','Hesabı sil')||closed)return;
+        const token=session.idToken;
         await doc('DELETE');
-        await auth('delete',{idToken:session.idToken});login();return 'Hesap silindi.';
+        await auth('delete',{idToken:token});login();return 'Hesap silindi.';
       },'danger'),action('Çıkış yap',login));
   }
   login();

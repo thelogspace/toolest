@@ -16,6 +16,10 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.106', date: '2026-12-23', title: 'İsteğe bağlı çevrimiçi yedek', notes: [
+    'Ayarlar › Veri yönetimi › Çevrimiçi yedek bölümünde e-posta hesabı oluşturabilir ve adresini doğrulayabilirsin.',
+    'Panolarını ve ayarlarını elle yedekleyip geri yükleyebilirsin. Notlar, listeler ve dosyalar bu yedeğe dahil edilmez.',
+  ] },
   { v: '1.0.105', date: '2026-12-23', title: 'İsteğe bağlı çevrimiçi yedek hazırlığı', notes: [
     'Firebase web projesi tanımlandı. Kurulum tamamlanana kadar üyelik kapalıdır. Yerel yedekler kullanılabilir.',
   ] },
