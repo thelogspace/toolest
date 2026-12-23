@@ -28,6 +28,10 @@ p.evaluate("""() => {
   }
   requestAnimationFrame(frame);
 }""")
+def tints():
+    return p.eval_on_selector_all('.page-tint', """els => els.filter(el=>+el.style.opacity>0)
+        .map(el=>[el.style.getPropertyValue('--hue'),+el.style.opacity])""")
+assert not tints()
 p.locator('#dots i').nth(2).tap()
 session = p.context.new_cdp_session(p)
 
@@ -37,6 +41,8 @@ def swipe(xs, hold=False):
                                                      touchPoints=[dict(x=x,y=310)]))
         p.wait_for_timeout(32)
     if hold:
+        colors=tints()
+        assert len(colors)==2 and abs(sum(c[1] for c in colors)-0.1)<0.001,colors
         # Sample the actual canvas pixels while the contact is still down.
         snapshot = """() => [...document.querySelectorAll('.page.turning')]
           .find(el => el.querySelector('.cf-name')?.textContent === 'Blok Yağmuru')
@@ -59,6 +65,7 @@ def check_games(expected):
     print(len(rows), 'frames checked')
 
 check_games(True)
+assert tints()==[['269',0.1]]
 swipe([45,90,180,290])
 p.wait_for_function("""() => [...document.querySelectorAll('.page')].every(el =>
     el.style.visibility === 'hidden' || (!el.classList.contains('turning') &&

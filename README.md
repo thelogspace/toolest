@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.1.001 · Pano renkleri
+
+İlk sayfa mevcut temayı korur. Sonraki sayfalarda en fazla %10 opaklıktaki renk katmanları kaydırma hareketiyle birlikte değişir.
+
 ## 1.0.114 · Yedekleme ve hesap görünümü
 
 Veriler sekmesinde hesap ve yedek durumu görünür. Yerel içe aktarma panoları veya ayarları değiştirirse bulut kopyasının otomatik olarak değiştirilmesi önlenir.

@@ -253,6 +253,15 @@ export class Board {
   buildPage(index) {
     const el = div('page');
     const p = { index, k: index - this.page, el, blocks: new Map(), wells: [] };
+    // Keep each gradient static. Only its opacity follows the card slide.
+    if (index > 0) {
+      const hues = [205, 269, 160, 30, 335, 230, 185];
+      p.tint = div('page-tint');
+      p.tint.setAttribute('aria-hidden', 'true');
+      p.tint.style.setProperty('--hue', hues[(index - 1) % hues.length]);
+      p.tint.style.opacity = index === this.page ? '0.1' : '0';
+      this.stage.before(p.tint);
+    }
     for (let i = 0; i < SLOTS; i++) { const w = div('well', '<span></span>'); el.append(w); p.wells.push(w); }   // one per cell; updateWells places them
     (this.layout[index] || []).forEach((d, i) => { if (d) this.makeBlock(p, i, d); });
     this.updateWells(p);
@@ -262,7 +271,7 @@ export class Board {
     fitFaces(p.blocks.values(), true);
     return p;
   }
-  destroyPage(p) { for (const b of p.blocks.values()) this.unmountFace(b); p.el.remove(); }
+  destroyPage(p) { p.tint?.remove(); for (const b of p.blocks.values()) this.unmountFace(b); p.el.remove(); }
   // a well per grid cell: it belongs to the entry standing there (an empty entry can be tapped to fill)
   updateWells(p) {
     const L = this.layout[p.index] || [], { grid } = this.pack(p.index);
@@ -282,6 +291,7 @@ export class Board {
     this.world.style.transform = t; this.float.style.transform = t;
     for (const p of this.pages.values()) {
       const ang = a + p.k * 90, show = p.k === 0 || (turning && Math.abs(ang) < 90);
+      if (p.tint) p.tint.style.opacity = show ? (0.1 * clamp(1 - Math.abs(ang) / 90, 0, 1)).toFixed(4) : '0';
       if (show && p.el.style.visibility === 'hidden') {
         for (const b of p.blocks.values()) b.wake?.();
         this.tickFaces(p);
