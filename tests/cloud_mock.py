@@ -41,7 +41,7 @@ export async function createUserWithEmailAndPassword(){
 }
 export async function sendEmailVerification(){window.sent=true}
 export class GoogleAuthProvider{setCustomParameters(){}}
-export async function signInWithPopup(){if(window.cancelGoogle)throw {code:"auth/popup-closed-by-user"};await new Promise(r=>setTimeout(r,800));return {user:{email:'google@example.com',uid:'demo',emailVerified:true,getIdToken:async()=>'demo-token'}}}
+export async function signInWithPopup(auth){if(window.cancelGoogle)throw {code:"auth/popup-closed-by-user"};await new Promise(r=>setTimeout(r,800));auth.currentUser={email:'google@example.com',uid:'demo',emailVerified:true,getIdToken:async()=>'demo-token'};return {user:auth.currentUser}}
 export async function signOut(){window.googleSignedOut=true}
 """))
 p.goto(url)
@@ -63,7 +63,17 @@ assert p.locator('.cloud-sheet .sheet-body').inner_text().strip()=='İşleniyor�
 p.wait_for_timeout(550)
 assert p.get_by_text('google@example.com',exact=True).is_visible()
 assert not saved
+assert p.locator('#backupBadge').is_visible()
+p.locator('.cloud-sheet .sheet-head button').last.tap()
+p.wait_for_timeout(520)
+p.locator('#backupBadge').tap()
+assert 'Çevrimiçi yedekleme açık' in p.locator('#toast').inner_text()
+tap('Yönet')
+tap('Hesap yönetimi')
+assert p.get_by_text('Hesabı sil',exact=True).is_visible()
+tap('Yedeklemeye dön')
 tap('Çıkış yap')
+assert p.locator('#backupBadge').is_hidden()
 assert not p.locator('.cloud-sheet input').count()
 tap('E-posta ile devam et')
 assert not p.locator('.cloud-provider').count()
@@ -89,9 +99,11 @@ p.evaluate("delete document.visibilityState;window.dispatchEvent(new CustomEvent
 assert not writes
 p.evaluate("window.dispatchEvent(new CustomEvent('toolest:foreground',{detail:true}))")
 tap('Otomatik yedekleme')
+assert p.locator('#backupBadge').is_hidden()
 p.evaluate("window.checkBackup()")
 assert not writes
 tap('Otomatik yedekleme')
+assert p.locator('#backupBadge').is_visible()
 p.evaluate("window.checkBackup()")
 assert len(writes)==1 and 'currentDocument.exists=false' in writes[0]
 p.evaluate("window.checkBackup()")

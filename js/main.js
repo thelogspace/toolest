@@ -282,7 +282,33 @@ async function boot() {
   const initial = parseHash(), wantLib = location.hash === '#/lib';
   history.replaceState({ depth: 0 }, '', '#/');
   stats.launch();
-  if(cloudEnabled) import('./backup-sync.js').then(m=>m.startBackupTimer());
+  if(cloudEnabled) import('./backup-sync.js').then(sync=>{
+    sync.startBackupTimer();
+    const badge=$('backupBadge');
+    function updateBadge(){
+      const state=sync.backupState();
+      badge.hidden=state==='off';
+      badge.dataset.state=state;
+      badge.querySelector('path').setAttribute('d',{
+        waiting:'M8 9v6m8-6v6',failed:'M12 6v7m0 4v.1',
+        writing:'M12 17V7m-4 4 4-4 4 4'
+      }[state]||'M7 12.3l3.2 3.2L17 8.7');
+      const message={
+        on:english?'Online backup on':'Çevrimiçi yedekleme açık',
+        writing:english?'Backing up online…':'Çevrimiçi yedekleniyor…',
+        waiting:english?'Waiting for internet':'Yedekleme bağlantı bekliyor',
+        failed:sync.metadata()?.conflict?(english?'Backup conflict':'Bulut yedeği farklı'):(english?'Backup failed':'Yedekleme başarısız')
+      }[state];
+      badge.setAttribute('aria-label',message||'Yedekleme');
+      return message;
+    }
+    for(const event of ['toolest:backup','online','offline','pageshow'])window.addEventListener(event,updateBadge);
+    badge.onclick=()=>{
+      const message=updateBadge();
+      if(message)toast(message,3000,{label:english?'Manage':'Yönet',run:()=>{if(!layers.length)openCloudBackup();}});
+    };
+    updateBadge();
+  });
   setTimeout(updateDate,10100);
   if (initial) loadTool(initial);   // its code starts loading while the board is built
   board.render();

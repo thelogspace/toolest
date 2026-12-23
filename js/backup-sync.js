@@ -10,12 +10,28 @@ const foreground=()=>active && document.visibilityState==='visible' && navigator
 export function metadata(){
   try{return JSON.parse(localStorage.getItem(KEY));}catch{return null;}
 }
+const announce=()=>window.dispatchEvent(new Event('toolest:backup'));
+window.addEventListener('storage',e=>{
+  if(e.key===KEY){
+    if(e.newValue)startBackupTimer();
+    else {clearInterval(interval);interval=null;}
+    announce();
+  }
+});
+export function backupState(){
+  const m=metadata();
+  if(!m?.auto)return 'off';
+  if(m.conflict||m.failed)return 'failed';
+  if(!navigator.onLine)return 'waiting';
+  return writing?'writing':'on';
+}
 function record(data){
   localStorage.setItem(KEY,JSON.stringify(data));
-  window.dispatchEvent(new Event('toolest:backup'));
+  announce();
 }
 export function forgetBackup(){
   localStorage.removeItem(KEY);
+  announce();
   clearInterval(interval);interval=null;
 }
 async function fingerprint(json){
@@ -57,7 +73,7 @@ export async function restored(user,doc){
 }
 export async function upload(user,automatic=false){
   if(writing)throw new Error('Yedekleme sürüyor.');
-  writing=true;
+  writing=true;announce();
   try{
     const m=metadata(),json=snapshot();
     if(m?.uid!==user.uid)return;
@@ -68,7 +84,11 @@ export async function upload(user,automatic=false){
     const guard=m.version?'?currentDocument.updateTime='+encodeURIComponent(m.version):'?currentDocument.exists=false';
     const doc=await documentRequest(user,'PATCH',{fields:{layout:{stringValue:json}}},automatic?guard:'');
     if(doc && metadata()?.uid===user.uid)record({uid:user.uid,auto:metadata().auto,hash,version:doc.updateTime});
-  }finally{writing=false;}
+  }catch(e){
+    const m=metadata();
+    if(m?.uid===user.uid && !m.conflict)record({...m,failed:true});
+    throw e;
+  }finally{writing=false;announce();}
 }
 export function startBackupTimer(){
   if(interval||!metadata())return;
@@ -80,6 +100,7 @@ export function startBackupTimer(){
       const {currentUser}=await import('./cloud.js');
       const user=await currentUser();
       if(user?.emailVerified && m.uid===user.uid)await upload(user,true);
+      else if(metadata()?.uid===m.uid)forgetBackup();
     }catch{
       if(metadata()?.uid===m.uid && !metadata().conflict)record({...metadata(),failed:true});
     }

@@ -64,6 +64,27 @@ svg { display: block; }
 .ambient i.on { opacity: 1; }
 .home-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 18px) 0 calc(var(--safe-l) + 20px); position: relative; z-index: 2; }
 .hh-text { min-width: 0; }
+.hh-brand{display:flex;align-items:center}
+#backupBadge{display:grid;place-items:center;flex:none;position:relative;width:44px;height:44px;padding:0;margin:-7px -9px -7px -4px;background:none;border:0;color:#21cb8a;cursor:pointer}
+#backupBadge[hidden],.home.editing #backupBadge{display:none}
+#backupBadge svg{width:21px;height:21px}
+#backupBadge path{stroke:#08241e}
+#backupBadge[data-state=waiting]{color:#f7b640}
+#backupBadge[data-state=failed]{color:#ff786b}
+#backupBadge[data-state=writing]{color:var(--accent)}
+#backupBadge:active svg{transform:scale(.91)}
+.hh-text:has(#backupBadge:not([hidden])){container-type:inline-size;flex:1 1 auto}
+.hh-brand:has(#backupBadge:not([hidden])) h1{font-size:clamp(19px,18cqw,30px)}
+@media(min-width:900px){.hh-brand:has(#backupBadge:not([hidden])) h1{font-size:38px}}
+.home.editing .hh-brand h1{font-size:24px}
+.toast.act{width:max-content}
+@media(max-height:520px){#backupBadge{margin-block:-10px}}
+.cloud-sheet .cloud-account{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cloud-sheet .cloud-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cloud-sheet .cloud-actions .btn{font-size:14px;min-height:44px;padding:0 4px}
+.cloud-sheet .sheet-body:has(.cloud-account) .group{margin-block:0}
+.cloud-sheet .sheet-body:has(.cloud-account) .note{margin-block:6px}
+
 #hhVersion { display: block; margin-top: 2px; font-size: 11px; line-height: 1.15; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 #hhVersion[hidden] { display: none; }
 .hh-text small{overflow:hidden;text-overflow:ellipsis}

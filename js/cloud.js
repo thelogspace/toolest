@@ -19,9 +19,9 @@ function firebase(){
 }
 export async function currentUser(){return (await firebase()).auth.currentUser;}
 async function logout(){
-  forgetBackup();
   const {sdk,auth}=await firebase();
   await sdk.signOut(auth);
+  forgetBackup();
 }
 
 const googleErrors={
@@ -154,8 +154,8 @@ export function openCloud(sheet){
     const doc=method=>documentRequest(session,method);
     showStatus();
     const auto=toggle('Otomatik yedekleme',metadata()?.auto===true,setAuto);
-    box.replaceChildren(h('b',session.email),auto.el,last,
-      note('5 dakikada bir, yalnızca uygulama ön plandayken ve pano veya ayarlar değiştiğinde. Notlar ve dosyalar dahil edilmez.'),
+    box.replaceChildren(h('b.cloud-account',{title:session.email},session.email),auto.el,last,
+      note('Uygulama ön plandayken değişen pano ve ayarlar 5 dakikada bir yedeklenir. Notlar ve dosyalar hariç.'),
       action('Şimdi yedekle',async()=>{
         if(!await ask('Mevcut çevrimiçi yedeğin yerine bu cihazın panoları ve ayarları kaydedilsin mi?','Yedekle')||closed)return;
         await upload(session);
@@ -174,7 +174,13 @@ export function openCloud(sheet){
         await restored(session,remote);
         location.reload();
       }),
-      action('Çevrimiçi yedeği sil',async()=>{
+      h('div.cloud-actions',action('Hesap yönetimi',manage),action('Çıkış yap',async()=>{await logout();login();})));
+    function manage(){
+      page('Hesap yönetimi','tall');
+      box.replaceChildren(h('b.cloud-account',{title:session.email},session.email),
+        note('Bu işlemler cihazındaki panoları, notları ve dosyaları silmez.'),
+        action('Yedeklemeye dön',showBackup,'primary'),
+        action('Çevrimiçi yedeği sil',async()=>{
         if(!await ask('Çevrimiçi yedek kalıcı olarak silinsin mi?','Yedeği sil')||closed)return;
         await doc('DELETE');forgetBackup();await beginAccount(session);setAuto(false);auto.checked=false;startBackupTimer();
         return 'Yedek silindi. Otomatik yedekleme kapatıldı.';
@@ -182,9 +188,14 @@ export function openCloud(sheet){
       action('Hesabı sil',async()=>{
         if(!await ask('Çevrimiçi yedek ve üyelik kalıcı olarak silinsin mi?','Hesabı sil')||closed)return;
         const {sdk}=await firebase();
+        const {authTime}=await session.getIdTokenResult();
+        if(Date.now()-Date.parse(authTime)>240000){
+          throw new Error('Hesabını silmek için önce çıkış yapıp yeniden giriş yap.');
+        }
         await doc('DELETE');setAuto(false);auto.checked=false;
         await sdk.deleteUser(session);forgetBackup();login();return 'Hesap silindi.';
-      },'danger'),action('Çıkış yap',async()=>{await logout();login();}));
+        },'danger'));
+    }
   }
   if(!metadata()){login();return;}
   status.textContent='Oturum açılıyor…';
