@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.1.004', date: '2026-12-23', title: 'Google ile ilk giriş', notes: [
+    'Google oturumu doğrulandığında giriş penceresinin yanıtı gecikse bile yedekleme ekranı açılır.',
+  ] },
   { v: '1.1.003', date: '2026-12-23', title: 'Akıcı saat ve ayarlarda geri dönüş', notes: [
     'Analog saatin Akıcı ve Tık tık seçenekleri canlı kartlara da uygulanır. Ana ekran başlığından tarih kaldırıldı.',
     'Ayarların alt menülerinden geri okuna dokunarak veya telefonun geri hareketiyle aynı sekmeye dönebilirsin.',

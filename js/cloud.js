@@ -26,6 +26,7 @@ async function logout(){
 }
 
 const googleErrors={
+  'google-timeout':'Google girişinden yanıt alınamadı. Bağlantını kontrol edip tekrar dene.',
   'auth/popup-blocked':'Tarayıcıda bu site için açılır pencerelere izin verip tekrar dene.',
   'auth/popup-closed-by-user':'Google girişi iptal edildi.',
   'auth/cancelled-popup-request':'Google girişi iptal edildi.',
@@ -42,11 +43,46 @@ const emailErrors={
   'auth/too-many-requests':'Çok fazla deneme yapıldı. Daha sonra tekrar dene.',
   'auth/requires-recent-login':'Çıkış yapıp tekrar giriş yap.'
 };
+// A popup may close or stop reporting before Firebase publishes the session.
+// Subscribe first, keeping the actual popup call in the original tap handler.
+function googleSession(auth,sdk,start,signal){
+  const before=auth.currentUser?.uid;
+  return new Promise((resolve,reject)=>{
+    let done=false,unsubscribe,grace;
+    const timeout=setTimeout(()=>finish(null,{code:'google-timeout'}),90000);
+    const cancel=()=>finish(null,{code:'SIGN_IN_CANCELED'});
+    function finish(user,error){
+      if(done)return;
+      done=true;
+      clearTimeout(timeout);
+      clearTimeout(grace);
+      unsubscribe?.();
+      signal.removeEventListener('abort',cancel);
+      if(error)reject(error);else resolve(user);
+    }
+    function check(user){
+      if(user?.emailVerified && user.uid!==before &&
+         user.providerData?.some(p=>p.providerId==='google.com'))finish(user);
+    }
+    signal.addEventListener('abort',cancel,{once:true});
+    unsubscribe=sdk.onAuthStateChanged(auth,check);
+    start().then(({user})=>finish(user),error=>{
+      check(auth.currentUser);
+      if(done)return;
+      if(error.code==='auth/popup-closed-by-user'){
+        grace=setTimeout(()=>finish(null,error),350);
+      }else finish(null,error);
+    });
+  });
+}
+
 export function openCloud(sheet){
   if(!cloudEnabled)return;
   let session=null,busy=false,closed=false;
+  const lifetime=new AbortController();
   const s=sheet({title:'Çevrimiçi yedek',cls:'cloud-sheet',detent:IN_APP?'tall':'half',onClose:()=>{
     closed=true;
+    lifetime.abort();
     for(const event of ['toolest:backup','online','offline'])window.removeEventListener(event,showStatus);
   }});
   const last=note('');
@@ -87,7 +123,8 @@ export function openCloud(sheet){
       title.hidden=true;
       s.body.classList.add('cloud-wait');
       try{
-        const {user}=await signIn();
+        const user=await signIn();
+        if(closed)return;
         if(!user.emailVerified)throw new Error('E-posta doğrulanamadı.');
         await connected(user);
       }catch(e){
@@ -107,8 +144,9 @@ export function openCloud(sheet){
     box.append(note('Giriş yaptığında değişen pano ve ayarların uygulama açıkken 5 dakikada bir yedeklenir. İstediğin zaman kapatabilirsin.'));
     firebase().then(({auth,sdk})=>{
       if(closed||!google.isConnected)return;
+      let start;
       if(IN_APP){
-        signIn=async()=>{
+        start=async()=>{
           const token=await device.googleToken();
           if(closed || !google.isConnected)throw new Error('Giriş ekranı kapatıldı.');
           return sdk.signInWithCredential(auth,sdk.GoogleAuthProvider.credential(token));
@@ -116,8 +154,9 @@ export function openCloud(sheet){
       }else{
         const provider=new sdk.GoogleAuthProvider();
         provider.setCustomParameters({prompt:'select_account'});
-        signIn=()=>sdk.signInWithPopup(auth,provider,sdk.browserPopupRedirectResolver);
+        start=()=>sdk.signInWithPopup(auth,provider,sdk.browserPopupRedirectResolver);
       }
+      signIn=()=>googleSession(auth,sdk,start,lifetime.signal);
       google.disabled=false;
     }).catch(e=>{if(google.isConnected)status.textContent=e.message;});
   }

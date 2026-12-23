@@ -45,8 +45,15 @@ export async function signInWithCredential(auth,cred){
  if(cred.token!=='native-test-token')throw new Error('Invalid test token');
  auth.currentUser={...user,emailVerified:true};return {user:auth.currentUser}
 }
-export async function signInWithPopup(auth){if(window.cancelGoogle)throw {code:"auth/popup-closed-by-user"};await new Promise(r=>setTimeout(r,800));auth.currentUser={email:'google@example.com',uid:'demo',emailVerified:true,getIdToken:async()=>'demo-token'};return {user:auth.currentUser}}
-export async function signOut(){window.googleSignedOut=true}
+export function onAuthStateChanged(auth,cb){
+ window.authListener=cb;
+ queueMicrotask(()=>cb(auth.currentUser));
+ return ()=>{window.authListener=null};
+}
+export async function signInWithPopup(auth){if(window.cancelGoogle)throw {code:"auth/popup-closed-by-user"};await new Promise(r=>setTimeout(r,800));auth.currentUser={email:'google@example.com',uid:'demo',emailVerified:true,providerData:[{providerId:'google.com'}],getIdToken:async()=>'demo-token'};
+ if(window.stallPopup){window.authListener?.(auth.currentUser);return new Promise(()=>{})}
+ return {user:auth.currentUser}}
+export async function signOut(auth){auth.currentUser=null;window.googleSignedOut=true}
 """))
 p.goto(url)
 p.wait_for_timeout(700)
@@ -57,15 +64,13 @@ p.evaluate("""async()=>{const {store}=await import('./js/store.js');store.rename
 tap('Çevrimiçi yedeklemeyi aç')
 assert not p.locator('.cloud-sheet input').count()
 assert p.locator('.cloud-google img').evaluate('e=>e.naturalWidth>0')
-p.evaluate('window.cancelGoogle=true')
-tap('Google ile devam et')
-assert p.locator('.cloud-google').is_visible()
-assert not p.locator('.cloud-wait').count()
-p.evaluate('window.cancelGoogle=false')
+p.evaluate('window.stallPopup=true')
 tap('Google ile devam et')
 assert p.locator('.cloud-sheet .sheet-body').inner_text().strip()=='İşleniyor…'
 p.wait_for_timeout(550)
 assert p.get_by_text('google@example.com',exact=True).is_visible()
+assert not p.evaluate('!!window.authListener')
+assert p.get_by_text('Şimdi yedekle',exact=True).is_visible()
 assert not saved
 assert p.locator('#backupBadge').is_visible()
 p.locator('.cloud-sheet .sheet-head button').last.tap()
@@ -79,6 +84,16 @@ tap('Yedeklemeye dön')
 tap('Çıkış yap')
 assert p.locator('#backupBadge').is_hidden()
 assert not p.locator('.cloud-sheet input').count()
+p.evaluate('window.cancelGoogle=true;window.stallPopup=false')
+tap('Google ile devam et')
+assert p.locator('.cloud-google').is_visible()
+assert not p.locator('.cloud-wait').count()
+assert not p.evaluate('!!window.authListener')
+p.evaluate('window.cancelGoogle=false')
+tap('Google ile devam et')
+p.locator('.cloud-account').wait_for()
+assert not p.evaluate('!!window.authListener')
+tap('Çıkış yap')
 tap('E-posta ile devam et')
 assert not p.locator('.cloud-provider').count()
 tap('Giriş seçeneklerine dön')
