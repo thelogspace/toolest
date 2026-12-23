@@ -231,7 +231,6 @@ async function boot() {
     },
     onPage: (i, n) => { renderDots(i, n); ambient(i); if (i > 0) hintSeen('pages'); },
     onPull: (p, open) => { $('pullHint').style.opacity = p; $('pullHint').style.transform = `translateY(${-14 + p * 14}px) scale(${.9 + p * .1})`; if (open) openAppLibrary(); },
-    onBeyond: () => openAppLibrary(),
   });
   tv = new ToolView($('tool'), {
     onBack: opt => { closeV = opt || null; if (top() && top().kind === 'tool') back(); else closeTool(); },
@@ -349,29 +348,23 @@ $('setBtn').onclick = () => { fb.select(); openSettings(); };
 $('editBtn').onclick = () => { fb.lift(); board.setEdit(true); };
 $('doneBtn').onclick = () => { fb.select(); board.setEdit(false); };
 
-// Page dots — tap or slide a finger along them. The last mark (a small grid) is the library.
+// Page dots — tap or slide a finger along them.
 function renderDots(i, n) {
   const el = $('dots');
-  if (el.querySelectorAll('i').length !== n || !el.querySelector('b')) el.replaceChildren(...Array.from({ length: n }, (_, k) => h('i', { 'data-k': k })), h('b', { 'aria-label': tr('Kitaplık') }, h('span'), h('em')));
+  if (el.childElementCount !== n) el.replaceChildren(...Array.from({ length: n }, (_, k) => h('i', { 'data-k': k })));
   el.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i));
   el.setAttribute('aria-label', `Sayfa ${i + 1} / ${n}`);
 }
 (() => {
-  const el = $('dots'); let on = false, lib = false;
-  el.tabIndex = 0;
-  el.addEventListener('keydown', e => {
-    if (!board.edit && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openAppLibrary(); }
-  });
+  const el = $('dots'); let on = false;
   const pick = x => {
     const kids = [...el.children]; if (!kids.length) return;
     let best = 0, bd = 1e9; kids.forEach((d, k) => { const r = d.getBoundingClientRect(), dd = Math.abs(x - (r.left + r.width / 2)); if (dd < bd) { bd = dd; best = k; } });
-    const isLib = kids[best].tagName === 'B' && !board.edit;
-    if (isLib !== lib) { lib = isLib; kids[kids.length - 1].classList.toggle('hot', lib); fb.tick(lib); }
-    if (!isLib && kids[best].tagName === 'I' && best !== board.page) board.goPage(best);
+    if (best !== board.page) board.goPage(best);
   };
-  el.addEventListener('pointerdown', e => { on = true; lib = false; el.setPointerCapture(e.pointerId); el.classList.add('scrub'); pick(e.clientX); });
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); el.classList.add('scrub'); pick(e.clientX); });
   el.addEventListener('pointermove', e => { if (on) pick(e.clientX); });
-  const end = e => { if (!on) return; on = false; el.classList.remove('scrub'); const b = el.querySelector('b'); b && b.classList.remove('hot'); if (lib && e.type === 'pointerup') { lib = false; openAppLibrary(); } };
+  const end = e => { if (!on) return; on = false; el.classList.remove('scrub'); };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 })();
 
@@ -1189,7 +1182,6 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   const bar = h('div.alib-bar', h('div.alib-edit', seg.el, done), chips, box);
   const el = h('div.alib', { role: 'dialog', 'aria-label': tr('Tüm araçlar') }, scroll, bar);
   document.body.append(el);
-  if (focus) input.focus({ preventScroll: true });
   const isOn = id => spotsOf(id).some(p=>!p.data.tab && !p.data.instance);
   const keep = t => !editing || filter === 'all' || (filter === 'on') === isOn(t.id);
   const tile = t => {
@@ -1262,21 +1254,34 @@ function openAppLibrary({ focus = false, restore = null } = {}) {
   const close = (v = 0) => { input.blur(); fb.close && fb.close(); sp.to(1, { kind: 'ui', v: v / W() }).then(ok => { if (ok !== false) finish(); }); };
   // a tool opened from here grows over the page; the page goes once the tool covers it
   const under = () => { input.blur(); setTimeout(() => { sp.stop && sp.stop(); finish(); }, 520); };
-  // keyboard: the page keeps its top where it is and the bar rides on the keyboard. Android resizes the
-  // layout (interactive-widget=resizes-content); iOS only shrinks the visual viewport, so follow that.
+  // Follow the visible rectangle, including iOS keyboard panning. Native WebViews
+  // may shrink the layout instead, so never subtract the same keyboard twice.
   const vv = window.visualViewport;
-  let H0 = innerHeight;
+  let base = innerHeight, width = innerWidth, nativeHeight = 0;
   const fitVV = () => {
-    if (!vv || !el.isConnected) return;
-    const focused = document.activeElement === input; if (!focused) H0 = innerHeight;
-    const kb = innerHeight - vv.height > 80; // iOS: keyboard over a layout that did not shrink
-    el.classList.toggle('kb', kb || (focused && innerHeight < H0 - 80));
-    if (kb) { el.style.top = vv.offsetTop + 'px'; el.style.height = vv.height + 'px'; el.style.bottom = 'auto'; }
-    else { el.style.top = el.style.height = el.style.bottom = ''; }
+    if (!el.isConnected) return;
+    if (width !== innerWidth) { width = innerWidth; base = innerHeight; }
+    const focused = document.activeElement === input;
+    const top = vv?.offsetTop || 0;
+    let height = Math.min(innerHeight, vv?.height || innerHeight);
+    if (focused && nativeHeight && base - height < 80 && nativeHeight < base)
+      height = Math.min(height, base - nativeHeight);
+    if (!focused && !nativeHeight) base = innerHeight;
+    el.classList.toggle('kb', base - height > 80 || innerHeight - height > 80 || !!nativeHeight);
+    el.style.top = top + 'px';
+    el.style.height = height + 'px';
+    el.style.bottom = 'auto';
   };
-  if (vv) { vv.addEventListener('resize', fitVV); vv.addEventListener('scroll', fitVV); }
-  input.addEventListener('focus', () => setTimeout(fitVV, 60)); input.addEventListener('blur', () => setTimeout(fitVV, 60));
-  const unVV = () => { if (vv) { vv.removeEventListener('resize', fitVV); vv.removeEventListener('scroll', fitVV); } };
+  const keyboard = e => { nativeHeight = e.detail; fitVV(); };
+  const events = [[window,'resize'], [vv,'resize'], [vv,'scroll'], [input,'focus'], [input,'blur']];
+  for (const [target,name] of events) target?.addEventListener(name,fitVV);
+  window.addEventListener('toolest-keyboard',keyboard);
+  const unVV = () => {
+    for (const [target,name] of events) target?.removeEventListener(name,fitVV);
+    window.removeEventListener('toolest-keyboard',keyboard);
+  };
+  if (focus) input.focus({ preventScroll: true });
+  fitVV();
   // where a tool opened from here lands when it closes: its own tile, if it is on the screen
   const landing = id => {
     const tc = list.querySelector(`.tile[data-id="${id}"] .tile-cube`); if (!tc) return null;

@@ -16,6 +16,11 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.94', date: '2026-12-23', title: 'Arama ve pano', notes: [
+    'Tüm araçlar için herhangi bir pano sayfasını aşağı çekin. Doğrudan yazmak için Araç ara düğmesine dokunun.',
+    'Son sayfadan sonra sola kaydırınca araç listesi açılmaz. Sayfa noktaları yalnızca panoları gösterir.',
+    'Klavye açıldığında arama kutusunun daralıp sağa kayması düzeltildi.'
+  ] },
   { v: '1.0.93', date: '2026-12-23', title: 'Blok Yağmuru · Sabit sıra', notes: [
     'Saklı alanı kaldırıldı. Sıradaki blok, oynadığınız parça yerleşene kadar değişmez.'
   ] },

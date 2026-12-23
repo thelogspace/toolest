@@ -131,7 +131,12 @@ globalThis.ToolestDevice={
 const emit=name=>window.dispatchEvent(new Event('toolest:'+name));
 App.addListener('backButton',()=>emit('back'));
 App.addListener('pause',()=>emit('pause'));
-Keyboard.addListener('keyboardDidShow',()=>document.activeElement?.scrollIntoView({block:'nearest'})).catch(()=>{});
+const keyboardHeight = height => window.dispatchEvent(new CustomEvent('toolest-keyboard',{detail:height}));
+Keyboard.addListener('keyboardDidShow',({keyboardHeight:height})=>{
+  keyboardHeight(height || 0);
+  if (!document.activeElement?.closest('.alib')) document.activeElement?.scrollIntoView({block:'nearest'});
+}).catch(()=>{});
+Keyboard.addListener('keyboardDidHide',()=>keyboardHeight(0)).catch(()=>{});
 const destination=url=>/^toolest:\/\/open\/(01\.02|04\.01|08\.01|05\.04)$/.exec(url||'')?.[1];
 App.addListener('appUrlOpen',({url})=>{
   const id=destination(url);

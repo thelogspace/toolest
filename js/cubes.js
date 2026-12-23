@@ -103,8 +103,7 @@ export class Board {
   constructor(stage, cb = {}) {
     this.stage = stage; this.cb = cb;
     this.world = div('world'); this.float = div('float-layer');
-    this.beyond = div('beyond', '<span>'+tr('Kitaplık')+'</span><svg viewBox="0 0 24 24" class="ico"><path d="m9 6 6 6-6 6"/></svg>');
-    stage.append(this.world, this.float, this.beyond);
+    stage.append(this.world, this.float);
     this.pages = new Map();           // absolute index → { index, k, el, blocks: Map(slot→block), wells: [] }
     this.page = 0; this.edit = false; this.visible = true; this.g = null; this.first = true;
     this.pullY = 0; this.e = 10; this.cw = this.ch = 100; this.r = 20;
@@ -555,11 +554,6 @@ export class Board {
       const last = this.page >= this.count - 1, lo = last ? 0 : -90, hi = this.page <= 0 ? 0 : 90;
       if (a < lo) a = lo + rubber(a - lo, 40); if (a > hi) a = hi + rubber(a - hi, 40);
       this.angle.set(clamp(a, -90, 90));
-      if (last && !this.edit) {
-        const p = clamp(-this.angle.value / 13, 0, 1); // ≈ 35% of the board width, past the rubber band
-        if (p >= 1 && !g.armedLib) { g.armedLib = true; fb.tick(true); } else if (p < 1 && g.armedLib) { g.armedLib = false; fb.tick(); }
-        this.showBeyond(p);
-      }
     } else if (g.mode === 'pull') {
       const y = rubber(Math.max(0, dy), this.H * .5, .7);
       this.pullS.set(y);
@@ -570,11 +564,6 @@ export class Board {
   }
   // make sure the page we may turn to exists before the finger gets there
   prepareTurn() { for (const i of [this.page - 1, this.page + 1]) if (i >= 0 && i < this.count && !this.pages.has(i)) this.buildPage(i); }
-  showBeyond(p) {
-    const s = this.beyond.style;
-    s.opacity = p; s.transform = `translate3d(${((1 - p) * 24).toFixed(1)}px, -50%, 0) scale(${(.86 + p * .14).toFixed(3)})`;
-    this.beyond.classList.toggle('armed', p >= 1);
-  }
   up(e, cancel = false) {
     const g = this.g; if (!g || e.pointerId !== g.id) return;
     this.g = null; clearTimeout(g.lp); clearTimeout(g.edgeT);
@@ -596,11 +585,8 @@ export class Board {
       // a quick flick turns the page however short it was; a slow drag turns it past a third of the way
       const flick = Math.abs(vx) > 280 ? (vx < 0 ? 1 : -1) : 0, far = a < -30 ? 1 : a > 30 ? -1 : 0;
       let dir = flick ? (far === -flick || (Math.sign(a) === flick && Math.abs(a) > 8) ? 0 : flick) : far;
-      const beyond = !!g.armedLib && !cancel;
       if (this.page + dir < 0 || this.page + dir >= this.count) dir = 0;
       if (dir) this.goPage(this.page + dir, va); else this.angle.to(0, { v: va, kind: 'page' });
-      this.showBeyond(0);
-      if (beyond) this.cb.onBeyond && this.cb.onBeyond();
       return;
     }
     if (g.mode === 'pull') {
