@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.101 · Çoklu zamanlayıcı ve zar
+
+Hazır ve özel süreler tek ekranda seçilir. İsimli zamanlayıcılar topluca başlatılabilir ve duraklatılabilir. Zar animasyonu sabit yüzlerle üç boyutlu dönüş kullanır.
+
 ## 1.0.100 · Sekme geçişleri
 
 QR merkezi ve diğer sekmeli araçlarda üst başlık aynı yükseklikte kalır. Yeni sekmenin içeriği baştan açılır.

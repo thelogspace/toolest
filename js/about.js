@@ -16,6 +16,10 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.101', date: '2026-12-23', title: 'Birlikte başlayan zamanlayıcılar ve yeni zar atışı', notes: [
+    'Süre ekle ile hazır veya özel süre seç, ad ver ve hemen başlat ya da listeye ekle. Tümünü başlat ve Tümünü duraklat ile birlikte yönet.',
+    'Zarlar yerinden hareket eder, üç boyutta döner ve masada yavaşlayarak durur.',
+  ] },
   { v: '1.0.100', date: '2026-12-23', title: 'Sabit sekme konumları', notes: [
     'QR merkezi ve diğer sekmeli araçlarda içerik değişince sekmelerin yukarı veya aşağı sıçraması giderildi.',
   ] },

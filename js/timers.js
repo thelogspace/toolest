@@ -88,10 +88,19 @@ export const multi = {
   list: MT,
   save: l => S('01.14').set('list', l),
   rem: (t, now = Date.now()) => t.running ? Math.max(0, t.deadline - now) : t.remaining,
-  add(dur, name) {
+  add(dur, name, start = true) {
     const l = MT(); if (l.length >= this.MAX) return null;
-    const t = { id: uid(), name: name || `Zamanlayıcı ${l.length + 1}`, dur, remaining: dur, running: true, deadline: Date.now() + dur, done: false };
-    this.save([...l, t]); fb.askNotify && fb.askNotify(); return t;
+    const t = { id: uid(), name: name || `Zamanlayıcı ${l.length + 1}`, dur, remaining: dur, running: start, deadline: start ? Date.now() + dur : 0, done: false };
+    this.save([...l, t]); if (start) fb.askNotify?.(); return t;
+  },
+  setRunning(start) {
+    const now = Date.now();
+    this.save(MT().map(t => {
+      if (t.running === start) return t;
+      const remaining = start && t.done ? t.dur : this.rem(t, now);
+      return { ...t, running:start, remaining, done:false, deadline:start ? now + remaining : 0 };
+    }));
+    if (start) fb.askNotify?.();
   },
   edit(id, fn) { const l = MT().map(t => t.id === id ? fn({ ...t }) : t).filter(Boolean); this.save(l); return l.find(t => t.id === id); },
   toggle(id) {
@@ -103,7 +112,7 @@ export const multi = {
   },
   reset(id) { return this.edit(id, t => ({ ...t, running: false, done: false, remaining: t.dur })); },
   remove(id) { this.save(MT().filter(t => t.id !== id)); },
-  rename(id, name) { return this.edit(id, t => ({ ...t, name: String(name).slice(0, 24) || t.name })); },
+  rename(id, name) { return this.edit(id, t => ({ ...t, name: String(name).slice(0, 42) || t.name })); },
   // marks finished timers as done and returns them (each one exactly once)
   due(now = Date.now()) {
     const l = MT(), fin = [];

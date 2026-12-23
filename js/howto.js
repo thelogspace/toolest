@@ -103,10 +103,10 @@ export const HOWTO = {
     'Her kum tanesi ayrı ayrı canlandırılır; süre yine de saniyesi saniyesine doğrudur.',
   ] },
   '01.14': { steps: [
-    'Hazır sürelerden birine dokun veya Özel süre ekle ile dakika ve ad belirle.',
-    'Bir kutuya dokununca başlar, yine dokununca duraklar.',
+    'Süre ekle ile hazır bir süre seç veya dakika gir. İstersen zamanlayıcıya ad ver.',
+    'Hemen başlat veya Listeye ekle. İki veya daha fazla süre için Tümünü başlat ve Tümünü duraklat seçeneklerini kullan.',
     'Kutunun adına dokunup değiştirebilirsin (ör. “Makarna”).',
-    '↺ o zamanlayıcıyı sıfırlar, ✕ siler.',
+    'Kutunun üzerine dokunarak duraklat veya devam et. ••• menüsünden renk ve ses seçebilir, sıfırlayabilir veya silebilirsin.',
   ], tips: [
     'Her zamanlayıcı ayrı çalışır; uygulama kapalıyken de süresi dolunca bildirim gelir.',
   ] },

@@ -154,6 +154,7 @@ css('chaos', `
 .kr-cp{all:unset;cursor:pointer;color:var(--accent-text,var(--accent));font-weight:600;font-size:15px;padding:4px 2px}
 .kr-empty{color:var(--muted);text-align:center;margin:auto;padding:20px 10px;font-size:15px}
 .dice-card{display:flex;flex-direction:column}
+.dice-card .roll-history{min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dice-card .cv-wrap{flex:1 1 auto;min-height:150px;aspect-ratio:auto!important;border-radius:18px;overflow:hidden;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;background:#10141c}
 .coin-stage{perspective:900px;display:grid;place-items:center;height:240px}
 .coin{position:relative;width:170px;height:170px;transform-style:preserve-3d;transition:transform 2s cubic-bezier(.2,.75,.25,1)}
@@ -166,9 +167,7 @@ css('chaos', `
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 // ——— 06.01 dice: seen from above on a table, drawn on a canvas ———
-// No 3D: a die rolls over an edge by narrowing along its path and opening again on the next face; in the
-// air it grows and its shadow drifts away. Motion blur is real: each frame averages up to 12 sub-frame
-// poses between the previous and the current one (additive blend on a transparent layer, then one copy).
+// Orthographic projection of a rotating die. Opposite faces add up to seven.
 const rr = (g, x, y, w, h_, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h_, r); g.arcTo(x + w, y + h_, x, y + h_, r); g.arcTo(x, y + h_, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 function dieSprite(f, s, dpr) {
   const c = document.createElement('canvas'); c.width = c.height = Math.ceil(s * dpr); const g = c.getContext('2d'); g.scale(dpr, dpr);
@@ -202,19 +201,20 @@ function tableSprite(W, H, dpr) {
   g.fillStyle = g.createPattern(n, 'repeat'); g.fillRect(0, 0, W, H);
   return c;
 }
-const ADJ = f => [1, 2, 3, 4, 5, 6].filter(x => x !== f && x !== 7 - f);
+const quarter = Math.PI / 2;
+const angles = [null,[0,0],[0,-quarter],[quarter,0],[-quarter,0],[0,quarter],[Math.PI,0]];
 
 export default {
   'x06.01': { mount(ctx) { // Zar (a tab of 06.01 Rastgele seçici)
     ctx.fit = true;
     const S = ctx.store; let n = S.get('n', 2), last = S.get('last', null);
-    const cv = canvasBox(ctx, 1, 'dice-cv', 2), blur = document.createElement('canvas'), bg = blur.getContext('2d');
-    const sum = readout('—', '', 'mid'), hist = h('p.note'), results = [];
+    const cv = canvasBox(ctx, 1, 'dice-cv', 2);
+    const sum = readout('—', '', 'mid'), hist = h('p.note.roll-history','Atmak için zarlara dokun veya fiskele'), results = [];
     let dice = [], s = 64, faces = null, mask = null, shadow = null, table = null, rolling = false, res = null, T = 0, dirty = true, buzz = 0;
     const R = () => Math.random();
     const sizeFor = () => Math.round(Math.max(36, Math.min(112, Math.min(cv.w, cv.h) * (n <= 2 ? .27 : n === 3 ? .24 : .21))));
-    const sprites = () => { s = sizeFor(); faces = [0, 1, 2, 3, 4, 5, 6].map(f => f && dieSprite(f, s, cv.dpr)); mask = maskSprite(s, cv.dpr); shadow = shadowSprite(s, cv.dpr); table = tableSprite(cv.w, cv.h, cv.dpr); blur.width = cv.c.width; blur.height = cv.c.height; bg.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); };
-    const mk = (face, x, y) => ({ x, y, z: 0, vx: 0, vy: 0, vz: 0, a: (R() - .5) * .3, va: 0, phi: 0, spin: 0, dir: 0, face, next: ADJ(face)[rint(4)], pf: face, q: 0, locked: true, target: 0, done: true, p: null });
+    const sprites = () => { s = sizeFor(); faces = [0, 1, 2, 3, 4, 5, 6].map(f => f && dieSprite(f, s, cv.dpr)); mask = maskSprite(s, cv.dpr); shadow = shadowSprite(s, cv.dpr); table = tableSprite(cv.w, cv.h, cv.dpr); };
+    const mk = (face, x, y) => ({ x, y, z: 0, vx: 0, vy: 0, vz: 0, a: (R() - .5) * .3, va: 0, rx:angles[face][0], ry:angles[face][1], done:true });
     // resting layout: centred rows
     const layout = fs => {
       const cols = Math.max(1, Math.min(n, Math.floor((cv.w - s * .3) / (s * 1.3)))), rows = Math.ceil(n / cols);
@@ -223,81 +223,109 @@ export default {
       dirty = true;
     };
     const restFaces = () => (last && last.length === n ? last : [5, 2, 6, 3, 4].slice(0, n));
-    cv.onResize = () => { sprites(); if (dice.length === n) { const m = s * .62; for (const d of dice) { d.x = Math.min(Math.max(d.x, m), cv.w - m); d.y = Math.min(Math.max(d.y, m), cv.h - m); } } else layout(restFaces()); dirty = true; };
+    cv.onResize = () => { sprites(); if (dice.length === n) { const m = s * .71; for (const d of dice) { d.x = Math.min(Math.max(d.x, m), cv.w - m); d.y = Math.min(Math.max(d.y, m), cv.h - m); } } else layout(restFaces()); dirty = true; };
     const tick = (strong, k = 1) => { const now = performance.now(); if (now - buzz < 55) return; buzz = now; ctx.fb.tick(strong); };
-    // throw: from where the thumb is (bottom centre, or the start of a flick) along the flick, or up the table
-    function roll(from, vel) {
+    function roll(vel) {
       if (rolling || !cv.w) return;
       res = dice.map(() => rint(6) + 1); rolling = true; T = 0;   // the outcome is decided first; the motion only shows it
       ctx.fb.play('select', .4); ctx.fb.haptic([8, 30, 8]);
-      const W = cv.w, H = cv.h, o = from || [W / 2, H - s * .75];
-      let [ux, uy] = vel || [(R() - .5) * W * 1.1, -H * (2.3 + R() * .6)];
-      const sp = Math.hypot(ux, uy), cap = H * 3.2, mn = H * 1.6; const k = sp > cap ? cap / sp : sp < mn ? mn / (sp || 1) : 1; ux *= k; uy *= k;
+      const W = cv.w, H = cv.h;
+      let [ux, uy] = vel || [(R() - .5) * W * 1.1, -H * (1.45 + R() * .35)];
+      const sp = Math.hypot(ux, uy), cap = H * 2.4, mn = H * 1.2; const k = sp > cap ? cap / sp : sp < mn ? mn / (sp || 1) : 1; ux *= k; uy *= k;
       dice.forEach((d, i) => {
-        d.x = Math.min(Math.max(o[0] + (i - (n - 1) / 2) * s * .9, s * .6), W - s * .6); d.y = Math.min(Math.max(o[1] + (R() - .5) * s * .4, s * .6), H - s * .6);
-        d.vx = ux * (.85 + R() * .3) + (R() - .5) * W * .35; d.vy = uy * (.85 + R() * .3); d.z = s * .35; d.vz = s * (7 + R() * 4);
-        d.va = (R() < .5 ? -1 : 1) * (7 + R() * 9); d.spin = 9 + R() * 6; d.locked = false; d.done = false; d.p = null; d.phi = d.q = 0; d.pf = d.face; d.next = ADJ(d.face)[rint(4)];
+        d.vx = ux + (R() - .5) * W * .65;
+        d.vy = uy * (.85 + R() * .3);
+        d.z = 0; d.vz = s * (7 + R() * 1.6);
+        d.va = (R() - .5) * 8;
+        d.done = false;
+        d.startX = d.rx; d.startY = d.ry;
+        const [rx,ry] = angles[res[i]];
+        const turn = (a,sign) => Math.atan2(Math.sin(a),Math.cos(a)) + sign * 2 * Math.PI;
+        d.turnX = turn(rx-d.rx, Math.sign(d.vy) || 1);
+        d.turnY = turn(ry-d.ry, Math.sign(d.vx) || 1);
+        d.duration = .78 + R() * .18;
       });
       sum.set('…', ''); dirty = true;
     }
-    // from here on the next face to come up is the result; finish the quarter turn in progress if the face is not it yet
-    const lock = (d, r) => { d.locked = true; d.next = r; const q = d.phi / (Math.PI / 2); d.target = (d.face === r ? Math.round(q) : Math.floor(q) + 1) * (Math.PI / 2); };
-    function step(d, i, h_) {
+    function step(d, h_) {
       const g_ = s * 34, mu = (T > 2 ? 3 : 1) * Math.max(cv.h, s * 4) * 1.15;
       d.vz -= g_ * h_; d.z += d.vz * h_;
       if (d.z <= 0) { d.z = 0; if (-d.vz > s * 2) { d.vz = -d.vz * .4; d.va += (R() - .5) * 8; tick(false); } else d.vz = 0; }
       const ground = d.z === 0, sp = Math.hypot(d.vx, d.vy);
-      if (sp > 1) d.dir = Math.atan2(d.vy, d.vx);
+
       if (ground && sp > 0) { const k = Math.max(0, sp - mu * h_) / sp; d.vx *= k; d.vy *= k; d.va *= Math.max(0, 1 - 4 * h_); } else d.va *= 1 - .3 * h_;
       d.x += d.vx * h_; d.y += d.vy * h_; d.a += d.va * h_;
-      const m = s * .62, e = .62;
+      const m = s * (.71 + .15 * d.z/s), e = .55;
       if (d.x < m) { d.x = m; d.vx = Math.abs(d.vx) * e; tick(true); } else if (d.x > cv.w - m) { d.x = cv.w - m; d.vx = -Math.abs(d.vx) * e; tick(true); }
       if (d.y < m) { d.y = m; d.vy = Math.abs(d.vy) * e; tick(true); } else if (d.y > cv.h - m) { d.y = cv.h - m; d.vy = -Math.abs(d.vy) * e; tick(true); }
-      // rolling over edges: one quarter turn per die width travelled (or a spin while in the air)
-      if (!d.locked) {
-        d.phi += (ground ? sp / s * (Math.PI / 2) : d.spin) * h_;
-        if (ground && sp * sp / (2 * mu) < s * .8) lock(d, res[i]);
-      } else d.phi += (d.target - d.phi) * Math.min(1, 12 * h_);
-      const q = Math.floor(d.phi / (Math.PI / 2) + 1e-9);
-      if (q > d.q) { d.q = q; d.pf = d.face; d.face = d.next; d.next = d.locked ? res[i] : ADJ(d.face)[rint(4)]; }
-      if (ground && d.locked && sp < s * .05 && Math.abs(d.target - d.phi) < .02) { d.vx = d.vy = 0; d.phi = d.target; d.q = Math.round(d.phi / (Math.PI / 2)); d.face = res[i]; d.done = true; }
+      const u = Math.min(1,T/d.duration);
+      const ease = u * (2-u);
+      d.rx = d.startX + d.turnX * ease;
+      d.ry = d.startY + d.turnY * ease;
+      if (ground && u === 1 && sp < s * .05) {
+        d.vx = d.vy = d.va = 0;
+        d.done = true;
+      }
     }
     function collide() {
       for (let i = 0; i < dice.length; i++) for (let j = i + 1; j < dice.length; j++) {
         const A = dice[i], B = dice[j]; if (Math.abs(A.z - B.z) > s * .5) continue;
-        const dx = B.x - A.x, dy = B.y - A.y, dd = Math.hypot(dx, dy) || .01, min = s * 1.08; if (dd >= min) continue;
-        const nx = dx / dd, ny = dy / dd, push = (min - dd) / 2; A.x -= nx * push; A.y -= ny * push; B.x += nx * push; B.y += ny * push;
+        const dx = B.x - A.x, dy = B.y - A.y, dd = Math.hypot(dx, dy) || .01, min = s * 1.28; if (dd >= min) continue;
+        const nx = dx / dd, ny = dy / dd, push = (min - dd) / 2;
+        const m = s * .71;
+        for (const [d,delta] of [[A,-push],[B,push]]) {
+          d.x = Math.max(m,Math.min(cv.w-m,d.x+nx*delta));
+          d.y = Math.max(m,Math.min(cv.h-m,d.y+ny*delta));
+        }
         const rv = (B.vx - A.vx) * nx + (B.vy - A.vy) * ny; if (rv < 0) { const j_ = -(1.6) * rv / 2; A.vx -= j_ * nx; A.vy -= j_ * ny; B.vx += j_ * nx; B.vy += j_ * ny; A.va += (R() - .5) * 6; B.va += (R() - .5) * 6; if (-rv > s) tick(true); }
       }
     }
-    const pose = d => [d.x, d.y, d.z, d.a, d.phi, d.dir];
-    const put = (g, d, [x, y, z, a, phi, dir]) => {
-      const sc = 1 + z / (s * 3.2), qi = Math.floor(phi / (Math.PI / 2) + 1e-9), th = phi - qi * (Math.PI / 2);
-      const top = qi < d.q ? d.pf : d.face, nxt = qi < d.q ? d.face : d.next, c = Math.cos(th), sn = Math.sin(th), D = cv.dpr;
-      const ra = a + Math.round((dir - a) / (Math.PI / 2)) * (Math.PI / 2); // a die rolls over one of its own edges: the side of it closest to the path
-            const lay = (w, cx, f, lit) => { if (w < .02) return;
-        g.setTransform(D, 0, 0, D, 0, 0); g.translate(x, y); g.rotate(ra); g.scale(sc, sc); g.translate(cx * s, 0); g.scale(w, 1); g.rotate(a - ra);
-        g.drawImage(faces[f], -s / 2, -s / 2, s, s); if (lit < .98) { const ga = g.globalAlpha; g.globalAlpha = ga * (1 - lit) * .55; g.drawImage(mask, -s / 2, -s / 2, s, s); g.globalAlpha = ga; } };
-      lay(sn, -c / 2, nxt, sn); lay(c, sn / 2, top, c);
-    };
-    function draw() {
-      const g = cv.g, W = cv.w, H = cv.h; g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0);
-      g.drawImage(table, 0, 0, W, H);
-      for (const d of dice) { const k = Math.min(.75, d.z / (s * 2.6)), sc = 1 + d.z / (s * 4.5); g.globalAlpha = .55 * (1 - k);
-        g.save(); g.translate(d.x + d.z * .32, d.y + s * .1 + d.z * .5); g.rotate(d.a); { const th = d.phi % (Math.PI / 2); g.scale(sc * (Math.cos(th) + Math.sin(th)), sc); } g.drawImage(shadow, -s, -s * .5 - s * .5, s * 2, s * 2); g.restore(); }
-      g.globalAlpha = 1;
-      for (const d of [...dice].sort((a, b) => a.z - b.z)) {
-        const cur = pose(d), prev = d.p || cur; d.p = cur;
-        const move = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) + Math.abs(cur[3] - prev[3]) * s * .5 + Math.abs(cur[4] - prev[4]) * s * .35 + Math.abs(cur[2] - prev[2]) * .3;
-        const K = Math.max(1, Math.min(12, Math.ceil(move / 2.2)));
-        if (K === 1) { put(g, d, cur); continue; }
-        const pad = s * .9 * (1 + d.z / (s * 3.2)), x0 = Math.min(cur[0], prev[0]) - pad, y0 = Math.min(cur[1], prev[1]) - pad, x1 = Math.max(cur[0], prev[0]) + pad, y1 = Math.max(cur[1], prev[1]) + pad;
-        bg.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); bg.clearRect(x0, y0, x1 - x0, y1 - y0); bg.globalCompositeOperation = 'lighter'; bg.globalAlpha = 1 / K;
-        for (let k = 0; k < K; k++) { const t = (k + .5) / K; put(bg, d, prev.map((v, j) => j === 5 ? cur[5] : v + (cur[j] - v) * t)); }
-        bg.globalAlpha = 1; bg.globalCompositeOperation = 'source-over';
-        const D = cv.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(blur, x0 * D, y0 * D, (x1 - x0) * D, (y1 - y0) * D, x0 * D, y0 * D, (x1 - x0) * D, (y1 - y0) * D);
+    function put(g,d) {
+      const sx=Math.sin(d.rx), cx=Math.cos(d.rx), sy=Math.sin(d.ry), cy=Math.cos(d.ry);
+      const X=[cy,sx*sy,-cx*sy], Y=[0,cx,sx], Z=[sy,-sx*cy,cx*cy];
+      g.save();
+      g.translate(d.x,d.y); g.rotate(d.a);
+      const scale = 1 + .14*d.z/s;
+      g.scale(scale,scale);
+      // A rounded solid joins the three face textures along their bevels.
+      g.lineJoin='round'; g.lineWidth=s*.26;
+      g.fillStyle=g.strokeStyle='#adb6c6';
+      function core(normal,u,v) {
+        const side = Math.sign(normal[2]);
+        if (!side) return;
+        g.beginPath();
+        for (const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+          g.lineTo(s*.37*(side*normal[0]+a*u[0]+b*v[0]),s*.37*(side*normal[1]+a*u[1]+b*v[1]));
+        }
+        g.closePath(); g.fill(); g.stroke();
       }
-      g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0);
+      core(Z,X,Y); core(X,Z,Y); core(Y,X,Z);
+      function face(normal,u,v,front,back) {
+        const depth = Math.abs(normal[2]);
+        if (depth < .005) return;
+        const side = Math.sign(normal[2]);
+        g.save();
+        g.transform(u[0],u[1],v[0],v[1],side*normal[0]*s/2,side*normal[1]*s/2);
+        g.drawImage(faces[side>0?front:back],-s/2,-s/2,s,s);
+        g.globalAlpha = .52*(1-depth);
+        g.drawImage(mask,-s/2,-s/2,s,s);
+        g.restore();
+      }
+      face(Z,X,Y,1,6); face(X,Z,Y,2,5); face(Y,X,Z,3,4);
+      g.restore();
+    }
+    function draw() {
+      const g = cv.g;
+      g.setTransform(cv.dpr,0,0,cv.dpr,0,0);
+      g.drawImage(table,0,0,cv.w,cv.h);
+      for (const d of dice) {
+        const k = d.z/s;
+        g.save(); g.globalAlpha = .6/(1+2*k);
+        g.translate(d.x+d.z*.18,d.y+s*.08+d.z*.34);
+        g.rotate(d.a); g.scale(1+k*.2,1+k*.2);
+        g.drawImage(shadow,-s,-s,s*2,s*2); g.restore();
+      }
+      for (const d of [...dice].sort((a,b)=>a.z-b.z)) put(g,d);
     }
     const finish = () => {
       rolling = false; last = res; S.set('last', res); const t = res.reduce((a, b) => a + b, 0);
@@ -307,18 +335,27 @@ export default {
     ctx.loop(dt => {
       if (!faces) return;
       if (rolling) {
-        if (reduced()) { dice.forEach((d, i) => { d.face = res[i]; d.done = true; }); }
-        else { const N = Math.ceil(dt / (1 / 240)), h_ = dt / N; for (let k = 0; k < N; k++) { T += h_; dice.forEach((d, i) => d.done || step(d, i, h_)); collide(); }
-          if (T > 3.5) dice.forEach((d, i) => { d.face = res[i]; d.phi = Math.round(d.phi / Math.PI) * Math.PI; d.z = 0; d.done = true; }); }
-        draw(); if (dice.every(d => d.done)) { dice.forEach(d => { d.p = null; }); draw(); finish(); }
+        if (!reduced()) {
+          const steps = Math.max(1,Math.ceil(dt*180));
+          for (let k=0;k<steps;k++) {
+            T += dt/steps;
+            dice.forEach(d=>{ if (!d.done) step(d,dt/steps); });
+            collide();
+          }
+        }
+        if (reduced() || T > 2 || dice.every(d=>d.done)) {
+          dice.forEach((d,i)=>{ [d.rx,d.ry]=angles[res[i]]; d.z=0; d.done=true; });
+          finish();
+        }
+        draw();
       } else if (dirty) { dirty = false; draw(); }
     });
-    // tap: throw up the table. Flick: throw along the flick from where it started.
+    // Keep each die in place until the impulse from a tap or flick.
     let fl = null;
-    cv.c.addEventListener('pointerdown', e => { const r = cv.c.getBoundingClientRect(); fl = { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp, cx: e.clientX, cy: e.clientY, lx: e.clientX, ly: e.clientY, lt: e.timeStamp }; try { cv.c.setPointerCapture(e.pointerId); } catch {} });
+    cv.c.addEventListener('pointerdown', e => { fl = { cx: e.clientX, cy: e.clientY, lx: e.clientX, ly: e.clientY, lt: e.timeStamp }; try { cv.c.setPointerCapture(e.pointerId); } catch {} });
     cv.c.addEventListener('pointermove', e => { if (fl) { fl.vx = (e.clientX - fl.lx) / Math.max(8, e.timeStamp - fl.lt) * 1000; fl.vy = (e.clientY - fl.ly) / Math.max(8, e.timeStamp - fl.lt) * 1000; fl.lx = e.clientX; fl.ly = e.clientY; fl.lt = e.timeStamp; } });
     cv.c.addEventListener('pointerup', e => { if (!fl) return; const f = fl; fl = null; const dist = Math.hypot(e.clientX - f.cx, e.clientY - f.cy);
-      if (dist > 24 && f.vx !== undefined) roll([f.x, f.y], [f.vx * 1.4, f.vy * 1.4]); else roll(); });
+      if (dist > 24 && f.vx !== undefined) roll([f.vx * 1.4, f.vy * 1.4]); else roll(); });
     cv.c.addEventListener('pointercancel', () => { fl = null; });
     const seg = segmented([1, 2, 3, 4, 5].map(i => [i, String(i)]), n, v => { if (rolling) { seg.set(n); return; } n = +v; S.set('n', n); sprites(); layout(restFaces()); sum.set('—', ''); });
     const main = card(seg.el, cv.wrap, sum.el, row(btn('At', () => roll(), 'primary big')), hist); main.classList.add('dice-card', 'grow');

@@ -15,12 +15,16 @@ css('extra', `
 .mt-name{all:unset;position:relative;font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 44px);cursor:text}
 .mt-name:focus{outline:1.5px solid var(--accent);border-radius:6px;padding:0 4px}
 .mt-time{position:relative;font:500 clamp(28px,9vw,40px)/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mt.hours .mt-time{font-size:clamp(22px,5vw,26px)}
 .mt-sub{position:relative;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
 .mt-x{position:absolute;top:6px;right:6px;display:flex;gap:2px}
 .mt-x button{all:unset;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:17px;cursor:pointer}
 .mt-x button:active{background:var(--fill)}
 .mt-empty{display:grid;place-items:center;text-align:center;color:var(--muted);font-size:15px;line-height:1.5;padding:20px;grid-column:1/-1;grid-row:1/3}
-.mt-add{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:2px}
+.mt-form .input{background:var(--fill2);box-shadow:inset 0 0 0 1px var(--line)}
+.mt-form .input:focus{box-shadow:inset 0 0 0 2px var(--accent)}
+.mt-form{display:grid;gap:14px}.mt-form label{display:grid;gap:6px;font-size:14px;font-weight:600}.mt-add button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent)}
+.mt-add{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:2px}
 .mt-add button{min-width:0;height:50px;border-radius:16px;border:0;background:var(--surface2);color:var(--ink);font:650 16px var(--font);display:grid;place-items:center;line-height:1.05;padding:0 4px}
 .mt-add button small{display:block;font-size:10.5px;font-weight:500;color:var(--muted)}
 .mt-add button:active{transform:scale(.94)}
@@ -43,22 +47,30 @@ css('extra', `
 
 const pad = n => String(n).padStart(2, '0');
 const clock = ms => { const s = Math.ceil(Math.max(0, ms) / 1000), hh = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (hh ? `${hh}:${pad(m)}` : pad(m)) + ':' + pad(s % 60); };
-const PRESETS = [[1, 'dk'], [3, 'dk'], [5, 'dk'], [10, 'dk'], [15, 'dk'], [30, 'dk'], [60, 'sa']];
+const PRESETS = [[1, 'dk'], [3, 'dk'], [5, 'dk'], [10, 'dk'], [15, 'dk'], [25, 'dk'], [30, 'dk'], [60, 'sa']];
 
 export default {
   '01.14': { mount(ctx) { // Çoklu zamanlayıcı
     ctx.fit = true;
     const gridEl = h('div.mt-grid'), tiles = new Map();
     function customTimer() {
-      const panel = ctx.sheet({title:'Özel süre',detent:'half'});
-      const minutes = h('input.input',{type:'number',min:1,max:1440,step:1,inputmode:'numeric',value:25,'aria-label':'Dakika'});
-      const name = h('input.input',{placeholder:'Ad (isteğe bağlı)',maxLength:42,'aria-label':'Ad'});
-      panel.body.append(h('label','Dakika',minutes),name,btn('Ekle',()=>{
+      const panel = ctx.sheet({title:'Zamanlayıcı ekle',detent:'tall'});
+      const minutes = h('input.input',{type:'number',min:1,max:1440,step:1,inputmode:'numeric',value:5,'aria-label':'Dakika'});
+      const name = h('input.input',{placeholder:'Örn. Çay, mola, ders',maxLength:42,'aria-label':'Zamanlayıcı adı'});
+      const choices = h('div.mt-add',PRESETS.map(([n,u])=>h('button',{type:'button',onclick:()=>{
+        minutes.value=n; mark();
+      }},n===60?'1':String(n),h('small',u))));
+      const mark = () => PRESETS.forEach(([n],i)=>choices.children[i].setAttribute('aria-pressed',Number(minutes.value)===n));
+      minutes.oninput=mark; minutes.onfocus=()=>minutes.select(); mark();
+      const add = start => {
         const n = Number(minutes.value);
         if (!Number.isInteger(n) || n < 1 || n > 1440) return toast('1 ile 1440 arasında dakika girin');
-        if (!multi.add(n*60000,name.value.trim() || n+' dakika')) return toast('Zamanlayıcı sınırına ulaşıldı');
-        panel.close(); build();
-      },'primary'));
+        if (!multi.add(n*60000,name.value.trim() || n+' dakika',start)) return toast('Zamanlayıcı sınırına ulaşıldı');
+        panel.close(); build(); gridEl.scrollTop=gridEl.scrollHeight;
+      };
+      panel.body.append(h('div.mt-form', choices, h('label','Süre (dakika) · Kendin de girebilirsin',minutes),
+        h('label','Zamanlayıcı adı (isteğe bağlı)',name),
+        row(btn('Listeye ekle',()=>add(false),'ghost'),btn('Hemen başlat',()=>add(true),'primary'))));
     }
     const tile = t => {
       const fill = h('div.mt-fill'), time = h('div.mt-time'), name = h('span.mt-name', { contenteditable: 'plaintext-only', spellcheck: 'false', role: 'textbox', 'aria-label': 'Ad' }, t.name), sub = h('div.mt-sub');
@@ -73,7 +85,7 @@ export default {
         const title=h('input.input',{value:current.name,maxLength:42,'aria-label':'Zamanlayıcı adı'});
         const color=h('input',{type:'color',value:current.color||'#3283ee',style:{width:'100%',height:'48px'},'aria-label':'Renk'});
         const tone=segmented([['alarm','Alarm'],['soft','Kısa'],['silent','Sessiz']],current.tone||'alarm',()=>{});
-        s.body.append(title,color,tone.el,note('Kısa ses uygulama açıkken çalar. Arka planda sistemin bildirim sesi geçerlidir.'),
+        s.body.append(h('label','Zamanlayıcı adı',title),color,tone.el,note('Kısa ses uygulama açıkken çalar. Arka planda sistemin bildirim sesi geçerlidir.'),
           btn('Kaydet',()=>{
             const label=title.value.trim()||current.name;
             multi.save(multi.list().map(x=>x.id===t.id?{...x,name:label,color:color.value,tone:tone.value}:x));
@@ -99,18 +111,22 @@ export default {
       for (const [id, v] of tiles) if (!l.some(t => t.id === id)) { v.el.remove(); tiles.delete(id); }
       for (const t of l) if (!tiles.has(t.id)) { const v = tile(t); tiles.set(t.id, v); gridEl.append(v.el); }
       const empty = gridEl.querySelector('.mt-empty');
-      if (!l.length && !empty) gridEl.append(h('div.mt-empty', h('div', h('b', 'Aynı anda birden çok süre'), h('br'), 'Hazır bir süre seç veya kendi süreni ekle.',h('div.spacer'),btn('Özel süre ekle',customTimer,'primary'))));
+      if (!l.length && !empty) gridEl.append(h('div.mt-empty', h('div', h('b', 'Aynı anda birden çok süre'), h('br'), 'Süreleri listeye ekle ve hepsini birlikte başlat.')));
       if (l.length && empty) empty.remove();
-      custom.hidden = !l.length || l.length >= multi.MAX;
-      addRow.querySelectorAll('button').forEach(b => { b.disabled = l.length >= multi.MAX; });
+      custom.disabled = l.length >= multi.MAX;
+      group.hidden = l.length < 2;
       draw();
     }
     function draw() {
       const now = Date.now();
       for (const t of multi.due(now)) { if(t.tone!=='silent')ctx.fb.alarm(t.tone==='soft'?1:3); toast(`${t.name} bitti`); }
-      for (const t of multi.list()) {
+      const list = multi.list();
+      const action = list.every(t=>t.running) ? 'Tümünü duraklat' : 'Tümünü başlat';
+      if (group.textContent !== action) group.textContent = action;
+      for (const t of list) {
         const v = tiles.get(t.id); if (!v) continue;
         const rem = multi.rem(t, now);
+        v.el.classList.toggle('hours',rem>3599000);
         v.r.set(clock(rem));
         v.fill.style.transform = `scaleX(${t.dur ? (1 - rem / t.dur).toFixed(4) : 0})`;
         v.el.classList.toggle('run', t.running); v.el.classList.toggle('done', !!t.done);
@@ -118,12 +134,14 @@ export default {
         if (document.activeElement !== v.name && v.name.textContent !== t.name) v.name.textContent = t.name;
       }
     }
-    const addRow = h('div.mt-add', PRESETS.map(([n, u]) => h('button', { type: 'button', onclick: () => { const t = multi.add(n * 60000, n === 60 ? '1 saat' : `${n} dakika`); if (!t) { toast(`En fazla ${multi.MAX} zamanlayıcı`); return; } ctx.fb.select(); build(); } }, n === 60 ? '1' : String(n), h('small', u))));
+    const custom = btn('＋ Süre ekle',customTimer,'primary');
+    const group = btn('Tümünü başlat',()=>{
+      multi.setRunning(!multi.list().every(t=>t.running)); ctx.fb.select(); draw();
+    },'ghost');
     ctx.every(draw, 250);
-    const custom = btn('Özel süre ekle',customTimer,'ghost');
-    const main = card(gridEl,custom); main.classList.add('mt-card', 'grow');
+    const main = card(gridEl); main.classList.add('mt-card', 'grow');
     ctx.el.append(main);
-    ctx.dock(h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, addRow));
+    ctx.dock(row(group,custom));
     build();
     ctx.share = () => { const l = multi.list(); return l.length && { value: String(l.length), unit: 'zamanlayıcı', rows: l.slice(0, 6).map(t => [t.name, t.done ? 'bitti' : clock(multi.rem(t))]) }; };
   } },

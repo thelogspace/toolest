@@ -55,10 +55,22 @@ go('03.05')
 p.get_by_label('Enstrüman',exact=True).select_option(index=1)
 tap('Mikrofonu aç')
 go('01.14')
-tap('Özel süre ekle')
+tap('＋ Süre ekle')
 p.get_by_label('Dakika',exact=True).fill('17')
-tap('Ekle')
+tap('Listeye ekle')
 assert '17 dakika' in p.locator('.mt-grid').inner_text()
+tap('＋ Süre ekle')
+p.locator('.mt-add button').first.tap()
+p.get_by_label('Zamanlayıcı adı', exact=True).fill('Çay')
+tap('Listeye ekle')
+assert p.locator('.mt.run').count()==0
+tap('Tümünü başlat')
+records=p.evaluate("async()=> (await import('./js/timers.js')).multi.list()")
+assert len(records)==2 and records[1]['name']=='Çay' and records[1]['dur']==60000
+assert len({t['deadline']-t['dur'] for t in records if t['running']})==1
+assert p.locator('.mt.run').count()==2
+tap('Tümünü duraklat')
+assert p.locator('.mt.run').count()==0
 go('13.01')
 p.locator('.sy-card').tap()
 tap('Ayarlar · ×1')
