@@ -119,6 +119,28 @@ tap('Yedekten geri yükle')
 tap('Geri yükle')
 p.wait_for_timeout(720)
 assert p.evaluate("""async()=>{const {store}=await import('./js/store.js');return store.boardName(0)==='Ev'&&store.tool('08.01').get('example')==='test-local-only'}""")
+p.locator('#setBtn').tap()
+p.locator('.settings-nav [data-v=data]').tap()
+card=p.locator('.settings-account')
+assert 'test@example.com' in card.inner_text()
+assert 'Son yedek' in card.inner_text()
+assert card.locator('input').is_checked()
+tap('Yerel yedek')
+backup['boardNames'][0]='Yerel'
+with p.expect_file_chooser() as chooser:
+ tap('İçe aktar')
+chooser.value.set_files(dict(name='test.json',mimeType='application/json',buffer=json.dumps(backup).encode()))
+p.locator('.bk-preview .primary').tap()
+p.wait_for_timeout(500)
+count=len(writes)
+assert p.evaluate("""async()=>{
+ const {store}=await import('./js/store.js');
+ const sync=await import('./js/backup-sync.js');
+ await window.checkBackup();
+ return sync.metadata().localImport && store.boardName(0)==='Yerel' && !store.lastSnapshot().tools;
+}""")
+assert len(writes)==count
+assert 'test@example.com' not in json.dumps(backup)
 print('Cloud mock OK',errors)
 assert not errors,errors
 b.close()

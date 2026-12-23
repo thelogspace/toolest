@@ -6,6 +6,7 @@ import { FACES } from './faces.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
+import { metadata, backupDetail, setAuto, checkLocalChange, beginAccount } from './backup-sync.js';
 import { cloudEnabled } from './firebase-config.js';
 import { store, firstLaunch, flush, onSave, shortcut, eraseDeviceData } from './store.js';
 import { claimEntrance, revealTool } from './entrance.js';
@@ -297,7 +298,8 @@ async function boot() {
         on:english?'Online backup on':'Çevrimiçi yedekleme açık',
         writing:english?'Backing up online…':'Çevrimiçi yedekleniyor…',
         waiting:english?'Waiting for internet':'Yedekleme bağlantı bekliyor',
-        failed:sync.metadata()?.conflict?(english?'Backup conflict':'Bulut yedeği farklı'):(english?'Backup failed':'Yedekleme başarısız')
+        failed:sync.metadata()?.localImport?(english?'Backup paused after import':'Yerel düzen değişti. Yedekleme duraklatıldı.'):
+          sync.metadata()?.conflict?(english?'Backup conflict':'Bulut yedeği farklı'):(english?'Backup failed':'Yedekleme başarısız')
       }[state];
       badge.setAttribute('aria-label',message||'Yedekleme');
       return message;
@@ -1038,7 +1040,7 @@ const saveAlert = h('button.save-alert', { type:'button', hidden:true, 'aria-liv
       const data = JSON.stringify(store.exportState(true, VERSION));
       download(data, 'toolest-yedek-'+new Date().toISOString().slice(0,10)+'.json', 'application/json');
     }),
-    h('p.note','Geri yüklemek için Ayarlar › Veriler › Düzen yedeği bölümünü kullan.'));
+    h('p.note','Geri yüklemek için Ayarlar › Veriler › Yerel yedek bölümünü kullan.'));
   saveAlert.hidden = true;
 }}, 'Kaydedilemedi ▾');
 let saveFailed = false;
@@ -1456,7 +1458,8 @@ function themePicker(cur, onPick) {
   return h('div.th-pick', { role: 'radiogroup', 'aria-label': tr('Tema') }, ...btns);
 }
 function openSettings() {
-  const s = sheet({ title: 'Ayarlar', detent: innerHeight < 680 ? 'full' : 'tall', cls: 'settings' });
+  const events = new AbortController();
+  const s = sheet({ title: 'Ayarlar', onClose:()=>events.abort(), detent: innerHeight < 680 ? 'full' : 'tall', cls: 'settings' });
   const S = store.settings, set = (k, v) => store.setSetting(k, v);
   const list = (...rows) => h('div.settings-list', ...rows);
   const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', tr(text)), sub ? h('small', ['Konum','Pano şablonu'].includes(text)?sub:tr(sub)) : null), icon('back', 'set-chev'));
@@ -1464,6 +1467,19 @@ function openSettings() {
   offlineState().then(o => { const sm = offLink.querySelector('small'); if (sm) sm.textContent = tr(o.sub); });
   const locLink = link('earth', 'Konum', sharedLoc() ? placeText(sharedLoc()) : `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`, () => backThen(() => pickShared()));
   const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast(english?'Location cleared · Istanbul is the default':'Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`; forgetB.remove(); });
+  const account = h('div.settings-list.settings-account');
+  function renderAccount(){
+    const m=metadata();
+    const row=link('net','Çevrimiçi yedek',m?' ':english?'Sign in':'Giriş yap',()=>backThen(openCloudBackup));
+    if(m)row.querySelector('small').textContent=m.email || (english?'Manage account':'Hesabı yönet');
+    account.replaceChildren(row);
+    if(m)account.append(toggle(english?'Automatic backup':'Otomatik yedekleme',!!m.auto,setAuto).el);
+    account.append(h('p.note',{'aria-live':'polite'},backupDetail()));
+  }
+  if(cloudEnabled){
+    renderAccount();
+    for(const event of ['toolest:backup','online','offline'])window.addEventListener(event,renderAccount,{signal:events.signal});
+  }
   const pages = {
     general: h('div.settings-page',
       h('label.settings-lang',english?'Language':'Dil',
@@ -1484,9 +1500,9 @@ function openSettings() {
       locLink, sharedLoc() ? forgetB : null,
       h('p.note', english?'Sky and prayer tools share this location. It stays on this device.':'Gökyüzü ve ibadet araçları bu konumu paylaşır. Konum yalnızca bu cihazda saklanır.')),
     data: h('div.settings-page',
+      cloudEnabled ? account : null,
       list(
-      cloudEnabled ? link('net','Çevrimiçi yedek',english?'Optional account':'İsteğe bağlı üyelik',()=>backThen(openCloudBackup)) : null,
-      link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
+      link('cube', english?'Local backup':'Yerel yedek', english?'Export or import a file':'Dosyaya aktar veya yükle', () => backThen(() => openBackup())),
       link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
       link('shield', 'İzinler ve cihaz desteği', null, () => backThen(() => openCaps()))),
       link('shield','Cihaz verilerini sil','Fabrika ayarlarına dön',()=>backThen(openDeviceReset))),
@@ -1504,6 +1520,12 @@ function openSettings() {
   function show(key) {
     for (const [id, page] of Object.entries(pages)) page.hidden = id !== key;
     s.body.scrollTop = 0;
+    const m=metadata();
+    if(key==='data' && m && !m.email && navigator.onLine){
+      import('./cloud.js').then(c=>c.currentUser()).then(user=>{
+        if(user?.emailVerified && user.uid===metadata()?.uid)return beginAccount(user);
+      }).catch(()=>{});
+    }
   }
   const tabs = segmented([
     ['general',english?'General':'Genel'], ['board',english?'Board':'Pano'],
@@ -1738,17 +1760,24 @@ function openDeviceReset(){
 }
 
 function openBackup() {
-  const s = sheet({ title: 'Düzen yedeği', detent: 'half', cls: 'backup' });
+  const s = sheet({ title: english?'Local backup':'Yerel yedek', detent: 'tall', cls: 'backup' });
   let withTools = false;
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
   const doExport = async () => {
     const json = JSON.stringify(store.exportState(withTools, VERSION), null, 1), name = `toolest-duzen-${new Date().toISOString().slice(0, 10)}.json`;
     const f = new File([json], name, { type: 'application/json' });
+    if (f.size > 5 * 1048576) { toast("Yedek 5 MB sınırını aşıyor. Araç verileri olmadan tekrar dene."); return; }
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Toolest düzen yedeği' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     if (await download(f, name) === 'downloaded') toast('Yedek indirildi');
   };
   const reload = () => { store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); cubesChanged(); };
-  const undoTo = snap => { store.restore(snap); reload(); fb.drop(); toast('İçe aktarma geri alındı'); };
+  const undoTo = snap => {
+    try {
+      const finish=checkLocalChange();
+      store.restore(snap); finish(); reload(); fb.drop();
+      toast(metadata()?.localImport?'Geri alındı. Bulut yedeği korunuyor.':'İçe aktarma geri alındı');
+    } catch(e){ toast(e.message); }
+  };
   const day = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
   // reading a file only shows what it holds; nothing changes until the user picks how to bring it in
   const preview = h('div.bk-preview'); preview.hidden = true;
@@ -1770,6 +1799,7 @@ function openBackup() {
             n(p.fill) && `Verisi bu cihazda olmayan ${n(p.fill)} araca veri gelir.`, n(p.keep) && `${n(p.keep)} aracın bu cihazdaki verisi olduğu gibi kalır.`];
         what.textContent = parts.filter(Boolean).join(' ');
         what.append(h('br'), 'İçe aktardıktan sonra geri alabilirsin.');
+        if(metadata()?.auto)what.append(h('br'),'Düzen değişirse otomatik yedekleme duraklar. Bulutu güncellemek için Şimdi yedekle’yi seç.');
       };
       preview.replaceChildren(
         h('p', h('b', f.name), h('br'), `${when} · ${m.pages} sayfa · ${m.cubes} kart${m.tools ? ` · ${m.tools} aracın verisi` : ''}${m.appVersion ? ` · Toolest ${m.appVersion}` : ''}`),
@@ -1777,8 +1807,10 @@ function openBackup() {
         what,
         h('div.group.row2', btn('Vazgeç', () => { preview.hidden = true; }), btn('İçe aktar', () => {
           try {
-            const snap = store.snapshot();
+            const finish=checkLocalChange();
+            const snap = store.snapshot(!!o.tools);
             const p = store.importState(o, mode);
+            finish();
             reload(); fb.thock(); back();
             toast(mode === 'merge' ? (p.newCubes.length ? `${p.newCubes.length} kart eklendi` : 'Yedek birleştirildi') : 'Düzen geri yüklendi', 6000, { label: 'Geri al', run: () => undoTo(snap) });
           } catch (e) { fb.error && fb.error(); toast(e.message || 'İçe aktarılamadı'); }
@@ -1788,7 +1820,7 @@ function openBackup() {
   });
   const last = store.lastSnapshot();
   s.body.append(
-    h('p.note', 'Üç kişisel panonu ve ayarlarını tek bir dosyaya kaydet. Telefon değiştirdiğinde ya da uygulamayı silip yeniden kurduğunda bu dosyayla her şeyi geri getirirsin. Dosya hiçbir yere gönderilmez; nereye kaydedeceğini sen seçersin.'),
+    h('p.note', 'Üç pano ve ayarların dosyaya kaydedilir. Hesabın ve oturumun dosyaya eklenmez.'),
     toggle('Araç verilerini de ekle (notlar, listeler, zamanlayıcılar)', false, v => { withTools = v; }).el,
     h('div.group.row2', btn('Dışa aktar', doExport, 'primary'), btn('İçe aktar', () => file.click())),
     preview,

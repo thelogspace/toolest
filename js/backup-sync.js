@@ -41,8 +41,30 @@ async function fingerprint(json){
   return btoa(String.fromCharCode(...new Uint8Array(bytes)));
 }
 const snapshot=()=>JSON.stringify(store.exportState(false,APP_VERSION));
+export function checkLocalChange(){
+  if(writing)throw new Error('Yedekleme sürüyor. Tamamlanınca tekrar dene.');
+  const before=JSON.parse(snapshot());
+  delete before.date;
+  return ()=>{
+    const m=metadata(),after=JSON.parse(snapshot());
+    delete after.date;
+    if(m && JSON.stringify(before)!==JSON.stringify(after))record({...m,localImport:true,conflict:true});
+  };
+}
+export function backupDetail(){
+  const m=metadata();
+  if(!m)return 'Panolarını ve ayarlarını yedeklemek için giriş yap.';
+  if(m.localImport)return 'Otomatik yedekleme duraklatıldı. Çevrimiçi yedek bölümünden Şimdi yedekle veya Geri yükle’yi seç.';
+  if(m.conflict)return 'Bulut yedeği farklı. Geri yükle veya Şimdi yedekle ile devam et.';
+  if(writing)return 'Yedekleniyor…';
+  if(!navigator.onLine)return 'Çevrim dışısın. Buluta erişilemiyor.';
+  if(m.failed)return 'Son yedekleme başarısız. Değişiklikler cihazında korunuyor.';
+  return m.version?'Son yedek: '+new Date(m.version).toLocaleString('tr-TR'):'Bu cihazda henüz yedek alınmadı.';
+}
 export async function beginAccount(user){
-  if(metadata()?.uid!==user.uid)record({uid:user.uid,auto:true,hash:await fingerprint(snapshot())});
+  const m=metadata(),email=user.email||'';
+  if(m?.uid!==user.uid)record({uid:user.uid,email,auto:true,hash:await fingerprint(snapshot())});
+  else if(m.email!==email)record({...m,email});
 }
 export function setAuto(enabled){
   const m=metadata();
@@ -56,6 +78,7 @@ export async function documentRequest(user,method,body,condition=''){
   const res=await fetch(url+condition,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
     credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
   const data=await res.json();
+  if(metadata()?.uid!==user.uid)throw new Error('Oturum değişti. Yeniden giriş yap.');
   if(!res.ok){
     const code=data.error?.status;
     if(condition && ['ALREADY_EXISTS','FAILED_PRECONDITION','NOT_FOUND'].includes(code)){
@@ -69,21 +92,21 @@ export async function documentRequest(user,method,body,condition=''){
 }
 export async function restored(user,doc){
   const hash=await fingerprint(snapshot());
-  if(metadata()?.uid===user.uid)record({uid:user.uid,auto:metadata().auto,hash,version:doc.updateTime});
+  if(metadata()?.uid===user.uid)record({uid:user.uid,email:user.email,auto:metadata().auto,hash,version:doc.updateTime});
 }
 export async function upload(user,automatic=false){
   if(writing)throw new Error('Yedekleme sürüyor.');
   writing=true;announce();
   try{
     const m=metadata(),json=snapshot();
-    if(m?.uid!==user.uid)return;
+    if(m?.uid!==user.uid)throw new Error('Oturum değişti. Yeniden giriş yap.');
     const hash=await fingerprint(json);
     if(automatic && (!foreground()||!m.auto||m.conflict||hash===m.hash))return;
     if(json.length>200000)throw new Error('Düzen çok büyük. Yerel yedek alabilirsin.');
     // An unattended write must never replace a different device's newer version.
     const guard=m.version?'?currentDocument.updateTime='+encodeURIComponent(m.version):'?currentDocument.exists=false';
     const doc=await documentRequest(user,'PATCH',{fields:{layout:{stringValue:json}}},automatic?guard:'');
-    if(doc && metadata()?.uid===user.uid)record({uid:user.uid,auto:metadata().auto,hash,version:doc.updateTime});
+    if(doc && metadata()?.uid===user.uid)record({uid:user.uid,email:user.email,auto:metadata().auto,hash,version:doc.updateTime});
   }catch(e){
     const m=metadata();
     if(m?.uid===user.uid && !m.conflict)record({...m,failed:true});

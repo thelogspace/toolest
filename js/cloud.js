@@ -2,7 +2,7 @@ import {h,btn,ask,note,toggle} from './ui.js';
 import {store,flush} from './store.js';
 import {IN_APP} from './version.js';
 import {firebaseConfig,cloudEnabled} from './firebase-config.js';
-import {metadata,beginAccount,forgetBackup,documentRequest,restored,upload,setAuto,startBackupTimer} from './backup-sync.js';
+import {backupDetail,metadata,beginAccount,forgetBackup,documentRequest,restored,upload,setAuto,startBackupTimer} from './backup-sync.js';
 
 let ready;
 function firebase(){
@@ -45,16 +45,14 @@ export function openCloud(sheet){
   if(!cloudEnabled)return;
   let session=null,busy=false,closed=false;
   const s=sheet({title:'Çevrimiçi yedek',cls:'cloud-sheet',detent:IN_APP?'tall':'half',onClose:()=>{
-    closed=true;window.removeEventListener('toolest:backup',showStatus);
+    closed=true;
+    for(const event of ['toolest:backup','online','offline'])window.removeEventListener(event,showStatus);
   }});
   const last=note('');
   function showStatus(){
-    const m=metadata();
-    last.textContent=m?.conflict?'Bulut yedeği farklı. Geri yükle veya Şimdi yedekle ile devam et.':
-      m?.failed?'Son yedekleme başarısız. Değişiklikler cihazında korunuyor.':
-      m?.version?'Son yedek: '+new Date(m.version).toLocaleString('tr-TR'):'Bu cihazda henüz yedek alınmadı.';
+    last.textContent=backupDetail();
   }
-  window.addEventListener('toolest:backup',showStatus);
+  for(const event of ['toolest:backup','online','offline'])window.addEventListener(event,showStatus);
   async function connected(user){
     if(closed)return;
     await beginAccount(user);
@@ -169,7 +167,8 @@ export function openCloud(sheet){
         const {summary}=store.checkBackup(backup);
         const date=new Date(backup.date).toLocaleString('tr-TR');
         if(!await ask(date+' tarihli yedek ('+summary.pages+' sayfa) panoları ve ayarları değiştirecek. Araç kayıtların korunacak.','Geri yükle')||closed)return;
-        store.snapshot();store.importState(backup,'replace');
+        if(metadata()?.uid!==session.uid)throw new Error('Oturum değişti.');
+        store.snapshot(false);store.importState(backup,'replace');
         if(!flush())throw new Error('Cihaza kaydedilemedi. Depolama alanını kontrol et.');
         await restored(session,remote);
         location.reload();
@@ -202,7 +201,7 @@ export function openCloud(sheet){
   currentUser().then(user=>{
     if(closed)return;
     status.textContent='';
-    if(user?.emailVerified && user.uid===metadata()?.uid){session=user;showBackup();}
+    if(user?.emailVerified && user.uid===metadata()?.uid)return connected(user);
     else{forgetBackup();login();}
   }).catch(e=>{if(!closed){login();status.textContent=e.message;}});
 

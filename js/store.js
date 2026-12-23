@@ -243,11 +243,11 @@ export const store = {
     return p;
   },
   // The state just before an import, kept on this device so the import can be undone (also after a reload).
-  snapshot() { const snap = { date: new Date().toISOString(), layout: state.layout, ...readBoards(state), settings: state.settings, tools: state.tools }; try { localStorage.setItem(KEY + '.undo', JSON.stringify(snap)); } catch { /* too big: the undo toast still works */ } return structuredClone(snap); },
+  snapshot(includeTools=true) { const snap = { date: new Date().toISOString(), layout: state.layout, ...readBoards(state), settings: state.settings, ...(includeTools ? {tools:state.tools} : {}) }; try { localStorage.setItem(KEY + '.undo', JSON.stringify(snap)); } catch { localStorage.removeItem(KEY + '.undo'); } return structuredClone(snap); },
   lastSnapshot() { try { const s = JSON.parse(localStorage.getItem(KEY + '.undo') || 'null'); return s && Array.isArray(s.layout) ? s : null; } catch { return null; } },
   restore(snap) {
     if (isBoard(snap.activeBoard)) Object.assign(state,readBoards(snap));
-    state.layout = snap.layout; state.settings = { ...SETTINGS, ...snap.settings }; state.tools = snap.tools || {};
+    state.layout = snap.layout; state.settings = { ...SETTINGS, ...snap.settings }; if (snap.tools) state.tools = snap.tools;
     try { localStorage.removeItem(KEY + '.undo'); } catch {}
     save(); listeners.forEach(fn => fn('*'));
   },

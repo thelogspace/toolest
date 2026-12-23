@@ -1302,6 +1302,9 @@ html[data-skin="field"] :is(.cf-sub:not(.up), .cf-dv-l, .cf-cat, .cf-row span) {
 .settings-page .seg, .settings-page .note { margin: 0; }
 .settings-page .sub-l { margin: 0 0 -6px !important; }
 .settings-nav .seg button, .settings-page .seg button { min-height: 44px; padding: 0 2px; }
+.settings-account .set-t small { color: var(--ink); font-size: 14px; }
+.settings-account .switch { margin: 0 12px; min-height: 44px; }
+.settings-account p.note { margin: 0; padding: 2px 12px 10px; }
 .settings-lang { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
 .settings-lang select.input { width: auto; min-height: 44px; }
 .settings-list { background: var(--sc, var(--surface)); border-radius: 16px; overflow: hidden; }
