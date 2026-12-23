@@ -26,6 +26,8 @@ def press(selector):
     p.wait_for_timeout(650)
 
 p.goto(url)
+p.locator('.backup-welcome .ghost').tap()
+p.locator('.backup-welcome').wait_for(state='detached')
 p.wait_for_timeout(900)
 assert not p.locator('.guide').count()
 initial = layout()

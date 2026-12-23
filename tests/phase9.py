@@ -28,6 +28,8 @@ def tap(label):
 def body():return p.locator('#tool').inner_text()
 
 p.goto(url)
+p.locator('.backup-welcome .ghost').tap()
+p.locator('.backup-welcome').wait_for(state='detached')
 p.wait_for_timeout(600)
 p.locator('#templatesBtn').tap()
 p.locator('.board-rename').first.tap()

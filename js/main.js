@@ -7,7 +7,7 @@ import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
 import { cloudEnabled } from './firebase-config.js';
-import { store, flush, onSave, shortcut, eraseDeviceData } from './store.js';
+import { store, firstLaunch, flush, onSave, shortcut, eraseDeviceData } from './store.js';
 import { claimEntrance, revealTool } from './entrance.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
@@ -175,6 +175,32 @@ function preloadTools() {
 }
 
 // ——— boot ———
+function offerBackup(){
+  const offline=btn(english?'Continue offline':'Çevrimdışı devam et',back,'ghost');
+  const online=btn(english?'Set up online backup':'Çevrimiçi yedeklemeyi aç',()=>{
+    if(!navigator.onLine){
+      message.textContent=english?'You’re offline. Set up backup later in Settings.':'İnternet bağlantısı yok. Yedeklemeyi daha sonra Ayarlar’dan açabilirsin.';
+      return;
+    }
+    backThen(openCloudBackup);
+  },'primary');
+  const message=h('p',{id:'backup-description','aria-live':'polite'},english?
+    'Save your boards and settings to restore them on another device. You choose when to back up.':
+    'Panolarını ve ayarlarını başka bir cihazda geri yükleyebilirsin. Yedeklemeyi sen başlatırsın.');
+  const prompt=h('dialog.backup-welcome',{'aria-labelledby':'backup-heading','aria-describedby':'backup-description'},
+    h('div.backup-mark',{'aria-hidden':'true',html:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 36a10 10 0 0 1-1-20 13 13 0 0 1 25 4 8 8 0 0 1-1 16M24 39V20m-7 7 7-7 7 7"/></svg>'}),
+    h('h2',{id:'backup-heading',tabindex:'-1',autofocus:true},english?'Keep your boards handy':'Panolarını yanında taşı'),
+    message,online,offline);
+  prompt.oncancel=e=>{e.preventDefault();back();};
+  document.body.append(prompt);
+  pushLayer('welcome',()=>{prompt.close();prompt.remove();});
+  prompt.showModal();
+}
+async function openCloudBackup(){
+  try{const {openCloud}=await import('./cloud.js');openCloud(sheet);}
+  catch{toast('Yedekleme açılamadı. Ayarlar’dan tekrar dene.');}
+}
+
 async function boot() {
   localizeHome();
   applyTheme();
@@ -279,7 +305,10 @@ async function boot() {
   if (!hint.get('guided', false)) {
     hint.set('guided',true); hint.set('hintsV',1);
     hint.set('hints',['search','edit']);
-    if (!initial && !wantLib) $('templatesBtn').classList.add('discover');
+    if (!initial && !wantLib) {
+      $('templatesBtn').classList.add('discover');
+      if (firstLaunch && cloudEnabled) { flush(); offerBackup(); }
+    }
   } else if (!hint.get('hintsV',0)) {
     hint.set('hintsV',1); hint.set('hints',HINTS.map(x => x.k).filter(k => k !== 'big')); hint.set('escHint',true);
   }
@@ -1430,7 +1459,7 @@ function openSettings() {
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       link('cube', 'Pano şablonu', boardName(store.activeBoard), () => backThen(() => openTemplates()))),
     group('Veri yönetimi',
-      cloudEnabled ? link('net','Çevrimiçi yedek','E-posta hesabı · Panolar ve ayarlar',()=>backThen(()=>import('./cloud.js').then(m=>m.openCloud(sheet)))) : null,
+      cloudEnabled ? link('net','Çevrimiçi yedek','E-posta hesabı · Panolar ve ayarlar',()=>backThen(openCloudBackup)) : null,
       link('shield','Cihaz verilerini sil','Fabrika ayarlarına dön',()=>backThen(openDeviceReset))),
     group('Uygulama',
       IN_APP ? null : link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),

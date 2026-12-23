@@ -34,6 +34,7 @@ export function shortcut(s) {
 const defaults = { settings: SETTINGS, layout: null, recents: [], tools: {}, v: 2 };
 
 let state, unreadable = false;
+export const firstLaunch = (()=>{try{return localStorage.getItem(KEY)===null;}catch{return false;}})();
 try { state = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
 catch { unreadable = true; state = structuredClone(defaults); }
 // v1 → v2 migration: boolean haptic/sound, galaxy settings dropped.

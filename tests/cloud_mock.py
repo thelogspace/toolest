@@ -32,9 +32,7 @@ def tap(t):
  p.get_by_text(t,exact=True).filter(visible=True).first.tap(timeout=4000)
  p.wait_for_timeout(460)
 p.evaluate("""async()=>{const {store}=await import('./js/store.js');store.renameBoard(0,'Ev');store.tool('08.01').set('example','test-local-only')}""")
-p.locator('#setBtn').tap()
-p.wait_for_timeout(560)
-tap('Çevrimiçi yedek')
+tap('Çevrimiçi yedeklemeyi aç')
 tap('Google ile devam et')
 assert p.get_by_text('google@example.com',exact=True).is_visible()
 assert p.evaluate('window.googleSignedOut') and not saved

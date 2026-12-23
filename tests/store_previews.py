@@ -9,6 +9,7 @@ dest=Path('mobile/previews')
 dest.mkdir(exist_ok=True)
 for name,id in [('pano',''),('saat','01.05'),('kosmos','12.01/atlas'),('renk','05.01')]:
     p.goto(url+'?preview='+name+('#/t/'+id if id else ''))
+    if not id: p.locator('.backup-welcome .ghost').tap()
     p.wait_for_timeout(1100)
     assert not errors,errors
     if id: assert p.locator('#tool .tool-body > *').count()

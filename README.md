@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.108 · İlk açılış
+
+Yeni kurulumlarda ilk ana ekran açılışında isteğe bağlı çevrimiçi yedekleme sunulur. Çevrimdışı devam etmek hesap gerektirmez. Doğrudan araç bağlantıları bu adımı atlar.
+
 ## 1.0.107 · Web’de Google ile giriş
 
 Çevrimiçi yedek ekranı Google ve e-posta girişini destekler. Google bileşenleri yalnızca web’de bu ekran açıldığında yüklenir. Yerel mobil uygulamada e-posta girişi korunur.

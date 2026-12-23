@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.108', date: '2026-12-23', title: 'İlk açılışta yedekleme seçimi', notes: [
+    'İlk açılışta çevrimiçi yedeklemeyi kurabilir veya çevrimdışı devam edebilirsin. Yedekleme her zaman Ayarlar’dan erişilebilir.',
+  ] },
   { v: '1.0.107', date: '2026-12-23', title: 'Web’de Google ile giriş', notes: [
     'Çevrimiçi yedek ekranındaki Google ile devam et düğmesiyle hesap oluşturabilir veya giriş yapabilirsin. E-posta seçeneği de kullanılabilir.',
   ] },

@@ -2,6 +2,8 @@
 from pathlib import Path
 exec(Path('tests/phase9.py').read_text(encoding='utf8').split('def go(id):')[0])
 p.goto(url)
+p.locator('.backup-welcome .ghost').tap()
+p.locator('.backup-welcome').wait_for(state='detached')
 p.wait_for_selector('#dots i')
 session=p.context.new_cdp_session(p)
 def swipe(dx,dy):

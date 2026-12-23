@@ -18,6 +18,8 @@ window.ToolestDevice={
 };
 """)
 p.goto(url)
+p.locator('.backup-welcome .ghost').tap()
+p.locator('.backup-welcome').wait_for(state='detached')
 p.wait_for_timeout(550)
 p.evaluate("""async()=>{const {store,flush}=await import('./js/store.js');const [a,b,c]=store.layout;store.layout=[b,a,c];flush()}""")
 p.reload()
