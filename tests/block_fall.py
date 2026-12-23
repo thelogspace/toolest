@@ -2,7 +2,7 @@
 from pathlib import Path
 exec(Path('tests/phase9.py').read_text(encoding='utf8').split('def go(id):')[0])
 src=(root/'js/tools/arcade.js').read_text(encoding='utf8')
-src=src.replace('piece(g, cur.k, cur.r,','window.positions.push([cur.y+slide,ms,soft,press,impact,cur.x,cur.r,holdK,L.s]); piece(g, cur.k, cur.r,')
+src=src.replace('piece(g, cur.k, cur.r,','window.positions.push([cur.y+slide,ms,soft,press,impact,cur.x,cur.r,[cur.k,...queue],L.s]); piece(g, cur.k, cur.r,')
 p.route('**/js/tools/arcade.js*',lambda r:r.fulfill(body=src,content_type='application/javascript'))
 p.add_init_script("window.positions=[]")
 p.emulate_media(reduced_motion='no-preference')
@@ -53,13 +53,18 @@ gesture(before[8]*1.3,0)
 assert last()[5]==before[5]+1
 gesture(-before[8]*1.3, before[8]*.4)
 assert last()[5]==before[5]
+order=last()[7]
 gesture(0,-before[8]*3)
-assert last()[7]>=0
+for key in ('c','Shift'):
+    p.keyboard.press(key)
+    p.wait_for_timeout(50)
+    assert last()[7]==order
 column=last()[5]
 mark=p.evaluate('positions.length')
 gesture(35,90)
 assert all(row[5]==column for row in p.evaluate(f'positions.slice({mark})'))
 p.wait_for_function('positions.some(r=>r[4]>0)')
+assert last()[7][:3]==order[1:4]
 assert not errors,errors
 print('Constant speed, touch releases, landing and hard drop OK')
 b.close()

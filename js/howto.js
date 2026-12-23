@@ -794,11 +794,11 @@ export const HOWTO = {
   '14.01': { steps: [
     'Hızı seç (Rahat, Orta, Hızlı) ve Başla’ya dokun.',
     'Dokun: bloğu döndür. Sağa-sola sürükle: kaydır.',
-    'Aşağı fırlat: bloğu hemen bırak. Yukarı fırlat: bloğu sakla.',
+    'Aşağı fırlat: bloğu hemen bırak.',
     'Dolan satırlar silinir; bloklar tepeye ulaşırsa oyun biter.',
   ], tips: [
     'Parçalar 2 ile 6 kare arası 11 şekildir: ikiliden merdivene. Üç satırı birden silmek en çok puanı verir.',
-    'Klavyede ← → kaydırır, ↑ döndürür, C saklar, P duraklatır.',
+    'Klavyede ← → kaydırır, ↑ döndürür, P duraklatır.',
   ] },
   '14.02': { steps: [
     'Duvarlı ya da Geçişli kenar, hız ve labirenti seç (Açık, Çerçeve, Koridor, Sütun, Köşe); Başla’ya dokun.',

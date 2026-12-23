@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.93', date: '2026-12-23', title: 'Blok Yağmuru · Sabit sıra', notes: [
+    'Saklı alanı kaldırıldı. Sıradaki blok, oynadığınız parça yerleşene kadar değişmez.'
+  ] },
   { v: '1.0.92', date: '2026-12-23', title: 'Blok Yağmuru · Daha hassas kontrol', notes: [
     'Aşağı kaydırırken parmağınız hafifçe sağa veya sola kaysa bile blok aynı sütunda kalır.'
   ] },

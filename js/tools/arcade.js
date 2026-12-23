@@ -138,7 +138,7 @@ const CLEAR = [0, 100, 300, 600], CLEAR_NAME = ['', '', 'İkili', 'Üçlü!'], B
 function blocks(ctx) {
   const sh = shell(ctx, [['score', 'Puan'], ['best', 'Rekor'], ['lvl', 'Seviye'], ['lines', 'Satır']], fieldBg('#3a44a8'));
   const { cv, S, tone } = sh, B = new Uint8Array(C1 * R1);
-  let next = bag(), queue = [], cur = null, holdK = -1, canHold = true;
+  let next = bag(), queue = [], cur = null;
   let score = 0, lines = 0, level = 1, startLv = S.get('start', 1), chain = -1, b2b = false, best = S.get('best', 0);
   let state = 'ready', lock = 0, lockN = 0, soft = false, softT = 0, slam = null, slide = 0, clearing = null, parts = [], pops = [], streaks = [], glow = null, shake = 0, ms = 0, L = null, bg = null, t = 0;
   const cells = p => ROT[p.k][p.r];
@@ -146,9 +146,9 @@ function blocks(ctx) {
   const grounded = () => !fits(B, C1, R1, cells(cur), cur.x, cur.y + 1);
   const touched = () => { if (grounded() && lockN < 15) { lock = 0; lockN++; } };
 
-  function spawn(k) {
+  function spawn() {
     while (queue.length < 4) queue.push(next());
-    if (k == null) k = queue.shift();
+    const k = queue.shift();
     cur = { k, r: 0, x: Math.floor((C1 - BOX[k]) / 2), y: -TOP[k] };
     lock = lockN = slide = softT = 0;
     if (!fits(B, C1, R1, cells(cur), cur.x, cur.y)) { if (fits(B, C1, R1, cells(cur), cur.x, cur.y - 1)) cur.y--; else return gameOver(); }
@@ -171,15 +171,10 @@ function blocks(ctx) {
     if (!live()) return;
     slam = { y0: cur.y, acc: slide }; soft = false; tone(240, .12, .06, 0, 'triangle');   // it falls fast but visibly, then locks
   };
-  const hold = () => {
-    if (!live() || !canHold) return;
-    const k = cur.k; if (holdK < 0) { holdK = k; spawn(); } else { const o = holdK; holdK = k; spawn(o); }
-    canHold = false; tone(440, .05, .08); tone(330, .06, .06, .04);
-  };
   function lockPiece() {
     let above = false; const at = [];
     for (const [cx, cy] of cells(cur)) { const Y = cur.y + cy; if (Y < 0) above = true; else { B[Y * C1 + cur.x + cx] = cur.k + 1; at.push([cur.x + cx, Y]); } }
-    glow = { at, t: 0, contact: cur.contact ?? ms, bottom: 1 + Math.max(...at.map(([, y]) => y)) }; canHold = true; ctx.fb.haptic(7);
+    glow = { at, t: 0, contact: cur.contact ?? ms, bottom: 1 + Math.max(...at.map(([, y]) => y)) }; ctx.fb.haptic(7);
     if (above) return gameOver();
     const full = fullRows(B, C1, R1); cur = null;
     if (!full.length) { chain = -1; tone(120, .07, .16, 0, 'triangle'); spawn(); return; }
@@ -211,7 +206,7 @@ function blocks(ctx) {
     ctx.later(() => { if (state === 'over') over(rec); }, 1000);
   }
   function start() {
-    B.fill(0); queue = []; next = bag(); holdK = -1; canHold = true; score = 0; lines = 0; level = startLv; chain = -1; b2b = false;
+    B.fill(0); if (state !== 'ready') { queue = []; next = bag(); } score = 0; lines = 0; level = startLv; chain = -1; b2b = false;
     parts = []; pops = []; streaks = []; glow = null; ms = 0; soft = false; slam = null; slide = 0; state = 'play'; sh.hide(); sh.pauseB.disabled = false; spawn();
     tone(523, .08, .1); tone(784, .1, .1, .07); ctx.fb.tick(true);
   }
@@ -221,7 +216,7 @@ function blocks(ctx) {
     state = 'ready';
     const lv = segmented([[1, 'Rahat'], [5, 'Orta'], [9, 'Hızlı']], startLv, v => { startLv = +v; S.set('start', startLv); });
     sh.show('', h('h2', 'Blok Yağmuru'), h('p', 'Düşen blokları yerleştir; dolan satır silinir. Yağmur hızlandıkça puan artar.'), lv.el, playBtn('Başla', start),
-      h('p.ga-help', 'Dokunarak döndür, sürükleyerek taşı. Hızlıca aşağı kaydırarak bırak, yukarı kaydırarak sakla.'),
+      h('p.ga-help', 'Dokunarak döndür, sürükleyerek taşı. Hızlıca aşağı kaydırarak bırak.'),
       best ? h('p.ga-help', `Rekor ${n0(best)}`) : null);
   }
   function over(rec) {
@@ -231,15 +226,15 @@ function blocks(ctx) {
   sh.pauseB.onclick = () => { if (state === 'play') { pause(); ctx.fb.tick(); } else if (state === 'pause') resume(); };
   sh.autoPause(pause);
 
-  // ——— layout: the well, and beside it what comes next and what is kept ———
+  // ——— layout: the well, and beside it what comes next ———
   function layout() {
     const W = cv.w, H = cv.h, wide = W > H * 1.08, pad = 7, side = wide ? 8.4 : 3.9;
     const s = Math.max(6, Math.min((W - pad * 2) / (C1 + side), (H - pad * 2) / R1));
     const bw = s * C1, bh = s * R1, by = Math.round((H - bh) / 2);
-    let bx, nx, hx, hy;
-    if (wide) { bx = Math.round((W - bw) / 2); nx = bx + bw + s * .6; hx = bx - s * 4.2; hy = by; }
-    else { bx = Math.round((W - bw - s * 3.9) / 2); nx = bx + bw + s * .5; hx = nx; hy = by + s * 7.4; }
-    L = { s, bx, by, bw, bh, nx, ny: by, hx, hy, pw: s * 3.4 };
+    let bx, nx;
+    if (wide) { bx = Math.round((W - bw) / 2); nx = bx + bw + s * .6; }
+    else { bx = Math.round((W - bw - s * 3.9) / 2); nx = bx + bw + s * .5; }
+    L = { s, bx, by, bw, bh, nx, ny: by, pw: s * 3.4 };
     // the parts that never move are drawn once
     const d = cv.dpr, c = document.createElement('canvas'); c.width = Math.round(W * d); c.height = Math.round(H * d);
     const g = c.getContext('2d'); g.scale(d, d);
@@ -249,7 +244,7 @@ function blocks(ctx) {
     for (let y = 1; y < R1; y++) for (let x = 1; x < C1; x++) g.fillRect(bx + x * s - .75, by + y * s - .75, 1.5, 1.5);
     const box = (x, y, hh, label) => { rrect(g, x, y, L.pw, hh, s * .4); g.fillStyle = T.ink(.04); g.fill(); g.strokeStyle = T.ink(.08); g.stroke();
       g.fillStyle = T.light ? 'rgba(28,32,48,.62)' : 'rgba(220,225,255,.55)'; g.font = `700 ${Math.max(8, s * .36)}px ${sh.font}`; g.textAlign = 'center'; g.fillText(label, x + L.pw / 2, y + s * .78); };
-    box(nx, by, s * 6.8, 'SIRADAKİ'); box(hx, hy, s * 3.2, 'SAKLI');
+    box(nx, by, s * 6.8, 'SIRADAKİ');
     bg = c;
   }
   cv.onResize = layout; sh.onTheme(() => { if (L) { layout(); draw(); } });
@@ -315,10 +310,9 @@ function blocks(ctx) {
       if (press) g.restore();
     }
     g.restore();
-    // next three, and the kept one
-    const { nx, ny, hx, hy, pw } = L;
+    // next three
+    const { nx, ny, pw } = L;
     queue.slice(0, 3).forEach((k, i) => preview(g, k, nx + pw / 2, ny + s * (i ? 3.75 + (i - 1) * 1.75 : 2.05), s * (i ? .48 : .64), state === 'ready' ? .5 : 1));
-    if (holdK >= 0) preview(g, holdK, hx + pw / 2, hy + s * 1.95, s * .58, canHold ? 1 : .35);
     // pieces of cleared rows, crumbling stacks, words
     for (const p of parts) { if (p.t < 0) continue; const a = Math.max(0, 1 - p.t / p.max), x = bx + p.x * s, y = by + p.y * s;
       if (p.blk) { g.save(); g.globalAlpha = Math.min(1, a * 1.5); g.translate(x, y); g.rotate(p.a); g.drawImage(block(p.c, s), -s / 2, -s / 2, s, s); g.restore(); }
@@ -366,13 +360,10 @@ function blocks(ctx) {
     return state === 'play' || parts.length > 0 || pops.length > 0;
   });
 
-  // ——— touch on the well: tap turns, drag moves, a flick down drops, a flick up keeps ———
+  // ——— touch on the well: tap turns, drag moves, a flick down drops ———
   let tg = null;
-  const inHold = (x, y) => L && x >= L.hx && x <= L.hx + L.pw && y >= L.hy && y <= L.hy + L.s * 3.2;
   cv.c.addEventListener('pointerdown', e => {
     if (state !== 'play' || tg) return;
-    const r = cv.c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    if (inHold(x, y)) { hold(); return; }
     try { cv.c.setPointerCapture(e.pointerId); } catch {}
     tg = { id: e.pointerId, x0: e.clientX, y0: e.clientY, ax: e.clientX, ay: e.clientY, t0: e.timeStamp, moved: false, vy: 0, ly: e.clientY, lt: e.timeStamp, axis: null };
   });
@@ -399,7 +390,6 @@ function blocks(ctx) {
     const s = L.s, dx = e.clientX - g.x0, dy = e.clientY - g.y0, dt = e.timeStamp - g.t0;
     if (e.type === 'pointercancel' || g.axis === 'x') return;
     if (dy > s * 1.5 && g.vy > .75 && dy > Math.abs(dx) * 1.4) hardDrop();
-    else if (dy < -s * 2 && -dy > Math.abs(dx) * 1.4 && dt < 450) hold();
     else if (!g.moved && dt < 320 && Math.hypot(dx, dy) < 14) rotate(1);
   };
   cv.c.addEventListener('pointerup', end); cv.c.addEventListener('pointercancel', end);
@@ -407,7 +397,7 @@ function blocks(ctx) {
   keyboard(ctx, {
     ArrowLeft: [() => move(-1), true], ArrowRight: [() => move(1), true], ArrowUp: [() => rotate(1)], KeyX: [() => rotate(1)], KeyZ: [() => rotate(-1)],
     ArrowDown: [() => { if (live() && !soft) { softT = 0; soft = true; } }, false, () => { soft = false; }], Space: [() => { if (state === 'play') hardDrop(); else if (state !== 'pause') start(); }],
-    KeyC: [hold], ShiftLeft: [hold], KeyP: [() => state === 'play' ? pause() : resume()], Enter: [() => { if (state === 'ready' || state === 'over') start(); else if (state === 'pause') resume(); }],
+    KeyP: [() => state === 'play' ? pause() : resume()], Enter: [() => { if (state === 'ready' || state === 'over') start(); else if (state === 'pause') resume(); }],
   });
   ctx.share = () => ({ value: `${n0(score)} puan`, sub: 'Blok Yağmuru', rows: [['Rekor', n0(best)], ['Satır', String(lines)], ['Seviye', String(level)]], image: cv.c });
   while (queue.length < 4) queue.push(next());
