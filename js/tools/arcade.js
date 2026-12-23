@@ -453,12 +453,19 @@ function snake(ctx) {
   function ready() {
     state = 'ready'; pickGrid(); fitGrid(); reset();
     const bl = h('p.ga-help'), showBest = () => { const b = bestOf(); bl.textContent = b ? `Rekor ${n0(b)}` : ''; };
-    const m = segmented([['wall', 'Duvarlı'], ['wrap', 'Geçişli']], mode, v => { mode = v; S.set('mode', v); showBest(); sh.set('best', n0(bestOf())); fitGrid(); });
-    const p = segmented([['r', 'Yavaş'], ['n', 'Normal'], ['f', 'Hızlı']], pace, v => { pace = v; S.set('pace', v); });
-    const z = segmented(MAZES, maze, v => { maze = v; S.set('maze', v); pickGrid(); reset(); fitGrid(); showBest(); sh.set('best', n0(bestOf())); });
+    const summary = h('p.ga-help');
+    const describe = () => { summary.textContent = [mode === 'wall' ? 'Duvarlı' : 'Geçişli', {r:'Yavaş',n:'Normal',f:'Hızlı'}[pace], mazeName()].join(' · '); };
+    const m = segmented([['wall', 'Duvarlı'], ['wrap', 'Geçişli']], mode, v => { mode = v; S.set('mode', v); describe(); showBest(); sh.set('best', n0(bestOf())); fitGrid(); });
+    const p = segmented([['r', 'Yavaş'], ['n', 'Normal'], ['f', 'Hızlı']], pace, v => { pace = v; S.set('pace', v); describe(); });
+    const z = segmented(MAZES, maze, v => { maze = v; S.set('maze', v); describe(); pickGrid(); reset(); fitGrid(); showBest(); sh.set('best', n0(bestOf())); });
     showBest();
-    sh.show('', h('h2', 'Yılancık'), h('p', 'Meyveleri topla, uzadıkça hızlan. Duvara da kendi kuyruğuna da çarpma.'), m.el, p.el, h('p.ga-help.ga-opt', 'Labirent'), z.el, playBtn('Başla', start),
-      h('p.ga-help.ga-opt', 'Dönmek istediğin yöne kaydır. Altın meyve 5 puan.'), bl);
+    describe();
+    const settings = ghostBtn('Oyun ayarları', () => {
+      const panel = ctx.sheet({title:'Oyun ayarları',detent:'half'});
+      panel.body.append(h('b','Kenarlar'),m.el,h('b','Hız'),p.el,h('b','Labirent'),z.el,playBtn('Bitti',()=>panel.close()));
+    });
+    sh.show('', h('h2', 'Yılancık'), h('p','Dönmek istediğin yöne kaydır. Meyveleri topla, duvarlara ve kuyruğuna dikkat et.'),
+      summary, playBtn('Başla', start), settings, bl);
   }
   function over(rec) {
     sh.show('', h('h2', 'Yılancık yoruldu'), h('div.ga-big', n0(score)), rec && score ? h('div.ga-rec', 'YENİ REKOR') : h('p.ga-help', `Rekor ${n0(bestOf())}`),

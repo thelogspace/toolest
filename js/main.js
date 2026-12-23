@@ -238,6 +238,10 @@ async function boot() {
     onPin: togglePin,
     onShare: shareActive,
     onInfo: () => showHelp(),
+    onMore: () => {
+      const panel = sheet({title: tv.barTitle.textContent,detent:'half'});
+      panel.body.append(btn('Sonucu paylaş',()=>backThen(shareActive)),btn('Nasıl kullanılır',()=>backThen(showHelp)));
+    },
     onProgress: p => { homeEl.style.transform = `scale(${1 - p * .06})`; dim.style.opacity = p * .7; },
     onSettled: () => board.setVisible(false),
     onClosed: () => {
@@ -715,7 +719,8 @@ function mountTool(id, body, instance) {
     showPlace: (p, opts = {}) => import('./worldpick.js').then(m => m.pickPlace(sheet, p, { view: true, title: 'Kürede', ...opts })),
     favorites: () => store.pinned(),
     daily: () => ({
-      notes:store.tool('08.01').get('notes',[]).filter(n=>n.text?.trim()).length,
+      notes:store.tool('08.01').get('notes',[]).filter(n=>n.text?.trim() || n.ink?.length).sort((a,b)=>b.t-a.t),
+      habits:store.tool('13.02').get('habits',[]),
       tasks:store.tool('13.04').get('list',[]).filter(t=>!t.d).length,
       event:store.tool('01.10').get('events',[]).filter(x=>x.at>Date.now()).sort((a,b)=>a.at-b.at)[0]
     }),
@@ -768,6 +773,10 @@ function mountTool(id, body, instance) {
         page.classList.remove('compact');
       }
       if (page.scrollHeight > page.clientHeight + 2 || id === '02.03' || id === '01.12') page.classList.add('compact');
+      // Measure against the full toolbar, even when it is already collapsed.
+      const title = page.querySelector('h1');
+      const longTitle = page.classList.contains('compact') && title && title.textContent.length > Math.max(16, (w-215)/8);
+      page.classList.toggle('long-title', !!longTitle);
       if (page.classList.contains('compact')) {
         for (const section of [...body.querySelectorAll(':scope > details.extra[open]')].reverse()) {
           if (page.scrollHeight <= page.clientHeight + 2) break;

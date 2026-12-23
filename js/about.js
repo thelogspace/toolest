@@ -16,6 +16,14 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.99', date: '2026-12-23', title: 'Daha sade araç ekranları', notes: [
+    'Kamera, konum, ses, görüntü ve PDF araçlarında işlemler ilgili veri hazır olduğunda görünür.',
+    'QR üretirken içerik türünü seçebilir, hata düzeltme ayarlarına Gelişmiş bölümünden ulaşabilirsiniz.',
+    'Sayaç ve Yılancık ayarlarını ayrı açabilirsiniz. Çoklu zamanlayıcıda kendi sürenizi belirleyebilirsiniz.',
+    'Kişisel panelde Günüm ile alışkanlıkları ve görmek istediğiniz zaman bilgilerini seçebilirsiniz.',
+    'Küçük telefonlarda dokunma alanlarını büyüttük. Uzun başlıklı araçlarda paylaşım ve yardım için üç noktaya dokunun.',
+    'Gözlem zamanı, yörünge örnekleri ve deney ayarlarını düzenledik. Sensör paneli yalnızca gelen değerleri gösterir.'
+  ] },
   { v: '1.0.98', date: '2026-12-23', title: 'Yılancık · Daha hızlı tepki', notes: [
     'Düz kaydırmalarda daha kısa bir hareket yeterli. Yılanın başı bir sonraki adımı beklemeden dönüş yönüne bakıyor.'
   ] },

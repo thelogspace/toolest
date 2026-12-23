@@ -69,7 +69,7 @@ export default {
     const gSeg = segmented([['earth', 'Dünya'], ['moon', 'Ay'], ['mars', 'Mars'], ['jup', 'Jüpiter']], P.g, v => { P.g = v; S.set('g', v); E0 = energy(ss[0]); });
     reset();
     ctx.el.append(card(cv.wrap, grid(3, T.el, E.el, D.el), h('div.pd-row', playB, slowB, btn('Rastgele', () => { const was = fly; fly = false; reset(); if (was) start(ss[0][0], ss[0][1], true); ctx.fb.tick(true); }, 'primary'), flyB)),
-      card(gSeg.el, h('div.spacer'), sl('Kütle oranı', 'mr', .2, 5, .1, v => `${fmt(v, 1)}×`), sl('Kol oranı', 'lr', .3, 2, .05, v => `${fmt(v, 2)}×`), sl('Sürtünme', 'c', 0, .5, .01, v => v ? fmt(v, 2) : 'yok')),
+      h('details.card.fold',h('summary','Yerçekimi ve sarkaç ayarları'),gSeg.el, h('div.spacer'), sl('Kütle oranı', 'mr', .2, 5, .1, v => `${fmt(v, 1)}×`), sl('Kol oranı', 'lr', .3, 2, .05, v => `${fmt(v, 2)}×`), sl('Sürtünme', 'c', 0, .5, .01, v => v ? fmt(v, 2) : 'yok')),
       card(note('Sarkaç kollarını sürükleyerek konumlandır. Hareket Lagrange denklemlerinin RK4 ile (kare başına 24 alt adım) sayısal çözümüdür; sürtünme yokken enerji sapması doğruluğu gösterir. Kelebek etkisi: aynı konumdan, birinci kolun açısı 0, 1, 2, 3 ve 4 milyarda bir radyan farklı beş sarkaç aynı anda başlar. Sol üstteki grafik aralarındaki en büyük farkı logaritmik ölçekte gösterir: dümdüz bir tırmanış üstel büyümedir (kaos); eğimi Lyapunov üssünü (λ) verir. Fark 0,5 radyanı geçtiğinde Ayrışma kutusuna süresi yazılır. Enerji kutusu sürtünme yokken sayısal hatayı, sürtünmeyle kaybedilen enerjiyi gösterir. Küçük açılarda (sarkacı az kaldırınca) hareket kaotik olmaz ve kopyalar birlikte kalır.')));
   } },
 
@@ -431,7 +431,7 @@ export default {
       s.set(fmt(gen, 0)); p.set(fmt(alive, 0)); });
     const pb = btn('Duraklat', () => { run = !run; pb.textContent = run ? 'Duraklat' : 'Oynat'; });
     ctx.el.append(card(cv.wrap, grid(2, s.el, p.el), row(pb, btn('Adım', () => { step(); }, 'ghost'), btn('Rastgele', () => init(), 'ghost'), btn('Temizle', () => init(false), 'ghost')), segmented([[4, 'Yavaş'], [12, 'Normal'], [40, 'Hızlı']], 12, v => { speed = +v; }).el),
-      card(label('DESENLER'), row(btn('Planör', () => place('glider'), 'ghost'), btn('Gosper silahı', () => place('gun'), 'ghost'), btn('Pulsar', () => place('pulsar'), 'ghost'), btn('R-pentomino', () => place('rpent'), 'ghost'))), card(note('Conway’in Hayat Oyunu: 2–3 komşusu olan canlı hücre yaşar, tam 3 komşusu olan ölü hücre doğar. Kenarlar birbirine bağlıdır (torus). Dokunarak hücre çiz.')));
+      h('details.card.fold', h('summary','Hazır desenler'), row(btn('Planör', () => place('glider'), 'ghost'), btn('Gosper silahı', () => place('gun'), 'ghost'), btn('Pulsar', () => place('pulsar'), 'ghost'), btn('R-pentomino', () => place('rpent'), 'ghost'))), card(note('Conway’in Hayat Oyunu: 2–3 komşusu olan canlı hücre yaşar, tam 3 komşusu olan ölü hücre doğar. Kenarlar birbirine bağlıdır (torus). Dokunarak hücre çiz.')));
   } },
 
   '10.11': { mount(ctx) { // Dalga simülatörü (2D dalga denklemi)

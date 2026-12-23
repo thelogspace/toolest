@@ -148,11 +148,12 @@ export default {
     const S = ctx.store, ta = h('textarea.input', { rows: 3, spellcheck: false, autocapitalize: 'off', placeholder: 'https://örnek.com/yol?utm_source=x&id=7#bölüm' });
     ta.value = S.get('u', '');
     const parts = h('div'), params = h('div'), clean = h('div'), warn = h('div');
+    const clearUrl = btn('Temizle', () => { ta.value = ''; run(); ta.focus(); }, 'ghost');
     const TRACK = /^(utm_[a-z_]+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|mc_cid|mc_eid|igshid|yclid|_hsenc|_hsmi|mkt_tok|si|ref_src|spm|scid|twclid|ttclid|li_fat_id)$/i;
     const dec = s => { try { return decodeURIComponent(s.replace(/\+/g, ' ')); } catch { return s; } };
     function run() {
-      const raw = ta.value.trim(); S.set('u', raw); warn.replaceChildren(); parts.replaceChildren(); params.replaceChildren(); clean.replaceChildren();
-      if (!raw) { parts.append(note('Bir bağlantı yapıştır: parçalarına ayrılır, izleme parametreleri temizlenir.')); return; }
+      const raw = ta.value.trim(); clearUrl.hidden = !raw; S.set('u', raw); warn.replaceChildren(); parts.replaceChildren(); params.replaceChildren(); clean.replaceChildren();
+      if (!raw) { parts.append(h('p.note.keep', 'Alan adını ve izleme parametrelerini görmek için bağlantıyı yapıştırın. Bağlantı açılmaz.')); return; }
       let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw); } catch { parts.append(note('Geçerli bir URL değil.')); return; }
       // Chrome's parser percent-encodes spaces in a host instead of refusing it; a real host never has them
       if (/[%\s]/.test(u.hostname) || (u.protocol === 'https:' || u.protocol === 'http:') && !u.hostname) { parts.append(note('Geçerli bir URL değil: alan adında boşluk ya da geçersiz karakter var.')); return; }
@@ -169,8 +170,10 @@ export default {
         row(btn('Kopyala', () => copy(cs), 'primary'), btn('Kodu çöz', () => copy(dec(cs))), btn('Kodla', () => copy(encodeURI(dec(cs))))));
     }
     ta.addEventListener('input', run);
-    ctx.el.append(card(h('label.field', h('span.field-l', 'Bağlantı'), ta), row(btn('Yapıştır', async () => { try { ta.value = await navigator.clipboard.readText(); run(); } catch { toast('Pano okunamadı'); } }, 'ghost'), btn('Temizle', () => { ta.value = ''; run(); }, 'ghost'))), card(warn, parts), card(params), card(clean),
+    ctx.el.append(card(h('label.field', h('span.field-l', 'Bağlantı'), ta), row(btn('Yapıştır', async () => { try { ta.value = await navigator.clipboard.readText(); run(); } catch { toast('Pano okunamadı'); ta.focus(); } }, 'primary'), clearUrl)), card(warn, parts), card(params), card(clean),
       card(note('Bağlantı cihazında, tarayıcının kendi URL ayrıştırıcısıyla parçalarına ayrılır; hiçbir yere gönderilmez ve açılmaz. utm_*, fbclid, gclid gibi bilinen izleme parametreleri temiz bağlantıdan çıkarılır. Uluslararası alan adları punycode biçimiyle birlikte gösterilir.')));
+    params.parentElement.classList.add('url-results');
+    clean.parentElement.classList.add('url-results');
     run();
   } },
 
@@ -211,7 +214,7 @@ export default {
     const T = SCREEN_T;
     const start = (i0 = 0) => { let i = i0; const f = fullscreen(ctx, '', (e, close) => { if (e.clientY < 80 && e.clientX > innerWidth - 100) return close(); i++; if (i >= T.length) return close(); show(); ctx.fb.tick(); });
       const show = () => { f.el.style.background = T[i][1]; f.hint(`${i + 1}/${T.length} · ${T[i][0]} — dokun: sonraki · Esc/geri: çık`); }; show(); };
-    ctx.el.append(card(h('p', 'Ekranı tam ekran renk ve ton desenleriyle sınar: renk doğruluğu, bantlanma, siyah/beyaz ayrıntısı ve tek renk tekdüzeliği (gölgelenme, ekran yanığı).'), row(btn('Testi başlat', () => start(), 'primary big'))),
+    ctx.el.append(card(h('p', 'Ekranı tam ekran renk ve ton desenleriyle sınar: renk doğruluğu, bantlanma, siyah/beyaz ayrıntısı ve tek renk tekdüzeliği (gölgelenme, ekran yanığı).'), row(btn('Renk ve tonu test et', () => start(), 'primary big'))),
       ctx.extra('Tek bir test seç', list(T.map(([n], i) => h('div.li', { style: { cursor: 'pointer' }, onclick: () => start(i) }, h('span.swatch', { style: { width: '28px', height: '28px', background: T[i][1], borderRadius: '8px', flex: 'none' } }), h('div.grow', n))))),
       card(note('Koyu tonlar testinde 10 şeridin tamamı ayırt edilebiliyorsa ekranın siyah ayrıntısı iyidir. OLED ekranlarda gri test ekran yanığını gösterir.')));
   } },
@@ -226,7 +229,7 @@ export default {
       box.addEventListener('pointerup', e => { e.stopPropagation(); box.onpointermove = null; });
       let k = 0; const id = setInterval(() => { box.style.background = ['#f00', '#0f0', '#00f', '#fff', '#000'][k++ % 5]; }, 33); ctx.cleanup(() => clearInterval(id)); setTimeout(() => clearInterval(id), 10 * 60 * 1000);
     }); fl.disabled = true;
-    ctx.el.append(card(h('p', 'Ekranı düz renklerle doldurur. Ölü piksel her renkte siyah, takılı piksel ise hep aynı renkte kalan noktadır.'), row(btn('Testi başlat', start, 'primary big'))),
+    ctx.el.append(card(h('p', 'Ekranı düz renklerle doldurur. Ölü piksel her renkte siyah, takılı piksel ise hep aynı renkte kalan noktadır.'), row(btn('Pikselleri test et', start, 'primary big'))),
       card(label('TAKILI PİKSEL ONARICI'), h('p.note.warn', 'Uyarı: Saniyede 30 kez renk değiştiren bir alan gösterir. Işığa duyarlı epilepsisi olanlar kullanmamalıdır.'), warnT, h('div.spacer'), row(fl), note('Bazı takılı pikseller 10–20 dakikalık hızlı renk döngüsüyle düzelebilir; ölü pikseller düzelmez. Sonuç garanti değildir.')));
   } },
 
@@ -239,11 +242,40 @@ export default {
     const devs = h('div'); n.mediaDevices?.enumerateDevices?.().then(ds => { const c = k => ds.filter(d => d.kind === k).length; devs.replaceChildren(kv([['Kamera', c('videoinput') || 'yok/gizli'], ['Mikrofon', c('audioinput') || 'yok/gizli'], ['Ses çıkışı', c('audiooutput') || 'gizli']])); }).catch(() => {});
     const A = { a: stat('Alfa (yön)'), b: stat('Beta (ön-arka)'), g: stat('Gama (sağ-sol)'), x: stat('İvme X'), y: stat('İvme Y'), z: stat('İvme Z'), r: stat('Dönüş hızı'), i: stat('Olay aralığı') };
     const mi = measInfo(ctx,{src:'Tarayıcının hareket ve yönelim olayları', short:'Hareket · ° ve m/s²', unit:'Derece, m/s², °/s ve ms', sensor:'Yönelim ve hareket desteği tek başına veri geldiği anlamına gelmez.', cal:'Telefonu sabit bir yüzeyde kontrol et. İvme yerçekimini içerir.', acc:'Örnekleme aralığı ve duyarlılık cihaza göre değişir.'});
-    const live = card(label('CANLI DEĞERLER'), mi.el, grid(3, ...Object.values(A).map(s => s.el)));
+    const waiting = h('p.note.keep', {role:'status'}, 'Yön ve hareket verileri bekleniyor…');
+    const sensors = grid(3, ...Object.values(A).map(s => s.el));
+    sensors.hidden = true;
+    const live = card(label('CANLI DEĞERLER'), mi.el, waiting, sensors);
+    function reading(key, value, unit, precision) {
+      const item = A[key], valid = Number.isFinite(value);
+      if (item.el.hidden === valid) item.el.hidden = !valid;
+      if (valid) {
+        item.set(fmt(value, precision) + unit);
+        if (sensors.hidden) { sensors.hidden = false; waiting.hidden = true; }
+      }
+    }
+    for (const item of Object.values(A)) item.el.hidden = true;
+    const timeout = setTimeout(() => {
+      if (sensors.hidden) waiting.textContent = 'Sensör verisi alınamadı. Hareket iznini ve cihaz desteğini kontrol edin.';
+    },4000);
+    ctx.cleanup(()=>clearTimeout(timeout));
     const start = async () => {
       await requestMotion(); let last = 0;
-      ctx.listen(window, 'deviceorientation', e => { if ([e.alpha,e.beta,e.gamma].some(Number.isFinite)) mi.stamp(); A.a.set(e.alpha == null ? '—' : `${fmt(e.alpha, 1)}°`); A.b.set(e.beta == null ? '—' : `${fmt(e.beta, 1)}°`); A.g.set(e.gamma == null ? '—' : `${fmt(e.gamma, 1)}°`); });
-      ctx.listen(window, 'devicemotion', e => { const a = e.accelerationIncludingGravity || {}; if ([a.x,a.y,a.z].some(Number.isFinite)) mi.stamp(); A.x.set(fmt(a.x, 2)); A.y.set(fmt(a.y, 2)); A.z.set(fmt(a.z, 2)); const r = e.rotationRate; A.r.set(r ? `${fmt(Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0), 0)}°/s` : '—'); const now = performance.now(); if (last) A.i.set(`${fmt(e.interval || now - last, 0)} ms`); last = now; });
+      ctx.listen(window, 'deviceorientation', e => {
+        if ([e.alpha,e.beta,e.gamma].some(Number.isFinite)) mi.stamp();
+        reading('a',e.alpha,'°',1); reading('b',e.beta,'°',1); reading('g',e.gamma,'°',1);
+      });
+      ctx.listen(window, 'devicemotion', e => {
+        const a = e.accelerationIncludingGravity || {}, r = e.rotationRate;
+        const rot = r ? [r.alpha,r.beta,r.gamma].filter(Number.isFinite) : [];
+        if (!rot.length && ![a.x,a.y,a.z].some(Number.isFinite)) return;
+        mi.stamp();
+        for (const k of ['x','y','z']) reading(k,a[k],'',2);
+        reading('r',rot.length ? Math.hypot(...rot) : null,'°/s',0);
+        const now = performance.now();
+        if (last) reading('i',e.interval || now-last,' ms',0);
+        last = now;
+      });
     };
     const liveMsg = note(''); live.append(liveMsg); motionStart(ctx, start, liveMsg);
     ctx.el.append(live, card(label('MEDYA'), devs), ctx.extra('Desteklenen özellikler', kv(avail.map(([k, v]) => [k, v ? '✓ var' : '✕ yok']))),

@@ -57,13 +57,24 @@ export function geoWatch(ctx, onPos, onErr, mi) {
   mi && mi.set({ sensor: 'Konum servisi var · konum aranıyor' });
   const success=p => { status.textContent = ''; if (mi) { mi.stamp(); mi.set({ sensor: `Konum servisi açık · son doğruluk ±${fmt(p.coords.accuracy, 0)} m` }); } onPos(p); }, failure=e=>{ status.textContent = errorText(e);
     if(globalThis.ToolestDevice?.settings && e?.code==='OS-PLUG-GLOC-0003') status.append(settingsButton());
+    status.append(btn('Tekrar dene',start,'ghost'));
     mi && mi.set({ sensor: `Konum alınamadı: ${errorText(e)}` }); onErr && onErr(e); };
   const options={enableHighAccuracy:true,maximumAge:0,timeout:20000};
-  if(globalThis.ToolestDevice?.watch) ctx.cleanup(globalThis.ToolestDevice.watch(options,success,failure));
-  else {
-    const id=navigator.geolocation.watchPosition(success,failure,options);
-    ctx.cleanup(()=>navigator.geolocation.clearWatch(id));
+  let stop, generation=0;
+  function start() {
+    const id = ++generation;
+    stop?.();
+    status.textContent = 'Konum aranıyor…';
+    const ok = p => { if (id === generation) success(p); };
+    const fail = e => { if (id === generation) failure(e); };
+    if (globalThis.ToolestDevice?.watch) stop = globalThis.ToolestDevice.watch(options,ok,fail);
+    else {
+      const watch = navigator.geolocation.watchPosition(ok,fail,options);
+      stop = () => navigator.geolocation.clearWatch(watch);
+    }
   }
+  ctx.cleanup(()=>{ generation++; stop?.(); });
+  start();
   return status;
 }
 
@@ -516,6 +527,8 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
 
   '02.10': { mount(ctx) { // İvmeölçer
     const ch = lineChart(ctx, { series: [{ name: 'x', color: '#ff7a90' }, { name: 'y', color: '#86efac' }, { name: 'z', color: '#8ab4ff' }], min: -15, max: 15, unit: '' });
+    const clearPeak = btn('Tepeyi sıfırla', () => { peak = 0; pk.set('—'); }, 'ghost');
+    clearPeak.hidden = true;
     const tot = readout('—', 'm/s²', 'mid'), pk = stat('Tepe'), gs = stat('g cinsinden'); let peak = 0, inc = false;
     const seg = segmented([['lin', 'Doğrusal (yerçekimsiz)'], ['grav', 'Yerçekimi dahil']], 'lin', v => { inc = v === 'grav'; peak = 0; missing=false; mi.reset(); tot.set('—'); pk.set('—'); gs.set('—'); });
     const mi = measInfo(ctx, { src: 'İvmeölçer (cihazın hareket olayı, devicemotion)', unit: 'm/s² ve g (1 g = 9,80665 m/s²)', short: 'İvmeölçer · m/s² · ±0,05',
@@ -533,10 +546,10 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
       }
       if (missing) { missing=false; mi.set({short:'İvmeölçer · m/s²'}); }
       mi.sample(Math.hypot(a.x,a.y,a.z),'m/s²',inc?'Yerçekimi dahil':'Doğrusal ivme');
-      ch.push([a.x, a.y, a.z]); const m = Math.hypot(a.x, a.y, a.z); peak = Math.max(peak, m);
+      ch.push([a.x, a.y, a.z]); const m = Math.hypot(a.x, a.y, a.z); peak = Math.max(peak, m); if (clearPeak.hidden) clearPeak.hidden = false;
       tot.set(fmtFixed(m, 2)); pk.set(fmtFixed(peak, 2) + ' m/s²'); gs.set(fmtFixed(m / 9.80665, 3) + ' g');
     } }, mi, 'İvmeölçer');
-    ctx.el.append(card(seg.el, tot.el, h('div.spacer'), ch.el, h('div.spacer'), grid(2, pk.el, gs.el), h('div.spacer'), row(btn('Tepeyi sıfırla', () => { peak = 0; }, 'ghost')), mi.el, sens));
+    ctx.el.append(card(seg.el, tot.el, h('div.spacer'), ch.el, h('div.spacer'), grid(2, pk.el, gs.el), h('div.spacer'), clearPeak, mi.el, sens));
   } },
 
   '02.11': { mount(ctx) { // Jiroskop: an attitude indicator (pitch β, roll γ), heading α, the rotation rate; “Sıfırla” takes the present pose as level

@@ -76,6 +76,7 @@ export default {
       const view = mode === 'dome' ? { mode, rot } : basis ? { mode, fov: look.fov, basis } : { mode, ...look };
       hits = drawSky(cv.g, cv.w, cv.h, fr, view, {});
       tlabel.textContent = date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + (offset ? (offset > 0 ? ' +' : ' ') + Math.round(offset / 3600000) + ' sa' : '');
+      updateClock();
       if (picked) info.replaceChildren(h('b', describe(picked, fr)));
       else if (mode === 'look') { const a = basis ? basisAltAz(basis) : look; info.replaceChildren(h('span', `Bakış: ${compass(a.az)} ${fmt(a.az, 0)}° · yükseklik ${fmt(a.alt, 0)}°`), h('span', sensorOn ? 'telefon yönü' : 'sürükle · yakınlaştır')); }
       else info.replaceChildren(h('span', 'Merkez başucu, kenar ufuk. Başının üstüne tutar gibi: doğu solda.'), h('span', 'Dokun: ad'));
@@ -109,7 +110,13 @@ export default {
     ctx.cleanup(stopSensor);
     cv.onResize = draw;
     ctx.every(() => { if (!document.hidden) draw(); }, 20000);
-    const main = card(cv.wrap, h('div.sky-bar', seg.el, phoneBtn), h('div.sky-bar', timeRow, place.el), info); main.classList.add('sky-card', 'grow');
+    const clock = btn('', () => {
+      const panel = ctx.sheet({title:'Gözlem zamanı',detent:'half'});
+      panel.body.append(timeRow,btn('Bitti',()=>panel.close(),'primary'));
+    },'ghost');
+    const updateClock = () => { clock.textContent = tlabel.textContent || 'Saat'; clock.setAttribute('aria-label','Gözlem zamanı · ' + clock.textContent); };
+    updateClock();
+    const main = card(cv.wrap, h('div.sky-bar', seg.el, phoneBtn), h('div.sky-bar', clock, place.el), info); main.classList.add('sky-card', 'grow');
     const wait = loading(); main.append(wait);
     ctx.el.append(main);
     loadSky().then(() => { wait.remove(); draw(); }).catch(e => { wait.textContent = 'Katalog yüklenemedi: ' + e.message; });

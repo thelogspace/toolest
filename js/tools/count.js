@@ -89,10 +89,17 @@ export default {
     let { n, on: auto } = tallyNow(S);
     const num = h('div.sy-num', fmt(n, 0)), numR = roller(num), sub = h('div.sy-sub'), words = h('div.sy-words'), bar = h('div.sy-bar', h('i'));
     const big = h('section.card.grow.sy-card', { role: 'button', 'aria-label': 'Sayaca dokun: artır', tabIndex: 0 }, sub, num, bar, words);
+    const options = btn('', () => {
+      const panel = ctx.sheet({title:'Sayaç ayarları',detent:'half'});
+      panel.body.append(h('div.sy-set', h('b','Adım'), stepSeg.el, h('div.sy-line', h('span','Hedef'),goalIn),
+        h('div.sy-line',autoT.el, rateSeg.el),wordsT.el,btn('Bitti',()=>panel.close(),'primary')));
+    },'ghost');
     function show(d = 0) {
       const s = fmt(n, 0); numR.set(s, d < 0 ? -1 : 1);
       num.style.fontSize = s.length > 12 ? 'clamp(30px,9vw,52px)' : s.length > 8 ? 'clamp(40px,13vw,76px)' : '';
       S.set('n', n);
+      options.textContent = 'Ayarlar · ×' + fmt(step,0) + (auto ? ' · Otomatik' : '');
+      big.setAttribute('aria-label', 'Sayacı ' + fmt(step,0) + ' artır');
       const done = goal > 0 && n >= goal;
       sub.textContent = goal ? (done ? `Hedefe ulaşıldı · ${fmt(goal, 0)}` : `Hedef ${fmt(goal, 0)} · kalan ${fmt(goal - n, 0)}`) : auto ? `Otomatik · saniyede ${rate}` : `Dokun: +${fmt(step, 0)}`;
       bar.hidden = !goal; bar.firstChild.style.width = (goal ? Math.min(100, Math.max(0, n / goal * 100)) : 0) + '%';
@@ -135,7 +142,7 @@ export default {
     const reset = btn('Sıfırla', async () => { if (!n) return; if (await ask('Sayaç sıfırlansın mı?')) { setAuto(false); n = 0; show(-1); } }, 'ghost');
     show();
     ctx.el.append(big, row(btn('−', () => add(-1), 'big'), btn('+', () => add(1), 'primary big')),
-      card(h('div.sy-set', stepSeg.el, h('div.sy-line', h('span', 'Hedef'), goalIn, reset), h('div.sy-line', autoT.el, rateSeg.el), wordsT.el)));
+      row(options,reset));
   } },
 
   '13.13': { mount(ctx) { // Zikirmatik: zikirler, her birinin hedefi, tesbih görünümü

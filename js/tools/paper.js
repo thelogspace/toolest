@@ -473,7 +473,9 @@ export default {
       const which = chosen.length ? chosen : [...Array(n).keys()], w = String(n).length;
       return [zip(which.map(i => ({ name: `${base}-s${String(i + 1).padStart(w, '0')}.pdf`, data: assemble([{ doc, i }]) }))), `${base}-sayfalar.zip`, 'application/zip'];
     });
-    out.el.prepend(btn('PDF seç', () => pick.click(), 'ghost'));
+    const outputs = [...out.el.children];
+    const choosePdf = btn('PDF seç', () => pick.click(), 'primary');
+    out.el.prepend(choosePdf);
     const top = card(pick, main); top.classList.add('grow', 'fcg', 'pp-shrink'); ctx.el.append(top, card(h('div.pp-opts', acts.el, turns.el, rng.el), help, out.el));
     dropZone(main, f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name), f => open(f[0]));
     async function open(f) {
@@ -501,6 +503,10 @@ export default {
     function paint() { const positions = new Map([...sel].map((v,i)=>[v,i+1])); pagesEl.querySelectorAll('.pp-pg').forEach(b => { const i = +b.dataset.i, on = sel.has(i); b.classList.toggle('on', on); b.lastChild.textContent = on && act === 'take' ? String(positions.get(i)) : ''; }); sync(); }
     function sync() {
       if (doc) ctx.session.edit = {doc,name,size:doc.b.byteLength,range:rng.value,act,turn};
+      choosePdf.classList.toggle('primary', !doc);
+      choosePdf.classList.toggle('ghost', !!doc);
+      for (const action of outputs) action.hidden = !doc;
+      acts.el.parentElement.hidden = !doc;
       none.hidden = !!doc; head.hidden = pagesEl.hidden = !doc; turns.el.hidden = act !== 'turn';
       const k = sel.size;
       help.textContent = !doc ? 'PDF dosyası seç ya da buraya sürükle.' : act === 'take' ? (k ? `${k} sayfa, seçtiğin sırayla yeni bir PDF olur.` : 'Almak istediğin sayfalara dokun.') :

@@ -27,7 +27,12 @@ export class ToolView {
     this.pinBtn = document.createElement('button'); this.pinBtn.className = 'pill-btn glass'; this.pinBtn.type = 'button';
     this.shareBtn = document.createElement('button'); this.shareBtn.className = 'round-btn glass tv-share'; this.shareBtn.setAttribute('aria-label', tr('Sonucu paylaş')); this.shareBtn.append(icon('share'));
     this.infoBtn = document.createElement('button'); this.infoBtn.className = 'round-btn glass tv-info'; this.infoBtn.setAttribute('aria-label', tr('Nasıl kullanılır')); this.infoBtn.append(icon('info')); this.infoBtn.hidden = true;
-    const right = div('tv-bar-r'); right.append(this.infoBtn, this.shareBtn, this.pinBtn);
+    const more = document.createElement('button');
+    more.type = 'button'; more.className = 'round-btn glass tv-more';
+    more.setAttribute('aria-label',tr('Diğer')); more.setAttribute('aria-haspopup','dialog');
+    more.textContent = '•••';
+    more.addEventListener('click', () => cb.onMore());
+    const right = div('tv-bar-r'); right.append(this.infoBtn, this.shareBtn, more, this.pinBtn);
     this.bar.append(this.backBtn, this.barTitle, right);
     this.card.append(this.cube, this.bar);
     this.clip.append(this.morph, this.card);

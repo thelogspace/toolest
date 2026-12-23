@@ -49,6 +49,17 @@ export default {
   '01.14': { mount(ctx) { // Çoklu zamanlayıcı
     ctx.fit = true;
     const gridEl = h('div.mt-grid'), tiles = new Map();
+    function customTimer() {
+      const panel = ctx.sheet({title:'Özel süre',detent:'half'});
+      const minutes = h('input.input',{type:'number',min:1,max:1440,step:1,inputmode:'numeric',value:25,'aria-label':'Dakika'});
+      const name = h('input.input',{placeholder:'Ad (isteğe bağlı)',maxLength:42,'aria-label':'Ad'});
+      panel.body.append(h('label','Dakika',minutes),name,btn('Ekle',()=>{
+        const n = Number(minutes.value);
+        if (!Number.isInteger(n) || n < 1 || n > 1440) return toast('1 ile 1440 arasında dakika girin');
+        if (!multi.add(n*60000,name.value.trim() || n+' dakika')) return toast('Zamanlayıcı sınırına ulaşıldı');
+        panel.close(); build();
+      },'primary'));
+    }
     const tile = t => {
       const fill = h('div.mt-fill'), time = h('div.mt-time'), name = h('span.mt-name', { contenteditable: 'plaintext-only', spellcheck: 'false', role: 'textbox', 'aria-label': 'Ad' }, t.name), sub = h('div.mt-sub');
       const reset = h('button', { type: 'button', 'aria-label': 'Sıfırla', title: 'Sıfırla' }, '↺'), del = h('button', { type: 'button', 'aria-label': 'Sil', title: 'Sil' }, '✕');
@@ -88,8 +99,9 @@ export default {
       for (const [id, v] of tiles) if (!l.some(t => t.id === id)) { v.el.remove(); tiles.delete(id); }
       for (const t of l) if (!tiles.has(t.id)) { const v = tile(t); tiles.set(t.id, v); gridEl.append(v.el); }
       const empty = gridEl.querySelector('.mt-empty');
-      if (!l.length && !empty) gridEl.append(h('div.mt-empty', h('div', h('b', 'Aynı anda birden çok süre'), h('br'), 'Aşağıdan bir süre seç: her biri ayrı çalışır, uygulama kapalıyken de çalar. Adına dokunup değiştirebilirsin.')));
+      if (!l.length && !empty) gridEl.append(h('div.mt-empty', h('div', h('b', 'Aynı anda birden çok süre'), h('br'), 'Hazır bir süre seç veya kendi süreni ekle.',h('div.spacer'),btn('Özel süre ekle',customTimer,'primary'))));
       if (l.length && empty) empty.remove();
+      custom.hidden = !l.length || l.length >= multi.MAX;
       addRow.querySelectorAll('button').forEach(b => { b.disabled = l.length >= multi.MAX; });
       draw();
     }
@@ -108,7 +120,8 @@ export default {
     }
     const addRow = h('div.mt-add', PRESETS.map(([n, u]) => h('button', { type: 'button', onclick: () => { const t = multi.add(n * 60000, n === 60 ? '1 saat' : `${n} dakika`); if (!t) { toast(`En fazla ${multi.MAX} zamanlayıcı`); return; } ctx.fb.select(); build(); } }, n === 60 ? '1' : String(n), h('small', u))));
     ctx.every(draw, 250);
-    const main = card(gridEl); main.classList.add('mt-card', 'grow');
+    const custom = btn('Özel süre ekle',customTimer,'ghost');
+    const main = card(gridEl,custom); main.classList.add('mt-card', 'grow');
     ctx.el.append(main);
     ctx.dock(h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, addRow));
     build();

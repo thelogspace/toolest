@@ -224,7 +224,8 @@ export default {
     // ── the screen ──
     const cv = canvasBox(ctx, .75, 'sa-cv');
     const g = micGate(ctx, m => {
-      mic = m; if (!m) { mi.reset(); info(); return; } sr = m.ac.sampleRate; binHz = sr / FFT; td = new Float32Array(FFT); fd = new Float32Array(m.an.frequencyBinCount); ph = new Float32Array(fd.length).fill(-200);
+      mic = m; ctl.hidden = !m;
+      if (!m) { frozen = false; mi.reset(); info(); sync(); return; } sr = m.ac.sampleRate; binHz = sr / FFT; td = new Float32Array(FFT); fd = new Float32Array(m.an.frequencyBinCount); ph = new Float32Array(fd.length).fill(-200);
       aw = new Float32Array(fd.length); for (let i = 1; i < fd.length; i++) aw[i] = aWeight(i * binHz);
       info(); ctx.fb.success && ctx.fb.success();
     }, FFT);
@@ -239,13 +240,17 @@ export default {
     const freezeB = () => { const b = btn(frozen ? 'Sürdür' : 'Dondur', () => { frozen = !frozen; ctl.querySelectorAll('.sa-frz').forEach(e => { e.textContent = frozen ? 'Sürdür' : 'Dondur'; e.classList.toggle('on', frozen); }); ctx.fb.tick(); }, 'ghost sa-frz'); b.classList.toggle('on', frozen); return b; };
     const step = (cap, labelOf, dec, inc) => { const v = h('b'); const el = h('div.sa-step', { role: 'group', 'aria-label': cap }, btn('−', () => { dec(); v.textContent = labelOf(); ctx.fb.tick(); }, 'ghost'), h('span.sa-sv', h('small', cap), v), btn('+', () => { inc(); v.textContent = labelOf(); ctx.fb.tick(); }, 'ghost')); v.textContent = labelOf(); return el; };
     const resetLevel = () => { Lmin = Infinity; Lmax = -Infinity; eSum = 0; eT = 0; hist = []; warm = 0; };
-    const ctl = h('div.sa-ctl');
+    const ctl = h('div.sa-ctl'); ctl.hidden = true;
     function controls() {
       if (view === 'level') {
         const wS = segmented([['A', 'dB(A)'], ['Z', 'dB(Z)']], wA ? 'A' : 'Z', v => { wA = v === 'A'; S.set('wA', wA); resetLevel(); info(); });
         const tS = segmented([['F', 'Hızlı'], ['S', 'Yavaş']], slowT ? 'S' : 'F', v => { slowT = v === 'S'; S.set('slow', slowT); });
         const calS = step('Ofset', () => `${cal >= 0 ? '+' : ''}${cal} dB`, () => { cal = Math.max(40, cal - 1); S.set('cal', cal); resetLevel(); info(); }, () => { cal = Math.min(160, cal + 1); S.set('cal', cal); resetLevel(); info(); });
-        ctl.replaceChildren(h('div.sa-cr', wS.el, tS.el), h('div.sa-cr', btn('Sıfırla', () => { resetLevel(); ctx.fb.tick(); }, 'ghost'), calS, freezeB()));
+        const settings = btn('Ayarlar',()=>{
+          const panel = ctx.sheet({title:'Seviye ayarları',detent:'half'});
+          panel.body.append(h('b','Ağırlıklandırma'),wS.el,h('b','Tepki süresi'),tS.el,calS,btn('Bitti',()=>panel.close(),'primary'));
+        },'ghost');
+        ctl.replaceChildren(h('div.sa-cr', btn('Sıfırla', () => { resetLevel(); ctx.fb.tick(); }, 'ghost'), settings, freezeB()));
       } else if (view === 'spec') {
         const hb = btn(hold ? 'Tepe tut: açık' : 'Tepe tut', () => { hold = !hold; ph && ph.fill(-200); hb.textContent = hold ? 'Tepe tut: açık' : 'Tepe tut'; hb.classList.toggle('on', hold); ctx.fb.tick(); }, 'ghost'); hb.classList.toggle('on', hold);
         ctl.replaceChildren(h('div.sa-cr', hb, freezeB()));
@@ -483,12 +488,15 @@ export default {
     const setOf = () => { const T = TUNERS[inst]; if (!T.sets) return null; const k = S.get('set.' + inst, T.sets[0][0]); return T.sets.find(s => s[0] === k) || T.sets[0]; };
     const hz = n => a4 * Math.pow(2, (midiOf(n) - 69) / 12);
     // the reading
-    const big = h('div.tu-note', '—'), sub = h('div.tu-sub'), hint = h('div.tu-hint', 'Bir tel çal'), fq = h('div.tu-hz mono');
+    const big = h('div.tu-note', '—'), sub = h('div.tu-sub'), hint = h('div.tu-hint', 'Akort için mikrofon gerekli'), fq = h('div.tu-hz mono');
     const meter = h('div.tu-meter', { html: `<svg viewBox="-160 0 320 64" aria-hidden="true"><rect class="ok" x="-10.4" y="8" width="20.8" height="38" rx="4"/>${Array.from({ length: 21 }, (_, i) => { const c = i * 5 - 50, x = c * 2.6, b = c % 25 === 0; return `<line x1="${x}" x2="${x}" y1="${b ? 10 : 18}" y2="${b ? 44 : 36}" class="${c === 0 ? 'z' : b ? 'b' : ''}"/>${b ? `<text x="${x}" y="60">${c > 0 ? '+' + c : c}</text>` : ''}`; }).join('')}<text x="-152" y="32" class="fl">♭</text><text x="152" y="32" class="sh">♯</text><rect class="nd" x="-3.5" y="4" width="7" height="46" rx="3.5"/></svg>` });
     const nd = meter.querySelector('.nd');
     // the instrument
     const strings = h('div.tu-str'), lockNote = h('div.tu-lock');
-    const instRow = h('div.tu-inst', ...Object.entries(TUNERS).map(([k, T]) => h('button.chip', { type: 'button', 'data-k': k, onclick: () => { inst = k; S.set('inst', k); lock = null; build(); ctx.fb.tick(); } }, T.name)));
+    const instrument = h('select.input', {'aria-label':'Enstrüman', onchange:()=>{
+      inst = instrument.value; S.set('inst',inst); lock = null; build(); ctx.fb.tick();
+    }}, Object.entries(TUNERS).map(([k,T])=>h('option',{value:k,selected:k===inst},T.name)));
+    const instRow = h('div.tu-inst',instrument);
     const setSel = h('select.input.tu-set', { 'aria-label': 'Akort düzeni', onchange: () => { S.set('set.' + inst, setSel.value); lock = null; build(); } }), setRow = h('div.tu-row', setSel);
     const a4v = h('b.mono'), a4Set = v => { a4 = Math.min(466, Math.max(415, v)); S.set('a4', a4); a4v.textContent = `A4 ${a4}`; build(); miCal(); };
     const a4Row = h('div.tu-a4', h('button.btn.ghost', { type: 'button', 'aria-label': 'A4 bir Hz pes', onclick: () => a4Set(a4 - 1) }, '−'), a4v, h('button.btn.ghost', { type: 'button', 'aria-label': 'A4 bir Hz tiz', onclick: () => a4Set(a4 + 1) }, '+'));
@@ -501,7 +509,7 @@ export default {
     let notes = [], marks = [];
     function build() {
       const T = TUNERS[inst], st = setOf();
-      instRow.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === inst));
+      instrument.value = inst;
       setSel.hidden = !st || T.sets.length < 2; setRow.hidden = setSel.hidden; if (st) setSel.replaceChildren(...T.sets.map(([k, t]) => h('option', { value: k, selected: k === st[0] }, t)));
       a4v.textContent = `A4 ${a4}`;
       notes = st ? st[2].split(' ') : [];
@@ -523,7 +531,7 @@ export default {
       acc: 'Sabit, temiz bir tonda ≈ ±1 cent; yeşil gösterge ±4 cent. Çok pes tellerde (< 60 Hz) ve gürültülü ortamda okuma oynar.' });
     const miCal = () => mi.set({ cal: `Referans A4 = ${a4} Hz${a4 === 440 ? ' (standart)' : ''}. Mikrofon için kalibrasyon gerekmez: frekans, cihazın saatine göre ölçülür.` });
     miCal();
-    const g = micGate(ctx, m => { mic = m; if (!m) { mi.reset(); mi.set({sensor:'Mikrofon kapalı'}); return; } mi.set({ sensor: `Mikrofon açık · ${fmt(m.ac.sampleRate / 1000, 1)} kHz örnekleme` }); }, 4096);
+    const g = micGate(ctx, m => { mic = m; hint.textContent = m ? 'Bir tel çal' : 'Akort için mikrofon gerekli'; if (!m) { mi.reset(); mi.set({sensor:'Mikrofon kapalı'}); return; } mi.set({ sensor: `Mikrofon açık · ${fmt(m.ac.sampleRate / 1000, 1)} kHz örnekleme` }); }, 4096);
     const buf = new Float32Array(4096); let sm = 0, hist = [], inTune = false, quiet = 0;
     ctx.loop(() => {
       if (!mic) return; mic.an.getFloatTimeDomainData(buf); const f = pitch(buf, mic.ac.sampleRate);
@@ -607,7 +615,7 @@ export default {
       const G = cv.g, W = cv.w, H = cv.h; G.clearRect(0, 0, W, H); if (!mic) return; mic.an.getFloatTimeDomainData(buf);
       G.strokeStyle = rec ? '#ff6b6b' : ctx.color; G.lineWidth = 2; G.beginPath(); for (let i = 0; i < buf.length; i += 4) { const x = i / buf.length * W, y = H / 2 + buf[i] * H * .9; i ? G.lineTo(x, y) : G.moveTo(x, y); } G.stroke();
     });
-    ctx.el.append(card(cv.wrap, h('div.spacer'), time.el, g, row(go)), card(label('KAYITLAR (BU OTURUM)'), listEl, note('Kayıtlar yalnızca bu oturumda bellekte tutulur ve araçtan çıkınca silinir. Saklamak için ⇩ ile indir.')));
+    ctx.el.append(card(cv.wrap, h('div.spacer'), time.el, g, row(go)), h('section.card.recordings', label('KAYITLAR (BU OTURUM)'), listEl, note('Kayıtlar yalnızca bu oturumda bellekte tutulur ve araçtan çıkınca silinir. Saklamak için ⇩ ile indir.')));
   } },
 
   '03.08': { mount(ctx) { // Gürültü üreteci (beyaz ve pembe gürültü bir araçta, kahverengi, mavi ve mor da)
@@ -637,7 +645,7 @@ export default {
   '03.11': { mount(ctx) { // BPM ölçer
     const mi = measInfo(ctx, { src:'Son 16 dokunuş arasındaki ortalama süre', short:'Dokunma · BPM', unit:'Dakikadaki vuruş sayısı ve milisaniye', sensor:'Ekran veya boşluk tuşu. Mikrofon kullanılmaz.', cal:'En az 3 vuruş gerekir. 3 saniyelik arada seri yenilenir.', acc:'Kararlılık, vuruş aralıklarının standart sapmasıdır. Daha düzenli vuruşlar daha düşük değer verir.' });
     let taps = []; const out = readout('—', 'BPM', 'huge'), info = note('En az 3 kez dokun. 3 sn ara verirsen yeniden başlar.'), st = stat('Kararlılık');
-    const pad = h('button.tapbig', { type: 'button' }, 'TAP');
+    const pad = h('button.tapbig', { type: 'button' }, 'Dokun');
     const tap = () => {
       const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 3000) taps = []; taps.push(t); if (taps.length > 16) taps.shift();
       ctx.fb.tick(true); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 90);

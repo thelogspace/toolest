@@ -170,11 +170,17 @@ export default {
   } },
 
   '01.02': { mount(ctx) { // Geri sayım
-    const k = knob({ min: 0, max: 4 * 3600, step: 5, perRev: 300, value: ctx.store.get('last', 300), label: 'SÜRE', size: 250, format: v => hms(v * 1000), onEnd: v => ctx.store.set('last', v) });
+    const k = knob({ min: 0, max: 4 * 3600, step: 5, perRev: 300, value: ctx.store.get('last', 300), label: 'SÜRE', size: 250, format: v => hms(v * 1000), onEnd: v => { ctx.store.set('last', v); markPreset(v); } });
     const T = deadlineTimer(ctx, 'timer', () => { if (!ctx.store.get('silent',false)) { ctx.fb.alarm(); ctx.fb.notify(ctx.store.get('cardName','Toolest'), 'Geri sayım tamamlandı'); } toast('Süre doldu'); k.lock(false); k.set(T.st.total / 1000); sync(); });
     const go = btn('Başlat', () => { if (T.st.running) T.pause(); else if (T.st.remaining > 0 && T.st.remaining < T.st.total) T.start(); else T.start(k.value * 1000); ctx.fb.select(); sync(); }, 'primary big');
     const rs = btn('Sıfırla', () => { T.reset(); k.lock(false); k.refresh(); sync(); }, 'big');
-    const presets = row(...[1, 3, 5, 10, 15, 30, 60].map(m => btn(`${m} dk`, () => { if (!T.st.running) { k.set(m * 60); ctx.store.set('last', m * 60); } }, 'ghost'))); presets.classList.add('chips-row');
+    const presets = row(...[1, 3, 5, 10, 15, 30, 60].map(m => btn(`${m} dk`, () => { if (!T.st.running) { T.reset(); k.lock(false); k.set(m * 60); ctx.store.set('last', m * 60); sync(); } }, 'ghost'))); presets.classList.add('chips-row');
+    function markPreset(seconds) {
+      for (const [i,b] of [...presets.children].entries()) {
+        b.setAttribute('aria-pressed',String([1,3,5,10,15,30,60][i]*60===seconds));
+        b.disabled = !!T.st.running;
+      }
+    }
     // while it counts: a ring of what is left round the dial, and a comet that goes round once a second
     // (it crosses the top as the seconds change); the centre shows the centiseconds
     const ring = h('div.cd-ring', { 'aria-hidden': 'true', html: '<svg viewBox="-110 -110 220 220"><circle class="cd-track" r="107"/><circle class="cd-left" r="107" pathLength="1000" transform="rotate(-90)"/></svg>' });
@@ -183,7 +189,7 @@ export default {
     const leftArc = ring.querySelector('.cd-left');
     const busyNow = () => T.st.running || (T.st.remaining > 0 && T.st.remaining < T.st.total);
     function sync() {
-      const busy = busyNow();
+      const busy = busyNow(); markPreset(k.value);
       go.textContent = T.st.running ? 'Duraklat' : busy ? 'Devam' : 'Başlat'; k.lock(busy);
       k.el.classList.toggle('busy', busy); k.el.classList.toggle('paused', busy && !T.st.running);
       if (!busy) { k.el.classList.remove('end'); k.setDisplay(null); }
@@ -254,7 +260,13 @@ export default {
         return h('div.li', h('span', { style: { fontSize: '22px' } }, hr >= 6 && hr < 18 ? '☀︎' : '☾'),
           h('div.grow', h('div', city(z)), h('small', `${dl} · ${diff === 0 ? 'yerel saat' : (diff > 0 ? '+' : '') + fmt(diff, 2) + ' sa'}`)),
           h('span.wc-time', now.toLocaleTimeString('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit' })),
-          h('button.ghost-btn', { 'aria-label': 'Kaldır', onclick: () => { zones = zones.filter(x => x !== z); S.set('zones', zones); render(); } }, '×'));
+          h('button.ghost-btn', { 'aria-label': city(z)+' saatini kaldır', onclick: () => {
+            const index = zones.indexOf(z);
+            zones = zones.filter(x => x !== z); S.set('zones', zones); render();
+            toast(city(z)+' kaldırıldı',4500,{label:'Geri al',run:()=>{
+              if (!zones.includes(z)) { zones.splice(index,0,z); S.set('zones',zones); render(); }
+            }});
+          } }, '×'));
       }));
     }
     const sel = select('Saat dilimi ekle', [['', 'Seç…'], ...all.map(z => [z, z.replace(/_/g, ' ')])], '', v => { if (v && !zones.includes(v)) { zones.push(v); S.set('zones', zones); render(); ctx.fb.success(); } sel.value = ''; });
@@ -424,7 +436,11 @@ export default {
         const d = e.at - now, past = d < 0, ad = Math.abs(d), days = Math.floor(ad / DAY);
         return h('div.li' + (i === evs.findIndex(x => x.at > now) ? '.next-row' : ''), h('div.grow', h('div', e.name), h('small', new Date(e.at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }))),
           h('span.mono', { style: { fontSize: '17px', color: past ? 'var(--dim)' : 'var(--ink)' } }, past ? 'geçti' : `${days}g ${hms(ad % DAY)}`),
-          h('button.ghost-btn', { 'aria-label': 'Sil', onclick: () => { evs = evs.filter(x => x !== e); save(); render(); } }, '×'));
+          h('button.ghost-btn', { 'aria-label': e.name+' etkinliğini sil', onclick: () => {
+            const index = evs.indexOf(e);
+            evs = evs.filter(x => x !== e); save(); render();
+            toast('Etkinlik silindi',4500,{label:'Geri al',run:()=>{evs.splice(index,0,e); save(); render();}});
+          } }, '×'));
       }));
       if (!evs.length) listEl.append(note('Henüz etkinlik yok.'));
     }
@@ -491,7 +507,7 @@ export default {
       else { st = HG.resume(); tilt.to(0); ctx.fb.select(); }
       sync();
     }
-    const go = btn('Başlat', toggleRun, 'big'), fl = btn('Çevir', () => flip(), 'primary big');
+    const go = btn('Başlat', toggleRun, 'primary big'), fl = btn('Çevir', () => flip(), 'big');
     function sync() {
       const empty = HG.top(st) <= 0;
       go.textContent = st.running ? 'Duraklat' : empty ? 'Bitti' : HG.top(st) >= 1 ? 'Başlat' : 'Devam'; go.disabled = empty && !st.running;
@@ -578,7 +594,7 @@ export default {
   .hg-card .cv-wrap { grid-row: 1 / -1; min-height: 0; }
 }`);
     ctx.fit = true;
-    ctx.el.append(h('section.card.hg-card.grow', cv.wrap, physBtn, h('div.hg-read', time, sub), chips, dur.el, row(go, fl)));
+    ctx.el.append(h('section.card.hg-card.grow', cv.wrap, physBtn, h('div.hg-read', time, sub), chips, dur.el, row(fl, go)));
     sync();
   } },
 

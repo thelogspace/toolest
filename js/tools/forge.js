@@ -58,8 +58,14 @@ export default {
     const streak = hb => { let s = 0; for (let i = hb.days[todayKey()] ? 0 : 1; ; i++) { if (hb.days[dayKeyOffset(i)]) s++; else break; } return s; };
     const render = () => { S.set('habits', H); box.replaceChildren(...H.map(hb => { const on = !!hb.days[todayKey()], s = streak(hb), total = Object.keys(hb.days).length;
       const heat = h('div.heat', Array.from({ length: 45 }, (_, i) => { const k = dayKeyOffset(44 - i); return h('i' + (hb.days[k] ? '.on' : '') + (i === 44 ? '.today' : ''), { title: k }); }));
-      return card(h('div.habit', h('button.done' + (on ? '.on' : ''), { type: 'button', 'aria-label': 'Bugün yapıldı', onclick: () => { if (on) delete hb.days[todayKey()]; else hb.days[todayKey()] = 1; ctx.fb[on ? 'tick' : 'success'](); render(); } }, on ? '✓' : ''),
-        h('div.grow', h('div', { style: { fontWeight: 600 } }, hb.name), h('small', `🔥 ${s} gün seri · toplam ${total} gün`)), h('button.btn.ghost', { type: 'button', onclick: async () => { if (await ask(`“${hb.name}” silinsin mi?`)) { H = H.filter(x => x !== hb); render(); } } }, '✕')), h('div.spacer'), heat); })); };
+      return card(h('div.habit', h('button.done' + (on ? '.on' : ''), { type: 'button', 'aria-label': hb.name + ' · Bugün yapıldı', 'aria-pressed': String(on), onclick: () => { if (on) delete hb.days[todayKey()]; else hb.days[todayKey()] = 1; ctx.fb[on ? 'tick' : 'success'](); render(); } }, on ? '✓' : ''),
+        h('div.grow', h('div', { style: { fontWeight: 600 } }, hb.name), h('small', `🔥 ${s} gün seri · toplam ${total} gün`)), h('button.btn.ghost', { type: 'button', 'aria-label': hb.name + ' alışkanlığını sil', onclick: async () => {
+          if (await ask(`“${hb.name}” silinsin mi?`)) {
+            const i = H.indexOf(hb); if (i < 0) return;
+            H.splice(i,1); render();
+            toast('Alışkanlık silindi',4500,{label:'Geri al',run:()=>{ H.splice(i,0,hb); render(); }});
+          }
+        } }, '✕')), h('div.spacer'), heat); })); };
     const add = () => { const n = nf.value.trim(); if (!n) return; H.push({ id: Date.now(), name: n, days: {} }); nf.value = ''; render(); ctx.fb.select(); };
     nf.input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); render();
     ctx.el.append(box, card(nf.el, row(btn('Ekle', add, 'primary'))), card(note('Her alışkanlık için son 45 gün ısı haritası olarak görünür. Veriler yalnızca bu cihazda saklanır.')));
@@ -70,24 +76,36 @@ export default {
     const clock = h('b'), date = h('small'), dayP = h('i'), yearP = h('i'), dayT = h('small'), yearT = h('small'), sunE = h('div'), moonE = h('div'), weekE = h('div'), favs = h('div.dash-tools');
     g.append(h('div.wide', h('small', 'ŞİMDİ'), clock, date), h('div', h('small', 'GÜN'), dayT, h('div.prog', dayP)), h('div', h('small', 'YIL'), yearT, h('div.prog', yearP)), h('div', h('small', 'GÜNEŞ'), sunE), h('div', h('small', 'AY'), moonE), h('div.wide', h('small', 'HAFTA'), weekE), h('details.card.wide.fold',h('summary','Favoriler'),favs));
     const daily=ctx.daily();
+    const metrics=[dayT.parentElement,yearT.parentElement,sunE.parentElement,moonE.parentElement,weekE.parentElement];
+    const hiddenMetrics=new Set(ctx.store.get('hiddenMetrics',[]));
     const links=h('div.dash-tools');
     const options=[
-      ['notes','08.01',daily.notes+' not'],
-      ['tasks','13.04',daily.tasks+' açık görev'],
-      ['event','01.10',daily.event?daily.event.name+' · '+new Date(daily.event.at).toLocaleDateString():'Etkinlik ekle']
+      ['notes','08.01',daily.notes.length+' not','Son notlar'],
+      ['habits','13.02',daily.habits.filter(x=>x.days?.[todayKey()]).length+'/'+daily.habits.length+' alışkanlık','Alışkanlıklar'],
+      ['tasks','13.04',daily.tasks+' açık görev','Kontrol listesi'],
+      ['event','01.10',daily.event?daily.event.name+' · '+new Date(daily.event.at).toLocaleDateString():'Etkinlik ekle','Yaklaşan etkinlik']
     ];
     const chosen=ctx.store.get('dashboardFields',['tasks','event']);
     function refresh(){
+      metrics.forEach((el,i)=>{el.hidden=hiddenMetrics.has(i);});
       links.replaceChildren(...options.filter(([key])=>chosen.includes(key)).map(([,id,text])=>
         h('a.chip',{href:'#/t/'+id,style:{textDecoration:'none',color:'inherit',maxWidth:'100%',overflow:'hidden'}},text)));
     }
     const settings=btn('Günüm',()=>{
-      const panel=ctx.sheet({title:'Panelde göster',detent:'half'});
-      for(const [key,,label] of options)panel.body.append(toggle(label,chosen.includes(key),on=>{
+      const panel=ctx.sheet({title:'Panelde göster',detent:'tall'});
+      for(const [key,,,label] of options)panel.body.append(toggle(label,chosen.includes(key),on=>{
         if(on)chosen.push(key);else chosen.splice(chosen.indexOf(key),1);
         ctx.store.set('dashboardFields',chosen);refresh();
       }).el);
+      for (const [i,label] of ['Gün ilerlemesi','Yıl ilerlemesi','Güneş','Ay','Hafta'].entries()) {
+        panel.body.append(toggle(label,!hiddenMetrics.has(i),on=>{
+          if(on) hiddenMetrics.delete(i); else hiddenMetrics.add(i);
+          ctx.store.set('hiddenMetrics',[...hiddenMetrics]); refresh();
+        }).el);
+      }
+      panel.body.append(btn('Bitti',()=>panel.close(),'primary'));
     },'ghost');
+    settings.setAttribute('aria-label','Günüm panelini düzenle');
     refresh();
     g.firstChild.after(h('div.wide',settings,links));
     const tick = () => { const n = new Date(), m0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()), y0 = new Date(n.getFullYear(), 0, 1), y1 = new Date(n.getFullYear() + 1, 0, 1);
@@ -184,11 +202,12 @@ export default {
   '13.05': { mount(ctx) { // Zaman çizelgesi
     const S = ctx.store; let E = S.get('ev', [{ t: 'Yılbaşı', d: `${new Date().getFullYear() + 1}-01-01` }]); const box = h('div.tline'), nf = field('Olay', { inputmode: 'text' }), df = h('input.input', { type: 'date' });
     const rel = d => { const days = Math.round((new Date(d + 'T00:00') - new Date(new Date().toDateString())) / 864e5); return days === 0 ? 'bugün' : days > 0 ? `${fmt(days, 0)} gün sonra` : `${fmt(-days, 0)} gün önce`; };
-    const render = () => { E.sort((a, b) => a.d.localeCompare(b.d)); S.set('ev', E); const today = todayKey();
+    const exportEvents = card(row(btn('JSON dışa aktar', () => download(JSON.stringify(E, null, 2), 'zaman-cizelgesi.json', 'application/json'), 'ghost')));
+    const render = () => { exportEvents.hidden = !E.length; E.sort((a, b) => a.d.localeCompare(b.d)); S.set('ev', E); const today = todayKey();
       box.replaceChildren(...(E.length ? E.map((e, i) => h('div' + (e.d < today ? '.past' : ''), h('div.row.between', h('b', e.t), h('button.btn.ghost', { type: 'button', 'aria-label':'Olayı sil', style: { minHeight:'44px', minWidth:'44px', padding:'4px 10px', flex:'none' }, onclick: () => { const [removed]=E.splice(i,1); render(); toast('Olay silindi',4500,{label:'Geri al',run:()=>{E.splice(i,0,removed);render();}}); } }, '✕')), h('small', `${new Date(e.d + 'T00:00').toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} · ${rel(e.d)}`))) : [note('Henüz olay yok.')])); };
     const add = () => { if (!nf.value.trim() || !df.value) return toast('Olay ve tarih gir'); E.push({ t: nf.value.trim(), d: df.value }); nf.value = ''; render(); ctx.fb.success(); };
     render();
-    ctx.el.append(card(nf.el, h('label.field', h('span.field-l', 'Tarih'), h('span.field-box', df)), row(btn('Ekle', add, 'primary'))), card(box), card(row(btn('JSON dışa aktar', () => download(JSON.stringify(E, null, 2), 'zaman-cizelgesi.json', 'application/json'), 'ghost'))));
+    ctx.el.append(card(nf.el, h('label.field', h('span.field-l', 'Tarih'), h('span.field-box', df)), row(btn('Ekle', add, 'primary'))), card(box), exportEvents);
   } },
 
   '13.06': { mount(ctx) { // CSV görüntüleyici
@@ -198,9 +217,10 @@ export default {
       if (sortC >= 0) body.sort((a, b) => { const x = a[sortC] ?? '', y = b[sortC] ?? '', nx = num(x), ny = num(y); const r = Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : coll.compare(x, y); return asc ? r : -r; });
       const shown = body.slice(0, 1000);
       box.replaceChildren(h('table', h('thead', h('tr', head.map((c, i) => h('th', { onclick: () => { asc = sortC === i ? !asc : true; sortC = i; render(); ctx.fb.tick(); } }, c + (sortC === i ? (asc ? ' ▲' : ' ▼') : ''))))), h('tbody', shown.map(r => h('tr', head.map((_, i) => h('td', r[i] ?? '')))))));
-      info.textContent = `${fmt(body.length, 0)} satır × ${head.length} sütun · ayraç “${data.delim === '\t' ? 'TAB' : data.delim}”${body.length > 1000 ? ' · ilk 1000 satır gösteriliyor' : ''}`;
+      info.textContent = (source===sample ? 'Örnek · ' : '') + `${fmt(body.length, 0)} satır × ${head.length} sütun · ayraç “${data.delim === '\t' ? 'TAB' : data.delim}”${body.length > 1000 ? ' · ilk 1000 satır gösteriliyor' : ''}`;
       stats.replaceChildren(...head.map((c, i) => { const v = body.map(r => num(r[i] ?? '')).filter(Number.isFinite); if (v.length < body.length * .8 || !v.length) return null; const s = v.reduce((a, b) => a + b, 0); return li(c, `min ${fmt(Math.min(...v))} · maks ${fmt(Math.max(...v))}`, h('div.mono', { style: { textAlign: 'right', fontSize: '13px' } }, h('div', `Σ ${fmt(s)}`), h('div', `ort ${fmt(s / v.length)}`))); }).filter(Boolean)); };
     let source;
+    const sample = ctx.incoming == null ? ta.value : null;
     const load = t => { source = t; data = parseCSV(t.replace(/^﻿/, '')); sortC = -1; render(); };
     const file = h('input', { type: 'file', accept: '.csv,.tsv,.txt,text/csv', hidden: true, onchange: async () => { const f = file.files[0]; if (!f) return; setText(fpick.lastChild, f.name); if (f.size > 2e7) return toast('Dosya çok büyük (20 MB sınırı)'); ta.value = (await f.text()).slice(0, 2e5); load(await f.text()); } });
     const fpick = btn('CSV dosyası aç', () => file.click(), 'ghost'); fpick.append(h('small.fp-name'));
@@ -259,14 +279,14 @@ export default {
     show();
   } },
   jsonfmt: { noDock:true, mount(ctx) { // JSON
-    const ta = textarea({ rows: 10, class: 'mono', value: ctx.store.get('j', '{"ad":"Toolest","araç":160,"kategoriler":["Zaman","Ölçüm","Ses"],"çevrimdışı":true,"sürüm":{"büyük":2,"küçük":0}}') }), out = textarea({ rows: 10, class: 'mono', readOnly: true }), err = h('p.note'), tree = h('div.jtree'); let ind = 2;
+    const ta = textarea({ rows: 10, class: 'mono', 'aria-label': 'JSON girişi', value: ctx.store.get('j', '{"ad":"Örnek","renkler":["mavi","yeşil"],"aktif":true}') }), out = textarea({ rows: 10, class: 'mono', 'aria-label': 'JSON sonucu', readOnly: true }), err = h('p.note'), tree = h('div.jtree'); let ind = 2;
     const node = (k, v) => { const key = k != null ? h('span.k', JSON.stringify(k) + ': ') : null; if (v && typeof v === 'object') { const arr = Array.isArray(v), ent = Object.entries(v); return h('details', { open: true }, h('summary', key, arr ? `[ ${ent.length} ]` : `{ ${ent.length} }`), ...ent.map(([kk, vv]) => node(arr ? null : kk, vv))); }
       return h('div', key, h('span.' + (typeof v === 'string' ? 's' : typeof v === 'number' ? 'n' : 'b'), JSON.stringify(v))); };
     const run = () => { ctx.store.set('j', ta.value); try { const v = JSON.parse(ta.value); out.value = ind === 0 ? JSON.stringify(v) : JSON.stringify(v, null, ind === 9 ? '\t' : ind); err.textContent = `✓ Geçerli JSON · ${fmt(new TextEncoder().encode(out.value).length, 0)} bayt`; err.style.color = 'var(--good-text)'; tree.replaceChildren(node(null, v)); }
       catch (e) { out.value = ''; tree.replaceChildren(); const m = /position (\d+)/.exec(e.message), pos = m ? +m[1] : null; let where = ''; if (pos != null) { const before = ta.value.slice(0, pos), line = before.split('\n').length, col = pos - before.lastIndexOf('\n'); where = ` (satır ${line}, sütun ${col})`; } err.textContent = `✕ Geçersiz JSON${where}: ${e.message.replace(/^JSON\.parse: |^Unexpected/, 'Beklenmeyen')}`; err.style.color = 'var(--bad-text)'; } };
     const seg = segmented([[2, '2 boşluk'], [4, '4 boşluk'], [9, 'Sekme'], [0, 'Sıkıştır']], 2, v => { ind = +v; run(); });
     const sync = () => { run(); actions.querySelectorAll('button').forEach(b => b.disabled = !out.value); };
-    const actions = row(btn('Kopyala', () => copy(out.value), 'primary'), btn('İndir', () => download(out.value, 'veri.json', 'application/json'), 'ghost'));
+    const actions = row(btn('Sonucu kopyala', () => copy(out.value), 'primary'), btn('İndir', () => download(out.value, 'veri.json', 'application/json'), 'ghost'));
     ta.addEventListener('input', sync); sync();
     ta.classList.add('json-editor'); out.classList.add('json-editor');
     ctx.el.append(card(ta, err), card(seg.el, h('div.spacer'), out, actions), ctx.extra('Ağaç görünümü',tree));

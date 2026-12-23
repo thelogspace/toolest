@@ -4,6 +4,13 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.99 · Araç ekranları ve küçük telefonlar
+
+- Kamera, konum, görsel, mikrofon ve PDF işlemleri girdi durumuna göre gösterilir.
+- QR içerik türü, hata düzeltme ve dosya biçimi daha sade seçilir. Sayaç ve Yılancık ayarları ayrı açılır.
+- Kişisel panelde alışkanlıklar, notlar ve zaman bilgileri seçilebilir. Çoklu zamanlayıcı özel süre kabul eder.
+- Dar başlıklarda ek işlemler menüsü, küçük ekranlarda daha geniş dokunma alanları ve sadeleştirilmiş deney kontrolleri eklendi.
+
 ## 1.0.98 · Yılancık
 
 Kısa kaydırmalar daha erken algılanır. Yılanın başı, kabul edilen dönüş yönünü bir sonraki çizimde gösterir.

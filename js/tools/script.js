@@ -209,7 +209,9 @@ export default {
       const d = diffLines(norm(a.value), norm(b.value)); if (!d) { out.textContent = 'Metinler bu cihazda karşılaştırmak için çok uzun (≈2000 satır sınırı).'; return; }
       out.replaceChildren(...d.map(([k, t]) => h('div.' + k, t || ' '))); const add = d.filter(x => x[0] === 'add').length, del = d.filter(x => x[0] === 'del').length; st.textContent = add || del ? `${add} satır eklendi · ${del} satır silindi · ${d.length - add - del} aynı` : 'Metinler aynı.'; };
     [a, b].forEach(t => t.addEventListener('input', run));
-    ctx.el.append(card(grid(2, h('div', label('ESKİ'), a), h('div', label('YENİ'), b)), toggle('Büyük-küçük harfi yok say', false, v => { ignCase = v; run(); }).el, toggle('Boşlukları yok say', false, v => { ignWs = v; run(); }).el), card(st, out)); run();
+    const fields = grid(2, h('div', label('ESKİ'), a), h('div', label('YENİ'), b));
+    fields.classList.add('compare-fields');
+    ctx.el.append(card(fields, toggle('Büyük-küçük harfi yok say', false, v => { ignCase = v; run(); }).el, toggle('Boşlukları yok say', false, v => { ignWs = v; run(); }).el), card(st, out)); run();
   } },
 
   'x08.08': { mount(ctx) { // Kod dönüştürücü › Metin: Unicode, ASCII, ikilik, onaltılık, Mors, Base64; both ways
@@ -244,8 +246,8 @@ export default {
       ctx.later(() => { if (playing === st) { playing = null; playB.textContent = 'Çal'; } }, t * 1000);
     }, 'ghost');
     mark(); enc();
-    ctx.el.append(card(chips), h('section.card.grow.cd-card', h('div.cd-l', h('span', 'Metin'), btn('Kopyala', () => copy(txt.value), 'ghost')), txt,
-      h('div.cd-l', h('span', 'Kod'), hint, lamp, playB, btn('Kopyala', () => copy(code.value), 'ghost')), code, err));
+    ctx.el.append(card(chips), h('section.card.grow.cd-card', h('div.cd-l', h('span', 'Metin'), btn('Metni kopyala', () => copy(txt.value), 'ghost')), txt,
+      h('div.cd-l', h('span', 'Kod'), hint, lamp, playB, btn('Kodu kopyala', () => copy(code.value), 'ghost')), code, err));
   } },
 
   '08.11': { mount(ctx) { // TTS
@@ -254,11 +256,26 @@ export default {
     const rate = h('input', { type: 'range', min: .5, max: 2, step: .05, value: ctx.store.get('rate', 1) }), pitch = h('input', { type: 'range', min: 0, max: 2, step: .05, value: ctx.store.get('pitch', 1) }), prog = h('div.out', { style: { minHeight: '2.6em' } });
     const load = () => { voices = ss.getVoices().sort((a, b) => (b.lang.startsWith('tr') - a.lang.startsWith('tr')) || a.lang.localeCompare(b.lang)); const keep = ctx.store.get('voice', ''); vs.replaceChildren(...voices.map((v, i) => h('option', { value: i, selected: v.voiceURI === keep }, `${v.name} · ${v.lang}${v.localService ? '' : ' (çevrimiçi)'}`))); if (!voices.length) vs.append(h('option', 'Varsayılan ses')); };
     load(); ctx.listen(ss, 'voiceschanged', load); vs.addEventListener('change', () => ctx.store.set('voice', voices[+vs.value]?.voiceURI || ''));
-    const speak = () => { ss.cancel(); const u = new SpeechSynthesisUtterance(ta.value); const v = voices[+vs.value]; if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'tr-TR'; u.rate = +rate.value; u.pitch = +pitch.value; ctx.store.set('rate', +rate.value); ctx.store.set('pitch', +pitch.value);
+    let current;
+    const pauseVoice = btn('Duraklat',()=>{
+      if (ss.paused) { ss.resume(); pauseVoice.textContent='Duraklat'; }
+      else { ss.pause(); pauseVoice.textContent='Devam'; }
+    });
+    const stopVoice = btn('Durdur',()=>{ ss.cancel(); idle(); });
+    function idle() {
+      current = null; prog.textContent='';
+      pauseVoice.hidden = stopVoice.hidden = true;
+      pauseVoice.textContent = 'Duraklat';
+    }
+    idle();
+    const speak = () => { if (!ta.value.trim()) return toast('Önce metin girin'); ss.cancel(); const u = new SpeechSynthesisUtterance(ta.value); const v = voices[+vs.value]; if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'tr-TR'; u.rate = +rate.value; u.pitch = +pitch.value; ctx.store.set('rate', +rate.value); ctx.store.set('pitch', +pitch.value);
       u.onboundary = e => { if (e.name !== 'word') return; const t = ta.value, s = e.charIndex, en = s + (e.charLength || (t.slice(s).match(/^\S+/) || [''])[0].length); prog.replaceChildren(t.slice(Math.max(0, s - 60), s), h('mark', { style: { background: 'var(--accent)', color: '#000', borderRadius: '4px', padding: '0 2px' } }, t.slice(s, en)), t.slice(en, en + 60)); };
-      u.onend = () => prog.textContent = ''; ss.speak(u); };
+      current = u;
+      u.onstart = () => { if(current===u) { pauseVoice.hidden = stopVoice.hidden = false; pauseVoice.textContent='Duraklat'; } };
+      u.onend = u.onerror = () => { if (current===u) idle(); };
+      ss.speak(u); };
     ctx.cleanup(() => ss.cancel());
-    ctx.el.append(card(ta, h('div.spacer'), prog, row(btn('Oku', speak, 'primary big'), btn('Duraklat', () => ss.paused ? ss.resume() : ss.pause()), btn('Durdur', () => ss.cancel()))),
+    ctx.el.append(card(ta, h('div.spacer'), prog, row(pauseVoice,stopVoice,btn('Oku', speak, 'primary big'))),
       card(h('label.field', h('span.field-l', 'Ses'), h('span.field-box', vs)), h('div.spacer'), row(h('span', 'Hız'), h('small', '0,5× – 2×')), rate, row(h('span', 'Ton'), h('small', 'düşük – yüksek')), pitch), card(note('Sesler cihazın işletim sistemi tarafından sağlanır; Türkçe ses yüklü değilse sistem ayarlarından indirilebilir. “Çevrimiçi” sesler metni sağlayıcının sunucusuna gönderebilir.')));
   } },
 

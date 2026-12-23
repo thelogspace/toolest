@@ -71,7 +71,8 @@ export default {
         g.fillStyle = 'rgba(255,255,255,.7)'; g.font = '11px system-ui'; const tw = g.measureText(b.n).width; g.fillText(b.n, x + 8 + tw > W - 4 ? x - 8 - tw : x + 8, Math.max(12, y - 6)); hits.push({ k, x, y }); }
       stamp.textContent = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
       if (sel) { const b = B(sel), p = helio(sel, d), e = helio('earth', d), de = Math.hypot(p.x - e.x, p.y - e.y, p.z - e.z); info.textContent = `${b.n}: Güneş’e ${fmt(p.r, 3)} AB · Dünya’ya ${fmt(de, 3)} AB (${fmt(de * AU / 1e6, 1)} milyon km) · ışık ${fmtDur(de * AU / C * 1000)}`; } });
-    ctx.el.append(card(cv.wrap, stamp, info), card(seg.el, h('div.spacer'), sp.el, row(btn('Bugün', () => { t = Date.now(); }, 'ghost'), btn('−1 yıl', () => { t -= 365.25 * 86400000; }, 'ghost'), btn('+1 yıl', () => { t += 365.25 * 86400000; }, 'ghost'))),
+    ctx.el.append(card(cv.wrap, stamp, info), card(sp.el, row(btn('Bugün', () => { t = Date.now(); }, 'ghost'), btn('−1 yıl', () => { t -= 365.25 * 86400000; }, 'ghost'), btn('+1 yıl', () => { t += 365.25 * 86400000; }, 'ghost'))),
+      h('details.card.fold', h('summary','Uzaklık ölçeği'),seg.el),
       card(note('Gezegen konumları JPL’nin yaklaşık yörünge elemanlarından (1800–2050 için geçerli) gerçek tarihe göre hesaplanır; görünüm ekliptik düzlemine kuzeyden bakıştır. Sıkıştırılmış ölçekte uzaklıklar logaritmiktir; gezegen boyutları hiçbir modda ölçekli değildir. Yakınlaştırmak için iki parmak veya fare tekerleği.')));
   } },
 

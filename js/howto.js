@@ -103,7 +103,7 @@ export const HOWTO = {
     'Her kum tanesi ayrı ayrı canlandırılır; süre yine de saniyesi saniyesine doğrudur.',
   ] },
   '01.14': { steps: [
-    'Alttaki sürelerden birine dokunarak yeni bir zamanlayıcı ekle.',
+    'Hazır sürelerden birine dokun veya Özel süre ekle ile dakika ve ad belirle.',
     'Bir kutuya dokununca başlar, yine dokununca duraklar.',
     'Kutunun adına dokunup değiştirebilirsin (ör. “Makarna”).',
     '↺ o zamanlayıcıyı sıfırlar, ✕ siler.',
@@ -266,7 +266,7 @@ export const HOWTO = {
     'Sesler ters taraftan geliyorsa kulaklığın ters takılı ya da kablosu hatalıdır.',
   ] },
   '03.11': { steps: [
-    'Şarkının vuruşuna uyarak TAP alanına art arda dokun.',
+    'Şarkının vuruşuna uyarak Dokun alanına art arda dokun.',
     'En az 3 dokunuştan sonra tempo BPM olarak yazar; dokundukça kesinleşir, kararlılık da gösterilir.',
     'Yeni şarkı için Sıfırla ya da 3 saniye bekle; ölçüm kendiliğinden baştan başlar.',
   ], tips: [
@@ -362,7 +362,7 @@ export const HOWTO = {
       'Türü seç: Bağlantı, Wi-Fi, Kişi kartı, Konum, Telefon, E-posta ya da SMS.',
       'Bilgileri yaz; QR anında oluşur.',
       'Desen, renk ve logo ekleyebilirsin; PNG ya da SVG indir veya paylaş.',
-    ], ['Logo eklersen hata düzeltmeyi H (%30) yap; kod yine okunur.']],
+    ], ['Logo eklediğinde H düzeyi otomatik seçilir. Diğer düzeyler için Gelişmiş bölümünü aç.']],
     ['Geçmiş', ['Okuttuğun kodlar burada listelenir; Aç ile yeniden gör, Sil ile kaldır.']],
   ] },
   '05.05': { steps: [
@@ -703,7 +703,7 @@ export const HOWTO = {
   // ── Günlük ────────────────────────────────────────────────────────────
   '13.01': { steps: [
     'Sayaca dokun: bir artar. − ile azalt.',
-    'Adımı seç (×1, ×10, ×100…).',
+    'Ayarlar’dan adımı seç (×1, ×10, ×100…).',
     'Hedef koyarsan ilerleme görünür ve hedefte haber verir.',
     'Otomatik say ile saniyede 1, 2, 5 ya da 10 artar; ana ekranda ve uygulama kapalıyken de saymaya devam eder.',
   ], tips: [
@@ -719,7 +719,7 @@ export const HOWTO = {
     '✕ alışkanlığı siler.',
   ] },
   '13.03': { steps: [
-    'Saat, tarih, günün ve yılın ne kadarının geçtiği tek ekranda.',
+    'Günüm’e dokunarak notları, alışkanlıkları, görevleri, etkinliği ve zaman bilgilerini seç.',
     'Güneş ve Ay bilgileri kayıtlı konumuna göre gösterilir.',
     'Altta ana ekrana eklediğin araçlar listelenir; birine dokunarak aç.',
   ], tips: [
@@ -802,7 +802,7 @@ export const HOWTO = {
   ] },
   '14.02': { steps: [
     'Duvarlı ya da Geçişli kenar, hız ve labirenti seç (Açık, Çerçeve, Koridor, Sütun, Köşe); Başla’ya dokun.',
-    'Yılan yatay giderken yukarı veya aşağı, dikey giderken sağa veya sola kaydır.',
+    'Oyun ayarları ile kenar, hız ve labirenti değiştir. Yılan yatay giderken yukarı veya aşağı, dikey giderken sağa veya sola kaydır.',
     'Meyveleri topla ve uza; altın meyve 5 puan.',
     'Kendine, labirent duvarına ya da (Duvarlı modda) kenara çarparsan oyun biter.',
   ], tips: [

@@ -157,7 +157,7 @@ export default {
     // starts on arrival: most browsers do not expose the magnetometer, and then they say so here
     const liveMsg = h('p.note'); live.append(liveMsg); startLive().catch(e => { liveMsg.textContent = errorText(e); mi.set({ sensor: 'Manyetometre: bu tarayıcı ham veriyi sitelere açmıyor; yalnızca model değerleri gösteriliyor' }); });
     F.el.style.marginBottom = '14px';
-    ctx.el.append(card(h('div.row', place.el), F.el, sub, h('div.stat-grid', decl.el, incl.el, Hh.el, Z.el, dD.el, north.el), mi.el), card(h('div.label', 'CANLI ÖLÇÜM'), live),
+    ctx.el.append(card(h('div.row', place.el), h('div.label.source-label','MODEL TAHMİNİ · WMM2025'), F.el, sub, h('div.stat-grid', decl.el, incl.el, Hh.el, Z.el, dD.el, north.el), mi.el), card(h('div.label', 'CANLI ÖLÇÜM'), live),
       card(note('Model: NOAA/BGS World Magnetic Model 2025 (2025–2030 için geçerli; NOAA test değerleriyle doğrulandı). Yerel kayaçlar, binalar ve elektronik cihazlar gerçek değeri birkaç µT ile onlarca µT arasında saptırabilir.')));
     model();
     ctx.share = () => exp && ({ value: fmt(exp.F / 1000, 1), unit: 'µT', sub: 'Manyetik alan (WMM2025)', rows: [['Sapma', decl.el.lastChild.textContent], ['Eğim', incl.el.lastChild.textContent]] });
@@ -168,7 +168,9 @@ export default {
     const can = !!(navigator.xr && navigator.xr.isSessionSupported);
     const g = gate({ title: 'Artırılmış gerçeklikle ölç', text: 'Kamerayı zemine ya da bir yüzeye tut, beliren halkayı ölçmek istediğin noktaya getir ve dokun. İkinci dokunuşta iki nokta arasındaki gerçek mesafe ölçülür.', button: 'AR’ı başlat',
       unsupported: can ? null : 'Bu tarayıcı WebXR desteklemiyor. Android’de güncel Chrome ve “Google Play Hizmetleri (AR)” gerekir; iPhone’da Safari web AR’yi desteklemiyor.', run: () => startAR(), auto: false });
-    if (can) navigator.xr.isSessionSupported('immersive-ar').then(ok => { if (!ok) { g.querySelector('button')?.remove(); g.append(h('p.note.warn', 'Bu cihazda AR oturumu açılamıyor (ARCore yok ya da tarayıcı izin vermiyor).')); } }).catch(() => {});
+    const fallback = h('a.btn', {href:'#/t/02.01'}, 'Kısa mesafeler için cetveli aç');
+    if (!can) g.append(fallback);
+    if (can) navigator.xr.isSessionSupported('immersive-ar').then(ok => { if (!ok) { g.querySelector('button')?.remove(); g.append(h('p.note.warn', 'Bu cihazda AR oturumu açılamıyor (ARCore yok ya da tarayıcı izin vermiyor).'),fallback); } }).catch(() => g.append(fallback));
     const results = []; const show = () => { list.replaceChildren(...results.slice(-8).reverse().map((d, i) => h('div.li', h('div.grow', h('div', `Ölçüm ${results.length - i}`)), h('b.mono', fmtLen(d))))); resCard.hidden = !results.length; if (results.length) out.set(fmtLen(results[results.length - 1])); };
     async function startAR() {
       const ov = h('div.ar-ov'), top = h('div.ar-top', h('b', '—'), h('small', 'Yüzey aranıyor… telefonu yavaşça gezdir')), hintEl = h('div.ar-hint', '');

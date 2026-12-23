@@ -43,6 +43,7 @@ css('optic', `.cs-sw{position:relative;display:flex;flex-direction:column;justif
 .qr-stage canvas{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;border-radius:12px;box-shadow:0 8px 24px -14px rgba(0,0,0,.6)}
 .qr-stage.clear canvas{background:repeating-conic-gradient(#d9dbe0 0 25%,#fff 0 50%) 0 0/14px 14px}
 .qr-info{margin:8px 0 8px;text-align:center;min-height:1.3em}.qr-info.warn{color:var(--warn-text);font-weight:600}
+.qr-pane>select{margin-bottom:8px}
 .qr-pane .seg{margin-bottom:10px}.qr-pane .label{margin:2px 0 6px}
 .qr-form{display:grid;gap:6px;margin:0 0 8px}.qr-form .input{background:var(--fill2);border-radius:12px;padding:10px 12px}.qr-form .seg{margin:0}.qr-form[hidden],.qr-pane textarea[hidden]{display:none}
 .qr-chips{margin:8px 0 10px;gap:6px}.qr-chips .chip{min-height:32px;padding:0 11px;font-size:13px}
@@ -180,7 +181,7 @@ export default {
 
   'x05.04': { mount(ctx) { // QR üretici (a tab of 05.04 QR merkezi): içerik, hazır stiller, desen, renk ve logo. Önizleme, PNG ve SVG aynı resim (lib/qrstyle.js).
     ctx.fit = true;
-    const S = ctx.store, TABS = [['txt', 'İçerik'], ['pre', 'Hazır'], ['dot', 'Desen'], ['col', 'Renk'], ['logo', 'Logo']];
+    const S = ctx.store, TABS = [['txt', 'İçerik'], ['pre', 'Hazır'], ['dot', 'Desen'], ['col', 'Renk'], ['logo', 'Logo'], ['advanced', 'Gelişmiş']];
     let tab = startTab(S, 'sec', 'txt', TABS.map(t => t[0])), ecl = S.get('e', 'M'), qr = null, img = null;
     let st = { ...STYLE, ...S.get('st', {}) }, lg = { kind: 'none', text: '★', img: null, size: .22, ...S.get('logo', {}) };
     const ta = textarea({ value: S.get('t', 'https://'), rows: 2, 'aria-label': 'QR içeriği' });
@@ -197,9 +198,11 @@ export default {
     };
     function draw() {
       const t = ta.value; S.set('t', t);
+      saveCode.disabled = dl.lastElementChild.disabled = true;
       if (!t) { qr = null; info.textContent = 'Metin gir.'; cv.width = cv.height = 0; return; }
       const L = logo();
       try { qr = encodeQR(t, L ? 'H' : ecl); } catch (e) { qr = null; info.textContent = e.message; return; }
+      saveCode.disabled = dl.lastElementChild.disabled = false;
       stage.classList.toggle('clear', st.clear);
       qrCanvas(cv, qr, st, L, 640, img);
       const w = warnText();
@@ -236,9 +239,19 @@ export default {
       }
       build();
     }
-    const tpl = h('div.chips.qr-chips', TPL.map(([n, v]) => h('button.chip', { type: 'button', onclick: () => { if (v.startsWith('form:')) openForm(v.slice(5)); else { form.hidden = true; ta.hidden = false; ta.value = v; ta.focus(); draw(); } ctx.fb.tick(); } }, n)));
+    const tpl = select('İçerik türü', [['text', 'Metin / bağlantı'], ...TPL.map(([n,v]) => [v,n])], 'text', v => {
+      if (v.startsWith('form:')) openForm(v.slice(5));
+      else {
+        form.hidden = true; ta.hidden = false;
+        if (v !== 'text') ta.value = v;
+        ta.focus(); draw();
+      }
+      ctx.fb.tick();
+    }).input;
+    tpl.setAttribute('aria-label','İçerik türü');
     const eclSeg = segmented([['L', 'L 7%'], ['M', 'M 15%'], ['Q', 'Q 25%'], ['H', 'H 30%']], ecl, v => { ecl = v; S.set('e', v); draw(); });
-    const pTxt = h('div.qr-pane', ta, tpl, form, label('Hata düzeltme'), eclSeg.el);
+    const pTxt = h('div.qr-pane', tpl, ta, form);
+    const advanced = h('div.qr-pane', label('Hata düzeltme'), eclSeg.el, note('Logo kullanıldığında H düzeyi otomatik seçilir.'));
 
     // Hazır: each preset drawn as a small sample code
     const sample = encodeQR('Toolest', 'M');
@@ -294,7 +307,7 @@ export default {
     const pLogo = h('div.qr-pane', kindSeg.el, h('div.row.qr-lrow', txt, pickImg, file), size.el, logoNote);
     showLogo(); loadImg();
 
-    const panes = { txt: pTxt, pre: pPre, dot: pDot, col: pCol, logo: pLogo };
+    const panes = { txt: pTxt, pre: pPre, dot: pDot, col: pCol, logo: pLogo, advanced };
     const show = k => { tab = k; S.set('sec', k); for (const [key, el] of Object.entries(panes)) el.hidden = key !== k; };
     const tabs=select('QR düzenleme bölümü',TABS.map(([v,t])=>[v,v==='txt'?'İçerik ve tasarım':t]),tab,show).input;
     tabs.style.marginBottom='8px';
@@ -314,16 +327,24 @@ export default {
             list.unshift({title:name.value.trim()||'QR '+(list.length+1),value:ta.value});
             name.value='';S.set('savedCodes',list);render();
           },'primary'),...list.map((item,i)=>row(
-            btn(item.title,()=>{ta.value=item.value;draw();panel.close();}),
+            btn(item.title,()=>{tpl.value='text'; form.hidden=true; ta.hidden=false; tabs.value='txt'; show('txt'); ta.value=item.value;draw();panel.close();}),
             btn('Sil',()=>{list.splice(i,1);S.set('savedCodes',list);render();},'ghost'))));
       }
       render();
     });
-    const dl = h('div.row.qr-dl',archive,
-      btn('PNG indir', async () => { if (qr) download(await png(1024), 'toolest-qr.png'); }),
-      btn('SVG indir', () => qr && download(qrSvg(qr, st, logo()), 'toolest-qr.svg', 'image/svg+xml'), 'ghost'),
+    const saveCode = btn('İndir', () => {
+      if (!qr) return;
+      const panel = ctx.sheet({title:'QR kodunu indir',detent:'half'});
+      panel.body.append(
+        btn('PNG indir', async () => { const file = await png(1024); panel.close(); download(file, 'toolest-qr.png'); },'primary'),
+        btn('SVG indir', () => { const file = qrSvg(qr, st, logo()); panel.close(); download(file, 'toolest-qr.svg', 'image/svg+xml'); }));
+    }, navigator.share ? '' : 'primary');
+    const dl = h('div.row.qr-dl',archive, saveCode,
       navigator.share ? btn('Paylaş', async () => { if (!qr) return; const f = new File([await png(1024)], 'toolest-qr.png', { type: 'image/png' }); try { if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else toast('Bu cihaz resim paylaşmayı desteklemiyor'); } catch {} }, 'ghost') : null);
-    ctx.el.append(h('section.card.grow.qr-prev', stage, info, dl), card(tabs, ...Object.values(panes)));
+    dl.lastElementChild.classList.add('primary');
+    dl.lastElementChild.classList.remove('ghost');
+    ctx.el.append(h('section.card.grow.qr-prev', stage, info), card(tabs, ...Object.values(panes)));
+    ctx.dock(dl);
     draw();
   } },
 
@@ -334,16 +355,23 @@ export default {
     const view = h('section.card.grow.cm-view');
     const zl = h('b.mono', '1×'), sl = h('input', { type: 'range', min: 1, max: 8, step: .1, value: zoom, 'aria-label': 'Yakınlık', oninput: () => setZoom(+sl.value) });
     const faceSeg = segmented([['environment', 'Arka kamera'], ['user', 'Ön kamera']], face, v => { face = v; S.set('face', v); if (stream) start(); });
-    const frzB = btn('Dondur', () => freeze(!frozen), 'primary big'), litB = btn('Işık', () => light(), 'ghost');
+    const zoomRow = h('div.cm-z', h('span', 'Yakınlık'), sl, zl);
+    const frzB = btn('Kamerayı aç', () => video ? freeze(!frozen) : start(), 'primary big'), litB = btn('Işık', () => light(), 'ghost');
+    function cameraState(action, ready=false, pending=false) {
+      frzB.textContent = action; frzB.disabled = pending;
+      zoomRow.hidden = !ready; litB.hidden = !ready || face !== 'user';
+      faceSeg.el.inert = pending;
+    }
     const mirror = () => face === 'user' ? ' scaleX(-1)' : '';
     function stop() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = track = null; }
     const camera=mediaSession(ctx,()=>{
       stop(); video=null; ring?.remove(); ring=null;
-      view.replaceChildren(btn('Kamerayı aç',start,'primary'));
+      view.replaceChildren(h('p.note', 'Kamera kapalı'));
+      cameraState('Kamerayı aç');
     });
     async function start() {
-      stop(); frozen = false; frzB.textContent = 'Dondur'; litB.classList.remove('on');
-      if (!navigator.mediaDevices?.getUserMedia) { view.replaceChildren(h('p.note', 'Kamera erişimi için uygulama HTTPS üzerinden açılmalı.')); return; }
+      stop(); video = null; frozen = false; cameraState('Açılıyor…', false, true); view.replaceChildren(); litB.classList.remove('on');
+      if (!navigator.mediaDevices?.getUserMedia) { view.replaceChildren(h('p.note', 'Kamera erişimi için uygulama HTTPS üzerinden açılmalı.')); cameraState('Kamera kullanılamıyor', false, true); return; }
       try {
         const st = await camera.acquire({ video: { facingMode: { ideal: face }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
         if (!view.isConnected) { st.getTracks().forEach(t => t.stop()); return; }
@@ -354,11 +382,12 @@ export default {
         view.replaceChildren(video);
         const caps = track.getCapabilities?.() || {}; hw = caps.zoom || null;
         sl.min = hw ? hw.min : 1; sl.max = hw ? Math.min(hw.max, 10) : 8; setZoom(Math.max(+sl.min, Math.min(+sl.max, zoom)));
-        litB.textContent = 'Halka ışık'; litB.hidden = face !== 'user';
+        litB.textContent = 'Halka ışık'; cameraState('Dondur', true);
       } catch (e) {
         if(e.name==='AbortError')return;
         const denied=e.name==='NotAllowedError';
-        view.replaceChildren(h('p.note.center',denied?permissionHelp('Kamera'):errorText(e)),btn('Tekrar dene',start,'primary'));
+        stop(); video = null; cameraState('Tekrar dene');
+        view.replaceChildren(h('p.note.center.keep',denied?permissionHelp('Kamera'):errorText(e)));
         if(denied && globalThis.ToolestDevice?.settings)view.append(settingsButton());
       }
     }
@@ -377,9 +406,9 @@ export default {
         document.body.append(ring); wakeLock(ctx); return;
       }
     }
-    view.append(h('div.cm-gate', h('p', 'Yakınlaştır, dondur, ışık aç: arka kamera büyüteç, ön kamera ayna olur. Görüntü kaydedilmez.'), btn('Kamerayı aç', start, 'primary')));
-    litB.hidden=true;
-    ctx.el.append(view, card(faceSeg.el, h('div.cm-z', h('span', 'Yakınlık'), sl, zl)), row(litB, frzB));
+    view.append(h('div.cm-gate', h('p', 'Arka kamerayla yakınlaştırın veya ön kamerayı ayna olarak kullanın. Görüntü kaydedilmez.')));
+    cameraState('Kamerayı aç');
+    ctx.el.append(view, card(faceSeg.el, zoomRow), row(litB, frzB));
   } },
 
   'x05.06': { mount(ctx) {
@@ -543,7 +572,7 @@ export default {
       if (my !== version) { b?.close(); return; }
       if (!b) return toast('Görüntü açılamadı');
       ctx.session.photo=f; img?.close();
-      img = b; inSize = f.size; name = f.name.replace(/\.\w+$/, '') || 'goruntu'; w.value = img.width; hh.value = img.height; empty.hidden = true; prev.hidden = false; run(true);
+      img = b; inSize = f.size; name = f.name.replace(/\.\w+$/, '') || 'goruntu'; w.value = img.width; hh.value = img.height; empty.hidden = true; prev.hidden = settings.hidden = actions.hidden = false; run(true);
     }
     stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('over'); });
     stage.addEventListener('dragleave', () => stage.classList.remove('over'));
@@ -551,7 +580,7 @@ export default {
     prev.addEventListener('click', pick);
     const size = n => n < 1048576 ? `${fmt(n / 1024, 0)} KB` : `${fmt(n / 1048576, 1)} MB`;
     function run(now) {
-      if (!img) return; clearTimeout(tmr); out=null; busy++;
+      if (!img) return; clearTimeout(tmr); out=null; busy++; transfer.disabled = saveImage.disabled = true;
       tmr = setTimeout(() => {
         const [W, H] = fitPx(Math.max(1, Math.min(16384, +w.value | 0)), Math.max(1, Math.min(16384, +hh.value | 0))), my = ++busy;
         const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -561,7 +590,7 @@ export default {
         c.toBlob(b => {
           if (my !== busy || !stage.isConnected) return;
           if (!b) { info.replaceChildren(h('span', 'Bu boyut desteklenmiyor')); return; }
-          out = b; if (prev.src) URL.revokeObjectURL(prev.src); prev.src = URL.createObjectURL(b);
+          out = b; transfer.disabled = saveImage.disabled = false; if (prev.src) URL.revokeObjectURL(prev.src); prev.src = URL.createObjectURL(b);
           const d = Math.round((1 - b.size / inSize) * 100);
           info.replaceChildren(h('span', `${img.width}×${img.height} · ${size(inSize)}`), h('i', '→'), h('b', `${W}×${H} · ${size(b.size)}`), h('em' + (d < 0 ? '.up' : ''), d >= 0 ? `−%${d}` : `+%${-d}`));
         }, fmtV, qv);
@@ -570,13 +599,17 @@ export default {
     if (ctx.session.photo) load(ctx.session.photo);
     ctx.cleanup(() => { version++; img?.close(); clearTimeout(tmr); if (prev.src) URL.revokeObjectURL(prev.src); });
     const ext = () => fmtV.split('/')[1].replace('jpeg', 'jpg');
-    ctx.el.append(stage, card(info, h('div.ie-size', w.el, lockB, hh.el), pres, fmtSeg.el, qRow),
-      row(btn('Başka görüntü', pick, 'ghost'), btn('Aktar',()=>{
+    const settings = card(info, h('div.ie-size', w.el, lockB, hh.el), pres, fmtSeg.el, qRow);
+    const transfer = btn('Aktar',()=>{
         if (!out) return toast('Önce bir görsel hazırla');
         const sheet = ctx.sheet({title:'Görseli aktar',detent:'half'});
         sheet.body.append(btn('PDF oluştur',()=>ctx.sendImage('13.14',out,'img'),'primary'),
           btn('Renk paleti çıkar',()=>ctx.sendImage('05.01',out,'pal')));
-      }),btn('İndir', async () => { if (!img) return pick(); if (!out) return toast('Görüntü hazırlanıyor'); if(await download(out, `${name}-${+w.value | 0}x${+hh.value | 0}.${ext()}`)==='downloaded')ctx.fb.success(); }, 'primary big')));
+    });
+    const saveImage = btn('İndir', async () => { if (!out) return toast('Görüntü hazırlanıyor'); if(await download(out, `${name}-${+w.value | 0}x${+hh.value | 0}.${ext()}`)==='downloaded')ctx.fb.success(); }, 'primary big');
+    const actions = row(btn('Başka görüntü', pick, 'ghost'), transfer, saveImage);
+    settings.hidden = actions.hidden = true;
+    ctx.el.append(stage, settings, actions);
   } },
 
   '05.10': { mount(ctx) { // Renk paleti (the Palet tab of 05.01 Renk stüdyosu: built round the studio's colour)

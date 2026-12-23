@@ -45,13 +45,19 @@ export default {
   'x09.01': { mount(ctx) { // GPS koordinatları (the Konum tab of 09.01 Konum merkezi)
     const c = h('div.coord', '—'), dmsEl = h('p.note.center'), s = { acc: stat('Yatay doğruluk'), alt: stat('Rakım'), aacc: stat('Dikey doğruluk'), hd: stat('Yön'), sp: stat('Hız'), t: stat('Zaman damgası') }; let last = null;
     const links = row(btn('Kopyala', () => last && copy(posStr(last.latitude, last.longitude)), 'primary'), btn('Haritada aç', () => last && open(osm(last.latitude, last.longitude), '_blank', 'noopener')));
+    const values = grid(2, ...Object.values(s).map(x => x.el));
+    values.hidden = links.hidden = true;
     const mi = measInfo(ctx, { src: 'GPS / konum servisi (uydu, Wi-Fi ve baz istasyonu)', unit: 'Enlem-boylam derece (WGS-84), metre', short: 'GPS · WGS-84 · ±3–10 m',
       cal: 'Gerekmez; cihaz konumu kendisi düzeltir. Açık gökyüzünde birkaç saniye beklemek doğruluğu artırır.',
       acc: 'Yatay doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir (cihazın bildirdiği). Açık havada tipik ±3–10 m, kapalı alanda ±20–100 m.' });
-    const gw = geoWatch(ctx, p => { const k = p.coords; last = k; mi.set({ short: `GPS · WGS-84 · ±${fmt(k.accuracy, 0)} m` }); c.textContent = posStr(k.latitude, k.longitude); dmsEl.textContent = `${fmtLat(k.latitude)}  ·  ${fmtLon(k.longitude)}`;
+    const gw = geoWatch(ctx, p => { const k = p.coords; last = k; values.hidden = links.hidden = false; mi.set({ short: `GPS · WGS-84 · ±${fmt(k.accuracy, 0)} m` }); c.textContent = posStr(k.latitude, k.longitude); dmsEl.textContent = `${fmtLat(k.latitude)}  ·  ${fmtLon(k.longitude)}`;
       s.acc.set(`±${fmt(k.accuracy, 0)} m`); s.alt.set(k.altitude != null ? `${fmt(k.altitude, 1)} m` : '—'); s.aacc.set(k.altitudeAccuracy != null ? `±${fmt(k.altitudeAccuracy, 0)} m` : '—');
-      s.hd.set(k.heading != null && !isNaN(k.heading) ? `${fmt(k.heading, 0)}° ${compass(k.heading)}` : '—'); s.sp.set(k.speed != null ? `${fmt(k.speed * 3.6, 1)} km/sa` : '—'); s.t.set(new Date(p.timestamp).toLocaleTimeString('tr-TR')); ctx.fb.tick(); }, null, mi);
-    ctx.el.append(card(c, dmsEl, links, gw), card(grid(2, ...Object.values(s).map(x => x.el)), mi.el), card(note('Koordinatlar WGS-84 datumundadır. Doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir. Kapalı alanda ve binalar arasında hata büyür.')));
+      s.hd.set(k.heading != null && !isNaN(k.heading) ? `${fmt(k.heading, 0)}° ${compass(k.heading)}` : '—'); s.sp.set(k.speed != null ? `${fmt(k.speed * 3.6, 1)} km/sa` : '—'); s.t.set(new Date(p.timestamp).toLocaleTimeString('tr-TR')); ctx.fb.tick(); }, () => {
+      values.hidden = links.hidden = true; last = null; c.textContent = '—'; dmsEl.textContent = '';
+      for (const item of Object.values(s)) item.set('—');
+    }, mi);
+    gw.classList.add('keep');
+    ctx.el.append(card(c, dmsEl, links, gw), card(values, mi.el), card(note('Koordinatlar WGS-84 datumundadır. Doğruluk, konumun %68 olasılıkla bu yarıçap içinde olduğunu gösterir. Kapalı alanda ve binalar arasında hata büyür.')));
   } },
 
   '09.02': { mount(ctx) { // Koordinat dönüştürücü
@@ -224,7 +230,10 @@ export default {
     const dur = () => segs().reduce((s, g) => s + (g.length > 1 ? g[g.length - 1][3] - g[0][3] : 0), 0);
     // climb: rises of more than 3 m from the lowest point since the last counted rise (GPS height jitters)
     const climb = () => segs().reduce((up, g) => { let base = null; for (const p of g) { if (p[2] == null) continue; if (base == null || p[2] < base) base = p[2]; else if (p[2] - base > 3) { up += p[2] - base; base = p[2]; } } return up; }, 0);
+    const trackActions = h('div.mt-tools', h('button', {type:'button', onclick:()=>gpx()}, 'GPX indir'), h('button',{type:'button', onclick:()=>reset()},'Sıfırla'));
     function stats() {
+      trackActions.hidden = !has();
+      trackActions.firstChild.hidden = !pts.some((p,i)=>p && pts[i-1]);
       const k = U[unit][0], u = U[unit][1], d = len(), t = dur();
       st.av.el.firstChild.textContent = `Ort. ${u}`; st.mx.el.firstChild.textContent = `Maks. ${u}`;
       st.d.set(dist(d)); st.t.set(t ? hms(t) : '—'); st.av.set(t > 0 ? fmt(d / (t / 1000) * k, 1) : '—');
@@ -280,7 +289,7 @@ export default {
     cv.onResize = draw;
     stats(); show();
     ctx.el.append(h('section.card.grow.mt-main', viewSeg.el, gWrap, cv.wrap, unitBox, info),
-      card(h('div.mt-st', ...Object.values(st).map(x => x.el)), mi.el, h('div.mt-tools', h('button', { type: 'button', onclick: gpx }, 'GPX indir'), h('button', { type: 'button', onclick: reset }, 'Sıfırla'))),
+      card(h('div.mt-st', ...Object.values(st).map(x => x.el)), mi.el, trackActions),
       row(goB));
   } },
 

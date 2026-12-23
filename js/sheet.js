@@ -16,10 +16,19 @@ export function openSheet({ title = '', detent = 'half', cls = '', onClose, head
   panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', tr(title));
   // A sheet opened on pointerup can receive the same touch's synthesized
   // click. Only accept touch clicks whose press began inside this sheet.
-  let pressed = false;
+  let pressed = false, forwarded = null;
   root.addEventListener('pointerdown', () => { pressed = true; }, true);
   root.addEventListener('click', e => {
-    if (!pressed && e.pointerType === 'touch') { e.preventDefault(); e.stopImmediatePropagation(); }
+    // A label forwards the same touch to its control as a second click.
+    const control = forwarded;
+    forwarded = null;
+    if (!pressed && e.pointerType === 'touch' && e.target !== control) {
+      e.preventDefault(); e.stopImmediatePropagation(); return;
+    }
+    if (pressed) {
+      forwarded = e.target.closest('label')?.control;
+      if (forwarded) setTimeout(()=>{ forwarded = null; },0);
+    }
     pressed = false;
   }, true);
   const previousFocus=document.activeElement;

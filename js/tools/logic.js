@@ -162,6 +162,23 @@ function liveForm(ctx, fields, compute, outEl) {
   fields.forEach(f => f.input.addEventListener('input', run)); run(); return run;
 }
 
+// Sabit ölçü şemaları, girilen değerlere göre ölçeklenmez.
+function dimensionGuide(shape) {
+  const circle = ['circle','Daire','Küre'].includes(shape);
+  const drawings = {
+    sss: ['M25 51L79 6L135 51Z', [['a',118,23],['b',41,23],['c',80,65],['α',46,47],['β',113,47],['γ',79,25]]],
+    right: ['M43 6V51H117ZM43 42H52V51', [['a',33,32],['b',80,65],['c',88,22],['α',96,48],['β',50,23]]],
+    circle: ['M108 34a28 28 0 1 1-56 0a28 28 0 1 1 56 0M80 34H108', [['r',92,29]]],
+    Silindir: ['M43 14a37 9 0 1 0 74 0a37 9 0 1 0-74 0V53a37 9 0 0 0 74 0V14H80', [['r',98,12],['h',127,38]]],
+    Koni: ['M40 53L80 5L120 53a40 9 0 1 1-80 0a40 9 0 1 1 80 0H80V5', [['r',97,51],['h',72,37]]]
+  };
+  const diagram = drawings[circle ? 'circle' : shape];
+  if (!diagram) return [];
+  const guide = h('div', { 'aria-hidden': 'true' });
+  guide.innerHTML = `<svg viewBox="0 0 160 68" width="100%" height="68"><path d="${diagram[0]}" stroke="var(--accent)" stroke-width="2" fill="none"/><g text-anchor="middle" font-size="13" fill="currentColor">${diagram[1].map(([label,x,y]) => `<text x="${x}" y="${y}">${label}</text>`).join('')}</g></svg>`;
+  return [guide];
+}
+
 export default {
   '04.01': { mount(ctx) { ctx.el.append(...calculator(ctx)); } },   // Hesap makinesi (standart + bilimsel)
 
@@ -396,7 +413,7 @@ export default {
         fs = [field('Yarıçap r', { value: 5 })];
         liveForm(ctx, fs, () => { const r = num(fs[0].value); out.replaceChildren(grid(2, stat('Çap', fmtNum(2 * r, 6)).el, stat('Çevre 2πr', fmtNum(2 * Math.PI * r, 6)).el, stat('Alan πr²', fmtNum(Math.PI * r * r, 6)).el, stat('Küre hacmi', fmtNum(4 / 3 * Math.PI * r ** 3, 6)).el)); }, out);
       }
-      box.replaceChildren(grid(fs.length === 1 ? 1 : fs.length, ...fs.map(f => f.el)));
+      box.replaceChildren(...dimensionGuide(mode), grid(fs.length === 1 ? 1 : fs.length, ...fs.map(f => f.el)));
     }
     build(); ctx.el.append(card(seg.el, box), card(out));
   } },
@@ -420,7 +437,7 @@ export default {
     const sel = select('Şekil', Object.keys(SH), 'Silindir', build);
     function build(name = sel.value) {
       const [keys, fn] = SH[name], fs = keys.map(k => field(k, { value: 2 }));
-      box.replaceChildren(grid(Math.min(3, keys.length), ...fs.map(f => f.el)));
+      box.replaceChildren(...dimensionGuide(name), grid(Math.min(3, keys.length), ...fs.map(f => f.el)));
       liveForm(ctx, fs, () => { const v = Object.fromEntries(keys.map((k, i) => [k, num(fs[i].value)])); out.replaceChildren(grid(2, ...fn(v).map(([l, x]) => stat(l, fmtNum(x, 6)).el))); }, out);
     }
     build(); ctx.el.append(card(sel.el, h('div.spacer'), box), card(out, note('Birimler girdinle aynıdır: uzunluk cm ise alan cm², hacim cm³.')));
