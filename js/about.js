@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.1.007', date: '2026-12-24', title: 'Toolest giriş adresi', notes: [
+    'Web’de Google ile giriş işlemleri artık auth.logspace.xyz üzerinden yapılıyor.',
+  ] },
   { v: '1.1.006', date: '2026-12-23', title: 'Google girişinde otomatik deneme', notes: [
     'Google girişi takılırsa Toolest ön plandayken iki saniye sonra bir kez otomatik olarak yeniden dener.',
   ] },

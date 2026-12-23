@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.1.007 · Toolest giriş adresi
+
+Firebase Authentication için özel alan adı `auth.logspace.xyz` etkinleştirildi.
+
 ## 1.1.006 · Google girişi
 
 Google girişinde iki saniye sonra tek bir otomatik deneme yapılır. Kullanıcı hesap seçerken işlem kesilmez.

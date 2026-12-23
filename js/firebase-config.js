@@ -1,7 +1,7 @@
 // Public Firebase web application identifiers. No private credentials.
 export const firebaseConfig = Object.freeze({
   apiKey: 'AIzaSyDrUflDOKFcPuH5IIXkMBeD1wD5CdR2rQ4',
-  authDomain: 'toolest-38d11.firebaseapp.com',
+  authDomain: 'auth.logspace.xyz',
   projectId: 'toolest-38d11',
   storageBucket: 'toolest-38d11.firebasestorage.app',
   messagingSenderId: '980453943469',

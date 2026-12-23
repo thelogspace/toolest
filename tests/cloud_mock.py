@@ -26,7 +26,7 @@ def cloud(r):
     data=saved
  r.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*'})
 p.route('https://*.googleapis.com/**',cloud)
-p.route('**/firebase-app.js',lambda r:r.fulfill(content_type='application/javascript',body='export function initializeApp(config){return config}'))
+p.route('**/firebase-app.js',lambda r:r.fulfill(content_type='application/javascript',body='export function initializeApp(config){if(config.authDomain!=="auth.logspace.xyz")throw Error("Unexpected auth domain");return config}'))
 p.route('**/firebase-auth.js',lambda r:r.fulfill(content_type='application/javascript',body="""
 export const browserLocalPersistence={},browserPopupRedirectResolver={};
 export function initializeAuth(){return {authStateReady:async()=>{}}}
