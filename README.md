@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.100 · Sekme geçişleri
+
+QR merkezi ve diğer sekmeli araçlarda üst başlık aynı yükseklikte kalır. Yeni sekmenin içeriği baştan açılır.
+
 ## 1.0.99 · Araç ekranları ve küçük telefonlar
 
 - Kamera, konum, görsel, mikrofon ve PDF işlemleri girdi durumuna göre gösterilir.

@@ -765,6 +765,8 @@ function mountTool(id, body, instance) {
   // scrolling: enlarged text, keyboards and long lists must stay reachable.
   const page = body.parentElement;
   if (page) {
+    // Keep navigation at the same height across short and long panes.
+    const tabbed = !!body.querySelector(':scope > .hub-bar, :scope > .seg:first-child, :scope > .card:first-child > .seg:first-child');
     let w = 0, height = 0;
     const adapt = () => {
       if (!page.isConnected || !page.clientHeight || page.classList.contains('kb')) return;
@@ -772,7 +774,7 @@ function mountTool(id, body, instance) {
         w = page.clientWidth; height = page.clientHeight;
         page.classList.remove('compact');
       }
-      if (page.scrollHeight > page.clientHeight + 2 || id === '02.03' || id === '01.12') page.classList.add('compact');
+      if (tabbed || page.scrollHeight > page.clientHeight + 2 || id === '02.03' || id === '01.12') page.classList.add('compact');
       // Measure against the full toolbar, even when it is already collapsed.
       const title = page.querySelector('h1');
       const longTitle = page.classList.contains('compact') && title && title.textContent.length > Math.max(16, (w-215)/8);
@@ -858,7 +860,7 @@ function hub(ctx, body, dock, cleanups, tabs, opt = {}) {
     if (!s.fit) { const hero = s.hero || [...body.children].find(c => c !== bar && c.classList.contains('card') && !c.hidden); if (hero && hero.parentNode === body) hero.classList.add('hero'); }
     if (dock && !impl.noDock && !dock.children.length) autoDock(body, dock, cl);
     if (active && active.ctx === ctx) { active.help = impl.keepNotes ? null : takeHelp(body, cl); }
-    body.parentElement?.classList.remove('compact');
+    if (body.parentElement) body.parentElement.scrollTop = 0;
     opt.onShow && opt.onShow(k, s);
     revealTool(body,t[2].replace(/^x/,''),claimEntrance('tab:'+ctx.id+':'+k),ctx.id);
   }

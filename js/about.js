@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.100', date: '2026-12-23', title: 'Sabit sekme konumları', notes: [
+    'QR merkezi ve diğer sekmeli araçlarda içerik değişince sekmelerin yukarı veya aşağı sıçraması giderildi.',
+  ] },
   { v: '1.0.99', date: '2026-12-23', title: 'Daha sade araç ekranları', notes: [
     'Kamera, konum, ses, görüntü ve PDF araçlarında işlemler ilgili veri hazır olduğunda görünür.',
     'QR üretirken içerik türünü seçebilir, hata düzeltme ayarlarına Gelişmiş bölümünden ulaşabilirsiniz.',
