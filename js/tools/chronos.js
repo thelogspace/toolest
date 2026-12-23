@@ -40,11 +40,11 @@ function deadlineTimer(ctx, key, onDone) {
 css('chronos', `
 .flipclock{max-width:580px;margin:12px auto;container-type:inline-size}
 .sw-panel{display:grid;place-items:center;container-type:size}
-.sw-dial{position:relative;width:min(95cqw,96cqh,420px);aspect-ratio:1;container-type:inline-size}
+.sw-dial{transition:none!important;position:relative;width:min(95cqw,96cqh,420px);aspect-ratio:1;container-type:inline-size}
 .sw-dial .sw-time{font-size:13cqw}
 .sw-dial.long .sw-time{font-size:9cqw}
 .sw-dial .sw-lapnow{font-size:min(12px,5cqw)}
-.sw-history{flex:none;max-height:clamp(130px,25svh,280px);overflow:auto;overscroll-behavior:contain}
+.sw-history{flex:none;height:clamp(130px,25svh,280px);overflow:auto;overscroll-behavior:contain}
 .sw-history .sw-sum .stat-v{font-size:clamp(11px,3.4vw,16px)}
 .sw-dial[data-style=paper]{--accent:#ae3926;--muted:#664934;color:#38291e}
 .sw-dial[data-style=paper] .sw-face{fill:#f9efd6;stroke:#c79d57;stroke-width:3}
@@ -66,7 +66,7 @@ css('chronos', `
 @media(max-height:480px) and (orientation:landscape){
   .tool-body[data-view="01.01"]{display:grid!important;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr);gap:4px}
   .tool-body[data-view="01.01"] .hub-bar,.sw-panel:only-of-type,.sw-panel:has(+[hidden]){grid-column:1/-1}
-  .sw-history{max-height:100%}
+  .sw-history{height:100%;min-height:0}
 }
 .sw-dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .sw-face{fill:color-mix(in srgb,var(--fill2) 60%,transparent)}
@@ -159,7 +159,7 @@ export default {
     function sync() {
       a.textContent = st.running ? 'Durdur' : el() ? 'Devam' : 'Başlat'; b.textContent = st.running ? 'Tur' : 'Sıfırla'; b.disabled = !st.running && !el();
       dial.classList.toggle('run', st.running); dial.classList.toggle('paused', !st.running && el() > 0);
-      historyCard.hidden=!st.laps.length;
+      historyCard.firstElementChild.hidden=!st.laps.length;
       const splits = splitsOf(), many = splits.length > 1;
       const best = many ? Math.min(...splits) : -1, worst = many ? Math.max(...splits) : -1;
       lapsEl.replaceChildren(...splits.map((s, i) => {

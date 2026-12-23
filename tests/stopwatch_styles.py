@@ -6,11 +6,15 @@ p.wait_for_timeout(800)
 def tap(t):
     p.get_by_text(t,exact=True).filter(visible=True).first.tap()
     p.wait_for_timeout(250)
+dial=p.locator('.sw-dial')
+position=dial.bounding_box()
+assert p.locator('.sw-history').is_visible() and not p.locator('.sw-history').inner_text().strip()
 tap('Başlat')
 for i,name in enumerate(['Fildişi','Sade','Spor']):
     tap(name)
     tap('Tur')
     assert p.locator('.sw-li').count()==i+1
+    assert dial.bounding_box()==position
     assert p.locator('.tv-scroll').evaluate('e=>e.scrollHeight<=e.clientHeight')
     assert p.locator('.sw-history').evaluate('e=>e.scrollWidth<=e.clientWidth')
 tap('Durdur')

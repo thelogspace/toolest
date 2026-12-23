@@ -1,4 +1,5 @@
 // Local-only persistence. No account, no server.
+import {firebaseConfig} from './firebase-config.js';
 import { MERGED } from './registry.js';
 const KEY = 'uselessless.v1';
 const SETTINGS = {
@@ -90,6 +91,8 @@ export async function eraseDeviceData() {
     req.onerror=()=>reject(req.error);
   });
   await globalThis.ToolestDevice?.clearTimers?.();
+  localStorage.removeItem('toolest.cloud.v1');
+  localStorage.removeItem('firebase:authUser:'+firebaseConfig.apiKey+':toolest');
   localStorage.removeItem(KEY+'.undo');
   localStorage.removeItem(KEY);
   stopSaving();

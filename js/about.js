@@ -16,6 +16,10 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.111', date: '2026-12-23', title: 'Sabit kronometre ve otomatik yedek', notes: [
+    'Kronometre ilk turda yer değiştirmez. E-posta ile giriş ve kayıt tek düğmede birleşti.',
+    'Girişten sonra panolar ve ayarlar değişirse uygulama ön plandayken 5 dakikada bir yedeklenir. Çevrimiçi yedek bölümünden kapatabilirsin.',
+  ] },
   { v: '1.0.110', date: '2026-12-23', title: 'Daha sade giriş ekranı', notes: [
     'Web’de Google veya e-posta ile devam edebilirsin. E-posta ve parola alanları seçimden sonra açılır.',
   ] },
@@ -642,7 +646,7 @@ export const ABOUT = {
   lead: 'Toolest, her gün işine yarayacak küçük araçları tek bir yerde toplayan bir araç kutusu. Kronometreden kıble yönüne, desibel ölçerden gerçek gökyüzü hesaplarına kadar {n} araç; hepsi gerçekten çalışır, sahte veri göstermez.',
   how: 'Ana ekranı kendin kurarsın: her kart bir araçtır, istediğini ekler, renklendirir, taşırsın. Toolest cihazında çalışır ve internet olmadan da kullanılır.',
   logspace: 'Toolest bir LogSpace uygulamasıdır. Araçları hesap açmadan kullanabilirsin.',
-  privacy: 'Kayıtların varsayılan olarak cihazındadır. İsteğe bağlı çevrimiçi yedekleme etkin olduğunda yalnızca seçtiğin yedekleme işlemiyle pano ve uygulama ayarları Firebase’e gönderilir.',
+  privacy: 'Kayıtların varsayılan olarak cihazındadır. İsteğe bağlı çevrimiçi yedekleme etkin olduğunda elle veya otomatik olarak pano ve uygulama ayarları Firebase’e gönderilir.',
   disclaimer: 'Toolest’teki ölçümler cihazının sensörlerine ve işletim sisteminin izin verdiği verilere dayanır; profesyonel ölçüm aletlerinin yerini tutmaz. Namaz vakitleri, astronomi ve hava değerleri hesaplanmış ya da modellenmiş değerlerdir; ibadet, seyir ve güvenlik kararlarında resmî kaynakları esas al.',
 };
 
@@ -650,8 +654,8 @@ const TR_LEGAL = [
   { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
     { h: 'Kısaca', p: ['Toolest araçlarını üyelik olmadan kullanabilirsiniz. Uygulama kendiliğinden çevrimiçi yedek oluşturmaz.'] },
     { h: 'İsteğe bağlı çevrimiçi yedek', p: [
-      'Web’de çevrimiçi yedek ekranını açtığınızda Google giriş bileşenleri yüklenir. Google ile devam ederseniz seçilen hesabın kimliği ve doğrulanmış e-posta adresi Firebase üzerinden kullanılır. E-posta ile üyelik, doğrulama ve parola işlemleri için e-posta adresiniz ve giriş bilgileriniz Google Firebase Authentication hizmetine gönderilir. Toolest parolanızı cihazda saklamaz. Pencereyi kapattığınızda uygulama oturumu sona erer.',
-      'Yedekleme komutuyla pano adları, kart yerleşimleri, kart parametreleri ve ayarlarınız Google Cloud Firestore’a gönderilir. Kartlarınıza verdiğiniz adlar kişisel bilgiler içerebilir. Not içerikleri, dosyalar, istatistikler ve araç kayıtları bu yedeğe dahil edilmez. Yedek uçtan uca şifrelenmez.',
+      'Web’de çevrimiçi yedek ekranını açtığınızda Google giriş bileşenleri yüklenir. Google ile devam ederseniz seçilen hesabın kimliği ve doğrulanmış e-posta adresi Firebase üzerinden kullanılır. E-posta ile üyelik, doğrulama ve parola işlemleri için e-posta adresiniz ve giriş bilgileriniz Google Firebase Authentication hizmetine gönderilir. Toolest parolanızı cihazda saklamaz. Firebase oturumu cihazınızda saklanır. Çıkış yaparak otomatik yedeklemeyi durdurabilirsiniz.',
+      'Elle yedeklediğinizde veya giriş sonrası varsayılan olarak açık olan otomatik yedekleme çalıştığında pano adları, kart yerleşimleri, kart parametreleri ve ayarlarınız Google Cloud Firestore’a gönderilir. Kartlarınıza verdiğiniz adlar kişisel bilgiler içerebilir. Not içerikleri, dosyalar, istatistikler ve araç kayıtları bu yedeğe dahil edilmez. Yedek uçtan uca şifrelenmez.',
       'Cihazı sıfırlamak çevrimiçi yedeği silmez. Çevrimiçi yedek ekranından yedeğinizi ayrı olarak silebilir veya yedekle birlikte hesabınızı kaldırabilirsiniz.'] },
     { h: 'Cihazınızda kalan bilgiler', p: [
       'PDF merkezinde Taslağı kaydet seçeneğini kullanırsanız eklediğiniz dosyalar ve sayfalar cihazınızda uygulamanın ayrı yerel veritabanında (IndexedDB) tutulur. Bu taslak düzen yedeğine dahil değildir. Proje bölümünden silebilirsiniz.',
@@ -675,7 +679,7 @@ const TR_LEGAL = [
       'İsteğe bağlı üyelik ve çevrimiçi yedek işlemleri dışında ayarlarınız, araç verileriniz, kullanım istatistikleriniz ile kamera, mikrofon, konum ve sensörlerden gelen veriler yalnızca kendi cihazınızda işlenir ve tarafımıza ulaşmaz. Hız ve gecikme testleri yalnızca Toolest’in kendi sunucusundan, kişisel veri içermeyen test dosyaları indirir.',
       'Bize e-posta ile başvurursanız yalnızca e-posta adresiniz ve mesajınızın içeriği işlenir.'] },
     { h: 'İşleme amacı ve hukuki sebep', p: ['E-posta yazışmaları, başvurunuzun yanıtlanması amacıyla KVKK m. 5/2-c (bir sözleşmenin kurulması veya ifası) ve m. 5/2-f (meşru menfaat) hukuki sebeplerine dayanılarak işlenir.', 'Açık rızaya dayanan bir işleme faaliyeti yoktur; bu nedenle açık rıza metni sunulmamaktadır.'] },
-    { h: 'Toplama yöntemi', p: ['Destek talepleri e-posta ile alınır. İsteğe bağlı çevrimiçi hizmet etkin olduğunda kullanıcı tarafından girilen hesap bilgileri ve manuel yedekler elektronik ortamda Firebase’e iletilir.'] },
+    { h: 'Toplama yöntemi', p: ['Destek talepleri e-posta ile alınır. İsteğe bağlı çevrimiçi hizmet etkin olduğunda kullanıcı tarafından girilen hesap bilgileri ve yedekler elektronik ortamda Firebase’e iletilir.'] },
     { h: 'Aktarım', p: ['İsteğe bağlı çevrimiçi hizmeti kullanırsanız kimlik doğrulama ve yedekleme için Google Firebase kullanılır. Bu hizmetler kapsamında bilgiler yurt dışında işlenebilir. Kişisel verileriniz ayrıca kanunen yetkili kamu kurum ve kuruluşlarının talebi halinde ve hukuki yükümlülük kapsamında bu mercilere aktarılabilir. Verileriniz satılmaz ve reklam amacıyla kullanılmaz.', 'Web sürümünün ve test dosyalarının barındığı GitHub Pages hizmetini sunan GitHub, web sürümünü açtığınızda ya da bir test başlattığınızda işlediği IP adresi gibi teknik veriler bakımından kendi gizlilik bildirimine tabi, ayrı bir veri sorumlusudur.'] },
     { h: 'Saklama süresi', p: ['E-posta yazışmaları, başvurunun sonuçlanmasından sonra olası uyuşmazlıklar için zamanaşımı süresi boyunca saklanır, ardından silinir.'] },
     { h: 'KVKK m. 11 kapsamındaki haklarınız', p: [

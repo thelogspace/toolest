@@ -974,7 +974,7 @@ html[data-skin="light"] .knob-cap { box-shadow: 0 20px 36px -10px var(--card-sh)
 @keyframes fadeIn { from { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .tv-scroll,.tv-head,.tool-body,.tool-body > .card,.tool-body .cv-wrap,.tool-dock {transition:none!important}
+  .tv-scroll,.tv-head,.tool-body,.tool-body > .card,.tool-body .cv-wrap,.tool-dock,.hub-bar,.sw-history,.sw-panel {transition:none!important}
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
   .stage.editing .cb-bob, .alib.editing .tile-cube { animation: none; }
 }

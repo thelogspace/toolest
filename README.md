@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.111 · Otomatik yedekleme
+
+Doğrulanmış hesaplarda pano ve ayar değişiklikleri ön planda beş dakikada bir kontrol edilir. Buluttaki farklı sürümün üzerine otomatik yazılmaz. Kronometre tur alanı sabittir.
+
 ## 1.0.110 · Giriş seçenekleri
 
 Web’de Google ve e-posta seçenekleri ilk ekranda, e-posta formu ayrı bir adımda gösterilir.

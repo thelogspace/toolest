@@ -138,6 +138,7 @@ globalThis.ToolestDevice={
 const emit=name=>window.dispatchEvent(new Event('toolest:'+name));
 App.addListener('backButton',()=>emit('back'));
 App.addListener('pause',()=>emit('pause'));
+App.addListener('appStateChange',({isActive})=>window.dispatchEvent(new CustomEvent('toolest:foreground',{detail:isActive})));
 const keyboardHeight = height => window.dispatchEvent(new CustomEvent('toolest-keyboard',{detail:height}));
 Keyboard.addListener('keyboardDidShow',({keyboardHeight:height})=>{
   keyboardHeight(height || 0);

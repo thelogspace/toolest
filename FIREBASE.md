@@ -1,6 +1,6 @@
 # Toolest için Firebase kurulumu
 
-İlk sürüm e-posta ile isteğe bağlı üyelik ve tek bir manuel pano yedeği kullanır. Toolest projesinde menü Ayarlar › Veri yönetimi › Çevrimiçi yedek altında açılır. Yeni bir proje için aşağıdaki adımlar yeterlidir.
+Doğrulanmış hesaplarda panoları elle veya otomatik yedekleyebilirsin. Otomatik yedekleme her beş dakikada bir yalnızca uygulama ön plandayken değişen pano ve ayarları gönderir. Toolest projesinde menü Ayarlar › Veri yönetimi › Çevrimiçi yedek altında açılır. Yeni bir proje için aşağıdaki adımlar yeterlidir.
 
 ## 1. Web uygulamasını kaydet
 

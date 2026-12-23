@@ -185,8 +185,8 @@ function offerBackup(){
     backThen(openCloudBackup);
   },'primary');
   const message=h('p',{id:'backup-description','aria-live':'polite'},english?
-    'Save your boards and settings to restore them on another device. You choose when to back up.':
-    'Panolarını ve ayarlarını başka bir cihazda geri yükleyebilirsin. Yedeklemeyi sen başlatırsın.');
+    'Save your boards and settings to restore them on another device. Changes are backed up every five minutes while the app is in the foreground.':
+    'Panolarını ve ayarlarını başka bir cihazda geri yükleyebilirsin. Girişten sonra değişiklikler uygulama ön plandayken 5 dakikada bir yedeklenir.');
   const prompt=h('dialog.backup-welcome',{'aria-labelledby':'backup-heading','aria-describedby':'backup-description'},
     h('div.backup-mark',{'aria-hidden':'true',html:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 36a10 10 0 0 1-1-20 13 13 0 0 1 25 4 8 8 0 0 1-1 16M24 39V20m-7 7 7-7 7 7"/></svg>'}),
     h('h2',{id:'backup-heading',tabindex:'-1',autofocus:true},english?'Keep your boards handy':'Panolarını yanında taşı'),
@@ -282,6 +282,7 @@ async function boot() {
   const initial = parseHash(), wantLib = location.hash === '#/lib';
   history.replaceState({ depth: 0 }, '', '#/');
   stats.launch();
+  if(cloudEnabled) import('./backup-sync.js').then(m=>m.startBackupTimer());
   setTimeout(updateDate,10100);
   if (initial) loadTool(initial);   // its code starts loading while the board is built
   board.render();
@@ -1474,7 +1475,7 @@ function openSettings() {
       link('info', 'Hakkında', `${APP_NAME} ${english?'and':'ve'} LogSpace`, () => backThen(() => openAbout('about'))),
       link('list', 'Sürüm notları', `${english?'Current version':'Şu an'} ${VERSION}`, () => backThen(() => openAbout('notes'))),
       link('shield', 'Gizlilik ve yasal metinler', 'Gizlilik, KVKK, kullanım koşulları', () => backThen(() => openAbout('legal')))),
-    h('p.note.center.dim', cloudEnabled?'Üyelik isteğe bağlıdır. Yedekler yalnızca isteğinle gönderilir.':english?`${APP_NAME} ${VERSION} · ${available.size} tools. No account required. Your data stays on this device.`:`${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
+    h('p.note.center.dim', cloudEnabled?'Üyelik isteğe bağlıdır. Otomatik yedeklemeyi hesabından kapatabilirsin.':english?`${APP_NAME} ${VERSION} · ${available.size} tools. No account required. Your data stays on this device.`:`${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
   );
 }
 
