@@ -16,6 +16,10 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.109', date: '2026-12-23', title: 'Kronometre temaları ve yeni yazı tura', notes: [
+    'Kronometrede Klasik, Fildişi, Sade ve Spor kadranlarından birini seçebilirsin. Kadran değişirken süre ve turlar korunur.',
+    'Yazı turada para birimi seçimi kaldırıldı. Özgün paranın güneş yüzü yazı, ay yüzü tura.',
+  ] },
   { v: '1.0.108', date: '2026-12-23', title: 'İlk açılışta yedekleme seçimi', notes: [
     'İlk açılışta çevrimiçi yedeklemeyi kurabilir veya çevrimdışı devam edebilirsin. Yedekleme her zaman Ayarlar’dan erişilebilir.',
   ] },

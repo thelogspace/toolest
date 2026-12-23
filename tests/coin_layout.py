@@ -14,8 +14,8 @@ for w,h in [(320,568),(360,640),(390,844)]:
     go('06.01')
     tap('Yazı tura')
     initial=rects()
-    for t in ['1 TL','1 €','1 $']:
-        tap(t)
+    assert not p.locator('.coin-card .seg').count()
+    for t in range(3):
         p.locator('.coin-stage').tap()
         p.wait_for_timeout(300)
         assert rects()==initial,(t,initial,rects())

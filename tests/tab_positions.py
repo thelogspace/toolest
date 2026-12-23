@@ -5,7 +5,7 @@ for width,height in [(360,640),(390,844)]:
     p.set_viewport_size(dict(width=width,height=height))
     import re
     ids=re.findall(r"^  '(\d+\.\d+)'",Path('js/tools/hubs.js').read_text(encoding='utf8'),re.M)+['13.04','13.07']
-    for tid in ids+['04.03','01.12','01.05','08.01','03.02','07.13','04.07','04.10','04.12','02.10','02.01']:
+    for tid in ids+['01.01','04.03','01.12','01.05','08.01','03.02','07.13','04.07','04.10','04.12','02.10','02.01']:
      p.goto(url+'?tool='+tid+'#/t/'+tid)
      p.wait_for_timeout(650)
      tabs=p.locator('.tool-body > .hub-bar, .tool-body > .card:has(.biz-tabs)').first.locator(':scope > .seg button,:scope > .hub-chips button')

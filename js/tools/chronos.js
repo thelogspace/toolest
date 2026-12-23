@@ -39,7 +39,35 @@ function deadlineTimer(ctx, key, onDone) {
 
 css('chronos', `
 .flipclock{max-width:580px;margin:12px auto;container-type:inline-size}
-.sw-dial{position:relative;width:min(84vw,40svh,340px);aspect-ratio:1;margin:4px auto 0}
+.sw-panel{display:grid;place-items:center;container-type:size}
+.sw-dial{position:relative;width:min(95cqw,96cqh,420px);aspect-ratio:1;container-type:inline-size}
+.sw-dial .sw-time{font-size:13cqw}
+.sw-dial.long .sw-time{font-size:9cqw}
+.sw-dial .sw-lapnow{font-size:min(12px,5cqw)}
+.sw-history{flex:none;max-height:clamp(130px,25svh,280px);overflow:auto;overscroll-behavior:contain}
+.sw-history .sw-sum .stat-v{font-size:clamp(11px,3.4vw,16px)}
+.sw-dial[data-style=paper]{--accent:#ae3926;--muted:#664934;color:#38291e}
+.sw-dial[data-style=paper] .sw-face{fill:#f9efd6;stroke:#c79d57;stroke-width:3}
+.sw-dial[data-style=paper] .sw-time{font-family:Georgia,serif;text-shadow:none}
+.sw-dial[data-style=paper] .sw-ticks line{stroke:#826847}
+.sw-dial[data-style=paper] .sw-track{stroke:#e4d3af}
+.sw-dial[data-style=minimal]{--accent:#55ebcc;--muted:#addcd6;color:#e5fffa}
+.sw-dial[data-style=minimal] .sw-face{fill:#102e31}
+.sw-dial[data-style=minimal] :is(.sw-nums,.sw-sal,.sw-ticks line:not(.big)){display:none}
+.sw-dial[data-style=minimal] .sw-time{font-weight:400;font-size:14cqw}
+.sw-dial[data-style=minimal].long .sw-time{font-size:10cqw}
+.sw-dial[data-style=sport]{--accent:#ff6638;--muted:#ffd5be;color:#fff}
+.sw-dial[data-style=sport] .sw-face{fill:#191e2a;stroke:#ff6638;stroke-width:2}
+.sw-dial[data-style=sport] .sw-lap{stroke-width:9}
+.sw-dial[data-style=sport] .sw-time{font-style:italic;font-weight:850}
+.sw-dial:is([data-style=sport],[data-style=minimal]) .sw-ticks line.big{stroke:var(--accent);stroke-width:3}
+.sw-dial:not([data-style=classic]) .sw-hand line{stroke:var(--accent)}
+.sw-dial:not([data-style=classic]) .sw-tip{fill:var(--accent);filter:none}
+@media(max-height:480px) and (orientation:landscape){
+  .tool-body[data-view="01.01"]{display:grid!important;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr);gap:4px}
+  .tool-body[data-view="01.01"] .hub-bar,.sw-panel:only-of-type,.sw-panel:has(+[hidden]){grid-column:1/-1}
+  .sw-history{max-height:100%}
+}
 .sw-dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .sw-face{fill:color-mix(in srgb,var(--fill2) 60%,transparent)}
 .sw-ticks line{stroke:rgba(255,255,255,.16);stroke-width:1.2;stroke-linecap:round}.sw-ticks line.mid{stroke:rgba(255,255,255,.28)}.sw-ticks line.big{stroke:rgba(255,255,255,.6);stroke-width:2}
@@ -57,7 +85,13 @@ css('chronos', `
 .sw-lapnow{font:600 11px var(--mono);letter-spacing:.06em;color:var(--muted)}
 .sw-dial.paused .sw-time{animation:blink 1.6s steps(1) infinite}
 .sw-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}.sw-sum .stat{display:grid;gap:2px;min-width:0}.sw-sum .stat-v{font-size:17px;white-space:nowrap}
-.sw-li .sw-n{min-width:62px}.sw-li .sw-d{font-size:13px;margin-left:8px}.sw-li .sw-tot{margin-left:10px;color:var(--muted)}
+.sw-history .sw-li{gap:5px;font-size:clamp(12px,3.5vw,16px);padding-inline:4px;font-variant-numeric:tabular-nums}
+.sw-li .sw-d{font-size:.9em}.sw-li .sw-tot{font-size:.88em;color:var(--muted)}
+.sw-history:has(.sw-tot) .sw-li{flex-wrap:wrap}
+.tool-body[data-view="01.01"] + .tool-dock{animation:none}
+.sw-panel{overflow:clip}
+.sw-history .sw-sum .stat{padding-inline:4px}
+.sw-history .sw-sum .stat-v{letter-spacing:-.045em}
 html[data-theme="light"] .sw-ticks line{stroke:rgba(0,0,0,.18)} html[data-theme="light"] .sw-ticks line.mid{stroke:rgba(0,0,0,.3)} html[data-theme="light"] .sw-ticks line.big{stroke:rgba(0,0,0,.6)} html[data-theme="light"] .sw-track{stroke:rgba(0,0,0,.07)} html[data-theme="light"] .sw-time{text-shadow:none}
 .cd-ring,.cd-sal{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s}
 .knob.busy .cd-ring,.knob.busy .cd-sal{opacity:1}
@@ -109,6 +143,11 @@ export default {
     const comet = h('div.cd-sal.sw-sal', h('div.cd-tail'), h('i.cd-dot'));
     const main = h('span'), cs = h('i'), lapNow = h('div.sw-lapnow');
     const read = h('div.sw-read', h('div.sw-time.mono', main, cs), lapNow);
+    ctx.fit=true;
+    const theme=segmented([['classic','Klasik'],['paper','Fildişi'],['minimal','Sade'],['sport','Spor']],S.get('dialStyle','classic'),v=>{
+      dial.dataset.style=v; S.set('dialStyle',v);
+    });
+    dial.dataset.style=theme.value;
     dial.append(comet, read);
     const hand = dial.querySelector('.sw-hand'), lapArc = dial.querySelector('.sw-lap'), ghost = dial.querySelector('.sw-ghost'), marks = dial.querySelector('.sw-marks');
     const a = btn('Başlat', () => toggle(), 'primary big');
@@ -120,6 +159,7 @@ export default {
     function sync() {
       a.textContent = st.running ? 'Durdur' : el() ? 'Devam' : 'Başlat'; b.textContent = st.running ? 'Tur' : 'Sıfırla'; b.disabled = !st.running && !el();
       dial.classList.toggle('run', st.running); dial.classList.toggle('paused', !st.running && el() > 0);
+      historyCard.hidden=!st.laps.length;
       const splits = splitsOf(), many = splits.length > 1;
       const best = many ? Math.min(...splits) : -1, worst = many ? Math.max(...splits) : -1;
       lapsEl.replaceChildren(...splits.map((s, i) => {
@@ -140,7 +180,7 @@ export default {
       const t = el(), lapT = t - (st.laps[st.laps.length - 1] || 0);
       if (t === lastT && st.laps.length === lastLaps) return false;   // stopped: nothing has moved, nothing to draw
       lastT = t; lastLaps = st.laps.length;
-      const m = hms(Math.floor(t / 1000) * 1000); if (m !== lastMain) { main.textContent = m; lastMain = m; }
+      const m = hms(Math.floor(t / 1000) * 1000); if (m !== lastMain) { main.textContent = m; dial.classList.toggle('long',m.length>5); lastMain = m; }
       cs.textContent = '.' + pad(Math.floor(t / 10) % 100);
       hand.setAttribute('transform', `rotate(${((t % 60000) / 60000 * 360).toFixed(2)})`);
       comet.style.transform = `rotate(${(t % 1000) * .36}deg)`;
@@ -164,8 +204,11 @@ export default {
       splits.slice(-4).forEach((s, i, L) => rows.push([`Tur ${splits.length - L.length + i + 1}`, hms(s, true)]));
       return { value: hms(t, true), sub: splits.length ? `${splits.length} tur` : '', rows };
     };
-    ctx.el.append(card(dial, h('div.spacer'), row(b, a)), card(label('TURLAR'), sum, lapsEl,
-      note('Turuncu ibre dakikada, parlak nokta saniyede bir tur atar. İçteki yay bu turun süresi, üstündeki çizgi en hızlı tur: çizgiyi geçmeden tur atarsan rekor. Yeşil/kırmızı: önceki tura göre hızlı/yavaş. Klavyede Boşluk başlat/durdur, L tur, R sıfırla. Kronometre arka planda da doğru sayar.')));
+    ctx.dock(row(b,a));
+    const historyCard=card(label('TURLAR'),sum,lapsEl);
+    historyCard.classList.add('sw-history');
+    ctx.el.append(h('div.hub-bar',theme.el),h('section.card.grow.sw-panel',dial),historyCard,card(
+      note('İbre dakikada, parlak nokta saniyede bir tur atar. İçteki yay bu turun süresi, üstündeki çizgi en hızlı tur: çizgiyi geçmeden tur atarsan rekor. Yeşil/kırmızı: önceki tura göre hızlı/yavaş. Klavyede Boşluk başlat/durdur, L tur, R sıfırla. Kronometre arka planda da doğru sayar.')));
     sync();
   } },
 

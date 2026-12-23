@@ -7,6 +7,7 @@ export const MEASURED = new Set(['02.01', '02.02', '02.03', '02.05', '02.06', '0
 export const HOWTO = {
   // ── Zaman ──────────────────────────────────────────────────────────────
   '01.01': { steps: [
+    'Kadranı üstten değiştirebilirsin. Süre ve turlar korunur.',
     'Başlat’a dokun; süre saymaya başlar. Aynı düğme Durdur olur.',
     'Koşarken Tur’a dokun: o anki tur kaydedilir ve aşağıdaki listeye eklenir.',
     'Durdurduktan sonra Sıfırla ile süreyi ve turları sil.',
@@ -406,7 +407,7 @@ export const HOWTO = {
   // ── Rastgele ──────────────────────────────────────────────────────────
   '06.01': { parts: [
     ['Zar', ['Kaç zar atılacağını seç (1–5).', 'Zarlara dokun ya da parmağınla fiskele. Son atışlar altta listelenir.']],
-    ['Yazı tura', ['1 TL, 1 € veya 1 $ seç. Paraya dokun. Alt satır bu oturumdaki atışları gösterir.']],
+    ['Yazı tura', ['Paraya dokun. Güneş yazı, ay tura anlamına gelir. Alt satır bu oturumdaki atışları gösterir.']],
     ['Sayı', ['En az ve en çok değeri, kaç sayı istediğini yaz.', 'Üret’e dokun.'], ['Tekrarsız açıkken aynı sayı iki kez çıkmaz.']],
   ] },
   '06.03': { parts: [

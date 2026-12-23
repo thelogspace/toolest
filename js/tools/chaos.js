@@ -394,14 +394,10 @@ export default {
 
   '06.02': { mount(ctx) { // Yazı tura
     ctx.fit = true;
-    const S=ctx.store, face=h('canvas'), reverse=h('canvas.reverse'), coin=h('span.coin',...Array.from({length:12},(_,i)=>h('i',{style:{transform:`translateZ(${i-6}px)`}})),face,reverse);
+    const face=h('canvas'), reverse=h('canvas.reverse'), coin=h('span.coin',...Array.from({length:12},(_,i)=>h('i',{style:{transform:`translateZ(${i-6}px)`}})),face,reverse);
     const out=readout('—','','mid'), stats=h('p.note.center.keep');
-    let unit=S.get('currency','try'), busy=false, y=0, t=0;
+    let showingHeads=false, busy=false, y=0, t=0;
     const tally=()=>{stats.textContent=`Yazı ${y} · Tura ${t} · Toplam ${y+t}`;};
-    const choices=segmented([['try','1 TL'],['eur','1 €'],['usd','1 $']],unit,v=>{
-      if(busy){choices.set(unit);return;}
-      unit=v; S.set('currency',v); mint(face,unit,false); out.set('—');
-    });
     const stage=h('button.coin-stage',{type:'button','aria-label':'Paraya dokunarak at',onclick:flip},coin);
     firstTapHint(ctx,stage,'coinHintSeen');
     function flip(){
@@ -410,22 +406,24 @@ export default {
       const heads=rint(2)===1;
       ctx.fb.play('select',.4);
       const finish=()=>{
-        busy=false;coin.classList.remove('flying');mint(face,unit,heads);
+        busy=false;showingHeads=heads;
+        coin.style.transform=heads?'rotateX(180deg)':'none';
+        coin.classList.remove('flying');
         out.set(heads?'TURA':'YAZI');heads?t++:y++;tally();ctx.fb.tick(true);
       };
       if(reduced()){finish();return;}
       out.set('…');
-      mint(face,unit,false);mint(reverse,unit,unit!=='try');
+      const from=showingHeads?180:0, to=heads?1260:1080;
       coin.classList.add('flying');
       const turn=coin.animate(Array.from({length:49},(_,i)=>{
         const f=i/48, height=4*f*(1-f);
-        return {transform:`translateY(${-11*height}%) rotateZ(${height*13}deg) rotateX(${(heads && unit!=='try' ? 1260 : 1080)*f}deg)`};
+        return {transform:`translateY(${-11*height}%) rotateZ(${height*13}deg) rotateX(${from+(to-from)*f}deg)`};
       }),{duration:960,easing:'cubic-bezier(.22,.32,.55,1)'});
       turn.onfinish=finish;
     }
     ctx.cleanup(()=>coin.getAnimations().forEach(a=>a.cancel()));
-    mint(face,unit,false);tally();
-    const main=h('section.card.grow.coin-card',choices.el,stage,out.el,stats);
+    mint(face,false);mint(reverse,true);tally();
+    const main=h('section.card.grow.coin-card',stage,out.el,stats);
     ctx.listen(main,'click',e=>{if(!e.target.closest('.seg,.coin-stage,button'))flip();});
     ctx.el.append(main);
 
