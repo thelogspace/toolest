@@ -585,6 +585,19 @@ details.card.fold:not([open]) > :not(summary) { display:none; }
 .sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 18px calc(var(--off, 0px) + var(--safe-b) + 28px); }
 .group { margin: 6px 0 22px; }
 .group > * + * { margin-top: 10px; }
+.cloud-sheet .sheet-body{max-width:480px;width:100%;margin-inline:auto}
+.cloud-sheet .group>.btn{width:100%;margin-inline:0}
+.cloud-sheet .group>.input{display:block;width:100%;min-height:50px;border-radius:14px;background:var(--fill2);border:1px solid var(--line);padding-inline:14px;font-size:16px}
+.cloud-sheet .group>.input:focus{border-color:var(--accent)}
+.cloud-sheet .group>.input::placeholder{color:var(--muted)}
+.cloud-sheet .group>.btn.ghost{font-size:14px;min-height:44px;margin-top:2px}
+.cloud-sheet .cloud-provider{display:grid;grid-template-columns:24px 1fr 24px;align-items:center;min-height:54px;padding-inline:16px;font-weight:600;font-size:16px;border-radius:16px;gap:4px}
+.cloud-sheet .cloud-provider span{display:grid;place-items:center}
+.cloud-sheet .cloud-google{background:white;color:#1f1f1f;border:1px solid #747775}
+.cloud-sheet .cloud-wait{display:grid;place-items:center}
+.cloud-sheet .cloud-wait .note{color:var(--ink);font-size:18px;font-weight:600}
+.cloud-sheet .sheet-head:has(h2[hidden]){justify-content:flex-end}
+.cloud-sheet .note:empty{display:none}
 .group-l, .sub-l { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin: 0 4px 8px; }
 .sub-l { margin-top: 14px !important; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

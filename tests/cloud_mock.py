@@ -23,7 +23,7 @@ p.route('**/firebase-auth.js',lambda r:r.fulfill(content_type='application/javas
 export const inMemoryPersistence={},browserPopupRedirectResolver={};
 export function initializeAuth(app,options){if(options.persistence!==inMemoryPersistence)throw Error();return {}}
 export class GoogleAuthProvider{setCustomParameters(){}}
-export async function signInWithPopup(){return {user:{email:'google@example.com',uid:'demo',emailVerified:true,getIdToken:async()=>'demo-token'}}}
+export async function signInWithPopup(){if(window.cancelGoogle)throw {code:"auth/popup-closed-by-user"};await new Promise(r=>setTimeout(r,800));return {user:{email:'google@example.com',uid:'demo',emailVerified:true,getIdToken:async()=>'demo-token'}}}
 export async function signOut(){window.googleSignedOut=true}
 """))
 p.goto(url)
@@ -33,10 +33,24 @@ def tap(t):
  p.wait_for_timeout(460)
 p.evaluate("""async()=>{const {store}=await import('./js/store.js');store.renameBoard(0,'Ev');store.tool('08.01').set('example','test-local-only')}""")
 tap('Çevrimiçi yedeklemeyi aç')
+assert not p.locator('.cloud-sheet input').count()
+assert p.locator('.cloud-google img').evaluate('e=>e.naturalWidth>0')
+p.evaluate('window.cancelGoogle=true')
 tap('Google ile devam et')
+assert p.locator('.cloud-google').is_visible()
+assert not p.locator('.cloud-wait').count()
+p.evaluate('window.cancelGoogle=false')
+tap('Google ile devam et')
+assert p.locator('.cloud-sheet .sheet-body').inner_text().strip()=='İşleniyor…'
+p.wait_for_timeout(550)
 assert p.get_by_text('google@example.com',exact=True).is_visible()
 assert p.evaluate('window.googleSignedOut') and not saved
 tap('Çıkış yap')
+assert not p.locator('.cloud-sheet input').count()
+tap('E-posta ile devam et')
+assert not p.locator('.cloud-provider').count()
+tap('Giriş seçeneklerine dön')
+tap('E-posta ile devam et')
 p.get_by_placeholder('E-posta').fill('test@example.com')
 p.get_by_placeholder('Parola',exact=True).fill('not-a-real-account')
 tap('Hesap oluştur')
