@@ -633,11 +633,32 @@ function flyer(ctx) {
     bugs = Array.from({ length: 7 }, () => ({ x: Math.random() * W, y: H * (.35 + Math.random() * .4), p: Math.random() * 7, s: .4 + Math.random() * .5 }));
   }
   cv.onResize = scene; sh.onTheme(() => { if (sky) scene(); });
-  const addObs = x => { const prev = obs.length ? obs[obs.length - 1].gc : 45, gap = gapOf(), lo = gap / 2 + 9, hi = 100 - GROUND - gap / 2 - 7;
-    const gc = clamp(prev + (Math.random() - .5) * 56, lo, hi), o = { x, gc, gap, passed: false, k: Math.random() * 9 };
+  // Count generated gates, since bonus sparks and off-screen gates make score unreliable.
+  let gate, nextPair, startHigh;
+  const addObs = x => {
+    const last = obs[obs.length - 1], prev = last?.gc ?? 45;
+    const gap = gapOf(), lo = gap / 2 + 9, hi = 100 - GROUND - gap / 2 - 7;
+    gate++;
+    let gc;
+    if (gate === nextPair) {
+      if (startHigh == null) startHigh = prev <= (lo + hi) / 2;
+      gc = startHigh ? lo : hi;
+    } else if (gate === nextPair + 1) {
+      gc = startHigh ? hi : lo;
+      startHigh = !startHigh;
+      nextPair += 4 + Math.floor(Math.random() * 3);
+    } else {
+      gc = clamp(prev + (Math.random() - .5) * 56, lo, hi);
+    }
+    // Leave nearly a second of free flight even at peak speed for a full crossing.
+    if (last && Math.abs(gc - prev) > 32) x = Math.max(x, last.x + 62);
+    const o = { x, gc, gap, passed: false, k: Math.random() * 9 };
     if (Math.random() < .32) o.spark = { y: gc + (Math.random() - .5) * gap * .4, taken: false };
     obs.push(o); };
-  function reset() { y = 45; vy = 0; obs = []; dist = 0; score = 0; sparks = 0; trail = []; parts = []; boost = 0; ms = 0; for (let x = Wu + 22; x < Wu * 2.4; x += 56) addObs(x); }
+  function reset() {
+    gate = 0; nextPair = 11; startHigh = null;
+    y = 45; vy = 0; obs = []; dist = 0; score = 0; sparks = 0; trail = []; parts = []; boost = 0; ms = 0; for (let x = Wu + 22; x < Wu * 2.4; x = obs[obs.length - 1].x + 56) addObs(x);
+  }
   const flap = () => {
     if (state === 'ready') return start();
     if (state !== 'play') return;

@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.96 · Ateşböceği
+
+İlk 10 geçitten sonra ara sıra üst ve alt açıklıklar art arda geliyor.
+
 ## 1.0.95 · Ana ekran
 
 Toolest adının altında güncel sürüm numarası görünür.
