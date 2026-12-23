@@ -273,6 +273,13 @@ html[data-theme="light"] .empty { opacity: .88; }
 .cf-clock line, .cf-compass line { stroke: currentColor; stroke-linecap: round; }
 .cf-clock > line, .cf-compass > line { stroke-width: .9; opacity: .35; }
 .cf-clock > line.big, .cf-compass > line.big { stroke-width: 2.2; opacity: .85; }
+.cf-clock[data-style="paper"] {--dial:#f5ecd7;--gc:#b43821;color:#382b24}
+.cf-clock[data-style="paper"] .dial {stroke:#b19561;stroke-width:1.6}
+.cf-clock[data-style="minimal"] {--dial:#11272a;--gc:#5cf6ba;color:#cefff1}
+.cf-clock[data-style="minimal"] > line:not(.big,.hh,.mm) {display:none}
+.cf-clock[data-style="minimal"] :is(.hh,.mm) {stroke-width:1.8}
+.cf-clock[data-style="sport"] {--dial:#171f32;--gc:#ff8258;color:#f3f6ff}
+.cf-clock[data-style="sport"] > line.big {stroke:var(--gc);stroke-width:3.5}
 .cf-clock .hh { stroke-width: 4; transform-origin: 50px 50px; }
 .cf-clock .mm { stroke-width: 2.8; transform-origin: 50px 50px; }
 .cf-clock .ss { transform-origin: 50px 50px; }
@@ -773,7 +780,11 @@ input[type="color"] { width: 100%; height: 56px; border: 0; border-radius: 14px;
 /* a merged tool's tabs (main.js hub): a segmented bar, or for more than four a grid of chips */
 .hub-bar { flex: none; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .hub-bar > .seg { margin-bottom: 0; }
+.tv-scroll:not(.fit) .tool-body:is([data-view="04.07"],[data-view="04.10"],[data-view="04.12"]) > .hero {flex-grow:0}
 .hub-bar .seg button { font-size: 13.5px; padding: 0 4px; }
+.hub-bar .seg:is(.biz-tabs,.dc-tabs) button {padding-inline:1px;font-size:clamp(11px,3.3vw,13px)}
+.hub-bar .seg:has(button:nth-of-type(4)) button {white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+@media(max-width:380px){.hub-bar .seg:has(button:nth-of-type(4)) button{font-size:12px;padding-inline:2px}}
 .sky-bar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: stretch; }
 .sky-bar[hidden], .sky-bar .sky-date[hidden] { display: none; }
 .sky-bar .place-btn { flex: 1 1 0; width: auto; min-width: 0; margin: 0; }

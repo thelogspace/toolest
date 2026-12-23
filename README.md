@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.102 · Ortak sekmeler ve saat kadranları
+
+Hızlı Not ve diğer sekmeli araçların ana menüleri QR Merkezi ile aynı düzene taşındı. Analog saatin dört kadranı ve ana ekran kartı aynı stil tercihini kullanır. Pusulada K ve G harfleri için boşluk bırakıldı.
+
 ## 1.0.101 · Çoklu zamanlayıcı ve zar
 
 Hazır ve özel süreler tek ekranda seçilir. İsimli zamanlayıcılar topluca başlatılabilir ve duraklatılabilir. Zar animasyonu sabit yüzlerle üç boyutlu dönüş kullanır.

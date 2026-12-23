@@ -259,8 +259,8 @@ export default {
     }
     ctx.currentTab = () => ({tab,label:tab==='rule'?'Cetvel':'Cetvel ayarı'});
     const tabs = segmented([['rule', 'Cetvel'], ['set', 'Ayar']], tab, v => show(v));
-    function show(k) { tab = k; S.set('sec', k); tabs.set(k); ruleCard.hidden = k !== 'rule'; setCard.hidden = k !== 'set'; (k === 'rule' ? ruleCard : setCard).prepend(tabs.el); if (k === 'rule') requestAnimationFrame(all); }
-    ctx.el.append(ruleCard, setCard); show(tab); syncBars(); refresh();
+    function show(k) { tab = k; S.set('sec', k); tabs.set(k); ruleCard.hidden = k !== 'rule'; setCard.hidden = k !== 'set'; if (k === 'rule') requestAnimationFrame(all); }
+    ctx.el.append(h('div.hub-bar',tabs.el), ruleCard, setCard); show(tab); syncBars(); refresh();
     detectScreen().then(d => { det = d; est = estimate(d); refresh(); });
   } },
 
@@ -501,7 +501,7 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
     const ticks = [];
     for (let d = 0; d < 360; d += 5) { const big = d % 30 === 0, a = d * Math.PI / 180; ticks.push(`<line x1="${100 + Math.sin(a) * 92}" y1="${100 - Math.cos(a) * 92}" x2="${100 + Math.sin(a) * (big ? 80 : 86)}" y2="${100 - Math.cos(a) * (big ? 80 : 86)}" stroke="${d === 0 ? '#5b9dff' : 'rgba(220,230,250,' + (big ? .8 : .35) + ')'}" stroke-width="${big ? 2 : 1}"/>`); if (big && d % 90) ticks.push(`<text x="${100 + Math.sin(a) * 70}" y="${100 - Math.cos(a) * 70 + 3}" fill="#8e9ab6" font-size="8" text-anchor="middle" font-family="monospace">${d}</text>`); }
     const card4 = [['K', 0, '#5b9dff'], ['D', 90, '#dfe6f6'], ['G', 180, '#dfe6f6'], ['B', 270, '#dfe6f6']].map(([t, d, c]) => { const a = d * Math.PI / 180; return `<text x="${100 + Math.sin(a) * 66}" y="${100 - Math.cos(a) * 66 + 5}" fill="${c}" font-size="15" font-weight="700" text-anchor="middle" font-family="system-ui">${t}</text>`; }).join('');
-    const rose = h('div.rose', { html: `<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="97" fill="rgba(10,14,26,.8)" stroke="rgba(255,255,255,.12)"/>${ticks.join('')}${card4}<path d="M100 30 L109.5 100 H90.5Z" fill="#4a95ff"/><path d="M100 30 V100 H90.5Z" fill="#2f6fe0"/><path d="M90.5 100 H109.5 L100 170Z" fill="#f4f7fc"/><path d="M100 100 H109.5 L100 170Z" fill="#c8d1e0"/><circle cx="100" cy="100" r="5.5" fill="#fff" stroke="#2f6fe0" stroke-width="2"/></svg><div class="lubber"></div>` });
+    const rose = h('div.rose', { html: `<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="97" fill="rgba(10,14,26,.8)" stroke="rgba(255,255,255,.12)"/>${ticks.join('')}${card4}<path d="M100 49 L109.5 100 H90.5Z" fill="#4a95ff"/><path d="M100 49 V100 H90.5Z" fill="#2f6fe0"/><path d="M90.5 100 H109.5 L100 151Z" fill="#f4f7fc"/><path d="M100 100 H109.5 L100 151Z" fill="#c8d1e0"/><circle cx="100" cy="100" r="5.5" fill="#fff" stroke="#2f6fe0" stroke-width="2"/></svg><div class="lubber"></div>` });
     rose.classList.add('wait');   // no needle until the sensor has spoken
     const deg = readout('—', '°', 'mid'), dir = h('div.label.center', 'SENSÖR BEKLENİYOR');
     const mi = measInfo(ctx, { src: 'Manyetometre ve yönelim sensörü', unit: 'Derece (°), manyetik kuzeyden saat yönünde', short: 'Manyetometre · derece · ±5°',
@@ -549,7 +549,7 @@ html[data-theme="light"] .lv-b{fill:color-mix(in srgb,#9be7a0 70%,transparent);s
       ch.push([a.x, a.y, a.z]); const m = Math.hypot(a.x, a.y, a.z); peak = Math.max(peak, m); if (clearPeak.hidden) clearPeak.hidden = false;
       tot.set(fmtFixed(m, 2)); pk.set(fmtFixed(peak, 2) + ' m/s²'); gs.set(fmtFixed(m / 9.80665, 3) + ' g');
     } }, mi, 'İvmeölçer');
-    ctx.el.append(card(seg.el, tot.el, h('div.spacer'), ch.el, h('div.spacer'), grid(2, pk.el, gs.el), h('div.spacer'), clearPeak, mi.el, sens));
+    ctx.el.append(h('div.hub-bar',seg.el), card(tot.el, h('div.spacer'), ch.el, h('div.spacer'), grid(2, pk.el, gs.el), h('div.spacer'), clearPeak, mi.el, sens));
   } },
 
   '02.11': { mount(ctx) { // Jiroskop: an attitude indicator (pitch β, roll γ), heading α, the rotation rate; “Sıfırla” takes the present pose as level

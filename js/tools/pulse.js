@@ -425,8 +425,8 @@ export default {
       return mic ? true : false;
     });
 
-    const main = card(head, seg.el, cv.wrap, stats, ctl, mi.el); main.classList.add('grow', 'fcg', 'sa'); cv.wrap.classList.add('cv-flex');
-    ctx.el.append(main,
+    const main = card(head, cv.wrap, stats, ctl, mi.el); main.classList.add('grow', 'fcg', 'sa'); cv.wrap.classList.add('cv-flex');
+    ctx.el.append(h('div.hub-bar',seg.el), main,
       card(note('Seviye, mikrofonun ham sinyalinden (dBFS) bir ofsetle tahmin edilir; A ağırlığı kulağın duyarlılığını izler (IEC 61672), Hızlı 125 ms, Yavaş 1 sn zaman sabitidir. Leq ölçüm boyunca enerjinin ortalamasıdır. Spektrum 8192 noktalı FFT, logaritmik eksen; en güçlü tepe parabolik enterpolasyonla bulunur. Dalga sıfır geçişinde tetiklenir ve otomatik kazançla ölçeklenir. Spektrogramda dikey eksen 30 Hz – 16 kHz, zaman sağdan sola akar. Ses kaydedilmez ve cihazdan çıkmaz.')));
     sync();
   } },

@@ -40,7 +40,7 @@ export const HOWTO = {
     'Yaz saati geçişleri otomatik hesaplanır; internet gerekmez.',
   ] },
   '01.05': { steps: [
-    'Saat açılır açılmaz cihazının saatini gösterir.',
+    'Üstten Klasik, Fildişi, Sade veya Spor kadranını seç. Saat son seçimini hatırlar.',
     'Akıcı ile saniye ibresi kesintisiz kayar, Tık tık ile saniyede bir atlar.',
   ], tips: [
     'Ana ekrandaki kartta saat büyük görünür; tarih kadranın içinde ya da yanında yazar.',

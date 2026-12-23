@@ -130,7 +130,7 @@ export default {
       if (ta.hidden) drawing.refresh(); else fitType();
     }
     show(initial);
-    ctx.el.append(h('section.card.grow.qn', h('div.qn-bar',prev,h('button.qn-t',{type:'button',onclick:browse,'aria-label':'Notlarım'},ttl,pos),next,add),modes.el,ta,drawing.el,info,textActions),
+    ctx.el.append(h('div.hub-bar',modes.el), h('section.card.grow.qn', h('div.qn-bar',prev,h('button.qn-t',{type:'button',onclick:browse,'aria-label':'Notlarım'},ttl,pos),next,add),ta,drawing.el,info,textActions),
       card(note('Notlar yalnızca bu cihazda, tarayıcının yerel deposunda saklanır. ‹ › ile notlar arasında geçersin, + yeni not açar. Uzun bir notta yazı küçülerek kutuya sığar.')));
   } },
 

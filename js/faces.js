@@ -239,7 +239,11 @@ export const FACES = {
     const [hh, mm, ss, dtx] = ['.hh', '.mm', '.ss', '.dt'].map(q => s.querySelector(q));
     const side = sizeOf(api) === 's' ? null : dh('cf-side', '<div class="cf-big mono"></div><div class="cf-sub"></div><div class="cf-sub"></div>');
     if (side) el.append(side);
-    const set = () => { const d = new Date(), sec = d.getSeconds(), m = d.getMinutes() + sec / 60, h = (d.getHours() % 12) + m / 60;
+    const clockStore = api.store('01.05');
+    const set = () => {
+      const style = clockStore.get('dialStyle','classic');
+      if (s.dataset.style !== style) s.dataset.style = style;
+      const d = new Date(), sec = d.getSeconds(), m = d.getMinutes() + sec / 60, h = (d.getHours() % 12) + m / 60;
       hh.style.transform = `rotate(${h * 30}deg)`; mm.style.transform = `rotate(${m * 6}deg)`; ss.style.transform = `rotate(${sec * 6}deg)`;
       if (side) { const [t, w, dt] = side.children; t.innerHTML = `${pad(d.getHours())}<i>:</i>${pad(d.getMinutes())}`; w.textContent = d.toLocaleDateString(locale, { weekday: 'long' }); dt.textContent = d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }); }
       if (dtx) dtx.textContent = d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }); };

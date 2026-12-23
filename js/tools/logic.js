@@ -277,7 +277,7 @@ export default {
       units(); lay(); run();
       panes.fuel = [card(sEn.el, h('div.spacer'), sMode.el, h('div.spacer'), box), card(cap, big.el, ex, h('div.spacer'), grid(3, s1.el, s2.el, s3.el))];
     }
-    ctx.el.append(card(tabs.el), ...Object.values(panes).flat());
+    ctx.el.append(h('div.hub-bar',tabs.el), ...Object.values(panes).flat());
     ctx.hero = h('i');      // no card grows: the panes change under the tabs
     showPane();
   } },
@@ -351,7 +351,7 @@ export default {
       out.set('x = ' + fmtNum(x));
       ex.textContent = inv ? `${fmt(A)} × ${fmt(B)} = ${fmt(C)} × x` : `${fmt(A)} × x = ${fmt(B)} × ${fmt(C)}`;
     }, out.el);
-    ctx.el.append(card(seg.el, grid(3, a.el, b.el, c.el)), card(out.el, ex));
+    ctx.el.append(h('div.hub-bar',seg.el), card(grid(3, a.el, b.el, c.el)), card(out.el, ex));
   } },
 
   '04.08': { mount(ctx) { // Kesir
@@ -415,7 +415,7 @@ export default {
       }
       box.replaceChildren(...dimensionGuide(mode), grid(fs.length === 1 ? 1 : fs.length, ...fs.map(f => f.el)));
     }
-    build(); ctx.el.append(card(seg.el, box), card(out));
+    build(); ctx.el.append(h('div.hub-bar',seg.el), card(box), card(out));
   } },
 
   '04.11': { mount(ctx) { // Alan ve hacim
@@ -476,7 +476,7 @@ export default {
       }
       box.replaceChildren(grid(fs.length, ...fs.map(f => f.el)));
     }
-    build(); ctx.el.append(card(seg.el, box), card(out));
+    build(); ctx.el.append(h('div.hub-bar',seg.el), card(box), card(out));
   } },
 };
 void factorial; void toast;

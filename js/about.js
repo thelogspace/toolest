@@ -16,6 +16,11 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.102', date: '2026-12-23', title: 'Ortak sekmeler ve saat kadranları', notes: [
+    'Hızlı Not, Ses Analizörü, Cihaz Merkezi ve hesap araçlarında ana sekmeler QR Merkezi ile aynı konumda.',
+    'Analog saate Klasik, Fildişi, Sade ve Spor kadranları eklendi. Seçilen stil ana ekran kartına da yansır.',
+    'Pusula ibresi kuzey ve güney harflerinden ayrıldı.',
+  ] },
   { v: '1.0.101', date: '2026-12-23', title: 'Birlikte başlayan zamanlayıcılar ve yeni zar atışı', notes: [
     'Süre ekle ile hazır veya özel süre seç, ad ver ve hemen başlat ya da listeye ekle. Tümünü başlat ve Tümünü duraklat ile birlikte yönet.',
     'Zarlar yerinden hareket eder, üç boyutta döner ve masada yavaşlayarak durur.',

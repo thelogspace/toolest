@@ -221,9 +221,9 @@ export default {
     cpuWatch(true); ctx.cleanup(() => cpuWatch(false));
     battery().then(b => { bt = b || null; paint(); }); refreshStorage().then(paint); measureHz().then(paint);
     ctx.every(paint, 1000); ctx.every(refreshStorage, 30000);
-    const main = card(tabs.el, gridEl, extra, h('div.dc-fill'), mi.el, chosen);
+    const main = card(gridEl, extra, h('div.dc-fill'), mi.el, chosen);
     main.classList.add('mt-card', 'grow', 'dc-card');
-    ctx.el.append(main, card(note('Değerler sistemin verdiği kadardır: model, tam bellek ve GPU gizli ya da yuvarlanmış olabilir. İşlemci yükü kısa bir ölçüm döngüsünün ne kadar hızlı koştuğundan tahmin edilir; şarj hızı pil yüzdesi değiştikçe ölçülür. Uygulamalar diskin toplamını göremez: depolama, sistemin Toolest’e ayırdığı kotadır.')));
+    ctx.el.append(h('div.hub-bar',tabs.el), main, card(note('Değerler sistemin verdiği kadardır: model, tam bellek ve GPU gizli ya da yuvarlanmış olabilir. İşlemci yükü kısa bir ölçüm döngüsünün ne kadar hızlı koştuğundan tahmin edilir; şarj hızı pil yüzdesi değiştikçe ölçülür. Uygulamalar diskin toplamını göremez: depolama, sistemin Toolest’e ayırdığı kotadır.')));
     build();
     ctx.share = () => { const m = readAll(); return { value: m.battery.value, unit: '', sub: m.battery.sub, rows: ['rate', 'cpu', 'ram', 'net', 'screen'].map(k => [m[k].label, m[k].value]) }; };
   } },

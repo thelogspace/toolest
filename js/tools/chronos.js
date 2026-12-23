@@ -277,23 +277,54 @@ export default {
   '01.05': { mount(ctx) { // Analog saat
     const mode = segmented([['sweep', 'Akıcı'], ['tick', 'Tık tık']], ctx.store.get('mode', 'sweep'), v => ctx.store.set('mode', v));
     const cv = canvasBox(ctx, 1), dig = h('div.center.mono', { style: { fontSize: '20px', marginTop: '12px', color: 'var(--muted)' } });
-    // The dial never changes: paint it once into an offscreen canvas and only draw the hands per frame.
+    ctx.fit = true;
+    const themes = {
+      classic: ['#1e2638','#0a0e18','#e8eefc',ctx.color],
+      paper: ['#fffdf5','#ede2c9','#382b24','#b43821'],
+      minimal: ['#24383b','#0a191c','#cefff1','#5cf6ba'],
+      sport: ['#273146','#101521','#f3f6ff','#ff8258']
+    };
+    const style = segmented([['classic','Klasik'],['paper','Fildişi'],['minimal','Sade'],['sport','Spor']],
+      ctx.store.get('dialStyle','classic'),v=>ctx.store.set('dialStyle',v));
+    // Cache the dial separately from its moving hands.
     const tf = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), df = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
     let start;
     let dial = null, dialKey = '', lastS = -1, lastKey = '';
     const paintDial = (w, hh, dpr, day) => {
-      const key = `${w}x${hh}@${dpr}:${day}`; if (key === dialKey) return; dialKey = key;
+      const key = `${w}x${hh}@${dpr}:${day}:${style.value}`; if (key === dialKey) return; dialKey = key;
       dial = dial || document.createElement('canvas'); dial.width = Math.max(1, w * dpr); dial.height = Math.max(1, hh * dpr);
       const g = dial.getContext('2d'), R = Math.min(w, hh) / 2 - 10, cx = w / 2, cy = hh / 2;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hh);
       const face = g.createRadialGradient(cx - R * .3, cy - R * .4, R * .1, cx, cy, R);
-      face.addColorStop(0, '#1e2638'); face.addColorStop(1, '#0a0e18'); g.fillStyle = face; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
-      g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 2; g.stroke();
-      for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, big = i % 5 === 0; g.strokeStyle = big ? '#dfe6f6' : 'rgba(200,210,235,.35)'; g.lineWidth = big ? 3 : 1.2; g.beginPath(); g.moveTo(cx + Math.sin(a) * R * (big ? .84 : .9), cy - Math.cos(a) * R * (big ? .84 : .9)); g.lineTo(cx + Math.sin(a) * R * .95, cy - Math.cos(a) * R * .95); g.stroke(); }
-      g.fillStyle = '#c8d2ea'; g.font = `600 ${R * .13}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI * 2; g.fillText(i, cx + Math.sin(a) * R * .7, cy - Math.cos(a) * R * .7); }
-      g.font = `700 ${R * .055}px system-ui`; g.fillStyle = ctx.color; g.fillText('TOOLEST', cx, cy - R * .32);
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx + R * .36, cy - R * .07, R * .2, R * .14); g.fillStyle = '#dfe6f6'; g.font = `600 ${R * .09}px ui-monospace,monospace`; g.fillText(day, cx + R * .46, cy);
+      const [inner,outer,ink,accent] = themes[style.value];
+      const simple = style.value==='minimal', sport = style.value==='sport', paper = style.value==='paper';
+      face.addColorStop(0,inner); face.addColorStop(1,outer);
+      g.fillStyle=face; g.beginPath(); g.arc(cx,cy,R,0,7); g.fill();
+      g.strokeStyle=paper?'#b19561':sport?accent:'rgba(255,255,255,.12)';
+      g.lineWidth=paper?4:2; g.stroke();
+      const angle = Math.PI/30;
+      for (let i=0;i<60;i+=simple?5:1) {
+        const a=i*angle, big=i%5===0;
+        g.strokeStyle=big && sport ? accent : ink;
+        g.globalAlpha=big?1:.38;
+        g.lineWidth=big?(sport?5:3):1;
+        const start=big?(simple && i%15 ? .91:.84):.91;
+        g.beginPath(); g.moveTo(cx+Math.sin(a)*R*start,cy-Math.cos(a)*R*start);
+        g.lineTo(cx+Math.sin(a)*R*.95,cy-Math.cos(a)*R*.95); g.stroke();
+      }
+      g.globalAlpha=1; g.fillStyle=ink; g.textAlign='center'; g.textBaseline='middle';
+      g.font=paper?`bold ${R*.135}px Georgia,serif`:`700 ${R*(sport ? .18 : .13)}px system-ui`;
+      if (!simple) for(let i=1;i<=12;i++){
+        if (sport && i%3) continue;
+        const a=i*5*angle;
+        const numeral=paper?['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][i-1]:i;
+        g.fillText(numeral,cx+Math.sin(a)*R*.7,cy-Math.cos(a)*R*.7);
+      }
+      if (!simple) {
+        g.font=`700 ${R*.055}px system-ui`; g.fillStyle=accent; g.fillText('TOOLEST',cx,cy-R*.32);
+        g.fillStyle=paper?'#dfd0b1':'rgba(0,0,0,.35)'; g.fillRect(cx+R*.36,cy-R*.07,R*.2,R*.14);
+        g.fillStyle=ink; g.font=`600 ${R*.09}px monospace`; g.fillText(day,cx+R*.46,cy);
+      }
     };
     ctx.loop(() => {
       const w = cv.w, hh = cv.h; if (w < 24 || hh < 24) return;
@@ -302,7 +333,7 @@ export default {
       start ??= performance.now();
       const progress = !ctx.animateEntry || reduced() ? 1 : Math.min(1,Math.max(0,(performance.now()-start-100)/850));
       const turn = (1-progress)**3;
-      const key = turn || mode.value === 'sweep' ? '' : `${now.getSeconds()} ${w} ${hh} ${ctx.color}`; if (key && key === lastKey) return; lastKey = key;
+      const key = turn || mode.value === 'sweep' ? '' : `${now.getSeconds()} ${w} ${hh} ${ctx.color} ${style.value}`; if (key && key === lastKey) return; lastKey = key;
       paintDial(w, hh, cv.dpr, now.getDate());
       g.clearRect(0, 0, w, hh); g.drawImage(dial, 0, 0, w, hh);
       const ms = now.getMilliseconds(), s = now.getSeconds() + (mode.value === 'sweep' ? ms / 1000 : 0), m = now.getMinutes() + s / 60, hr = now.getHours() % 12 + m / 60;
@@ -310,11 +341,19 @@ export default {
       const hand = (a, len, wid, col, tail = .12) => { g.save(); g.translate(cx, cy); g.lineCap = 'round';
         g.save(); g.translate(0, 3); g.rotate(a); g.strokeStyle = 'rgba(0,0,0,.32)'; g.lineWidth = wid + 3; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore();
         g.rotate(a); g.strokeStyle = col; g.lineWidth = wid; g.beginPath(); g.moveTo(0, R * tail); g.lineTo(0, -R * len); g.stroke(); g.restore(); };
-      hand((hr / 12 * (1-turn)) * Math.PI * 2, .5, R * .05, '#e8eefc'); hand((m / 60 * (1-turn)) * Math.PI * 2, .76, R * .032, '#e8eefc'); hand((s / 60 * (1-turn)) * Math.PI * 2, .86, 2, ctx.color, .2);
-      g.fillStyle = ctx.color; g.beginPath(); g.arc(cx, cy, R * .035, 0, 7); g.fill();
+      const [,,ink,accent] = themes[style.value];
+      const width = style.value==='minimal' ? .62 : style.value==='sport' ? 1.25 : 1;
+      hand(hr/12*(1-turn)*Math.PI*2,.5,R*.05*width,ink);
+      hand(m/60*(1-turn)*Math.PI*2,.76,R*.032*width,ink);
+      hand(s/60*(1-turn)*Math.PI*2,.86,2,accent,.2);
+      g.fillStyle = accent; g.beginPath(); g.arc(cx, cy, R * .035, 0, 7); g.fill();
       if (now.getSeconds() !== lastS) { lastS = now.getSeconds(); dig.textContent = tf.format(now) + ' · ' + df.format(now); }
     });
-    ctx.el.append(card(mode.el, cv.wrap, dig));
+    const main = card(cv.wrap,dig,h('div.spacer'),mode.el);
+    main.classList.add('grow','fcg');
+    cv.wrap.classList.add('cv-flex');
+    dig.style.fontSize='clamp(14px,4vw,20px)';
+    ctx.el.append(h('div.hub-bar',style.el),main);
   } },
 
   '01.06': { mount(ctx) { // Flip clock
