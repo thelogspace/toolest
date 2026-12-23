@@ -374,21 +374,30 @@ function blocks(ctx) {
     const r = cv.c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (inHold(x, y)) { hold(); return; }
     try { cv.c.setPointerCapture(e.pointerId); } catch {}
-    tg = { id: e.pointerId, x0: e.clientX, y0: e.clientY, ax: e.clientX, ay: e.clientY, t0: e.timeStamp, moved: false, vy: 0, ly: e.clientY, lt: e.timeStamp, side: x < (L ? L.bx + L.bw / 2 : r.width / 2) ? -1 : 1 };
+    tg = { id: e.pointerId, x0: e.clientX, y0: e.clientY, ax: e.clientX, ay: e.clientY, t0: e.timeStamp, moved: false, vy: 0, ly: e.clientY, lt: e.timeStamp, axis: null };
   });
   cv.c.addEventListener('pointermove', e => {
     if (!tg || e.pointerId !== tg.id || !L) return;
     const s = L.s, step = s * .9, dx = e.clientX - tg.x0, dy = e.clientY - tg.y0;
-    while (e.clientX - tg.ax >= step) { tg.ax += step; if (move(1)) tg.moved = true; }
-    while (tg.ax - e.clientX >= step) { tg.ax -= step; if (move(-1)) tg.moved = true; }
-    if (dy > 0 && dy > Math.abs(dx) * 1.2) while (e.clientY - tg.ay >= s) { tg.ay += s; if (down()) tg.moved = true; }
-    if (Math.hypot(dx, dy) > 10) tg.moved = tg.moved || Math.abs(dy) > s;
+    // Choose one axis per gesture before committing a cell. Ignore diagonal jitter.
+    if (!tg.axis) {
+      const ax = Math.abs(dx), ay = Math.abs(dy);
+      if (ay >= Math.max(8, s * .45) && ay > ax * 1.15) tg.axis = 'y';
+      else if (ax >= step && ax > ay * 1.35) tg.axis = 'x';
+      if (tg.axis || Math.hypot(dx, dy) > 12) tg.moved = true;
+    }
+    if (tg.axis === 'x') {
+      while (e.clientX - tg.ax >= step) { tg.ax += step; move(1); }
+      while (tg.ax - e.clientX >= step) { tg.ax -= step; move(-1); }
+    } else if (tg.axis === 'y') {
+      while (e.clientY - tg.ay >= s) { tg.ay += s; down(); }
+    }
     const dt = Math.max(1, e.timeStamp - tg.lt); tg.vy = tg.vy * .5 + (e.clientY - tg.ly) / dt * .5; tg.ly = e.clientY; tg.lt = e.timeStamp;
   });
   const end = e => {
     if (!tg || e.pointerId !== tg.id) return; const g = tg; tg = null; if (!L) return;
     const s = L.s, dx = e.clientX - g.x0, dy = e.clientY - g.y0, dt = e.timeStamp - g.t0;
-    if (e.type === 'pointercancel') return;
+    if (e.type === 'pointercancel' || g.axis === 'x') return;
     if (dy > s * 1.5 && g.vy > .75 && dy > Math.abs(dx) * 1.4) hardDrop();
     else if (dy < -s * 2 && -dy > Math.abs(dx) * 1.4 && dt < 450) hold();
     else if (!g.moved && dt < 320 && Math.hypot(dx, dy) < 14) rotate(1);

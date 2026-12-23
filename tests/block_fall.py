@@ -51,9 +51,14 @@ assert last()[6]==1,last()
 before=last()
 gesture(before[8]*1.3,0)
 assert last()[5]==before[5]+1
+gesture(-before[8]*1.3, before[8]*.4)
+assert last()[5]==before[5]
 gesture(0,-before[8]*3)
 assert last()[7]>=0
-gesture(0,90)
+column=last()[5]
+mark=p.evaluate('positions.length')
+gesture(35,90)
+assert all(row[5]==column for row in p.evaluate(f'positions.slice({mark})'))
 p.wait_for_function('positions.some(r=>r[4]>0)')
 assert not errors,errors
 print('Constant speed, touch releases, landing and hard drop OK')
