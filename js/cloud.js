@@ -2,11 +2,13 @@
 import {h,btn,ask,note} from './ui.js';
 import {store,flush} from './store.js';
 import {APP_VERSION} from './version.js';
-import {firebaseConfig} from './firebase-config.js';
+import {firebaseConfig,cloudEnabled} from './firebase-config.js';
 
 const messages={
   INVALID_LOGIN_CREDENTIALS:'E-posta veya parola hatalı.',
   EMAIL_EXISTS:'Bu e-posta kayıtlı. Giriş yapmayı dene.',
+  OPERATION_NOT_ALLOWED:'E-posta ile giriş henüz etkinleştirilmedi.',
+  CONFIGURATION_NOT_FOUND:'Üyelik kurulumu henüz tamamlanmadı.',
   INVALID_EMAIL:'Geçerli bir e-posta adresi gir.',
   TOO_MANY_ATTEMPTS_TRY_LATER:'Çok fazla deneme yapıldı. Daha sonra tekrar dene.',
   TOKEN_EXPIRED:'Oturum sona erdi. Yeniden giriş yap.',
@@ -27,7 +29,7 @@ async function request(url,method,body,token){
 }
 
 export function openCloud(sheet){
-  if(!firebaseConfig)return;
+  if(!cloudEnabled)return;
   const {apiKey,projectId}=firebaseConfig;
   const auth=(action,body)=>request('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(apiKey),'POST',body);
   let session=null,busy=false,closed=false;

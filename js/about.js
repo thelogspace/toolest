@@ -12,10 +12,13 @@
 import { h } from './ui.js';
 import { APP_NAME, SLOGAN, APP_VERSION, LEGAL_CONTACT } from './version.js';
 
-export const LEGAL_UPDATED = '2026-12-20';
+export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.105', date: '2026-12-23', title: 'İsteğe bağlı çevrimiçi yedek hazırlığı', notes: [
+    'Firebase web projesi tanımlandı. Kurulum tamamlanana kadar üyelik kapalıdır. Yerel yedekler kullanılabilir.',
+  ] },
   { v: '1.0.104', date: '2026-12-23', title: 'Daha geniş oyun alanları', notes: [
     'Altı oyunda ekran alanı büyüdü. Zar ve yazı turada doğrudan oyun alanına dokunabilirsin.',
     'Çarkın ilk açılışta görünmemesine yol açan çizim hatası giderildi.',
@@ -621,38 +624,42 @@ export const CHANGELOG = [
 export const ABOUT = {
   lead: 'Toolest, her gün işine yarayacak küçük araçları tek bir yerde toplayan bir araç kutusu. Kronometreden kıble yönüne, desibel ölçerden gerçek gökyüzü hesaplarına kadar {n} araç; hepsi gerçekten çalışır, sahte veri göstermez.',
   how: 'Ana ekranı kendin kurarsın: her kart bir araçtır, istediğini ekler, renklendirir, taşırsın. Toolest cihazında çalışır ve internet olmadan da kullanılır.',
-  logspace: 'Toolest bir LogSpace uygulamasıdır. LogSpace; Flustic ve ilmek gibi, cihazında çalışan, hesap istemeyen ve verini toplamayan uygulamalar geliştirir.',
-  privacy: 'Toolest hiçbir kişisel veri toplamaz. Ayarların, kart düzenin, araç verilerin ve kullanım istatistiklerin yalnızca bu cihazda saklanır. Kamera, mikrofon, konum ve sensörler yalnızca ilgili aracı sen açtığında çalışır ve veriler cihazında işlenir.',
+  logspace: 'Toolest bir LogSpace uygulamasıdır. Araçları hesap açmadan kullanabilirsin.',
+  privacy: 'Kayıtların varsayılan olarak cihazındadır. İsteğe bağlı çevrimiçi yedekleme etkin olduğunda yalnızca seçtiğin yedekleme işlemiyle pano ve uygulama ayarları Firebase’e gönderilir.',
   disclaimer: 'Toolest’teki ölçümler cihazının sensörlerine ve işletim sisteminin izin verdiği verilere dayanır; profesyonel ölçüm aletlerinin yerini tutmaz. Namaz vakitleri, astronomi ve hava değerleri hesaplanmış ya da modellenmiş değerlerdir; ibadet, seyir ve güvenlik kararlarında resmî kaynakları esas al.',
 };
 
 const TR_LEGAL = [
   { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
-    { h: 'Kısaca', p: ['Toolest hiçbir kişisel veri toplamaz ve bize hiçbir veri göndermez. Hesap, üyelik, reklam, analiz, çerez, çökme raporu veya üçüncü taraf yazılım yoktur. Uygulama hiçbir üçüncü taraf hizmete bağlanmaz (aşağıda “İnternet kullanan araçlar”). Toolest cihazınızda çalışır ve internet bağlantısı olmadan da kullanılabilir (web sürümü bir kez açıldıktan sonra).'] },
+    { h: 'Kısaca', p: ['Toolest araçlarını üyelik olmadan kullanabilirsiniz. Uygulama kendiliğinden çevrimiçi yedek oluşturmaz.'] },
+    { h: 'İsteğe bağlı çevrimiçi yedek', p: [
+      'Bu özellik kullanıma açıldığında üyelik, doğrulama ve parola işlemleri için e-posta adresiniz ve giriş bilgileriniz Google Firebase Authentication hizmetine gönderilir. Toolest parolanızı cihazda saklamaz. Pencereyi kapattığınızda uygulama oturumu sona erer.',
+      'Yedekleme komutuyla pano adları, kart yerleşimleri, kart parametreleri ve ayarlarınız Google Cloud Firestore’a gönderilir. Kartlarınıza verdiğiniz adlar kişisel bilgiler içerebilir. Not içerikleri, dosyalar, istatistikler ve araç kayıtları bu yedeğe dahil edilmez. Yedek uçtan uca şifrelenmez.',
+      'Cihazı sıfırlamak çevrimiçi yedeği silmez. Çevrimiçi yedek ekranından yedeğinizi ayrı olarak silebilir veya yedekle birlikte hesabınızı kaldırabilirsiniz.'] },
     { h: 'Cihazınızda kalan bilgiler', p: [
       'PDF merkezinde Taslağı kaydet seçeneğini kullanırsanız eklediğiniz dosyalar ve sayfalar cihazınızda uygulamanın ayrı yerel veritabanında (IndexedDB) tutulur. Bu taslak düzen yedeğine dahil değildir. Proje bölümünden silebilirsiniz.',
       'Ayarlarınız, kart düzeniniz, araçlara girdiğiniz veriler (notlar, listeler, zamanlayıcılar gibi) ve kullanım istatistikleriniz (hangi aracı kaç kez ve ne kadar süre açtığınız) uygulamanın cihazınızdaki yerel depolamasında (localStorage) tutulur.',
       'Mobil uygulamada uygulamanın dosyaları uygulamayla birlikte gelir; web sürümünde çevrimdışı çalışabilmesi için cihazdaki önbelleğe alınır.',
-      'Bu bilgilerin hiçbiri cihazınızdan çıkmaz. İstatistikleri Ayarlar › Kullanım istatistikleri ekranından sıfırlayabilir, düzeninizi dosya olarak dışa aktarabilir ya da uygulamayı silerek (web sürümünde site verilerini temizleyerek) hepsini kaldırabilirsiniz.'] },
+      'İstatistikleri Ayarlar › Kullanım istatistikleri ekranından sıfırlayabilir, düzeninizi dosya olarak dışa aktarabilir ya da uygulamayı silerek (web sürümünde site verilerini temizleyerek) hepsini kaldırabilirsiniz.'] },
     { h: 'Kamera, mikrofon, konum ve sensörler', p: [
       'Kamera, mikrofon, konum, hareket sensörleri ve Bluetooth yalnızca ilgili aracı siz açtığınızda ve cihazınız izin istedikten sonra kullanılır. Görüntü, ses ve sensör verileri cihazınızın belleğinde işlenir; siz kaydetmedikçe saklanmaz ve hiçbir yere gönderilmez.'] },
     { h: 'İnternet kullanan araçlar', p: [
-      'Toolest hiçbir üçüncü taraf hizmete bağlanmaz. İnternet hız testi, Ping testi ve Bağlantı durumundaki gecikme ölçümü yalnızca siz başlattığınızda Toolest’in kendi sunucusundan (Toolest’in GitHub Pages üzerindeki adresi) test dosyaları indirir; bu isteklerde hiçbir kişisel veri gönderilmez. Ping testinde “Özel adres” seçerseniz istekler yalnızca sizin yazdığınız adrese gider.',
+      'İnternet hız testi, Ping testi ve Bağlantı durumundaki gecikme ölçümü yalnızca siz başlattığınızda Toolest’in kendi sunucusundan (Toolest’in GitHub Pages üzerindeki adresi) test dosyaları indirir; bu isteklerde hiçbir kişisel veri gönderilmez. Ping testinde “Özel adres” seçerseniz istekler yalnızca sizin yazdığınız adrese gider.',
       'Konum seçimi, dünya haritası, namaz vakitleri, gök haritaları ve diğer bütün hesaplamalar cihazınızdaki verilerle çevrimdışı yapılır. Konum paylaşımı aracının ürettiği harita bağlantıları yalnızca sizin paylaştığınız metinlerdir; uygulama bu adreslere bağlanmaz.'] },
     { h: 'Paylaşma', p: ['Bir sonucu paylaştığınızda görsel kart cihazınızda oluşturulur ve telefonunuzun kendi paylaşım menüsüne verilir; nereye gideceğini siz seçersiniz. Kartı indirdiğinizde yalnızca sizin seçtiğiniz yere kaydedilir.'] },
     { h: 'Barındırma (GitHub Pages)', p: ['Toolest’in web sürümü ve test dosyaları GitHub Pages üzerinde barınır. Web sürümünü açtığınızda ya da bir hız veya gecikme testi başlattığınızda cihazınızın IP adresi ve teknik bilgileri, sayfayı size iletmek ve güvenliği sağlamak amacıyla GitHub tarafından kendi gizlilik bildirimine göre ve kendi sorumluluğunda işlenir. Bu kayıtlara erişimimiz yoktur.'] },
-    { h: 'Çocuklar', p: ['Toolest, çocuklar dahil hiçbir kullanıcıdan kişisel veri toplamaz.'] },
+    { h: 'Çocuklar', p: ['Araçları kullanmak için çocuklardan hesap açmaları istenmez.'] },
     { h: 'Açık rıza', p: ['Toolest’te açık rızanıza dayanan bir veri işleme yoktur; bu yüzden sizden açık rıza istenmez. İleride rızaya dayanan bir özellik eklenirse ayrı bir metinle ve isteğe bağlı olarak sorulur.'] },
     { h: 'Değişiklikler ve iletişim', p: ['Bu politika değişirse güncel hali uygulamada yayımlanır; önemli değişiklikler sürüm notlarında belirtilir.', `Sorularınız için: ${LEGAL_CONTACT}`] },
   ] },
   { id: 'kvkk', title: 'KVKK Aydınlatma Metni', sub: '6698 sayılı Kanun m. 10 uyarınca', sections: [
     { h: 'Veri sorumlusu', p: [`Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (“KVKK”) m. 10 uyarınca veri sorumlusu sıfatıyla LogSpace tarafından hazırlanmıştır. İletişim: ${LEGAL_CONTACT}`] },
     { h: 'İşlenen kişisel veriler', p: [
-      'Toolest kişisel veri toplamaz. Ayarlarınız, araç verileriniz, kullanım istatistikleriniz ile kamera, mikrofon, konum ve sensörlerden gelen veriler yalnızca kendi cihazınızda işlenir ve tarafımıza ulaşmaz. Uygulama hiçbir üçüncü taraf hizmete bağlanmaz; hız ve gecikme testleri yalnızca Toolest’in kendi sunucusundan, kişisel veri içermeyen test dosyaları indirir.',
+      'İsteğe bağlı üyelik ve çevrimiçi yedek işlemleri dışında ayarlarınız, araç verileriniz, kullanım istatistikleriniz ile kamera, mikrofon, konum ve sensörlerden gelen veriler yalnızca kendi cihazınızda işlenir ve tarafımıza ulaşmaz. Hız ve gecikme testleri yalnızca Toolest’in kendi sunucusundan, kişisel veri içermeyen test dosyaları indirir.',
       'Bize e-posta ile başvurursanız yalnızca e-posta adresiniz ve mesajınızın içeriği işlenir.'] },
     { h: 'İşleme amacı ve hukuki sebep', p: ['E-posta yazışmaları, başvurunuzun yanıtlanması amacıyla KVKK m. 5/2-c (bir sözleşmenin kurulması veya ifası) ve m. 5/2-f (meşru menfaat) hukuki sebeplerine dayanılarak işlenir.', 'Açık rızaya dayanan bir işleme faaliyeti yoktur; bu nedenle açık rıza metni sunulmamaktadır.'] },
-    { h: 'Toplama yöntemi', p: ['E-posta verileri, bize yazdığınızda tarafınızdan elektronik ortamda iletilerek toplanır.'] },
-    { h: 'Aktarım', p: ['Kişisel verileriniz yalnızca kanunen yetkili kamu kurum ve kuruluşlarının talebi halinde ve hukuki yükümlülük kapsamında bu mercilere aktarılabilir. Başka hiçbir üçüncü kişiye aktarılmaz, satılmaz ve reklam amacıyla kullanılmaz.', 'Web sürümünün ve test dosyalarının barındığı GitHub Pages hizmetini sunan GitHub, web sürümünü açtığınızda ya da bir test başlattığınızda işlediği IP adresi gibi teknik veriler bakımından kendi gizlilik bildirimine tabi, ayrı bir veri sorumlusudur.'] },
+    { h: 'Toplama yöntemi', p: ['Destek talepleri e-posta ile alınır. İsteğe bağlı çevrimiçi hizmet etkin olduğunda kullanıcı tarafından girilen hesap bilgileri ve manuel yedekler elektronik ortamda Firebase’e iletilir.'] },
+    { h: 'Aktarım', p: ['İsteğe bağlı çevrimiçi hizmeti kullanırsanız kimlik doğrulama ve yedekleme için Google Firebase kullanılır. Bu hizmetler kapsamında bilgiler yurt dışında işlenebilir. Kişisel verileriniz ayrıca kanunen yetkili kamu kurum ve kuruluşlarının talebi halinde ve hukuki yükümlülük kapsamında bu mercilere aktarılabilir. Verileriniz satılmaz ve reklam amacıyla kullanılmaz.', 'Web sürümünün ve test dosyalarının barındığı GitHub Pages hizmetini sunan GitHub, web sürümünü açtığınızda ya da bir test başlattığınızda işlediği IP adresi gibi teknik veriler bakımından kendi gizlilik bildirimine tabi, ayrı bir veri sorumlusudur.'] },
     { h: 'Saklama süresi', p: ['E-posta yazışmaları, başvurunun sonuçlanmasından sonra olası uyuşmazlıklar için zamanaşımı süresi boyunca saklanır, ardından silinir.'] },
     { h: 'KVKK m. 11 kapsamındaki haklarınız', p: [
       'Kişisel verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini, KVKK m. 7 çerçevesinde silinmesini veya yok edilmesini ve bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme, münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonuç çıkmasına itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğramanız halinde zararın giderilmesini talep etme haklarına sahipsiniz.',

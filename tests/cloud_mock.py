@@ -1,7 +1,7 @@
 from pathlib import Path
 exec(Path('tests/phase9.py').read_text(encoding='utf8').split('def go(id):')[0])
 import json
-p.route('**/js/firebase-config.js',lambda r:r.fulfill(content_type='application/javascript',body="export const firebaseConfig={apiKey:'demo',projectId:'demo-toolest'}"))
+p.route('**/js/firebase-config.js',lambda r:r.fulfill(content_type='application/javascript',body="export const cloudEnabled=true;export const firebaseConfig={apiKey:'demo',projectId:'demo-toolest'}"))
 saved={}
 def cloud(r):
  req=r.request

@@ -1,6 +1,6 @@
 # Toolest için Firebase kurulumu
 
-İlk sürüm e-posta ile isteğe bağlı üyelik ve tek bir manuel pano yedeği kullanır. Proje ayarları gelene kadar çevrimiçi menü gizlidir. Yeni bir proje için aşağıdaki adımlar yeterlidir.
+İlk sürüm e-posta ile isteğe bağlı üyelik ve tek bir manuel pano yedeği kullanır. E-posta girişi ve veritabanı kuralları hazır olana kadar çevrimiçi menü gizlidir. Yeni bir proje için aşağıdaki adımlar yeterlidir.
 
 ## 1. Web uygulamasını kaydet
 
@@ -24,7 +24,7 @@ Yeni proje için Firestore Database ekranında **Rules** sekmesine gir. [firesto
 
 ## 5. Bağlantıyı doğrula
 
-Canlıya geçmeden önce gizlilik ve hesap silme açıklamalarını güncelle. Web kimliklerini js/firebase-config.js içinde tanımla. Önce yerel ortamda iki ayrı test hesabıyla dene. Oturumsuz erişim, doğrulanmamış adres, başka kullanıcıya erişim ve yedek listeleme reddedilmeli. Kendi hesabında yedekleme, geri yükleme ve silme çalışmalı. Yedeksiz kullanılan araçların ağ bağlantısı gerektirmediğini kontrol et.
+Canlıya geçmeden önce gizlilik ve hesap silme açıklamalarını güncelle. Web kimlikleri js/firebase-config.js içinde tanımlı. Kurallar ve e-posta girişi hazır olunca aynı dosyada `cloudEnabled` değerini `true` yap. Önce yerel ortamda iki ayrı test hesabıyla dene. Oturumsuz erişim, doğrulanmamış adres, başka kullanıcıya erişim ve yedek listeleme reddedilmeli. Kendi hesabında yedekleme, geri yükleme ve silme çalışmalı. Yedeksiz kullanılan araçların ağ bağlantısı gerektirmediğini kontrol et.
 
 Yedek yalnızca pano adlarını, kart düzenlerini, kart parametrelerini ve uygulama ayarlarını içerir. Notlar, listeler, oyun kayıtları, konum geçmişi, PDF ve diğer dosyalar dahil edilmez. Uygulama veriyi uçtan uca şifrelemez. Cihazı sıfırlamak bulut yedeğini silmez.
 

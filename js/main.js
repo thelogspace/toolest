@@ -6,7 +6,7 @@ import { FACES } from './faces.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
-import { firebaseConfig } from './firebase-config.js';
+import { cloudEnabled } from './firebase-config.js';
 import { store, flush, onSave, shortcut, eraseDeviceData } from './store.js';
 import { claimEntrance, revealTool } from './entrance.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
@@ -1430,7 +1430,7 @@ function openSettings() {
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       link('cube', 'Pano şablonu', boardName(store.activeBoard), () => backThen(() => openTemplates()))),
     group('Veri yönetimi',
-      firebaseConfig ? link('net','Çevrimiçi yedek','E-posta hesabı · Panolar ve ayarlar',()=>backThen(()=>import('./cloud.js').then(m=>m.openCloud(sheet)))) : null,
+      cloudEnabled ? link('net','Çevrimiçi yedek','E-posta hesabı · Panolar ve ayarlar',()=>backThen(()=>import('./cloud.js').then(m=>m.openCloud(sheet)))) : null,
       link('shield','Cihaz verilerini sil','Fabrika ayarlarına dön',()=>backThen(openDeviceReset))),
     group('Uygulama',
       IN_APP ? null : link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
@@ -1445,7 +1445,7 @@ function openSettings() {
       link('info', 'Hakkında', `${APP_NAME} ${english?'and':'ve'} LogSpace`, () => backThen(() => openAbout('about'))),
       link('list', 'Sürüm notları', `${english?'Current version':'Şu an'} ${VERSION}`, () => backThen(() => openAbout('notes'))),
       link('shield', 'Gizlilik ve yasal metinler', 'Gizlilik, KVKK, kullanım koşulları', () => backThen(() => openAbout('legal')))),
-    h('p.note.center.dim', firebaseConfig?'Üyelik isteğe bağlıdır. Yedekler yalnızca isteğinle gönderilir.':english?`${APP_NAME} ${VERSION} · ${available.size} tools. No account required. Your data stays on this device.`:`${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
+    h('p.note.center.dim', cloudEnabled?'Üyelik isteğe bağlıdır. Yedekler yalnızca isteğinle gönderilir.':english?`${APP_NAME} ${VERSION} · ${available.size} tools. No account required. Your data stays on this device.`:`${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
   );
 }
 
