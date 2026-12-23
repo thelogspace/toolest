@@ -158,6 +158,7 @@ css('chaos', `
 .dice-card .roll-history{min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dice-card .cv-wrap{flex:1 1 auto;min-height:150px;aspect-ratio:auto!important;border-radius:18px;overflow:hidden;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;background:#10141c}
 .coin-card{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.tap-tip{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);padding:9px 14px;border-radius:18px;background:#10141ce8;color:white;font:600 14px var(--font);white-space:nowrap;pointer-events:none;z-index:2}
 .coin-stage{position:relative;display:grid;place-items:center;flex:1;min-height:118px;container-type:size;perspective:900px;cursor:pointer;border:0;background:transparent;padding:0}
 .coin-stage:before{content:"";position:absolute;inset:15% 12% 5%;background:radial-gradient(ellipse,#0006,transparent 69%);pointer-events:none}
 .coin{width:min(84cqw,82cqh,280px);aspect-ratio:1;position:relative;transform-style:preserve-3d}
@@ -218,12 +219,21 @@ function tableSprite(W, H, dpr) {
 const quarter = Math.PI / 2;
 const angles = [null,[0,0],[0,-quarter],[quarter,0],[-quarter,0],[0,quarter],[Math.PI,0]];
 
+function firstTapHint(ctx,area,key) {
+  if(ctx.store.get(key,false))return;
+  ctx.store.set(key,true);
+  const hint=h('span.tap-tip','Rastgele için dokun');
+  area.append(hint);
+  ctx.listen(area,'pointerdown',()=>hint.remove(),{once:true});
+  ctx.later(()=>hint.remove(),2000);
+}
+
 export default {
   'x06.01': { mount(ctx) { // Zar (a tab of 06.01 Rastgele seçici)
     ctx.fit = true;
     const S = ctx.store; let n = S.get('n', 2), last = S.get('last', null);
     const cv = canvasBox(ctx, 1, 'dice-cv', 2);
-    const sum = readout('—', '', 'mid'), hist = h('p.note.roll-history','Atmak için zarlara dokun veya fiskele'), results = [];
+    const sum = readout('—', '', 'mid'), hist = h('p.note.roll-history.keep'), results = [];
     let dice = [], s = 64, faces = null, mask = null, shadow = null, table = null, rolling = false, res = null, T = 0, dirty = true, buzz = 0;
     const R = () => Math.random();
     const sizeFor = () => Math.round(Math.max(36, Math.min(112, Math.min(cv.w, cv.h) * (n <= 2 ? .27 : n === 3 ? .24 : .21))));
@@ -372,8 +382,12 @@ export default {
       if (dist > 24 && f.vx !== undefined) roll([f.vx * 1.4, f.vy * 1.4]); else roll(); });
     cv.c.addEventListener('pointercancel', () => { fl = null; });
     const seg = segmented([1, 2, 3, 4, 5].map(i => [i, String(i)]), n, v => { if (rolling) { seg.set(n); return; } n = +v; S.set('n', n); sprites(); layout(restFaces()); sum.set('—', ''); });
-    const main = card(seg.el, cv.wrap, sum.el, row(btn('At', () => roll(), 'primary big')), hist); main.classList.add('dice-card', 'grow');
+    cv.wrap.setAttribute('role','button'); cv.wrap.tabIndex=0; cv.wrap.setAttribute('aria-label','Zar at');
+    ctx.listen(cv.wrap,'keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();roll();}});
+    firstTapHint(ctx,cv.wrap,'diceHintSeen');
+    const main = card(seg.el, cv.wrap, sum.el, hist); main.classList.add('dice-card', 'grow');
     const info = card(note('Sonuç kriptografik rastgele sayı üretecinden, zarlar atılmadan önce seçilir; yuvarlanma yalnızca gösterimdir. Zarları parmağınla fiskeleyerek de atabilirsin.')); info.classList.add('fit-hide');
+    ctx.listen(main,'click',e=>{if(!e.target.closest('.seg,.cv-wrap,button'))roll();});
     ctx.el.append(main, info);
     ctx.share = () => res && !rolling && ({ value: sum.el.firstChild.textContent, sub: n > 1 ? `${n} zar · ${res.join(' + ')}` : '1 zar', rows: results.slice(1, 5).map((v, i) => [`${i + 2}. önceki`, String(v)]), image: cv.c });
   } },
@@ -389,7 +403,7 @@ export default {
       unit=v; S.set('currency',v); mint(face,unit,false); out.set('—');
     });
     const stage=h('button.coin-stage',{type:'button','aria-label':'Paraya dokunarak at',onclick:flip},coin);
-    const launch=btn('Para at',flip,'primary big');
+    firstTapHint(ctx,stage,'coinHintSeen');
     function flip(){
       if(busy)return;
       busy=true;
@@ -411,8 +425,10 @@ export default {
     }
     ctx.cleanup(()=>coin.getAnimations().forEach(a=>a.cancel()));
     mint(face,unit,false);tally();
-    ctx.el.append(h('section.card.grow.coin-card',choices.el,stage,out.el,stats));
-    ctx.dock(row(launch));
+    const main=h('section.card.grow.coin-card',choices.el,stage,out.el,stats);
+    ctx.listen(main,'click',e=>{if(!e.target.closest('.seg,.coin-stage,button'))flip();});
+    ctx.el.append(main);
+
   } },
 
   'x06.03': { mount(ctx) { // Karar çarkı (the Çark tab of 06.03): a big flat wheel, the pointer on top, a hub to spin it; the options live in their own panel
@@ -592,6 +608,7 @@ export default {
     });
     const pan = P.pan, openPanel = P.open, closePanel = P.close, renderList = P.render;
     ctx.cleanup(() => cancelAnimationFrame(shRaf));
+    cv.onResize = draw;
     renderList(); P.changed(true);
     ctx.el.append(h('section.card.grow.wh-card', cv.wrap, out, row(P.btn, btn('Çevir', spin, 'primary big'))));
   } },

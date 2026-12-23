@@ -90,6 +90,13 @@ async function decodeQR(image){
 }
 globalThis.ToolestDevice={
   native:true,decodeQR,
+  async clearTimers(){
+    await queue;
+    const {notifications}=await alerts.getPending();
+    if(notifications.length)await alerts.cancel({notifications});
+    await alerts.removeAllDeliveredNotifications();
+    for(const key of Object.keys(localStorage))if(key.startsWith('alarms:'))localStorage.removeItem(key);
+  },
   async recognize(canvas,progress,signal) {
     const {createWorker}=(await import('tesseract.js')).default;
     const path=new URL('ocr/',document.baseURI).href;

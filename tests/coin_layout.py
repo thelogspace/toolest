@@ -16,7 +16,8 @@ for w,h in [(320,568),(360,640),(390,844)]:
     initial=rects()
     for t in ['1 TL','1 €','1 $']:
         tap(t)
-        tap('Para at')
+        p.locator('.coin-stage').tap()
+        p.wait_for_timeout(300)
         assert rects()==initial,(t,initial,rects())
     tap('Sayı')
     initial=rects()

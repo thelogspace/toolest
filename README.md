@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.104 · Oyunlar ve yerel veriler
+
+Altı oyunda daha geniş alan, dokunarak zar ve para atma, ilk açılışta çark çizimi ve iki aşamalı yerel sıfırlama. İsteğe bağlı Firebase bağlantısı için [kurulum](FIREBASE.md).
+
 ## 1.0.103 · Yazı tura ve sonuç alanları
 
 Yazı tura ilk kullanımda 1 TL ile açılır. Üç madeni paranın stilize çizimleri çevrimdışı oluşturulur. Sayı üretirken geçmiş ve sonuç alanı kartı büyütmez.

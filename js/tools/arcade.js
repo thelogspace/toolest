@@ -7,7 +7,12 @@ import { reduced } from '../motion.js';
 import { PAL, BOX, ROT, TOP, fits, landY, bag, fullRows, collapse, block, rrect, mix, firefly, reeds, berry, SNAKE, snakeAuto, theme, onTheme, fieldBg } from '../lib/arcade.js';
 
 css('arcade', `
-.ga-card{display:flex;flex-direction:column;gap:8px;padding:10px}
+.ga-card{display:flex;flex-direction:column;gap:7px}
+.tv-scroll.compact:has(.ga-card){padding-inline:calc(var(--safe-l) + 8px) calc(var(--safe-r) + 8px)}
+.tv-scroll.compact .tool-body > .ga-card{display:flex;flex-direction:column;gap:7px;padding:0;background:none;box-shadow:none;border:0}
+.ga-card .ga-hud{background:var(--fill2);border-radius:14px;padding:3px;gap:3px}
+.ga-hud .ga-st{background:transparent}
+.ga-hud .ga-ib{min-height:44px}
 .ga-hud{display:flex;align-items:stretch;gap:6px;flex:none}
 .ga-st{flex:1 1 0;min-width:0;padding:5px 10px 6px;border-radius:14px;background:var(--fill2)}
 .ga-st small{display:block;font-size:11px;font-weight:600;color:var(--dim);white-space:nowrap}

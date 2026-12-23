@@ -75,7 +75,24 @@ state.recents = [...new Set((state.recents || []).map(id => MERGED[id] ? MERGED[
 }
 delete state.settings.depth; delete state.settings.parallax;   // 1.0.40: no parallax
 
-let saveTimer = 0, dirty = false, failed = false;
+let saveTimer = 0, dirty = false, failed = false, erased = false;
+function stopSaving() {
+  erased = true; dirty = false; clearTimeout(saveTimer);
+}
+addEventListener('storage',e=>{
+  if(e.key===KEY && e.newValue===null && !erased){ stopSaving(); location.reload(); }
+});
+export async function eraseDeviceData() {
+  if (globalThis.indexedDB) await new Promise((resolve,reject)=>{
+    const req=indexedDB.deleteDatabase('toolest-pdf');
+    req.onsuccess=resolve;
+    req.onerror=()=>reject(req.error);
+  });
+  await globalThis.ToolestDevice?.clearTimers?.();
+  localStorage.removeItem(KEY+'.undo');
+  localStorage.removeItem(KEY);
+  stopSaving();
+}
 const saveListeners = new Set();
 export function onSave(fn) {
   saveListeners.add(fn);
@@ -84,7 +101,7 @@ export function onSave(fn) {
 }
 export function flush() {
   clearTimeout(saveTimer);
-  if (!dirty) return !failed;
+  if (erased || !dirty) return !failed;
   const was = failed;
   try {
     // Never overwrite an existing record if startup could not read it.
@@ -97,6 +114,7 @@ export function flush() {
   return !failed;
 }
 function save() {
+  if (erased) return;
   dirty = true; clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 120);
 }

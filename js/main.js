@@ -6,7 +6,8 @@ import { FACES } from './faces.js';
 import { ToolView } from './toolview.js';
 import { openSheet } from './sheet.js';
 import { fb } from './feedback.js';
-import { store, flush, onSave, shortcut } from './store.js';
+import { firebaseConfig } from './firebase-config.js';
+import { store, flush, onSave, shortcut, eraseDeviceData } from './store.js';
 import { claimEntrance, revealTool } from './entrance.js';
 import { applyEasingVars, Spring, Velocity, reduced } from './motion.js';
 import { icon, glyphMarkup, toolMarkup } from './icons.js';
@@ -774,7 +775,7 @@ function mountTool(id, body, instance) {
         w = page.clientWidth; height = page.clientHeight;
         page.classList.remove('compact');
       }
-      if (tabbed || page.scrollHeight > page.clientHeight + 2 || id === '02.03' || id === '01.12') page.classList.add('compact');
+      if (tabbed || id.startsWith('14.') || page.scrollHeight > page.clientHeight + 2 || id === '02.03' || id === '01.12') page.classList.add('compact');
       // Measure against the full toolbar, even when it is already collapsed.
       const title = page.querySelector('h1');
       const longTitle = page.classList.contains('compact') && title && title.textContent.length > Math.max(16, (w-215)/8);
@@ -1428,6 +1429,9 @@ function openSettings() {
       link('edit', 'Kartları düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
       link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       link('cube', 'Pano şablonu', boardName(store.activeBoard), () => backThen(() => openTemplates()))),
+    group('Veri yönetimi',
+      firebaseConfig ? link('net','Çevrimiçi yedek','E-posta hesabı · Panolar ve ayarlar',()=>backThen(()=>import('./cloud.js').then(m=>m.openCloud(sheet)))) : null,
+      link('shield','Cihaz verilerini sil','Fabrika ayarlarına dön',()=>backThen(openDeviceReset))),
     group('Uygulama',
       IN_APP ? null : link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
       offLink,
@@ -1441,7 +1445,7 @@ function openSettings() {
       link('info', 'Hakkında', `${APP_NAME} ${english?'and':'ve'} LogSpace`, () => backThen(() => openAbout('about'))),
       link('list', 'Sürüm notları', `${english?'Current version':'Şu an'} ${VERSION}`, () => backThen(() => openAbout('notes'))),
       link('shield', 'Gizlilik ve yasal metinler', 'Gizlilik, KVKK, kullanım koşulları', () => backThen(() => openAbout('legal')))),
-    h('p.note.center.dim', english?`${APP_NAME} ${VERSION} · ${available.size} tools. No account required. Your data stays on this device.`:`${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
+    h('p.note.center.dim', firebaseConfig?'Üyelik isteğe bağlıdır. Yedekler yalnızca isteğinle gönderilir.':english?`${APP_NAME} ${VERSION} · ${available.size} tools. No account required. Your data stays on this device.`:`${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
   );
 }
 
@@ -1643,6 +1647,30 @@ function openAbout(tab = 'about') {
 }
 
 // Layout backup: a small JSON file with the cube layout and settings (optionally every tool's data).
+function openDeviceReset(){
+  const s=sheet({title:'Cihaz verilerini sil',detent:'tall'});
+  const status=h('p.note',{'aria-live':'polite'});
+  let pending=false;
+  const erase=holdButton('Silmek için 2 saniye basılı tut',async()=>{
+    if(pending || !erase.isConnected || document.hidden)return;
+    pending=true;
+    if(!await ask('Tüm yerel kayıtlar ve PDF taslakları kalıcı olarak silinsin mi? Bu işlem geri alınamaz.','Evet, cihazdan sil')){
+      pending=false;return;
+    }
+    erase.disabled=true;status.textContent='Siliniyor…';
+    try{
+      await eraseDeviceData();
+      location.replace(location.pathname);
+    }catch{
+      status.textContent='Silme tamamlanamadı. Diğer Toolest sekmelerini kapatıp tekrar dene.';
+      pending=false;erase.disabled=false;
+    }
+  },{ms:2000});
+  s.body.append(h('p','Panolar, ayarlar, notlar, listeler, oyun kayıtları, zamanlayıcılar ve PDF taslakları bu cihazdan silinir.'),
+    h('p.note','İndirdiğin dosyalar ve çevrimiçi yedekler korunur. PDF taslaklarını ayrı olarak dışa aktar.'),
+    btn('Önce yedek al',()=>backThen(openBackup),'ghost'),erase,status);
+}
+
 function openBackup() {
   const s = sheet({ title: 'Düzen yedeği', detent: 'half', cls: 'backup' });
   let withTools = false;
