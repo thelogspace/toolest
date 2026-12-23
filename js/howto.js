@@ -802,7 +802,7 @@ export const HOWTO = {
   ] },
   '14.02': { steps: [
     'Duvarlı ya da Geçişli kenar, hız ve labirenti seç (Açık, Çerçeve, Koridor, Sütun, Köşe); Başla’ya dokun.',
-    'Alanın sol yarısına dokun: yılan kendi soluna döner. Sağ yarısı: sağa.',
+    'Yılan yatay giderken yukarı veya aşağı, dikey giderken sağa veya sola kaydır.',
     'Meyveleri topla ve uza; altın meyve 5 puan.',
     'Kendine, labirent duvarına ya da (Duvarlı modda) kenara çarparsan oyun biter.',
   ], tips: [

@@ -13,7 +13,7 @@ css('arcade', `
 .ga-st small{display:block;font-size:11px;font-weight:600;color:var(--dim);white-space:nowrap}
 .ga-st b{display:block;font:700 19px/1.2 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ga-ib{all:unset;flex:none;width:44px;border-radius:14px;background:var(--fill2);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.ga-ib svg,.ga-dock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.ga-ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .ga-ib:active{transform:scale(.92)}
 .ga-ib.off{opacity:.55}
 .ga-card .cv-wrap{position:relative;flex:1 1 auto;min-height:240px;aspect-ratio:auto!important;border-radius:18px;overflow:hidden;touch-action:none}
@@ -33,23 +33,9 @@ css('arcade', `
 .ga-ov .btn{min-width:min(220px,70vw)}
 .ga-ov .btn.ghost{color:#fff;background:rgba(255,255,255,.1)}
 .ga-ov .seg{min-width:min(280px,76vw);--ink:#fff;--fill2:rgba(255,255,255,.1);--line:rgba(255,255,255,.12);--thumb:rgba(255,255,255,.22);--card-rim:rgba(255,255,255,.25);--soft-sh:rgba(0,0,0,.3)}
-.ga-dock{display:grid;gap:8px;max-width:760px;margin:0 auto}
-.ga-dock .btn{padding:0;display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none}
-.ga-dock .btn svg{width:26px;height:26px;stroke-width:2.3}
 @media (max-height:600px){.ga-hud .ga-st{padding:3px 9px 4px}.ga-st b{font-size:16px}.ga-ov{gap:6px}.ga-ov .ga-opt{display:none}}
-/* a phone on its side: the keys leave the bottom strip and sit at the thumbs, over the field's lower corners */
-.ga-side{display:none}
 @media (orientation:landscape) and (max-height:560px){
-  .tool-dock:has(> .ga-dock){display:none}
-  .tv-scroll:has(> .tool-dock > .ga-dock){padding-bottom:calc(var(--safe-b) + 10px)}
   .ga-card .cv-wrap{min-height:170px}
-  .ga-side{display:flex;position:absolute;bottom:10px;gap:8px;z-index:1}
-  .ga-side.l{left:10px}.ga-side.r{right:10px}
-  .ga-side.cross{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:2px}
-  .ga-side.cross>:nth-child(1){grid-area:2/1}.ga-side.cross>:nth-child(2){grid-area:1/2}.ga-side.cross>:nth-child(3){grid-area:3/2}.ga-side.cross>:nth-child(4){grid-area:2/3}
-  .ga-side .btn{width:52px;height:52px;min-height:0;padding:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none}
-  .ga-side.cross .btn{width:46px;height:46px}
-  .ga-side svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
 }
 `);
 
@@ -59,12 +45,10 @@ export const I = {
   mute: '<path d="M4 9.8v4.4h3.4L12 18V6L7.4 9.8z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
   left: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', right: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
   up: '<path d="M5.5 15L12 8.5l6.5 6.5"/>', down: '<path d="M5.5 9L12 15.5 18.5 9"/>',
-  turnL: '<path d="M17 19v-6.5A4.5 4.5 0 0 0 12.5 8H6"/><path d="M9.5 4.5L6 8l3.5 3.5"/>', turnR: '<path d="M7 19v-6.5A4.5 4.5 0 0 1 11.5 8H18"/><path d="M14.5 4.5L18 8l-3.5 3.5"/>',
 
 };
 export const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-const SIDE_Q = '(orientation: landscape) and (max-height: 560px)';
-export const sideKeys = () => matchMedia(SIDE_Q).matches;
+
 export const n0 = v => fmt(v, 0);
 export const mmss = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -112,22 +96,6 @@ export function keyboard(ctx, binds) {
   const all = () => { for (const c in tms) stop(c); };
   ctx.listen(window, 'blur', all); ctx.cleanup(all);
 }
-// An on-screen key: acts on touch-down (no click delay), repeats while held if asked
-export function padKey(ctx, label, icon, fn, { repeat = false, up = null } = {}) {
-  const b = h('button.btn', { type: 'button', 'aria-label': label, html: ico(icon) });
-  let tm = 0, down = false;
-  const stop = () => { clearTimeout(tm); tm = 0; if (down) { down = false; up && up(); } };
-  b.addEventListener('pointerdown', e => {
-    e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} down = true; fn();
-    if (repeat) { const go = d => { tm = setTimeout(() => { fn(); go(50); }, d); }; go(165); }
-  });
-  b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
-  b.addEventListener('click', e => { if (e.detail === 0) { fn(); up && up(); } });   // Enter / Space / a screen reader
-  b.addEventListener('contextmenu', e => e.preventDefault());
-  ctx.cleanup(stop);
-  return b;
-}
-
 // ————————————————————————————— 14.01 Blok Yağmuru —————————————————————————————
 const C1 = 9, R1 = 20;
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1], [-2, 0], [2, 0]];
@@ -433,8 +401,7 @@ function snake(ctx) {
   const mazeName = () => MAZES.find(m => m[0] === maze)[1];
   let C = 15, R = 19, body = [], prev = [], dir = [1, 0], q = [], food = [0, 0], gold = null, grow = 0, acc = 0, rate = 7, score = 0, eaten = 0;
   let state = 'ready', dying = 0, parts = [], pops = [], t = 0, ms = 0, blink = 3, mouth = 0, mAng = 0, L = null, bg = null, gridKey = '';
-  const ew = () => sideKeys() ? Math.max(cv.w * .5, cv.w - 160) : cv.w;   // the width left between the side keys
-  const pickGrid = () => { const base = Math.min(ew(), cv.h) / 15.5; C = clamp(Math.floor(ew() / base), 11, 30); R = clamp(Math.floor(cv.h / base), 11, 36); walls = maze === 'none' ? null : mazeOf(maze, C, R); };
+  const pickGrid = () => { const base = Math.min(cv.w, cv.h) / 15.5; C = clamp(Math.floor(cv.w / base), 11, 30); R = clamp(Math.floor(cv.h / base), 11, 36); walls = maze === 'none' ? null : mazeOf(maze, C, R); };
   const free = () => { const occ = new Set(body.map(([x, y]) => y * C + x)); if (gold) occ.add(gold.y * C + gold.x); const f = []; for (let i = 0; i < C * R; i++) if (!occ.has(i) && !(walls && walls[i]) && i !== food[1] * C + food[0]) f.push(i); return f; };
   const placeFood = () => { const f = free(); if (!f.length) return false; const i = f[Math.floor(Math.random() * f.length)]; food = [i % C, Math.floor(i / C)]; return true; };
   function reset() {
@@ -491,7 +458,7 @@ function snake(ctx) {
     const z = segmented(MAZES, maze, v => { maze = v; S.set('maze', v); pickGrid(); reset(); fitGrid(); showBest(); sh.set('best', n0(bestOf())); });
     showBest();
     sh.show('', h('h2', 'Yılancık'), h('p', 'Meyveleri topla, uzadıkça hızlan. Duvara da kendi kuyruğuna da çarpma.'), m.el, p.el, h('p.ga-help.ga-opt', 'Labirent'), z.el, playBtn('Başla', start),
-      h('p.ga-help.ga-opt', 'İki tuşla oynanır: yılan kendi soluna ya da sağına döner. Alanın sol ya da sağ yarısına dokunmak da olur. Altın meyve 5 puan.'), bl);
+      h('p.ga-help.ga-opt', 'Dönmek istediğin yöne kaydır. Altın meyve 5 puan.'), bl);
   }
   function over(rec) {
     sh.show('', h('h2', 'Yılancık yoruldu'), h('div.ga-big', n0(score)), rec && score ? h('div.ga-rec', 'YENİ REKOR') : h('p.ga-help', `Rekor ${n0(bestOf())}`),
@@ -502,7 +469,7 @@ function snake(ctx) {
 
   function fitGrid() {
     if (!cv.w) return;
-    const s = Math.floor(Math.min(ew() / C, cv.h / R)), ox = Math.round((cv.w - s * C) / 2), oy = Math.round((cv.h - s * R) / 2);
+    const s = Math.floor(Math.min(cv.w / C, cv.h / R)), ox = Math.round((cv.w - s * C) / 2), oy = Math.round((cv.h - s * R) / 2);
     L = { s, ox, oy };
     const d = cv.dpr, c = document.createElement('canvas'); c.width = Math.round(cv.w * d); c.height = Math.round(cv.h * d); const g = c.getContext('2d'); g.scale(d, d);
     const T = theme(), edge = T.light ? 'rgba(20,130,90,' : 'rgba(120,255,200,';
@@ -588,11 +555,29 @@ function snake(ctx) {
     draw(state === 'play' || state === 'ready' ? Math.min(1, acc) : 1);
     return state !== 'pause' && state !== 'over' || parts.length > 0 || pops.length > 0;
   });
-  // a touch on the field's left half turns left, on the right half turns right
-  cv.c.addEventListener('pointerdown', e => { const r = cv.c.getBoundingClientRect(); turn(e.clientX - r.left < r.width / 2 ? -1 : 1); });
-  const tl = () => padKey(ctx, 'Sola dön', 'turnL', () => turn(-1)), tr = () => padKey(ctx, 'Sağa dön', 'turnR', () => turn(1));
-  ctx.dock(h('div.ga-dock', { style: { gridTemplateColumns: 'repeat(2,1fr)' } }, tl(), tr()));
-  cv.wrap.append(h('div.ga-side.l', tl()), h('div.ga-side.r', tr()));
+  // One perpendicular turn per swipe, including turns queued between grid steps.
+  let swipe = null;
+  cv.c.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || state !== 'play') return;
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { cv.c.setPointerCapture(e.pointerId); } catch {}
+  });
+  const steer = e => {
+    if (!swipe || swipe.id !== e.pointerId) return;
+    const x = e.clientX - swipe.x, y = e.clientY - swipe.y;
+    const ax = Math.abs(x), ay = Math.abs(y);
+    if (Math.max(ax, ay) < 12 || Math.max(ax, ay) < Math.min(ax, ay) * 1.2) return;
+    swipe = null;
+    if (state !== 'play') return;
+    const [dx, dy] = q.at(-1) || dir;
+    if (dx && ay > ax) turn(dx * Math.sign(y));
+    if (dy && ax > ay) turn(-dy * Math.sign(x));
+  };
+  const release = e => { if (swipe?.id === e.pointerId) swipe = null; };
+  cv.c.addEventListener('pointermove', steer);
+  cv.c.addEventListener('pointerup', e => { steer(e); release(e); });
+  cv.c.addEventListener('pointercancel', release);
+  cv.c.addEventListener('lostpointercapture', release);
   keyboard(ctx, { ArrowLeft: [() => turn(-1)], ArrowRight: [() => turn(1)], KeyA: [() => turn(-1)], KeyD: [() => turn(1)],
     KeyP: [() => state === 'play' ? pause() : resume()], Enter: [() => { if (state === 'ready' || state === 'over') start(); else if (state === 'pause') resume(); }] });
   ctx.share = () => ({ value: `${n0(score)} puan`, sub: 'Yılancık', rows: [['Rekor', n0(bestOf())], ['Boy', String(body.length)], ['Kip', mode === 'wall' ? 'Duvarlı' : 'Geçişli'], ['Labirent', mazeName()]], image: cv.c });
