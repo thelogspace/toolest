@@ -16,6 +16,10 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.1.002', date: '2026-12-23', title: 'Daha hafif pano renkleri', notes: [
+    'Pano rengi ekranın üst %15’inde yumuşakça kaybolur.',
+    'Bir yıldan uzun süre giriş yapılmayan hesapların verilerinin silinebileceği kullanım koşullarına ve gizlilik metinlerine eklendi.',
+  ] },
   { v: '1.1.001', date: '2026-12-23', title: 'Pano renkleri', notes: [
     'İlk sayfanın arka planı korundu. Diğer sayfalardaki hafif renk geçişleri kaydırırken parmağını takip ediyor.',
   ] },
@@ -664,13 +668,14 @@ export const ABOUT = {
   disclaimer: 'Toolest’teki ölçümler cihazının sensörlerine ve işletim sisteminin izin verdiği verilere dayanır; profesyonel ölçüm aletlerinin yerini tutmaz. Namaz vakitleri, astronomi ve hava değerleri hesaplanmış ya da modellenmiş değerlerdir; ibadet, seyir ve güvenlik kararlarında resmî kaynakları esas al.',
 };
 
+const INACTIVE_ACCOUNT = 'Hesabınıza bir yıldan uzun süre giriş yapmazsanız hesap bilgileriniz ve çevrimiçi yedekleriniz silinebilir. Bu süreden sonra söz konusu verilerin saklanacağı veya geri yüklenebileceği garanti edilmez. Bu işlem cihazınızdaki yerel verileri silmez.';
 const TR_LEGAL = [
   { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
-    { h: 'Kısaca', p: ['Toolest araçlarını üyelik olmadan kullanabilirsiniz. Uygulama kendiliğinden çevrimiçi yedek oluşturmaz.'] },
+    { h: 'Kısaca', p: ['Toolest araçlarını üyelik olmadan kullanabilirsiniz. Hesabınıza giriş yaptığınızda otomatik yedekleme varsayılan olarak açılır.'] },
     { h: 'İsteğe bağlı çevrimiçi yedek', p: [
       'Web’de çevrimiçi yedek ekranını açtığınızda Google giriş bileşenleri yüklenir. Google ile devam ederseniz seçilen hesabın kimliği ve doğrulanmış e-posta adresi Firebase üzerinden kullanılır. E-posta ile üyelik, doğrulama ve parola işlemleri için e-posta adresiniz ve giriş bilgileriniz Google Firebase Authentication hizmetine gönderilir. Toolest parolanızı cihazda saklamaz. Firebase oturumu cihazınızda saklanır. Çıkış yaparak otomatik yedeklemeyi durdurabilirsiniz.',
       'Elle yedeklediğinizde veya giriş sonrası varsayılan olarak açık olan otomatik yedekleme çalıştığında pano adları, kart yerleşimleri, kart parametreleri ve ayarlarınız Google Cloud Firestore’a gönderilir. Kartlarınıza verdiğiniz adlar kişisel bilgiler içerebilir. Not içerikleri, dosyalar, istatistikler ve araç kayıtları bu yedeğe dahil edilmez. Yedek uçtan uca şifrelenmez.',
-      'Cihazı sıfırlamak çevrimiçi yedeği silmez. Çevrimiçi yedek ekranından yedeğinizi ayrı olarak silebilir veya yedekle birlikte hesabınızı kaldırabilirsiniz.'] },
+      'Cihazı sıfırlamak çevrimiçi yedeği silmez. Çevrimiçi yedek ekranından yedeğinizi ayrı olarak silebilir veya yedekle birlikte hesabınızı kaldırabilirsiniz.', INACTIVE_ACCOUNT] },
     { h: 'Cihazınızda kalan bilgiler', p: [
       'PDF merkezinde Taslağı kaydet seçeneğini kullanırsanız eklediğiniz dosyalar ve sayfalar cihazınızda uygulamanın ayrı yerel veritabanında (IndexedDB) tutulur. Bu taslak düzen yedeğine dahil değildir. Proje bölümünden silebilirsiniz.',
       'Ayarlarınız, kart düzeniniz, araçlara girdiğiniz veriler (notlar, listeler, zamanlayıcılar gibi) ve kullanım istatistikleriniz (hangi aracı kaç kez ve ne kadar süre açtığınız) uygulamanın cihazınızdaki yerel depolamasında (localStorage) tutulur.',
@@ -695,7 +700,7 @@ const TR_LEGAL = [
     { h: 'İşleme amacı ve hukuki sebep', p: ['E-posta yazışmaları, başvurunuzun yanıtlanması amacıyla KVKK m. 5/2-c (bir sözleşmenin kurulması veya ifası) ve m. 5/2-f (meşru menfaat) hukuki sebeplerine dayanılarak işlenir.', 'Açık rızaya dayanan bir işleme faaliyeti yoktur; bu nedenle açık rıza metni sunulmamaktadır.'] },
     { h: 'Toplama yöntemi', p: ['Destek talepleri e-posta ile alınır. İsteğe bağlı çevrimiçi hizmet etkin olduğunda kullanıcı tarafından girilen hesap bilgileri ve yedekler elektronik ortamda Firebase’e iletilir.'] },
     { h: 'Aktarım', p: ['İsteğe bağlı çevrimiçi hizmeti kullanırsanız kimlik doğrulama ve yedekleme için Google Firebase kullanılır. Bu hizmetler kapsamında bilgiler yurt dışında işlenebilir. Kişisel verileriniz ayrıca kanunen yetkili kamu kurum ve kuruluşlarının talebi halinde ve hukuki yükümlülük kapsamında bu mercilere aktarılabilir. Verileriniz satılmaz ve reklam amacıyla kullanılmaz.', 'Web sürümünün ve test dosyalarının barındığı GitHub Pages hizmetini sunan GitHub, web sürümünü açtığınızda ya da bir test başlattığınızda işlediği IP adresi gibi teknik veriler bakımından kendi gizlilik bildirimine tabi, ayrı bir veri sorumlusudur.'] },
-    { h: 'Saklama süresi', p: ['E-posta yazışmaları, başvurunun sonuçlanmasından sonra olası uyuşmazlıklar için zamanaşımı süresi boyunca saklanır, ardından silinir.'] },
+    { h: 'Saklama süresi', p: [INACTIVE_ACCOUNT, 'E-posta yazışmaları, başvurunun sonuçlanmasından sonra olası uyuşmazlıklar için zamanaşımı süresi boyunca saklanır, ardından silinir.'] },
     { h: 'KVKK m. 11 kapsamındaki haklarınız', p: [
       'Kişisel verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini, KVKK m. 7 çerçevesinde silinmesini veya yok edilmesini ve bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme, münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonuç çıkmasına itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğramanız halinde zararın giderilmesini talep etme haklarına sahipsiniz.',
       `Başvurularınızı, Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ’e uygun olarak ${LEGAL_CONTACT} adresine e-posta ile iletebilirsiniz. Başvurular en geç 30 gün içinde ücretsiz olarak sonuçlandırılır.`] },
@@ -706,7 +711,8 @@ const TR_LEGAL = [
     { h: 'Sağlık ve güvenlik', p: ['El feneri, ekran testleri ve bazı görsel araçlar parlak ya da hızla değişen ışık gösterebilir; ışığa duyarlıysanız dikkatli kullanın. Uzun kullanımda cihaz ısınabilir ve pil daha hızlı tükenebilir.'] },
     { h: 'Fikri haklar', p: ['Uygulamanın yazılımı, görünümü, logosu ve adı LogSpace’e aittir. Araçlarla ürettiğiniz notlar, listeler ve sonuçlar sizindir.', 'Anılan marka ve ürün adları sahiplerine aittir; Toolest bu kuruluşlarla bağlantılı değildir. QR Code, DENSO WAVE INCORPORATED’ın tescilli markasıdır. Bluetooth® kelime markası Bluetooth SIG, Inc.’e aittir. Namaz vakitleri Diyanet İşleri Başkanlığı’nın yöntemiyle hesaplanır; Toolest Diyanet’in resmî uygulaması değildir.', 'Uygulamada kullanılan açık verilerin lisansları “Açık kaynak lisansları” bölümündedir.'] },
     { h: 'Kullanım kuralları', p: ['Uygulamayı kanuna aykırı amaçlarla, başkalarının kişilik haklarını ihlal edecek biçimde (ör. habersiz kayıt) ya da başkalarının ağlarına ve cihazlarına izinsiz erişmek için kullanamaz; uygulamayı kopyalayıp başka bir ad altında yayımlayamaz ve güvenliğini veya çalışmasını bozacak girişimlerde bulunamazsınız.'] },
-    { h: 'Garanti ve sorumluluk', p: ['Uygulama “olduğu gibi” ve herhangi bir garanti verilmeksizin sunulur. Kanunen sınırlandırılamayan haller (kast ve ağır kusur dahil) ile tüketici olarak sahip olduğunuz yasal haklar saklı kalmak üzere LogSpace; ölçüm hataları, cihaz ısınması, pil yıpranması, veri kaybı ve benzeri doğrudan veya dolaylı zararlardan sorumlu değildir. Verileriniz yalnızca cihazınızda saklandığından, düzeninizi Ayarlar › Düzen yedeği ile dosya olarak saklamanızı öneririz.'] },
+    { h: 'Uzun süre kullanılmayan hesaplar', p: [INACTIVE_ACCOUNT] },
+    { h: 'Garanti ve sorumluluk', p: ['Uygulama “olduğu gibi” ve herhangi bir garanti verilmeksizin sunulur. Kanunen sınırlandırılamayan haller (kast ve ağır kusur dahil) ile tüketici olarak sahip olduğunuz yasal haklar saklı kalmak üzere LogSpace; ölçüm hataları, cihaz ısınması, pil yıpranması, veri kaybı ve benzeri doğrudan veya dolaylı zararlardan sorumlu değildir. Ayarlar › Veriler › Yerel yedek bölümünden ayrıca bir yedek dosyası oluşturmanızı öneririz.'] },
     { h: 'Değişiklikler, uygulanacak hukuk ve iletişim', p: ['Bu koşullar güncellenebilir; güncel hali her zaman uygulamada yer alır. Bu koşullara Türkiye Cumhuriyeti hukuku uygulanır; tüketici olarak yerleşim yerinizdeki tüketici hakem heyetlerine ve mahkemelere başvurma hakkınız saklıdır.', `İletişim: ${LEGAL_CONTACT}`] },
   ] },
   { id: 'oss', title: 'Açık kaynak lisansları', sub: 'Uygulamadaki veriler ve lisansları', sections: [

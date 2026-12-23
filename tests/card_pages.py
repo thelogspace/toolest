@@ -66,6 +66,10 @@ def check_games(expected):
 
 check_games(True)
 assert tints()==[['269',0.1]]
+assert p.evaluate("""() => {
+  const tint = document.querySelector('.page-tint').getBoundingClientRect();
+  return tint.top === 0 && Math.abs(tint.height - innerHeight * 0.15) < 1;
+}""")
 swipe([45,90,180,290])
 p.wait_for_function("""() => [...document.querySelectorAll('.page')].every(el =>
     el.style.visibility === 'hidden' || (!el.classList.contains('turning') &&

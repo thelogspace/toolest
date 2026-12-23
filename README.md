@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.1.002 · Hafif pano renkleri
+
+Renk geçişi üst %15 ile sınırlandı. Bir yıldan uzun süre giriş yapılmayan hesaplara ilişkin saklama koşulu güncellendi.
+
 ## 1.1.001 · Pano renkleri
 
 İlk sayfa mevcut temayı korur. Sonraki sayfalarda en fazla %10 opaklıktaki renk katmanları kaydırma hareketiyle birlikte değişir.
