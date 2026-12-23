@@ -41,6 +41,7 @@ for width,height in [(320,568),(390,844),(1366,768),(360,740)]:
     })""")
 print('Home OK')
 press('#setBtn')
+p.locator('.settings-nav [data-v=help]').tap()
 p.get_by_text('Rehberi göster',exact=True).tap()
 p.wait_for_timeout(750)
 press('.guide .primary')

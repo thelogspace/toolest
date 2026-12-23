@@ -45,7 +45,7 @@ const DEFAULT_LOC = { lat: 41.0082, lon: 28.9784, name: 'İstanbul' };
 const ns = (v, p, n) => `${Math.abs(v).toFixed(1)}°${v >= 0 ? p : n}`;
 function placeOf() {
   const l = store.tool('_global').get('loc', null), p = l || DEFAULT_LOC, name = p.name || `${ns(p.lat, 'K', 'G')} ${ns(p.lon, 'D', 'B')}`;
-  return { short: l ? name : `${name} · varsayılan`, long: l ? name : `${name} (varsayılan konum; Ayarlar › Konum'dan değiştir)` };
+  return { short: l ? name : `${name} · varsayılan`, long: l ? name : `${name} (varsayılan konum; Ayarlar › Pano › Konum'dan değiştir)` };
 }
 // a CSS colour (a variable, color-mix…) as the plain rgb() a canvas understands, resolved where it is used
 function cssColor(el, v) { const e = document.createElement('i'); e.style.cssText = `display:none;color:${v}`; el.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }

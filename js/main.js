@@ -989,7 +989,7 @@ async function showHelp() {
   const hb = await howtoBlock(a.id); if (hb) s.body.append(hb);
   if (a.help) { if (hb) s.body.append(h('h4.howto-h', 'Notlar')); s.body.append(a.help); }
   const nd = toolById[a.id].needs || [];
-  if (nd.length) s.body.append(h('p.note', `Gerekenler: ${nd.map(n => CAPS[n.cap].name + (n.need ? '' : ' (isteğe bağlı)')).join(', ')}. İzin durumu: Ayarlar › İzinler ve cihaz desteği.`));
+  if (nd.length) s.body.append(h('p.note', `Gerekenler: ${nd.map(n => CAPS[n.cap].name + (n.need ? '' : ' (isteğe bağlı)')).join(', ')}. İzin durumu: Ayarlar › Veriler › İzinler ve cihaz desteği.`));
   const id = a.id;
   s.body.append(btn('Bu araçla ilgili sorun bildir', () => backThen(() => openReport(id)), 'ghost'));
 }
@@ -1038,7 +1038,7 @@ const saveAlert = h('button.save-alert', { type:'button', hidden:true, 'aria-liv
       const data = JSON.stringify(store.exportState(true, VERSION));
       download(data, 'toolest-yedek-'+new Date().toISOString().slice(0,10)+'.json', 'application/json');
     }),
-    h('p.note','Geri yüklemek için Ayarlar › Düzen yedeği bölümünü kullan.'));
+    h('p.note','Geri yüklemek için Ayarlar › Veriler › Düzen yedeği bölümünü kullan.'));
   saveAlert.hidden = true;
 }}, 'Kaydedilemedi ▾');
 let saveFailed = false;
@@ -1456,53 +1456,63 @@ function themePicker(cur, onPick) {
   return h('div.th-pick', { role: 'radiogroup', 'aria-label': tr('Tema') }, ...btns);
 }
 function openSettings() {
-  const s = sheet({ title: 'Ayarlar', detent: 'tall', cls: 'settings' });
+  const s = sheet({ title: 'Ayarlar', detent: innerHeight < 680 ? 'full' : 'tall', cls: 'settings' });
   const S = store.settings, set = (k, v) => store.setSetting(k, v);
-  const group = (title, ...kids) => h('div.group', h('div.group-l', tr(title)), ...kids);
+  const list = (...rows) => h('div.settings-list', ...rows);
   const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', tr(text)), sub ? h('small', ['Konum','Pano şablonu'].includes(text)?sub:tr(sub)) : null), icon('back', 'set-chev'));
   const offLink = link('net', 'Çevrimdışı kullanım', 'Denetleniyor…', () => backThen(() => openOffline()));
   offlineState().then(o => { const sm = offLink.querySelector('small'); if (sm) sm.textContent = tr(o.sub); });
   const locLink = link('earth', 'Konum', sharedLoc() ? placeText(sharedLoc()) : `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`, () => backThen(() => pickShared()));
   const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast(english?'Location cleared · Istanbul is the default':'Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`; forgetB.remove(); });
-  s.body.append(
-    group('Görünüm',
-      h('label',english?'Language · English preview':'Dil · İngilizce önizleme',
+  const pages = {
+    general: h('div.settings-page',
+      h('label.settings-lang',english?'Language':'Dil',
         h('select.input',{onchange:e=>{set('language',e.target.value);flush();location.reload();}},
           ...[['auto',english?'Device (mobile)':'Cihaz dili (mobil)'],['tr','Türkçe'],['en','English']].map(([v,t])=>h('option',{value:v,selected:(S.language||'auto')===v},t)))) ,
-      themePicker(S.theme, v => { set('theme', v); applyTheme(); board.refreshFaces(); })),
-    group('His',
+      themePicker(S.theme, v => { set('theme', v); applyTheme(); board.refreshFaces(); }),
+      h('div.sub-l', english?'Motion':'Hareket'),
       segmented([['soft', 'Yumuşak'], ['tok', 'Tok'], ['snappy', 'Çevik']], S.feel, v => { set('feel', v); applyEasingVars(); fb.thock(); }).el,
       scrubber({ label:tr('Ses'), value: S.volume, format: v => v <= 0 ? tr('Kapalı') : Math.round(v * 100) + '%', onInput: v => set('volume', v), onChange: () => { fb.unlock(); fb.thock(); } }).el,
       h('div.sub-l', tr('Titreşim')),
       segmented([[0, 'Kapalı'], [1, 'Hafif'], [2, 'Orta'], [3, 'Güçlü']], S.haptic, v => { set('haptic', +v); fb.thock(); }).el),
-    group('Canlılık',
-      toggle('Canlı kartlar', S.live, v => { set('live', v); board.refreshFaces(); }).el,
-      h('p.note', english?'Live cards update clocks, counters, timers, sun, moon and battery readings in real time.':'Canlı kartlar saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir.')),
-    group('Konum',
-      locLink, sharedLoc() ? forgetB : null,
-      h('p.note', english?'Prayer times, Qibla, sun, moon and sky tools share a location stored on this device. Changing it updates all of them.':'Namaz vakitleri, güneş, ay, Kıble ve gökyüzü araçları ile kartları aynı konumu kullanır; birinde değiştirirsen hepsi izler. Konum yalnızca bu cihazda saklanır.')),
-    group('Düzen',
+    board: h('div.settings-page',
+      list(
       link('edit', 'Kartları düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
-      link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       link('cube', 'Pano şablonu', boardName(store.activeBoard), () => backThen(() => openTemplates()))),
-    group('Veri yönetimi',
-      cloudEnabled ? link('net','Çevrimiçi yedek','E-posta hesabı · Panolar ve ayarlar',()=>backThen(openCloudBackup)) : null,
-      link('shield','Cihaz verilerini sil','Fabrika ayarlarına dön',()=>backThen(openDeviceReset))),
-    group('Uygulama',
-      IN_APP ? null : link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
-      offLink,
-      link('info', 'Sorun bildir', 'Kişisel veri eklenmeden, göndermeden önce görürsün', () => backThen(() => openReport()))),
-    group('Sen ve Toolest',
-      link('shield', 'İzinler ve cihaz desteği', 'Kamera, mikrofon, konum, sensörler', () => backThen(() => openCaps())),
+      toggle('Canlı kartlar', S.live, v => { set('live', v); board.refreshFaces(); }).el,
+      h('p.note', english?'Live cards update clocks, counters, timers, sun, moon and battery readings in real time.':'Canlı kartlar saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir.'),
+      locLink, sharedLoc() ? forgetB : null,
+      h('p.note', english?'Sky and prayer tools share this location. It stays on this device.':'Gökyüzü ve ibadet araçları bu konumu paylaşır. Konum yalnızca bu cihazda saklanır.')),
+    data: h('div.settings-page',
+      list(
+      cloudEnabled ? link('net','Çevrimiçi yedek',english?'Optional account':'İsteğe bağlı üyelik',()=>backThen(openCloudBackup)) : null,
+      link('cube', 'Düzen yedeği', 'Dışa aktar, içe aktar', () => backThen(() => openBackup())),
       link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
-      link('play', 'Rehberi göster', 'Kartlar ve arama', () => backThen(() => {
+      link('shield', 'İzinler ve cihaz desteği', null, () => backThen(() => openCaps()))),
+      link('shield','Cihaz verilerini sil','Fabrika ayarlarına dön',()=>backThen(openDeviceReset))),
+    help: h('div.settings-page', list(
+      link('play', 'Rehberi göster', null, () => backThen(() => {
         import('./guide.js').then(m => { const guide = m.openGuide({ count:available.size, onExit:back }); pushLayer('guide',guide.close); });
       })),
-      link('info', 'Hakkında', `${APP_NAME} ${english?'and':'ve'} LogSpace`, () => backThen(() => openAbout('about'))),
+      IN_APP ? null : link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
+      offLink,
+      link('info', 'Sorun bildir', null, () => backThen(() => openReport())),
+      link('info', 'Hakkında', null, () => backThen(() => openAbout('about'))),
       link('list', 'Sürüm notları', `${english?'Current version':'Şu an'} ${VERSION}`, () => backThen(() => openAbout('notes'))),
-      link('shield', 'Gizlilik ve yasal metinler', 'Gizlilik, KVKK, kullanım koşulları', () => backThen(() => openAbout('legal')))),
-    h('p.note.center.dim', cloudEnabled?'Üyelik isteğe bağlıdır. Otomatik yedeklemeyi hesabından kapatabilirsin.':english?`${APP_NAME} ${VERSION} · ${available.size} tools. No account required. Your data stays on this device.`:`${APP_NAME} ${VERSION} · ${SLOGAN} · ${available.size} araç.\nHesap gerekmez; verilerin yalnızca bu cihazda.`),
-  );
+      link('shield', 'Gizlilik ve yasal metinler', null, () => backThen(() => openAbout('legal'))))),
+  };
+  function show(key) {
+    for (const [id, page] of Object.entries(pages)) page.hidden = id !== key;
+    s.body.scrollTop = 0;
+  }
+  const tabs = segmented([
+    ['general',english?'General':'Genel'], ['board',english?'Board':'Pano'],
+    ['data',english?'Data':'Veriler'], ['help',english?'Help':'Yardım']
+  ], 'general', show);
+  tabs.el.setAttribute('aria-label', tr('Ayarlar'));
+  s.body.before(h('div.settings-nav', tabs.el));
+  s.body.append(...Object.values(pages));
+  show('general');
 }
 
 // the template's first own tool (not a device cube) in its colour

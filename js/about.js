@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.113', date: '2026-12-23', title: 'Sade ayarlar', notes: [
+    'Ayarlar artık Genel, Pano, Veriler ve Yardım sekmelerinde. Yedekleme ve geri yükleme seçenekleri Veriler bölümünde bir arada.',
+  ] },
   { v: '1.0.112', date: '2026-12-23', title: 'Ana ekranda yedekleme durumu', notes: [
     'Otomatik yedekleme açıkken Toolest adının yanındaki simgeye dokunarak durumu görebilirsin.',
     'Hesap ve yedek silme seçenekleri Hesap yönetimi bölümüne taşındı.',

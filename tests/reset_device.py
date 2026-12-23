@@ -14,6 +14,7 @@ p.evaluate("""async()=>{
 }""")
 p.locator('#setBtn').tap()
 p.wait_for_timeout(550)
+p.locator('.settings-nav [data-v=data]').tap()
 tap('Cihaz verilerini sil')
 hold=p.locator('.hold').last
 hold.tap()

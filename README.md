@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.0.113 · Sade ayarlar
+
+Ayarlar dört sabit sekmeye ayrıldı. Genel, Pano, Veriler ve Yardım bölümlerinde ilgili seçenekler bir arada.
+
 ## 1.0.112 · Yedekleme durumu
 
 Ana ekranda otomatik yedekleme açıksa durum simgesi gösterilir. Simgeye dokunarak yedeklemeyi yönetebilirsin. Silme işlemleri Hesap yönetimi bölümündedir.
