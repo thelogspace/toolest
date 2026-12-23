@@ -2,6 +2,7 @@
 // and are decided BEFORE any animation starts; animation never changes the outcome.
 import { h, card, row, grid, btn, readout, stat, field, segmented, note, label, css, fmt, copy, toast, textarea, toggle, knob, canvasBox, num, placeButton, setText } from '../ui.js';
 import { hslRgb, rgbHex, rgbHsl } from './optic.js';
+import { mint } from './coins.js';
 import { reduced } from '../motion.js';
 
 export function rint(n) { // uniform integer in [0, n)
@@ -156,10 +157,23 @@ css('chaos', `
 .dice-card{display:flex;flex-direction:column}
 .dice-card .roll-history{min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dice-card .cv-wrap{flex:1 1 auto;min-height:150px;aspect-ratio:auto!important;border-radius:18px;overflow:hidden;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;background:#10141c}
-.coin-stage{perspective:900px;display:grid;place-items:center;height:240px}
-.coin{position:relative;width:170px;height:170px;transform-style:preserve-3d;transition:transform 2s cubic-bezier(.2,.75,.25,1)}
-.coin>div{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font:800 22px var(--font);letter-spacing:.1em;backface-visibility:hidden;background:radial-gradient(circle at 35% 30%,#fff4c8,#e6b84a 55%,#9a6b12);color:#5b3c00;box-shadow:inset 0 0 0 8px rgba(255,255,255,.25),inset 0 0 0 10px rgba(120,80,0,.4),0 18px 40px -12px #000}
-.coin>.back{transform:rotateY(180deg)}
+.coin-card{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.coin-stage{position:relative;display:grid;place-items:center;flex:1;min-height:118px;container-type:size;perspective:900px;cursor:pointer;border:0;background:transparent;padding:0}
+.coin-stage:before{content:"";position:absolute;inset:15% 12% 5%;background:radial-gradient(ellipse,#0006,transparent 69%);pointer-events:none}
+.coin{width:min(84cqw,82cqh,280px);aspect-ratio:1;position:relative;transform-style:preserve-3d}
+.coin canvas,.coin i{position:absolute;inset:0;border-radius:50%;width:100%;height:100%;background:linear-gradient(125deg,#836028,#ffe8a1,#b79450,#fff1cb,#7d6029)}
+.coin canvas{transform:translateZ(6px);backface-visibility:hidden}
+.coin canvas.reverse{transform:rotateX(180deg) translateZ(6px)}
+.coin.flying canvas{filter:blur(1px)}
+.coin-card .note,.num-history{margin:0;line-height:22px;height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.num-card{display:flex;flex-direction:column;min-height:0}
+.num-card .lot{flex:1;min-height:54px;overflow:auto;overflow-wrap:anywhere;align-content:safe center;padding:6px;user-select:text;font-variant-numeric:tabular-nums}
+.num-card .lot.many{font-size:18px;line-height:1.5}
+.random-colors{display:flex;gap:6px;overflow-x:auto;min-height:48px;align-items:center}
+.random-colors button{flex:none}
+.tool-body[data-view="06.05"] .random-colors{scrollbar-width:none}
+.rps~.lot{font-size:clamp(18px,5vw,24px);min-height:0;height:3em;padding:0;align-content:center}
+.rps~.note{height:22px;margin:0;white-space:nowrap}
 .rps{font-size:76px;display:flex;justify-content:center;gap:40px;padding:16px}.rps span{display:inline-block;transition:transform .2s}.rps.shake span{animation:rpsShake .35s ease-in-out 3}
 @keyframes rpsShake{50%{transform:translateY(-22px) rotate(-10deg)}}
 .lot{font:700 clamp(28px,9vw,44px)/1.2 var(--font);text-align:center;padding:18px 6px;min-height:90px}
@@ -365,14 +379,40 @@ export default {
   } },
 
   '06.02': { mount(ctx) { // Yazı tura
-    const coin = h('div.coin', h('div.front', 'YAZI'), h('div.back', 'TURA')), out = readout('—', '', 'mid'), stats = h('p.note'); let rot = 0, busy = false, c = { y: 0, t: 0 };
-    const flip = () => {
-      if (busy) return; busy = true; const r = rint(2); // 0 yazı, 1 tura
-      rot += 360 * (5 + rint(3)) + (r ? 180 : 0) - (rot % 360); coin.style.transform = `rotateY(${rot}deg) rotateX(12deg)`; ctx.fb.haptic([8, 60, 8]); ctx.fb.play('select', .4);
-      setTimeout(() => { busy = false; out.set(r ? 'TURA' : 'YAZI'); r ? c.t++ : c.y++; stats.textContent = `Yazı ${c.y} · Tura ${c.t} · Toplam ${c.y + c.t}`; ctx.fb.tick(true); }, 2050);
-    };
-    coin.addEventListener('click', flip);
-    ctx.el.append(card(h('div.coin-stage', coin), out.el, h('div.spacer'), row(btn('Para at', flip, 'primary big')), stats));
+    ctx.fit = true;
+    const S=ctx.store, face=h('canvas'), reverse=h('canvas.reverse'), coin=h('span.coin',...Array.from({length:12},(_,i)=>h('i',{style:{transform:`translateZ(${i-6}px)`}})),face,reverse);
+    const out=readout('—','','mid'), stats=h('p.note.center.keep');
+    let unit=S.get('currency','try'), busy=false, y=0, t=0;
+    const tally=()=>{stats.textContent=`Yazı ${y} · Tura ${t} · Toplam ${y+t}`;};
+    const choices=segmented([['try','1 TL'],['eur','1 €'],['usd','1 $']],unit,v=>{
+      if(busy){choices.set(unit);return;}
+      unit=v; S.set('currency',v); mint(face,unit,false); out.set('—');
+    });
+    const stage=h('button.coin-stage',{type:'button','aria-label':'Paraya dokunarak at',onclick:flip},coin);
+    const launch=btn('Para at',flip,'primary big');
+    function flip(){
+      if(busy)return;
+      busy=true;
+      const heads=rint(2)===1;
+      ctx.fb.play('select',.4);
+      const finish=()=>{
+        busy=false;coin.classList.remove('flying');mint(face,unit,heads);
+        out.set(heads?'TURA':'YAZI');heads?t++:y++;tally();ctx.fb.tick(true);
+      };
+      if(reduced()){finish();return;}
+      out.set('…');
+      mint(face,unit,false);mint(reverse,unit,unit!=='try');
+      coin.classList.add('flying');
+      const turn=coin.animate(Array.from({length:49},(_,i)=>{
+        const f=i/48, height=4*f*(1-f);
+        return {transform:`translateY(${-11*height}%) rotateZ(${height*13}deg) rotateX(${(heads && unit!=='try' ? 1260 : 1080)*f}deg)`};
+      }),{duration:960,easing:'cubic-bezier(.22,.32,.55,1)'});
+      turn.onfinish=finish;
+    }
+    ctx.cleanup(()=>coin.getAnimations().forEach(a=>a.cancel()));
+    mint(face,unit,false);tally();
+    ctx.el.append(h('section.card.grow.coin-card',choices.el,stage,out.el,stats));
+    ctx.dock(row(launch));
   } },
 
   'x06.03': { mount(ctx) { // Karar çarkı (the Çark tab of 06.03): a big flat wheel, the pointer on top, a hub to spin it; the options live in their own panel
@@ -558,19 +598,37 @@ export default {
 
   '06.04': { mount(ctx) { // Rastgele sayı
     const S = ctx.store, mn = field('En az', { value: S.get('mn', 1) }), mx = field('En çok', { value: S.get('mx', 100) }), cnt = field('Adet', { value: 1, inputmode: 'numeric' });
-    const uniq = toggle('Tekrarsız', true), out = h('div.lot'), hist = h('p.note');
+    ctx.fit=true;
+    const uniq = toggle('Tekrarsız', true), out = h('div.lot','—'), hist = h('p.note.keep.num-history','Sonuçlar burada gösterilir');
+    const history=[];
+    let anim, value='';
+    const copyBtn=btn('Kopyala',()=>copy(value),'ghost');
+    copyBtn.disabled=true;
+    ctx.cleanup(()=>clearInterval(anim));
     const go = () => {
       const a = Math.ceil(num(mn.value)), b = Math.floor(num(mx.value)), c = Math.max(1, Math.min(1000, Math.round(num(cnt.value)) || 1)); S.set('mn', a); S.set('mx', b);
-      if (!(b >= a)) return toast('Aralık geçersiz'); const span = b - a + 1; if (uniq.checked && c > span) return toast('Aralıkta yeterli sayı yok');
+      if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || b<a || b-a>=4294967296) return toast('Geçerli tam sayılar girin. Aralık en fazla 4.294.967.296 sayı içerebilir.'); const span = b - a + 1; if (uniq.checked && c > span) return toast('Aralıkta yeterli sayı yok');
       const res = []; const seen = new Set(); while (res.length < c) { const v = a + rint(span); if (uniq.checked && seen.has(v)) continue; seen.add(v); res.push(v); }
-      let k = 0; const anim = setInterval(() => { out.textContent = String(a + rint(span)); if (++k > 8) { clearInterval(anim); out.textContent = res.join(', '); ctx.fb.tick(true); hist.textContent = 'Önceki: ' + (hist.dataset.v = [res.join(','), ...(hist.dataset.v || '').split(' · ').filter(Boolean)].slice(0, 8).join(' · ')); } else ctx.fb.tick(); }, 55);
+      clearInterval(anim);
+      copyBtn.disabled=true;
+      out.classList.toggle('many',c>4);
+      const finish=()=>{
+        value=res.join(', ');out.textContent=value;out.scrollTop=0;copyBtn.disabled=false;
+        hist.textContent=history.length?'Önceki · '+history.join(' · '):c+' sayı üretildi';
+        history.unshift(res.slice(0,4).join(', ')+(c>4?'…':''));history.length=Math.min(8,history.length);
+        ctx.fb.tick(true);
+      };
+      if(reduced()){finish();return;}
+      let k=0;
+      anim=setInterval(()=>{if(++k>8){clearInterval(anim);finish();}else out.textContent=String(a+rint(span));},55);
     };
-    ctx.el.append(card(grid(3, mn.el, mx.el, cnt.el), uniq.el), card(out, row(btn('Üret', go, 'primary big'), btn('Kopyala', () => copy(out.textContent), 'ghost')), hist));
+    ctx.el.append(card(grid(3,mn.el,mx.el,cnt.el),uniq.el),h('section.card.grow.num-card',out,hist));
+    ctx.dock(row(btn('Üret',go,'primary big'),copyBtn));
   } },
 
   '06.05': { mount(ctx) { // Rastgele renk (the Rastgele tab of 05.01 Renk stüdyosu: each new colour becomes the studio's colour)
     const S = ctx.store;
-    const sw = h('div', { style: { height: '220px', borderRadius: '22px', display: 'grid', placeItems: 'center', font: '700 30px var(--mono)', transition: 'background .4s', cursor: 'pointer' } }), info = h('p.note.center'), hist = h('div.row');
+    const sw = h('div', { style: { height: 'clamp(90px,24svh,220px)', borderRadius: '22px', display: 'grid', placeItems: 'center', font: '700 30px var(--mono)', transition: 'background .4s', cursor: 'pointer' } }), info = h('p.note.center'), hist = h('div.random-colors');
     let mode = 'pleasant'; const seg = segmented([['pleasant', 'Uyumlu'], ['any', 'Tamamen rastgele'], ['pastel', 'Pastel']], mode, v => { mode = v; });
     const show = (rgb, keep) => {
       const hex = rgbHex(rgb), hsl = rgbHsl(rgb); if (!keep) S.set('c', hex); sw.style.background = hex; sw.style.color = hsl[2] > 60 ? '#111' : '#fff'; sw.textContent = hex; info.textContent = `rgb(${rgb.map(Math.round).join(', ')}) · hsl(${hsl.map(Math.round).join(', ')})`;
@@ -673,10 +731,10 @@ export default {
 
   '06.11': { mount(ctx) { // Taş-kâğıt-makas
     const E = ['✊', '✋', '✌️'], N = ['Taş', 'Kâğıt', 'Makas']; let sc = { w: 0, l: 0, d: 0 }, busy = false;
-    const st = h('div.rps', h('span', '✊'), h('span', '✊')), out = h('div.lot', 'Seç!'), score = h('p.note.center');
+    const st = h('div.rps', h('span', '✊'), h('span', '✊')), out = h('div.lot', 'Seç!'), score = h('p.note.center','Sen 0 · Cihaz 0 · Berabere 0');
     const play = me => {
       if (busy) return; busy = true; const cpu = rint(3); st.firstChild.textContent = '✊'; st.lastChild.textContent = '✊'; st.classList.add('shake'); ctx.fb.haptic([10, 100, 10, 100, 10]);
-      setTimeout(() => { st.classList.remove('shake'); st.firstChild.textContent = E[me]; st.lastChild.textContent = E[cpu]; const r = (me - cpu + 3) % 3; if (r === 0) { sc.d++; out.textContent = 'Berabere'; ctx.fb.tick(); } else if (r === 1) { sc.w++; out.textContent = `Kazandın! ${N[me]} > ${N[cpu]}`; ctx.fb.success(); } else { sc.l++; out.textContent = `Kaybettin: ${N[cpu]} > ${N[me]}`; ctx.fb.error(); } score.textContent = `Sen ${sc.w} · Cihaz ${sc.l} · Berabere ${sc.d}`; busy = false; }, 1100);
+      ctx.later(() => { st.classList.remove('shake'); st.firstChild.textContent = E[me]; st.lastChild.textContent = E[cpu]; const r = (me - cpu + 3) % 3; if (r === 0) { sc.d++; out.textContent = 'Berabere'; ctx.fb.tick(); } else if (r === 1) { sc.w++; out.textContent = `Kazandın! ${N[me]} > ${N[cpu]}`; ctx.fb.success(); } else { sc.l++; out.textContent = `Kaybettin: ${N[cpu]} > ${N[me]}`; ctx.fb.error(); } score.textContent = `Sen ${sc.w} · Cihaz ${sc.l} · Berabere ${sc.d}`; busy = false; }, 1100);
     };
     ctx.el.append(card(h('div.row.between', h('small', 'SEN'), h('small', 'CİHAZ')), st, out, score), card(grid(3, ...E.map((e, i) => h('button.btn.big', { type: 'button', style: { fontSize: '34px', minHeight: '84px' }, onclick: () => play(i) }, e)))));
   } },

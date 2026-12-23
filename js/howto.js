@@ -406,7 +406,7 @@ export const HOWTO = {
   // ── Rastgele ──────────────────────────────────────────────────────────
   '06.01': { parts: [
     ['Zar', ['Kaç zar atılacağını seç (1–5).', 'At’a dokun ya da zarları parmağınla fiskele. Son atışlar altta listelenir.']],
-    ['Yazı tura', ['Para at’a dokun; para havada döner ve yazı ya da tura gelir.']],
+    ['Yazı tura', ['1 TL, 1 € veya 1 $ seç. Paraya ya da Para at düğmesine dokun. Alt satır bu oturumdaki atışları gösterir.']],
     ['Sayı', ['En az ve en çok değeri, kaç sayı istediğini yaz.', 'Üret’e dokun.'], ['Tekrarsız açıkken aynı sayı iki kez çıkmaz.']],
   ] },
   '06.03': { parts: [

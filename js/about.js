@@ -16,6 +16,10 @@ export const LEGAL_UPDATED = '2026-12-20';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.103', date: '2026-12-23', title: 'Madeni paralar ve sabit sonuç alanları', notes: [
+    'Yazı turada 1 TL, 1 € ve 1 $ seçenekleri ile yeni kabartma çizimler var.',
+    'Rastgele sayıda sonuç ve geçmiş alanları sabit kalır. Renk geçmişi ve Taş-kâğıt-makas puan alanı düzenlendi.',
+  ] },
   { v: '1.0.102', date: '2026-12-23', title: 'Ortak sekmeler ve saat kadranları', notes: [
     'Hızlı Not, Ses Analizörü, Cihaz Merkezi ve hesap araçlarında ana sekmeler QR Merkezi ile aynı konumda.',
     'Analog saate Klasik, Fildişi, Sade ve Spor kadranları eklendi. Seçilen stil ana ekran kartına da yansır.',
