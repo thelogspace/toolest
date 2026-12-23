@@ -22,6 +22,7 @@ async function logout(){
   const {sdk,auth}=await firebase();
   await sdk.signOut(auth);
   forgetBackup();
+  if(IN_APP && globalThis.ToolestDevice?.googleReady)await globalThis.ToolestDevice.googleSignOut().catch(()=>{});
 }
 
 const googleErrors={
@@ -77,7 +78,8 @@ export function openCloud(sheet){
   }
   function login(){
     session=null;
-    if(IN_APP)return emailLogin();
+    const device=globalThis.ToolestDevice;
+    if(IN_APP && !device?.googleReady)return emailLogin();
     page('Çevrimiçi yedek','half');
     let signIn;
     const google=action('Google ile devam et',async()=>{
@@ -89,7 +91,7 @@ export function openCloud(sheet){
         if(!user.emailVerified)throw new Error('E-posta doğrulanamadı.');
         await connected(user);
       }catch(e){
-        if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')return;
+        if(e.code==='SIGN_IN_CANCELED'||e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')return;
         throw new Error(googleErrors[e.code]||'Google girişi tamamlanamadı. Tekrar dene veya e-posta kullan.');
       }finally{
         box.hidden=false;
@@ -105,9 +107,17 @@ export function openCloud(sheet){
     box.append(note('Giriş yaptığında değişen pano ve ayarların uygulama açıkken 5 dakikada bir yedeklenir. İstediğin zaman kapatabilirsin.'));
     firebase().then(({auth,sdk})=>{
       if(closed||!google.isConnected)return;
-      const provider=new sdk.GoogleAuthProvider();
-      provider.setCustomParameters({prompt:'select_account'});
-      signIn=()=>sdk.signInWithPopup(auth,provider,sdk.browserPopupRedirectResolver);
+      if(IN_APP){
+        signIn=async()=>{
+          const token=await device.googleToken();
+          if(closed || !google.isConnected)throw new Error('Giriş ekranı kapatıldı.');
+          return sdk.signInWithCredential(auth,sdk.GoogleAuthProvider.credential(token));
+        };
+      }else{
+        const provider=new sdk.GoogleAuthProvider();
+        provider.setCustomParameters({prompt:'select_account'});
+        signIn=()=>sdk.signInWithPopup(auth,provider,sdk.browserPopupRedirectResolver);
+      }
       google.disabled=false;
     }).catch(e=>{if(google.isConnected)status.textContent=e.message;});
   }
@@ -145,7 +155,7 @@ export function openCloud(sheet){
         await sdk.sendPasswordResetEmail(auth,mail.value.trim());
         return 'Hesabın varsa parola sıfırlama bağlantısı e-postana gönderilir.';
       }));
-    if(!IN_APP)box.append(action('Giriş seçeneklerine dön',login));
+    if(!IN_APP || globalThis.ToolestDevice?.googleReady)box.append(action('Giriş seçeneklerine dön',login));
   }
   function showBackup(){
     page('Çevrimiçi yedek','tall');
@@ -163,7 +173,7 @@ export function openCloud(sheet){
         const remote=await doc('GET');
         const backup=JSON.parse(remote.fields.layout.stringValue);
         if(closed)return;
-        if(backup.v!==3||'tools' in backup)throw new Error('Geçersiz pano yedeği.');
+        if(backup.kind!=='layout-backup'||backup.v!==3||'tools' in backup)throw new Error('Geçersiz pano yedeği.');
         const {summary}=store.checkBackup(backup);
         const date=new Date(backup.date).toLocaleString('tr-TR');
         if(!await ask(date+' tarihli yedek ('+summary.pages+' sayfa) panoları ve ayarları değiştirecek. Araç kayıtların korunacak.','Geri yükle')||closed)return;

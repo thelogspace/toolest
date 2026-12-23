@@ -240,18 +240,26 @@ export const FACES = {
     const side = sizeOf(api) === 's' ? null : dh('cf-side', '<div class="cf-big mono"></div><div class="cf-sub"></div><div class="cf-sub"></div>');
     if (side) el.append(side);
     const clockStore = api.store('01.05');
+    let sweep;
     const set = () => {
       const style = clockStore.get('dialStyle','classic');
       if (s.dataset.style !== style) s.dataset.style = style;
-      const d = new Date(), sec = d.getSeconds(), m = d.getMinutes() + sec / 60, h = (d.getHours() % 12) + m / 60;
+      const d = new Date(), smooth = clockStore.get('mode','sweep') === 'sweep';
+      const phase = d.getSeconds()*1000 + d.getMilliseconds();
+      const sec = smooth ? phase/1000 : d.getSeconds(), m = d.getMinutes() + sec / 60, h = (d.getHours() % 12) + m / 60;
+      if (smooth) {
+        if (!sweep) sweep = ss.animate([{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}], {duration:60000, iterations:Infinity});
+        // Resync after sleep or a wall-clock change without restarting each second.
+        if (Math.abs(sweep.currentTime % 60000 - phase) > 80) sweep.currentTime = phase;
+      } else if (sweep) { sweep.cancel(); sweep = null; }
       hh.style.transform = `rotate(${h * 30}deg)`; mm.style.transform = `rotate(${m * 6}deg)`; ss.style.transform = `rotate(${sec * 6}deg)`;
       if (side) { const [t, w, dt] = side.children; t.innerHTML = `${pad(d.getHours())}<i>:</i>${pad(d.getMinutes())}`; w.textContent = d.toLocaleDateString(locale, { weekday: 'long' }); dt.textContent = d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }); }
       if (dtx) dtx.textContent = d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }); };
     set();
-    return { update:set, enter() {
+    return { update:set, cleanup(){ sweep?.cancel(); }, enter() {
       set();
       [hh,mm,ss].forEach((hand,i) => hand.animate(
-        [{transform:'rotate(0deg)'},{transform:hand.style.transform}],
+        [{transform:'rotate(0deg)'},{transform:i===2 && sweep ? `rotate(${(sweep.currentTime % 60000 + 910)*.006}deg)` : hand.style.transform}],
         {duration:700+i*105,easing:'cubic-bezier(.17,.72,.22,1)'}));
     } };
   } },

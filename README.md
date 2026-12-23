@@ -4,6 +4,12 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.1.003 · Saat ve ayarlar
+
+Canlı saat kartları seçilen ibre hareketini izler. Ana ekran başlığındaki tarih kaldırıldı. Ayar alt menülerinde geri oku aynı sekmeye döner, kapatma düğmesi ayarlardan çıkar.
+
+Yerel yedekte dosya boyutu görünür. 5 MB üstündeki çoklu yedekler 32 MB'a kadar ayrıştırılabilir. Panolar ve seçili araçlar ayrı dosyalar olarak kurtarılabilir. Tek bir araç kaydının geri yüklenebilmesi cihazdaki kullanılabilir alana bağlıdır. Mobil Google girişi için [istemci ayarları](FIREBASE.md) gerekir.
+
 ## 1.1.002 · Hafif pano renkleri
 
 Renk geçişi üst %15 ile sınırlandı. Bir yıldan uzun süre giriş yapılmayan hesaplara ilişkin saklama koşulu güncellendi.

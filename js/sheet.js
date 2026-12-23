@@ -72,7 +72,7 @@ export function openSheet({ title = '', detent = 'half', cls = '', onClose, head
   }
   const api = { el: root, panel, body, head, opened, get state() { return state; }, close: () => (api.onRequestClose ? api.onRequestClose() : dismiss()), dismiss, setDetent(d) { state = d; setOff(); y.to(stops()[d]); } };
   scrim.addEventListener('click', () => api.close());
-  close.addEventListener('click', () => { fb.select(); api.close(); });
+  close.addEventListener('click', () => { fb.select(); if(api.onCloseButton)api.onCloseButton(); else api.close(); });
 
   // drag on grabber/header
   let g = null; const vel = new Velocity();

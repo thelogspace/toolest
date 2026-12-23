@@ -1,6 +1,9 @@
 import {readdirSync,unlinkSync,existsSync,cpSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {gunzipSync} from 'node:zlib';
+import {webClientId,iosClientId} from './google-clients.mjs';
+for(const id of [webClientId,iosClientId])if(id && !/^980453943469-[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(id))throw Error('Toolest OAuth Client ID geçersiz.');
+if(!webClientId || !iosClientId) console.warn('Eksik OAuth ayarları nedeniyle bazı platformlarda Google girişi kapalı.');
 import {assets} from './android-res.mjs';
 import {build} from 'esbuild';
 
@@ -16,7 +19,7 @@ mkdirSync('www',{recursive:true});
 for(const file of readdirSync('www')) if(/^[\w.-]+-[A-Z0-9]{8}\.js$/.test(file))unlinkSync('www/'+file);
 for(const path of ['assets','js','css','manifest.webmanifest','index.html']) cpSync('../'+path,'www/'+path,{recursive:true});
 patch('www/index.html','src="js/main.js"','src="device.js"');
-await build({entryPoints:['device.js'],outdir:'www',splitting:true,bundle:true,format:'esm',external:['./js/main.js']});
+await build({entryPoints:['device.js'],outdir:'www',splitting:true,bundle:true,format:'esm',define:{GOOGLE_WEB_ID:JSON.stringify(webClientId),GOOGLE_IOS_ID:JSON.stringify(iosClientId)},external:['./js/main.js']});
 mkdirSync('www/ocr',{recursive:true});
 for(const [src,name] of [
   ['tesseract.js/dist/worker.min.js','worker.min.js'],
@@ -73,4 +76,16 @@ for(const [key,reason] of Object.entries({
 }
 if(!read(ios+'Info.plist').includes('CFBundleURLTypes'))patch(ios+'Info.plist','</dict>\n</plist>',
   '<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>toolest</string></array></dict></array>\n</dict>\n</plist>');
+// Keep the Toolest shortcut scheme alongside Google's iOS callback.
+const info=ios+'Info.plist';
+let xml=read(info).replace(/<key>GIDClientID<\/key>\s*<string>[^<]*<\/string>\s*/g,'')
+  .replace(/<string>com\.googleusercontent\.apps\.[^<]+<\/string>/g,'');
+if(iosClientId){
+  xml=xml.replace('<string>toolest</string>','<string>toolest</string><string>'+iosClientId.split('.').reverse().join('.')+'</string>')
+    .replace('</dict>\n</plist>','<key>GIDClientID</key><string>'+iosClientId+'</string>\n</dict>\n</plist>');
+}
+writeFileSync(info,xml);
+patch(scene,'import UIKit','import UIKit\nimport GoogleSignIn');
+patch(scene,'        SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)',
+  '        if let url = URLContexts.first?.url, GIDSignIn.sharedInstance.handle(url) { return }\n        SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)');
 cap('sync');

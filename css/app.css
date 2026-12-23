@@ -91,6 +91,9 @@ svg { display: block; }
 
 #hhVersion { display: block; margin-top: 2px; font-size: 11px; line-height: 1.15; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 #hhVersion[hidden] { display: none; }
+#hhHint[hidden], .settings[hidden] { display:none; }
+.sheet-head .settings-back { flex:none; margin-left:-6px; }
+.sheet-head:has(.settings-back) h2 { font-size:clamp(16px, 5vw, 21px); }
 .hh-text small{overflow:hidden;text-overflow:ellipsis}
 .hh-actions #editBtn {width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 10px;border-radius:15px}
 .hh-actions #editBtn span {font-size:13px;font-weight:650}
@@ -1306,6 +1309,11 @@ html[data-skin="field"] :is(.cf-sub:not(.up), .cf-dv-l, .cf-cat, .cf-row span) {
 .settings-page .seg, .settings-page .note { margin: 0; }
 .settings-page .sub-l { margin: 0 0 -6px !important; }
 .settings-nav .seg button, .settings-page .seg button { min-height: 44px; padding: 0 2px; }
+.recovery-parts .sheet-body { display:flex; flex-direction:column; gap:10px; }
+.recovery-parts .sheet-body > * { flex:none; }
+.recovery-parts .sheet-body .note { margin:0; }
+.recovery-parts .recovery-list { flex:1; min-height:0; overflow:auto; }
+.recovery-list .switch { font-size:15px; border-bottom:1px solid var(--line); }
 .settings-account .set-t small { color: var(--ink); font-size: 14px; }
 .settings-account .switch { margin: 0 12px; min-height: 44px; }
 .settings-account p.note { margin: 0; padding: 2px 12px 10px; }

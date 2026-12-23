@@ -116,6 +116,8 @@ addEventListener('popstate', e => {
   const want = parseHash();
   if (want && active && tv.isOpen && want !== active.id && top() && top().kind === 'tool') swapTool(want);
   afterPop.splice(0).forEach(fn => fn());
+  const parent=top()?.settings;
+  if(parent?.el.hidden)parent.resume();
 });
 function parseHash() {
   const m = location.hash.match(/^#\/t\/(\d{2}\.\d{2})(?:\/([a-zA-Z0-9_-]{1,32}))?$/);
@@ -197,8 +199,8 @@ function offerBackup(){
   pushLayer('welcome',()=>{prompt.close();prompt.remove();});
   prompt.showModal();
 }
-async function openCloudBackup(){
-  try{const {openCloud}=await import('./cloud.js');openCloud(sheet);}
+async function openCloudBackup(current=()=>true){
+  try{const {openCloud}=await import('./cloud.js');if(current())openCloud(sheet);}
   catch{toast('Yedekleme açılamadı. Ayarlar’dan tekrar dene.');}
 }
 
@@ -250,7 +252,7 @@ async function boot() {
       homeEl.classList.toggle('editing', on);
       $('hhVersion').hidden = on;
       $('hhTitle').textContent = on ? 'Düzenle' : 'Toolest';
-      updateDate();
+      updateHomeHint();
       if (on) {
         hintSeen('edit');
         $('toast').classList.remove('show','act');
@@ -311,7 +313,7 @@ async function boot() {
     };
     updateBadge();
   });
-  setTimeout(updateDate,10100);
+  setTimeout(updateHomeHint,10100);
   if (initial) loadTool(initial);   // its code starts loading while the board is built
   board.render();
   if (initial) {
@@ -322,7 +324,7 @@ async function boot() {
     document.documentElement.classList.add('tool-on');
     syncPin();
   }
-  updateDate(); setInterval(updateDate, 30000);
+  updateHomeHint();
   const onHome = id => spotsOf(id).some(p=>!p.data.instance);
   setInterval(() => { parkStray(active && active.id, onHome); checkTimers(instanceKey(active?.id,active?.ctx?.instance)); }, 1000);
   // pay the one-off font fallback cost while idle, after the cubes have landed
@@ -382,12 +384,12 @@ function sanitize(L) {
 }
 
 // ——— header ———
-function updateDate() {
-  const d = new Date();
+function updateHomeHint() {
   const editTip=performance.now()<10000 && !store.tool('_app').get('hints',[]).includes('edit');
-  $('hhDate').textContent = board && board.edit ? (english?'Move or tap':'Taşı veya dokun') :
-    editTip ? (english?'Hold a card to edit':'Karta basılı tut · Düzenle') :
-    d.toLocaleDateString(english?'en-US':'tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const hint=$('hhHint');
+  hint.textContent = board?.edit ? (english?'Move or tap':'Taşı veya dokun') :
+    editTip ? (english?'Hold a card to edit':'Düzenlemek için karta basılı tut') : '';
+  hint.hidden=!hint.textContent;
 }
 $('hhVersion').textContent = 'v' + APP_VERSION;
 $('libBtn').prepend(icon('search'));
@@ -409,7 +411,7 @@ $('cancelEdit').onclick = () => {
 $('setBtn').append(icon('gear')); $('editBtn').append(icon('edit'),h('span',english?'Edit':'Düzenle'));
 $('editBtn').title=english?'Edit or hold a card':'Düzenle veya bir karta basılı tut';
 $('libBtn').onclick = () => { fb.select(); openAppLibrary({ focus: true }); };
-$('setBtn').onclick = () => { fb.select(); openSettings(); };
+$('setBtn').onclick = () => { if(layers.length)return; fb.select(); openSettings(); };
 $('editBtn').onclick = () => { fb.lift(); board.setEdit(true); };
 $('doneBtn').onclick = () => { fb.select(); board.setEdit(false); };
 
@@ -1036,10 +1038,7 @@ const saveAlert = h('button.save-alert', { type:'button', hidden:true, 'aria-liv
       if (flush()) panel.close();
       else msg.textContent = 'Kayıt hâlâ yapılamıyor. Kapatmadan önce bir yedek indir.';
     }, 'primary'),
-    btn('Verilerle birlikte yedek indir', () => {
-      const data = JSON.stringify(store.exportState(true, VERSION));
-      download(data, 'toolest-yedek-'+new Date().toISOString().slice(0,10)+'.json', 'application/json');
-    }),
+    btn('Kurtarılacak verileri seç', () => openRecovery(store.exportState(true,VERSION))),
     h('p.note','Geri yüklemek için Ayarlar › Veriler › Yerel yedek bölümünü kullan.'));
   saveAlert.hidden = true;
 }}, 'Kaydedilemedi ▾');
@@ -1052,9 +1051,25 @@ onSave(failed => {
 });
 
 function sheet(opts) {
+  const parent=top()?.settings;
+  const settingsDepth=parent ? 2 : top()?.settingsDepth ? top().settingsDepth+1 : 0;
   const s = openSheet(opts);
-  s.onRequestClose = () => back();
+  let leaving=false;
+  function leave(depth){
+    if(leaving || top()?.dialog!==s)return;
+    leaving=true;
+    history.go(-depth);
+  }
+  if(settingsDepth){
+    if(parent)parent.el.hidden=true;
+    const prev=h('button.round-btn.settings-back',{type:'button','aria-label':english?'Back':'Geri',onclick:()=>s.close()},icon('back'));
+    s.head.prepend(prev);
+    s.onCloseButton=()=>leave(settingsDepth);
+  }
+  s.onRequestClose = () => leave(1);
   pushLayer('sheet', () => s.dismiss());
+  top().dialog=s;
+  top().settingsDepth=settingsDepth;
   return s;
 }
 
@@ -1458,83 +1473,99 @@ function themePicker(cur, onPick) {
   return h('div.th-pick', { role: 'radiogroup', 'aria-label': tr('Tema') }, ...btns);
 }
 function openSettings() {
-  const events = new AbortController();
+  let events, selected = 'general';
   const s = sheet({ title: 'Ayarlar', onClose:()=>events.abort(), detent: innerHeight < 680 ? 'full' : 'tall', cls: 'settings' });
-  const S = store.settings, set = (k, v) => store.setSetting(k, v);
-  const list = (...rows) => h('div.settings-list', ...rows);
-  const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', tr(text)), sub ? h('small', ['Konum','Pano şablonu'].includes(text)?sub:tr(sub)) : null), icon('back', 'set-chev'));
-  const offLink = link('net', 'Çevrimdışı kullanım', 'Denetleniyor…', () => backThen(() => openOffline()));
-  offlineState().then(o => { const sm = offLink.querySelector('small'); if (sm) sm.textContent = tr(o.sub); });
-  const locLink = link('earth', 'Konum', sharedLoc() ? placeText(sharedLoc()) : `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`, () => backThen(() => pickShared()));
-  const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast(english?'Location cleared · Istanbul is the default':'Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`; forgetB.remove(); });
-  const account = h('div.settings-list.settings-account');
-  function renderAccount(){
-    const m=metadata();
-    const row=link('net','Çevrimiçi yedek',m?' ':english?'Sign in':'Giriş yap',()=>backThen(openCloudBackup));
-    if(m)row.querySelector('small').textContent=m.email || (english?'Manage account':'Hesabı yönet');
-    account.replaceChildren(row);
-    if(m)account.append(toggle(english?'Automatic backup':'Otomatik yedekleme',!!m.auto,setAuto).el);
-    account.append(h('p.note',{'aria-live':'polite'},backupDetail()));
-  }
-  if(cloudEnabled){
-    renderAccount();
-    for(const event of ['toolest:backup','online','offline'])window.addEventListener(event,renderAccount,{signal:events.signal});
-  }
-  const pages = {
-    general: h('div.settings-page',
-      h('label.settings-lang',english?'Language':'Dil',
-        h('select.input',{onchange:e=>{set('language',e.target.value);flush();location.reload();}},
-          ...[['auto',english?'Device (mobile)':'Cihaz dili (mobil)'],['tr','Türkçe'],['en','English']].map(([v,t])=>h('option',{value:v,selected:(S.language||'auto')===v},t)))) ,
-      themePicker(S.theme, v => { set('theme', v); applyTheme(); board.refreshFaces(); }),
-      h('div.sub-l', english?'Motion':'Hareket'),
-      segmented([['soft', 'Yumuşak'], ['tok', 'Tok'], ['snappy', 'Çevik']], S.feel, v => { set('feel', v); applyEasingVars(); fb.thock(); }).el,
-      scrubber({ label:tr('Ses'), value: S.volume, format: v => v <= 0 ? tr('Kapalı') : Math.round(v * 100) + '%', onInput: v => set('volume', v), onChange: () => { fb.unlock(); fb.thock(); } }).el,
-      h('div.sub-l', tr('Titreşim')),
-      segmented([[0, 'Kapalı'], [1, 'Hafif'], [2, 'Orta'], [3, 'Güçlü']], S.haptic, v => { set('haptic', +v); fb.thock(); }).el),
-    board: h('div.settings-page',
-      list(
-      link('edit', 'Kartları düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
-      link('cube', 'Pano şablonu', boardName(store.activeBoard), () => backThen(() => openTemplates()))),
-      toggle('Canlı kartlar', S.live, v => { set('live', v); board.refreshFaces(); }).el,
-      h('p.note', english?'Live cards update clocks, counters, timers, sun, moon and battery readings in real time.':'Canlı kartlar saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir.'),
-      locLink, sharedLoc() ? forgetB : null,
-      h('p.note', english?'Sky and prayer tools share this location. It stays on this device.':'Gökyüzü ve ibadet araçları bu konumu paylaşır. Konum yalnızca bu cihazda saklanır.')),
-    data: h('div.settings-page',
-      cloudEnabled ? account : null,
-      list(
-      link('cube', english?'Local backup':'Yerel yedek', english?'Export or import a file':'Dosyaya aktar veya yükle', () => backThen(() => openBackup())),
-      link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => backThen(() => openStats())),
-      link('shield', 'İzinler ve cihaz desteği', null, () => backThen(() => openCaps()))),
-      link('shield','Cihaz verilerini sil','Fabrika ayarlarına dön',()=>backThen(openDeviceReset))),
-    help: h('div.settings-page', list(
-      link('play', 'Rehberi göster', null, () => backThen(() => {
-        import('./guide.js').then(m => { const guide = m.openGuide({ count:available.size, onExit:back }); pushLayer('guide',guide.close); });
-      })),
-      IN_APP ? null : link('cube', 'Uygulama olarak yükle', installState().sub, () => backThen(() => openInstall())),
-      offLink,
-      link('info', 'Sorun bildir', null, () => backThen(() => openReport())),
-      link('info', 'Hakkında', null, () => backThen(() => openAbout('about'))),
-      link('list', 'Sürüm notları', `${english?'Current version':'Şu an'} ${VERSION}`, () => backThen(() => openAbout('notes'))),
-      link('shield', 'Gizlilik ve yasal metinler', null, () => backThen(() => openAbout('legal'))))),
-  };
-  function show(key) {
-    for (const [id, page] of Object.entries(pages)) page.hidden = id !== key;
-    s.body.scrollTop = 0;
-    const m=metadata();
-    if(key==='data' && m && !m.email && navigator.onLine){
-      import('./cloud.js').then(c=>c.currentUser()).then(user=>{
-        if(user?.emailVerified && user.uid===metadata()?.uid)return beginAccount(user);
-      }).catch(()=>{});
+  top().settings = {el:s.el, resume(){
+    s.el.hidden=false;
+    const scroll=s.body.scrollTop;
+    events.abort();
+    s.panel.querySelector('.settings-nav').remove();
+    s.body.replaceChildren();
+    render();
+    s.body.scrollTop=scroll;
+    s.panel.querySelector('.settings-nav [aria-checked=true]')?.focus({preventScroll:true});
+  }};
+  render();
+  function render(){
+    events = new AbortController();
+    const current=()=>top()?.dialog===s && !s.el.hidden && !events.signal.aborted;
+    const S = store.settings, set = (k, v) => store.setSetting(k, v);
+    const list = (...rows) => h('div.settings-list', ...rows);
+    const link = (ic, text, sub, fn) => h('button.set-link', { type: 'button', onclick: () => { if(!current())return; fb.select(); fn(); } }, h('span.set-ic', icon(ic)), h('span.set-t', h('b', tr(text)), sub ? h('small', ['Konum','Pano şablonu'].includes(text)?sub:tr(sub)) : null), icon('back', 'set-chev'));
+    const offLink = link('net', 'Çevrimdışı kullanım', 'Denetleniyor…', () => openOffline(current));
+    offlineState().then(o => { const sm = offLink.querySelector('small'); if (sm) sm.textContent = tr(o.sub); });
+    const locLink = link('earth', 'Konum', sharedLoc() ? placeText(sharedLoc()) : `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`, () => pickShared(current));
+    const forgetB = btn('Konumu unut', () => { store.forget('loc'); board.tickFaces(); fb.drop(); toast(english?'Location cleared · Istanbul is the default':'Konum silindi · İstanbul varsayılan'); locLink.querySelector('small').textContent = `${DEFAULT_PLACE.name} · ${english?'default':'varsayılan'}`; forgetB.remove(); });
+    const account = h('div.settings-list.settings-account');
+    function renderAccount(){
+      const m=metadata();
+      const row=link('net','Çevrimiçi yedek',m?' ':english?'Sign in':'Giriş yap',()=>openCloudBackup(current));
+      if(m)row.querySelector('small').textContent=m.email || (english?'Manage account':'Hesabı yönet');
+      account.replaceChildren(row);
+      if(m)account.append(toggle(english?'Automatic backup':'Otomatik yedekleme',!!m.auto,setAuto).el);
+      account.append(h('p.note',{'aria-live':'polite'},backupDetail()));
     }
+    if(cloudEnabled){
+      renderAccount();
+      for(const event of ['toolest:backup','online','offline'])window.addEventListener(event,renderAccount,{signal:events.signal});
+    }
+    const pages = {
+      general: h('div.settings-page',
+        h('label.settings-lang',english?'Language':'Dil',
+          h('select.input',{onchange:e=>{set('language',e.target.value);flush();location.reload();}},
+            ...[['auto',english?'Device (mobile)':'Cihaz dili (mobil)'],['tr','Türkçe'],['en','English']].map(([v,t])=>h('option',{value:v,selected:(S.language||'auto')===v},t)))) ,
+        themePicker(S.theme, v => { set('theme', v); applyTheme(); board.refreshFaces(); }),
+        h('div.sub-l', english?'Motion':'Hareket'),
+        segmented([['soft', 'Yumuşak'], ['tok', 'Tok'], ['snappy', 'Çevik']], S.feel, v => { set('feel', v); applyEasingVars(); fb.thock(); }).el,
+        scrubber({ label:tr('Ses'), value: S.volume, format: v => v <= 0 ? tr('Kapalı') : Math.round(v * 100) + '%', onInput: v => set('volume', v), onChange: () => { fb.unlock(); fb.thock(); } }).el,
+        h('div.sub-l', tr('Titreşim')),
+        segmented([[0, 'Kapalı'], [1, 'Hafif'], [2, 'Orta'], [3, 'Güçlü']], S.haptic, v => { set('haptic', +v); fb.thock(); }).el),
+      board: h('div.settings-page',
+        list(
+        link('edit', 'Kartları düzenle', 'Sürükle, renklendir, ekle', () => backThen(() => board.setEdit(true))),
+        link('cube', 'Pano şablonu', boardName(store.activeBoard), () => openTemplates())),
+        toggle('Canlı kartlar', S.live, v => { set('live', v); board.refreshFaces(); }).el,
+        h('p.note', english?'Live cards update clocks, counters, timers, sun, moon and battery readings in real time.':'Canlı kartlar saat, sayaç, geri sayım, güneş, ay ve pili gerçek zamanlı gösterir.'),
+        locLink, sharedLoc() ? forgetB : null,
+        h('p.note', english?'Sky and prayer tools share this location. It stays on this device.':'Gökyüzü ve ibadet araçları bu konumu paylaşır. Konum yalnızca bu cihazda saklanır.')),
+      data: h('div.settings-page',
+        cloudEnabled ? account : null,
+        list(
+        link('cube', english?'Local backup':'Yerel yedek', english?'Export or import a file':'Dosyaya aktar veya yükle', () => openBackup()),
+        link('chart', 'Kullanım istatistikleri', 'Yalnızca bu cihazda', () => openStats()),
+        link('shield', 'İzinler ve cihaz desteği', null, () => openCaps())),
+        link('shield','Cihaz verilerini sil','Fabrika ayarlarına dön',()=>openDeviceReset())),
+      help: h('div.settings-page', list(
+        link('play', 'Rehberi göster', null, () => backThen(() => {
+          import('./guide.js').then(m => { const guide = m.openGuide({ count:available.size, onExit:back }); pushLayer('guide',guide.close); });
+        })),
+        IN_APP ? null : link('cube', 'Uygulama olarak yükle', installState().sub, () => openInstall()),
+        offLink,
+        link('info', 'Sorun bildir', null, () => openReport()),
+        link('info', 'Hakkında', null, () => openAbout('about')),
+        link('list', 'Sürüm notları', `${english?'Current version':'Şu an'} ${VERSION}`, () => openAbout('notes')),
+        link('shield', 'Gizlilik ve yasal metinler', null, () => openAbout('legal')))),
+    };
+    function show(key) {
+      selected=key;
+      for (const [id, page] of Object.entries(pages)) page.hidden = id !== key;
+      s.body.scrollTop = 0;
+      const m=metadata();
+      if(key==='data' && m && !m.email && navigator.onLine){
+        import('./cloud.js').then(c=>c.currentUser()).then(user=>{
+          if(user?.emailVerified && user.uid===metadata()?.uid)return beginAccount(user);
+        }).catch(()=>{});
+      }
+    }
+    const tabs = segmented([
+      ['general',english?'General':'Genel'], ['board',english?'Board':'Pano'],
+      ['data',english?'Data':'Veriler'], ['help',english?'Help':'Yardım']
+    ], selected, show);
+    tabs.el.setAttribute('aria-label', tr('Ayarlar'));
+    s.body.before(h('div.settings-nav', tabs.el));
+    s.body.append(...Object.values(pages));
+    show(selected);
   }
-  const tabs = segmented([
-    ['general',english?'General':'Genel'], ['board',english?'Board':'Pano'],
-    ['data',english?'Data':'Veriler'], ['help',english?'Help':'Yardım']
-  ], 'general', show);
-  tabs.el.setAttribute('aria-label', tr('Ayarlar'));
-  s.body.before(h('div.settings-nav', tabs.el));
-  s.body.append(...Object.values(pages));
-  show('general');
 }
 
 // the template's first own tool (not a device cube) in its colour
@@ -1599,8 +1630,9 @@ async function offlineState() {
   if (!IN_APP) try { ready = !!navigator.serviceWorker?.controller && await caches.has(`toolest-v${VERSION}`); } catch {}
   return { ready, netTools, all, sub: ready ? (english?`Ready · ${all-netTools} tools work offline`:`Hazır · ${all - netTools} araç internetsiz çalışır`) : 'Bu sürüm henüz cihaza kaydedilmedi' };
 }
-async function openOffline() {
+async function openOffline(current) {
   const o = await offlineState();
+  if(!current())return;
   const s = sheet({ title: 'Çevrimdışı kullanım', detent: 'half', cls: 'offline' });
   s.body.append(
     h('p', h('b', o.ready ? 'Toolest bu cihazda çevrimdışı hazır.' : 'Çevrimdışı kopya henüz hazır değil.')),
@@ -1653,8 +1685,10 @@ function openReport(toolId = null) {
 
 // the shared place (Settings › Konum): every location tool and cube follows it
 const sharedLoc = () => store.tool('_global').get('loc', null);
-async function pickShared() {
-  const m = await import('./worldpick.js'), v = await m.pickPlace(sheet, sharedLoc() || DEFAULT_PLACE);
+async function pickShared(current) {
+  const m = await import('./worldpick.js');
+  if(!current())return;
+  const v = await m.pickPlace(sheet, sharedLoc() || DEFAULT_PLACE);
   if (!v) return;
   store.tool('_global').set('loc', v); board.tickFaces(); fb.thock(); toast(`Konum: ${placeText(v)}`);
 }
@@ -1759,17 +1793,60 @@ function openDeviceReset(){
     btn('Önce yedek al',()=>backThen(openBackup),'ghost'),erase,status);
 }
 
+const MAX_BACKUP = 5 * 1048576;
+const MAX_RECOVERY = 32 * 1048576;
+const singleRecord = data => data.kind==='tool-backup' && Object.keys(data.tools || {}).length===1;
+const backupSize = data => new Blob([JSON.stringify(data)]).size;
+const formatSize = n => n < 1048576 ? Math.ceil(n/1024)+' KB' : (n/1048576).toLocaleString('tr-TR',{maximumFractionDigits:2})+' MB';
+const toolName = k => ({_app:'Uygulama tercihleri',_global:'Ortak konum'}[k] || toolById[k.split('@')[0]]?.name || k) + (k.includes('@')?' · '+k.slice(-5):'');
+async function saveBackupFile(data){
+  const name = 'toolest-'+(data.kind==='tool-backup'?'araclar':'duzen')+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  const f = new File([JSON.stringify(data)],name,{type:'application/json'});
+  if(f.size>MAX_BACKUP && !singleRecord(data))return openRecovery(data);
+  if (!IN_APP && navigator.canShare?.({ files: [f] })) {
+    try { await navigator.share({files:[f],title:'Toolest yedeği'});return; }
+    catch(e){if(e.name==='AbortError')return;}
+  }
+  if(await download(f,name)==='downloaded')toast('Yedek indirildi');
+}
+function openRecovery(data){
+  const s=sheet({title:'Verileri kurtar',detent:'full',cls:'recovery-parts'});
+  const {tools={},...boards}=data;
+  const entries=Object.entries(store.checkBackup(data).tools || {}).filter(([,v])=>Object.keys(v).length)
+    .map(([k,v])=>[k,v,backupSize(v)]).sort((a,b)=>b[2]-a[2]);
+  const selected={};
+  const bundle={app:'Toolest',kind:'tool-backup',v:3,appVersion:VERSION,date:data.date,tools:selected};
+  const save=btn('Seçilenleri kaydet',()=>saveBackupFile(bundle),'primary');
+  const info=h('p.note',{'aria-live':'polite'});
+  const update=()=>{
+    const size=backupSize(bundle),count=Object.keys(selected).length;
+    const limit=singleRecord(bundle)?MAX_RECOVERY:MAX_BACKUP;
+    info.textContent=count ? count+' seçim · '+formatSize(size)+(size>limit ? (count===1?' · Kurtarma sınırı 32 MB.':' · Daha az araç seç.') : size>MAX_BACKUP?' · Büyük kayıt, geri yüklemek için yeterli cihaz alanı gerekir.':'') : 'Araç kayıtlarını ayrı dosyalara kaydetmek için seçim yap.';
+    save.disabled=!count || size>limit;
+  };
+  s.body.append(h('p.note','Toplam '+formatSize(backupSize(data))+' · Birden çok kayıt için sınır 5 MB. Yedeklerin kişisel bilgiler içerebilir.'));
+  if(data.kind==='layout-backup' && backupSize(boards)<=MAX_BACKUP)
+    s.body.append(btn('Panoları ve ayarları kaydet · '+formatSize(backupSize(boards)),()=>saveBackupFile(boards)));
+  const list=h('div.recovery-list');
+  for(const [k,v,bytes] of entries){
+    const t=toggle(toolName(k)+' · '+formatSize(bytes),false,on=>{
+      if(on)selected[k]=v; else delete selected[k];
+      update();
+    });
+    list.append(t.el);
+  }
+  if(entries.length)s.body.append(info,save,list);
+  update();
+}
+
 function openBackup() {
   const s = sheet({ title: english?'Local backup':'Yerel yedek', detent: 'tall', cls: 'backup' });
   let withTools = false;
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
-  const doExport = async () => {
-    const json = JSON.stringify(store.exportState(withTools, VERSION), null, 1), name = `toolest-duzen-${new Date().toISOString().slice(0, 10)}.json`;
-    const f = new File([json], name, { type: 'application/json' });
-    if (f.size > 5 * 1048576) { toast("Yedek 5 MB sınırını aşıyor. Araç verileri olmadan tekrar dene."); return; }
-    if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Toolest düzen yedeği' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    if (await download(f, name) === 'downloaded') toast('Yedek indirildi');
-  };
+  const size=h('p.note',{'aria-live':'polite'});
+  const updateSize=()=>size.textContent='Dosya boyutu: '+formatSize(backupSize(store.exportState(withTools,VERSION)));
+  const doExport=()=>saveBackupFile(store.exportState(withTools,VERSION));
+  updateSize();
   const reload = () => { store.layout = sanitize(store.layout); board.page = 0; board.first = true; board.render(); applyTheme(); cubesChanged(); };
   const undoTo = snap => {
     try {
@@ -1785,9 +1862,10 @@ function openBackup() {
     const f = file.files && file.files[0]; file.value = ''; if (!f) return;
     preview.hidden = true;
     try {
-      if (f.size > 5 * 1048576) throw new Error('Dosya çok büyük (en fazla 5 MB).');
+      if (f.size > MAX_RECOVERY) throw new Error('Dosya 32 MB kurtarma sınırını aşıyor.');
       let o; try { o = JSON.parse(await f.text()); } catch { throw new Error('Dosya okunamadı: geçerli bir JSON değil.'); }
-      const { summary: m } = store.checkBackup(o);
+      const { summary: m, onlyTools, tools } = store.checkBackup(o);
+      if(f.size>MAX_BACKUP && !singleRecord(o))return openRecovery(o);
       const when = m.date ? day(m.date) : 'tarihi bilinmiyor';
       let mode = 'replace';
       const what = h('p.note');
@@ -1797,31 +1875,43 @@ function openBackup() {
           ? [p.c.boards ? 'Üç kişisel pano ve ayarlar yedektekiyle değişir.' : 'Seçili pano ve ayarların yedektekiyle değişir.', n(p.overwrite) && `${n(p.overwrite)} aracın bu cihazdaki verisi yedektekiyle değişir.`, n(p.fill) && `${n(p.fill)} araca veri gelir.`]
           : ['Kartlar seçili panoya eklenir. Diğer panolar ve ayarlar korunur.', n(p.newCubes) ? `Panoda olmayan ${n(p.newCubes)} kart yeni sayfalara eklenir.` : 'Yedekteki bütün kartlar zaten panoda.',
             n(p.fill) && `Verisi bu cihazda olmayan ${n(p.fill)} araca veri gelir.`, n(p.keep) && `${n(p.keep)} aracın bu cihazdaki verisi olduğu gibi kalır.`];
+        if(onlyTools){
+          parts[0]='Panolar ve ayarlar korunur. Araç kayıtları: '+Object.keys(tools).map(toolName).join(', ')+'.';
+          if(mode==='merge')parts[1]='';
+        }
         what.textContent = parts.filter(Boolean).join(' ');
         what.append(h('br'), 'İçe aktardıktan sonra geri alabilirsin.');
-        if(metadata()?.auto)what.append(h('br'),'Düzen değişirse otomatik yedekleme duraklar. Bulutu güncellemek için Şimdi yedekle’yi seç.');
+        if(!onlyTools && metadata()?.auto)what.append(h('br'),'Düzen değişirse otomatik yedekleme duraklar. Bulutu güncellemek için Şimdi yedekle’yi seç.');
       };
       preview.replaceChildren(
-        h('p', h('b', f.name), h('br'), `${when} · ${m.pages} sayfa · ${m.cubes} kart${m.tools ? ` · ${m.tools} aracın verisi` : ''}${m.appVersion ? ` · Toolest ${m.appVersion}` : ''}`),
-        segmented([['replace', 'Yedekle değiştir'], ['merge', 'Birleştir']], mode, v => { mode = v; say(); }).el,
+        h('p', h('b', f.name), h('br'), onlyTools ? when+' · Araç yedeği' : `${when} · ${m.pages} sayfa · ${m.cubes} kart${m.tools ? ` · ${m.tools} aracın verisi` : ''}${m.appVersion ? ` · Toolest ${m.appVersion}` : ''}`),
+        segmented([['replace', 'Yedekle değiştir'], ['merge', onlyTools?'Eksikleri ekle':'Birleştir']], mode, v => { mode = v; say(); }).el,
         what,
         h('div.group.row2', btn('Vazgeç', () => { preview.hidden = true; }), btn('İçe aktar', () => {
           try {
             const finish=checkLocalChange();
-            const snap = store.snapshot(!!o.tools);
+            const keys=onlyTools && mode==='merge' ? store.planImport(o,mode).fill : Object.keys(tools || {});
+            const snap = store.snapshot(onlyTools ? keys : !!o.tools);
             const p = store.importState(o, mode);
+            if(!flush()){
+              store.restore(snap);flush();
+              throw new Error('Yeterli alan yok. Daha az araç seç veya cihazda yer aç.');
+            }
             finish();
             reload(); fb.thock(); back();
-            toast(mode === 'merge' ? (p.newCubes.length ? `${p.newCubes.length} kart eklendi` : 'Yedek birleştirildi') : 'Düzen geri yüklendi', 6000, { label: 'Geri al', run: () => undoTo(snap) });
+            toast(onlyTools?'Araç kayıtları aktarıldı':mode === 'merge' ? (p.newCubes.length ? `${p.newCubes.length} kart eklendi` : 'Yedek birleştirildi') : 'Düzen geri yüklendi', 6000, { label: 'Geri al', run: () => undoTo(snap) });
           } catch (e) { fb.error && fb.error(); toast(e.message || 'İçe aktarılamadı'); }
         }, 'primary')));
       say(); preview.hidden = false;
+      preview.scrollIntoView({block:'nearest'});
     } catch (e) { fb.error && fb.error(); toast(e.message || 'Dosya okunamadı'); }
   });
   const last = store.lastSnapshot();
   s.body.append(
     h('p.note', 'Üç pano ve ayarların dosyaya kaydedilir. Hesabın ve oturumun dosyaya eklenmez.'),
-    toggle('Araç verilerini de ekle (notlar, listeler, zamanlayıcılar)', false, v => { withTools = v; }).el,
+    toggle('Araç verilerini de ekle (notlar, listeler, zamanlayıcılar)', false, v => { withTools = v; updateSize(); }).el,
+    size,
+    btn('Panoları ve araçları ayrı kaydet',()=>openRecovery(store.exportState(true,VERSION)),'ghost'),
     h('div.group.row2', btn('Dışa aktar', doExport, 'primary'), btn('İçe aktar', () => file.click())),
     preview,
     last ? h('div.group', btn(`Son içe aktarmayı geri al (${day(new Date(last.date))} öncesine dön)`, () => { undoTo(last); back(); })) : null,
@@ -1850,7 +1940,7 @@ function openStats() {
       h('div.group', h('div.group-l', 'En çok kullandıkların'), bars),
       h('div.group', h('div.group-l', 'Günün saatleri'), hours, h('div.st-axis', h('span', '00'), h('span', '06'), h('span', '12'), h('span', '18'), h('span', '23'))),
       h('div.group', h('div.group-l', 'Son 30 gün'), days, h('div.st-axis', h('span', d.last30[0].date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })), h('span', 'bugün'))),
-      h('p.note', `${since} tarihinden beri, yalnızca bu cihazda sayılıyor. Hiçbir yere gönderilmez. Ödüller yakında.`),
+      h('p.note', `${since} tarihinden beri, yalnızca bu cihazda sayılıyor. İstatistiklerin paylaşılmaz.`),
       holdButton('Basılı tut: istatistikleri sıfırla', () => { stats.reset(); render(); toast('İstatistikler sıfırlandı'); }));
   };
   render();

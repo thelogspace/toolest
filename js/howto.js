@@ -18,7 +18,7 @@ export const HOWTO = {
   ] },
   '01.02': { steps: [
     'Kadranı parmağınla çevir: her tık 5 saniye, tam tur 5 dakika ekler.',
-    'İstersen Hazır süreler’den birine (1–60 dk) dokun.',
+    'İstersen hazır sürelerden birine (1–60 dk) dokun.',
     'Başlat’a dokun; süre bitince alarm çalar ve titreşir.',
   ], tips: [
     'Ortadaki sayıya çift dokunup süreyi saniyesiyle yazabilirsin.',
@@ -42,7 +42,7 @@ export const HOWTO = {
   ] },
   '01.05': { steps: [
     'Üstten Klasik, Fildişi, Sade veya Spor kadranını seç. Saat son seçimini hatırlar.',
-    'Akıcı ile saniye ibresi kesintisiz kayar, Tık tık ile saniyede bir atlar.',
+    'Akıcı modda saniye ibresi kesintisiz ilerler. Tık tık modunda saniyede bir atlar. Seçimin canlı saat kartlarına da uygulanır.',
   ], tips: [
     'Ana ekrandaki kartta saat büyük görünür; tarih kadranın içinde ya da yanında yazar.',
   ] },
@@ -414,7 +414,7 @@ export const HOWTO = {
     ['Çark', [
       'Seçenekleri yaz; her biri çarkta bir dilim olur.',
       'Çarkı parmağınla savur ya da Çevir’e dokun.',
-    ], ['Liste dört sekmede ortaktır: bir kez yaz, hepsinde kullan.', '“Kazanan bir sonraki turda çıksın” açıkken çıkan seçenek listeden düşer.']],
+    ], ['Liste dört sekmede ortaktır: bir kez yaz, hepsinde kullan.', '“Kazananı listeden çıkar” açıksa seçilen dilim sonraki turda kaldırılır. Son iki seçenek korunur.']],
     ['Kura', ['Kaç kazanan çıkacağını − ve + ile seç.', 'Kurayı çek’e dokun.']],
     ['Takım', ['Kaç takım kurulacağını − ve + ile seç.', 'Takımları kur’a dokun; liste takımlara eşit bölünür.']],
     ['Sırala', ['Karıştır’a dokun; liste rastgele bir sıraya dizilir.', 'Kopyala ile sırayı al.']],

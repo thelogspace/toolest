@@ -185,14 +185,15 @@ export const store = {
   // settings only of known names and types, tool data only under tool ids. Returns the cleaned copy + a summary.
   checkBackup(o) {
     const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
-    if (!isObj(o) || o.kind !== 'layout-backup' || !Array.isArray(o.layout)) throw new Error('Bu bir Toolest düzen yedeği değil.');
+    const onlyTools = isObj(o) && o.kind === 'tool-backup' && o.v === 3 && isObj(o.tools);
+    if (!onlyTools && (!isObj(o) || o.kind !== 'layout-backup' || !Array.isArray(o.layout))) throw new Error('Bu bir Toolest düzen yedeği değil.');
     if (o.v != null && !(typeof o.v === 'number' && o.v <= BACKUP_V)) throw new Error('Bu yedek daha yeni bir Toolest sürümüyle alınmış. Önce uygulamayı güncelle.');
     const parseLayout = pages => follow(pages.slice(0, 24).map(p => Array.isArray(p) ? p.slice(0, 8).map(s => isObj(s) && typeof s.id === 'string' && /^\d\d\.\d\d$/.test(s.id)
       ? { id: s.id, ...shortcut(s), ...(typeof s.color === 'string' && /^#[0-9a-f]{6}$/i.test(s.color) ? { color: s.color } : {}), ...(s.size === 'w' || s.size === 't' ? { size: s.size } : {}) } : null) : []));
-    const layout = parseLayout(o.layout);
+    const layout = onlyTools ? [] : parseLayout(o.layout);
     const cubes = layout.flat().filter(Boolean).length;
     let boards = null;
-    if (o.v === 3) {
+    if (!onlyTools && o.v === 3) {
       if (!isBoard(o.activeBoard) || !Array.isArray(o.otherBoards) || o.otherBoards.length !== 3 ||
           o.otherBoards.some((pg,i) => pg !== null && (i === o.activeBoard || !Array.isArray(pg)))) {
         throw new Error('Yedekteki pano listesi geçersiz.');
@@ -200,14 +201,15 @@ export const store = {
       boards = readBoards(o);
       boards.otherBoards = boards.otherBoards.map(pg => pg && parseLayout(pg));
     }
-    if (!cubes && !(boards && layout.length && o.layout.every(p => Array.isArray(p) && p.every(s => s === null)))) throw new Error('Yedekte hiç kart yok.');
+    if (!onlyTools && !cubes && !(boards && layout.length && o.layout.every(p => Array.isArray(p) && p.every(s => s === null)))) throw new Error('Yedekte hiç kart yok.');
     const settings = {};
     if (isObj(o.settings)) for (const [k, v] of Object.entries(o.settings)) if (k in SETTINGS && typeof v === typeof SETTINGS[k] && (typeof v !== 'string' || v.length < 40)) settings[k] = v;
     let tools = null;
     if (isObj(o.tools)) { tools = {}; for (const [k, v] of Object.entries(o.tools)) if (/^(\d\d\.\d\d(?:@[0-9a-f]{24})?|_global|_app)$/.test(k) && isObj(v)) tools[k] = v; }
     const date = typeof o.date === 'string' && !isNaN(Date.parse(o.date)) ? new Date(o.date) : null;
     const appVersion = typeof o.appVersion === 'string' && /^[\d.]{1,12}$/.test(o.appVersion) ? o.appVersion : null;
-    return { layout, boards, settings, tools, summary: { pages: layout.filter(p => p.some(Boolean)).length, cubes, tools: tools ? Object.keys(tools).filter(k => !k.startsWith('_')).length : 0, date, appVersion, v: o.v || 1 } };
+    if (onlyTools && !Object.keys(tools).length) throw new Error('Geçerli araç kaydı bulunamadı.');
+    return { onlyTools, layout, boards, settings, tools, summary: { pages: layout.filter(p => p.some(Boolean)).length, cubes, tools: tools ? Object.keys(tools).filter(k => !k.startsWith('_')).length : 0, date, appVersion, v: o.v || 1 } };
   },
   // What an import would change, before anything is touched. replace: the backup's board, settings and (if
   // present) tool data win. merge: this board stays and the backup's cubes that are not on it follow on new
@@ -216,13 +218,17 @@ export const store = {
     const key = s=>[s.id,s.tab,s.instance].join(':');
     const c = store.checkBackup(o), here = new Set((state.layout || []).flat().filter(Boolean).map(key));
     const has = k => state.tools[k] && Object.keys(state.tools[k]).length > 0;
-    const incoming = c.tools ? Object.keys(c.tools).filter(k => !k.startsWith('_')) : [];
+    const incoming = c.tools ? Object.keys(c.tools).filter(k => c.onlyTools || !k.startsWith('_')) : [];
     const newCubes = [...new Map(c.layout.flat().filter(s => s && !here.has(key(s))).map(s => [key(s), s])).values()];
     return { c, mode, newCubes, overwrite: mode === 'replace' ? incoming.filter(has) : [], fill: incoming.filter(k => !has(k)), keep: mode === 'merge' ? incoming.filter(has) : [] };
   },
   importState(o, mode = 'replace') {
     const p = store.planImport(o, mode), { c } = p;
-    if (mode === 'merge') {
+    if (c.onlyTools) {
+      for (const [k,v] of Object.entries(c.tools)) {
+        if (mode === 'replace' || !Object.keys(state.tools[k] || {}).length) state.tools[k] = v;
+      }
+    } else if (mode === 'merge') {
       const L = (state.layout || []).map(pg => pg.slice());
       while (L.length && !L[L.length - 1].some(Boolean)) L.pop();
       // new pages of 8 cells: a wide or tall cube takes two
@@ -243,11 +249,25 @@ export const store = {
     return p;
   },
   // The state just before an import, kept on this device so the import can be undone (also after a reload).
-  snapshot(includeTools=true) { const snap = { date: new Date().toISOString(), layout: state.layout, ...readBoards(state), settings: state.settings, ...(includeTools ? {tools:state.tools} : {}) }; try { localStorage.setItem(KEY + '.undo', JSON.stringify(snap)); } catch { localStorage.removeItem(KEY + '.undo'); } return structuredClone(snap); },
+  snapshot(includeTools=true) {
+    const keys=Array.isArray(includeTools) ? includeTools : null;
+    const snap={date:new Date().toISOString(),layout:state.layout,...readBoards(state),settings:state.settings};
+    if(keys) snap.toolChanges=Object.fromEntries(keys.map(k=>[k,state.tools[k] ?? null]));
+    else if(includeTools) snap.tools=state.tools;
+    try { localStorage.setItem(KEY + '.undo', JSON.stringify(snap)); }
+    catch { localStorage.removeItem(KEY + '.undo'); }
+    return structuredClone(snap);
+  },
   lastSnapshot() { try { const s = JSON.parse(localStorage.getItem(KEY + '.undo') || 'null'); return s && Array.isArray(s.layout) ? s : null; } catch { return null; } },
   restore(snap) {
-    if (isBoard(snap.activeBoard)) Object.assign(state,readBoards(snap));
-    state.layout = snap.layout; state.settings = { ...SETTINGS, ...snap.settings }; if (snap.tools) state.tools = snap.tools;
+    if(snap.toolChanges){
+      for(const [k,v] of Object.entries(snap.toolChanges)){
+        if(v===null)delete state.tools[k]; else state.tools[k]=v;
+      }
+    }else{
+      if (isBoard(snap.activeBoard)) Object.assign(state,readBoards(snap));
+      state.layout = snap.layout; state.settings = { ...SETTINGS, ...snap.settings }; if (snap.tools) state.tools = snap.tools;
+    }
     try { localStorage.removeItem(KEY + '.undo'); } catch {}
     save(); listeners.forEach(fn => fn('*'));
   },

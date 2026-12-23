@@ -40,7 +40,11 @@ export async function createUserWithEmailAndPassword(){
  return {user};
 }
 export async function sendEmailVerification(){window.sent=true}
-export class GoogleAuthProvider{setCustomParameters(){}}
+export class GoogleAuthProvider{setCustomParameters(){} static credential(token){return {token}}}
+export async function signInWithCredential(auth,cred){
+ if(cred.token!=='native-test-token')throw new Error('Invalid test token');
+ auth.currentUser={...user,emailVerified:true};return {user:auth.currentUser}
+}
 export async function signInWithPopup(auth){if(window.cancelGoogle)throw {code:"auth/popup-closed-by-user"};await new Promise(r=>setTimeout(r,800));auth.currentUser={email:'google@example.com',uid:'demo',emailVerified:true,getIdToken:async()=>'demo-token'};return {user:auth.currentUser}}
 export async function signOut(){window.googleSignedOut=true}
 """))
@@ -141,6 +145,16 @@ assert p.evaluate("""async()=>{
 }""")
 assert len(writes)==count
 assert 'test@example.com' not in json.dumps(backup)
+p.add_init_script("""window.Capacitor={isNativePlatform:()=>true};
+window.ToolestDevice={googleReady:true,googleToken:async()=>'native-test-token',googleSignOut:async()=>{}};""")
+p.evaluate("localStorage.removeItem('toolest.cloud.v1')")
+p.reload()
+p.wait_for_timeout(600)
+p.locator('#setBtn').tap()
+p.locator('.settings-nav [data-v=data]').tap()
+tap('Çevrimiçi yedek')
+tap('Google ile devam et')
+assert p.locator('.cloud-account').inner_text()=='test@example.com'
 print('Cloud mock OK',errors)
 assert not errors,errors
 b.close()

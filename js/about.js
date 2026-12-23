@@ -16,6 +16,12 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.1.003', date: '2026-12-23', title: 'Akıcı saat ve ayarlarda geri dönüş', notes: [
+    'Analog saatin Akıcı ve Tık tık seçenekleri canlı kartlara da uygulanır. Ana ekran başlığından tarih kaldırıldı.',
+    'Ayarların alt menülerinden geri okuna dokunarak veya telefonun geri hareketiyle aynı sekmeye dönebilirsin.',
+    'Çark ve saat yardım metinleri ile ayar yolları güncellendi.',
+    'Yerel yedekte dosya boyutunu görebilir, panoları ve seçtiğin araçların kayıtlarını ayrı kaydedebilirsin.',
+  ] },
   { v: '1.1.002', date: '2026-12-23', title: 'Daha hafif pano renkleri', notes: [
     'Pano rengi ekranın üst %15’inde yumuşakça kaybolur.',
     'Bir yıldan uzun süre giriş yapılmayan hesapların verilerinin silinebileceği kullanım koşullarına ve gizlilik metinlerine eklendi.',
@@ -673,14 +679,14 @@ const TR_LEGAL = [
   { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
     { h: 'Kısaca', p: ['Toolest araçlarını üyelik olmadan kullanabilirsiniz. Hesabınıza giriş yaptığınızda otomatik yedekleme varsayılan olarak açılır.'] },
     { h: 'İsteğe bağlı çevrimiçi yedek', p: [
-      'Web’de çevrimiçi yedek ekranını açtığınızda Google giriş bileşenleri yüklenir. Google ile devam ederseniz seçilen hesabın kimliği ve doğrulanmış e-posta adresi Firebase üzerinden kullanılır. E-posta ile üyelik, doğrulama ve parola işlemleri için e-posta adresiniz ve giriş bilgileriniz Google Firebase Authentication hizmetine gönderilir. Toolest parolanızı cihazda saklamaz. Firebase oturumu cihazınızda saklanır. Çıkış yaparak otomatik yedeklemeyi durdurabilirsiniz.',
+      'Çevrimiçi yedek ekranında Google giriş seçeneği sunulduğunda ilgili Google giriş bileşenleri yüklenir. Google ile devam ederseniz seçilen hesabın kimliği ve doğrulanmış e-posta adresi Firebase üzerinden kullanılır. E-posta ile üyelik, doğrulama ve parola işlemleri için e-posta adresiniz ve giriş bilgileriniz Google Firebase Authentication hizmetine gönderilir. Toolest parolanızı cihazda saklamaz. Firebase oturumu cihazınızda saklanır. Çıkış yaparak otomatik yedeklemeyi durdurabilirsiniz.',
       'Elle yedeklediğinizde veya giriş sonrası varsayılan olarak açık olan otomatik yedekleme çalıştığında pano adları, kart yerleşimleri, kart parametreleri ve ayarlarınız Google Cloud Firestore’a gönderilir. Kartlarınıza verdiğiniz adlar kişisel bilgiler içerebilir. Not içerikleri, dosyalar, istatistikler ve araç kayıtları bu yedeğe dahil edilmez. Yedek uçtan uca şifrelenmez.',
       'Cihazı sıfırlamak çevrimiçi yedeği silmez. Çevrimiçi yedek ekranından yedeğinizi ayrı olarak silebilir veya yedekle birlikte hesabınızı kaldırabilirsiniz.', INACTIVE_ACCOUNT] },
     { h: 'Cihazınızda kalan bilgiler', p: [
       'PDF merkezinde Taslağı kaydet seçeneğini kullanırsanız eklediğiniz dosyalar ve sayfalar cihazınızda uygulamanın ayrı yerel veritabanında (IndexedDB) tutulur. Bu taslak düzen yedeğine dahil değildir. Proje bölümünden silebilirsiniz.',
       'Ayarlarınız, kart düzeniniz, araçlara girdiğiniz veriler (notlar, listeler, zamanlayıcılar gibi) ve kullanım istatistikleriniz (hangi aracı kaç kez ve ne kadar süre açtığınız) uygulamanın cihazınızdaki yerel depolamasında (localStorage) tutulur.',
       'Mobil uygulamada uygulamanın dosyaları uygulamayla birlikte gelir; web sürümünde çevrimdışı çalışabilmesi için cihazdaki önbelleğe alınır.',
-      'İstatistikleri Ayarlar › Kullanım istatistikleri ekranından sıfırlayabilir, düzeninizi dosya olarak dışa aktarabilir ya da uygulamayı silerek (web sürümünde site verilerini temizleyerek) hepsini kaldırabilirsiniz.'] },
+      'İstatistikleri Ayarlar › Veriler › Kullanım istatistikleri ekranından sıfırlayabilir, düzeninizi dosya olarak dışa aktarabilir ya da uygulamayı silerek (web sürümünde site verilerini temizleyerek) hepsini kaldırabilirsiniz.'] },
     { h: 'Kamera, mikrofon, konum ve sensörler', p: [
       'Kamera, mikrofon, konum, hareket sensörleri ve Bluetooth yalnızca ilgili aracı siz açtığınızda ve cihazınız izin istedikten sonra kullanılır. Görüntü, ses ve sensör verileri cihazınızın belleğinde işlenir; siz kaydetmedikçe saklanmaz ve hiçbir yere gönderilmez.'] },
     { h: 'İnternet kullanan araçlar', p: [
@@ -719,7 +725,7 @@ const TR_LEGAL = [
     { h: 'Yıldız kataloğu: d3-celestial (BSD 3-Clause)', p: ['Gök haritası ve yıldız araçları, d3-celestial projesinin yıldız, takımyıldız ve Samanyolu verilerini kullanır (yıldızlar: XHIP Hipparcos derlemesi, Anderson ve Francis 2012).', 'Copyright (c) 2015, Olaf Frohn. All rights reserved.', 'Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met: (1) Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer. (2) Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution. (3) Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.', 'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.'] },
     { h: 'Manyetik alan modeli', p: ['World Magnetic Model WMM2025, NOAA NCEI ve BGS tarafından yayımlanır; kamu malıdır.'] },
     { h: 'Harita ve şehir verisi', p: ['Kıyı çizgileri, sınırlar ve şehirler: Natural Earth (kamu malı). Türkiye il merkezleri: Wikidata (CC0).'] },
-    { h: 'Hesap yöntemleri', p: ['Güneş, Ay ve gezegen hesapları yayımlanmış astronomik yöntemlere (Meeus, NOAA, IAU) dayanır ve Toolest için yazılmıştır. Uygulamada başka bir üçüncü taraf kod yoktur.'] },
+    { h: 'Hesap yöntemleri', p: ['Güneş, Ay ve gezegen hesapları yayımlanmış astronomik yöntemlere (Meeus, NOAA, IAU) dayanır ve Toolest için yazılmıştır.'] },
   ] },
 ];
 export const LEGAL = TR_LEGAL;

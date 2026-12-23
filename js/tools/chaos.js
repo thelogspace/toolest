@@ -602,7 +602,7 @@ export default {
       get: () => opts, set: v => { opts = v; }, color: colOf, busy: () => spinning, pre: theme,
       changed(keep) { if (!keep) { win = -1; pend = -1; dim = 0; } save(); if (!spinning) idle(); draw(); },
       onOpen: () => shrinkTo(1), onClose: () => shrinkTo(0), onKb: () => { if (sh > 0 && !spinning) draw(); },
-      foot: [toggle('Kazanan bir sonraki turda çıksın', rm, v => { rm = v; S.set('rm', v); }).el],
+      foot: [toggle('Kazananı listeden çıkar', rm, v => { rm = v; S.set('rm', v); }).el],
     });
     const pan = P.pan, openPanel = P.open, closePanel = P.close, renderList = P.render;
     ctx.cleanup(() => cancelAnimationFrame(shRaf));

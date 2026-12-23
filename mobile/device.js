@@ -1,4 +1,5 @@
 import {Capacitor,registerPlugin} from '@capacitor/core';
+import {GoogleSignIn} from '@capawesome/capacitor-google-sign-in';
 import {App} from '@capacitor/app';
 import {Haptics, ImpactStyle} from '@capacitor/haptics';
 import {Filesystem as fs,Directory} from '@capacitor/filesystem';
@@ -90,6 +91,14 @@ async function decodeQR(image){
 }
 globalThis.ToolestDevice={
   native:true,decodeQR,
+  googleReady: Boolean(GOOGLE_WEB_ID && (Capacitor.getPlatform()!=='ios' || GOOGLE_IOS_ID)),
+  async googleToken(){
+    await GoogleSignIn.initialize({clientId:GOOGLE_WEB_ID});
+    const result=await GoogleSignIn.signIn();
+    if(!result.idToken)throw new Error('Google kimliği alınamadı.');
+    return result.idToken;
+  },
+  googleSignOut:()=>GoogleSignIn.signOut(),
   async clearTimers(){
     await queue;
     const {notifications}=await alerts.getPending();
