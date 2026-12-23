@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.0.107', date: '2026-12-23', title: 'Web’de Google ile giriş', notes: [
+    'Çevrimiçi yedek ekranındaki Google ile devam et düğmesiyle hesap oluşturabilir veya giriş yapabilirsin. E-posta seçeneği de kullanılabilir.',
+  ] },
   { v: '1.0.106', date: '2026-12-23', title: 'İsteğe bağlı çevrimiçi yedek', notes: [
     'Ayarlar › Veri yönetimi › Çevrimiçi yedek bölümünde e-posta hesabı oluşturabilir ve adresini doğrulayabilirsin.',
     'Panolarını ve ayarlarını elle yedekleyip geri yükleyebilirsin. Notlar, listeler ve dosyalar bu yedeğe dahil edilmez.',
@@ -637,7 +640,7 @@ const TR_LEGAL = [
   { id: 'privacy', title: 'Gizlilik Politikası', sub: 'Hangi bilgilerin nerede kaldığı', sections: [
     { h: 'Kısaca', p: ['Toolest araçlarını üyelik olmadan kullanabilirsiniz. Uygulama kendiliğinden çevrimiçi yedek oluşturmaz.'] },
     { h: 'İsteğe bağlı çevrimiçi yedek', p: [
-      'Bu özellik kullanıma açıldığında üyelik, doğrulama ve parola işlemleri için e-posta adresiniz ve giriş bilgileriniz Google Firebase Authentication hizmetine gönderilir. Toolest parolanızı cihazda saklamaz. Pencereyi kapattığınızda uygulama oturumu sona erer.',
+      'Web’de çevrimiçi yedek ekranını açtığınızda Google giriş bileşenleri yüklenir. Google ile devam ederseniz seçilen hesabın kimliği ve doğrulanmış e-posta adresi Firebase üzerinden kullanılır. E-posta ile üyelik, doğrulama ve parola işlemleri için e-posta adresiniz ve giriş bilgileriniz Google Firebase Authentication hizmetine gönderilir. Toolest parolanızı cihazda saklamaz. Pencereyi kapattığınızda uygulama oturumu sona erer.',
       'Yedekleme komutuyla pano adları, kart yerleşimleri, kart parametreleri ve ayarlarınız Google Cloud Firestore’a gönderilir. Kartlarınıza verdiğiniz adlar kişisel bilgiler içerebilir. Not içerikleri, dosyalar, istatistikler ve araç kayıtları bu yedeğe dahil edilmez. Yedek uçtan uca şifrelenmez.',
       'Cihazı sıfırlamak çevrimiçi yedeği silmez. Çevrimiçi yedek ekranından yedeğinizi ayrı olarak silebilir veya yedekle birlikte hesabınızı kaldırabilirsiniz.'] },
     { h: 'Cihazınızda kalan bilgiler', p: [

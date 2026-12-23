@@ -1,9 +1,39 @@
 // One manual board snapshot per verified account. No tracking, background sync or persisted tokens.
 import {h,btn,ask,note} from './ui.js';
 import {store,flush} from './store.js';
-import {APP_VERSION} from './version.js';
+import {APP_VERSION,IN_APP} from './version.js';
 import {firebaseConfig,cloudEnabled} from './firebase-config.js';
 
+let googleReady;
+function prepareGoogle(){
+  googleReady ??= Promise.all([
+    import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
+    import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js')
+  ]).then(([app,sdk])=>{
+    const auth=sdk.initializeAuth(app.initializeApp(firebaseConfig),{
+      persistence:sdk.inMemoryPersistence
+    });
+    const provider=new sdk.GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    return async()=>{
+      const {user}=await sdk.signInWithPopup(auth,provider,sdk.browserPopupRedirectResolver);
+      try{
+        if(!user.emailVerified)throw new Error('Google e-posta adresi doğrulanamadı.');
+        return {email:user.email,localId:user.uid,idToken:await user.getIdToken()};
+      }finally{await sdk.signOut(auth);}
+    };
+  }).catch(()=>{googleReady=null;return null;});
+  return googleReady;
+}
+
+const googleErrors={
+  'auth/popup-blocked':'Tarayıcıda bu site için açılır pencerelere izin verip tekrar dene.',
+  'auth/popup-closed-by-user':'Google girişi iptal edildi.',
+  'auth/cancelled-popup-request':'Google girişi iptal edildi.',
+  'auth/account-exists-with-different-credential':'Bu adresle kayıtlı hesabın için e-posta ile giriş yap.',
+  'auth/unauthorized-domain':'Bu adres için Google girişi etkin değil.',
+  'auth/operation-not-allowed':'Google girişi henüz etkinleştirilmedi.'
+};
 const messages={
   INVALID_LOGIN_CREDENTIALS:'E-posta veya parola hatalı.',
   EMAIL_EXISTS:'Bu e-posta kayıtlı. Giriş yapmayı dene.',
@@ -62,7 +92,24 @@ export function openCloud(sheet){
       if(closed)return;
       session=user;showBackup();
     };
-    box.replaceChildren(note('Üyelik isteğe bağlı. Kimlik doğrulama için e-posta ve parola Google Firebase’e gönderilir. Yedek yalnızca sen istediğinde oluşturulur. Bu pencere kapanınca oturum biter.'),
+    const options=[];
+    if(!IN_APP){
+      const google=action('Google ile devam et',async()=>{
+        try{
+          const user=await signIn();
+          if(!closed){session=user;showBackup();}
+        }catch(e){throw new Error(googleErrors[e.code]||'Google girişi tamamlanamadı. Tekrar dene veya e-posta kullan.');}
+      },'primary');
+      let signIn;
+      google.disabled=true;
+      prepareGoogle().then(start=>{
+        if(closed||!google.isConnected)return;
+        if(!start){google.textContent='Google yüklenemedi · E-posta kullan';return;}
+        signIn=start;google.disabled=false;
+      });
+      options.push(google,h('div.center.note','veya e-posta ile'));
+    }
+    box.replaceChildren(...options,note('Üyelik isteğe bağlı. Yedekleme elle başlatılır. Pencere kapanınca oturum biter.'),
       mail,password,action('Giriş yap',()=>enter(false),'primary'),
       action('Hesap oluştur',()=>enter(true)),action('Parolamı unuttum',async()=>{
         if(!mail.value.trim()||!mail.checkValidity())throw new Error('E-posta adresini gir.');

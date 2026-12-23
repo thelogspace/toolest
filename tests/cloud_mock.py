@@ -18,6 +18,14 @@ def cloud(r):
     data=saved
  r.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*'})
 p.route('https://*.googleapis.com/**',cloud)
+p.route('**/firebase-app.js',lambda r:r.fulfill(content_type='application/javascript',body='export function initializeApp(config){return config}'))
+p.route('**/firebase-auth.js',lambda r:r.fulfill(content_type='application/javascript',body="""
+export const inMemoryPersistence={},browserPopupRedirectResolver={};
+export function initializeAuth(app,options){if(options.persistence!==inMemoryPersistence)throw Error();return {}}
+export class GoogleAuthProvider{setCustomParameters(){}}
+export async function signInWithPopup(){return {user:{email:'google@example.com',uid:'demo',emailVerified:true,getIdToken:async()=>'demo-token'}}}
+export async function signOut(){window.googleSignedOut=true}
+"""))
 p.goto(url)
 p.wait_for_timeout(700)
 def tap(t):
@@ -27,6 +35,10 @@ p.evaluate("""async()=>{const {store}=await import('./js/store.js');store.rename
 p.locator('#setBtn').tap()
 p.wait_for_timeout(560)
 tap('Çevrimiçi yedek')
+tap('Google ile devam et')
+assert p.get_by_text('google@example.com',exact=True).is_visible()
+assert p.evaluate('window.googleSignedOut') and not saved
+tap('Çıkış yap')
 p.get_by_placeholder('E-posta').fill('test@example.com')
 p.get_by_placeholder('Parola',exact=True).fill('not-a-real-account')
 tap('Hesap oluştur')
