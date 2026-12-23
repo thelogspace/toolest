@@ -16,6 +16,9 @@ export const LEGAL_UPDATED = '2026-12-23';
 
 // Every release, newest first. Versions advance by 0.0.1; "was" is the number the release first shipped under.
 export const CHANGELOG = [
+  { v: '1.1.005', date: '2026-12-23', title: 'Google girişinde yeniden deneme', notes: [
+    'Google girişi üç saniyede sonuçlanmazsa oturum tekrar kontrol edilir ve Tekrar dene seçeneği görünür.',
+  ] },
   { v: '1.1.004', date: '2026-12-23', title: 'Google ile ilk giriş', notes: [
     'Google oturumu doğrulandığında giriş penceresinin yanıtı gecikse bile yedekleme ekranı açılır.',
   ] },

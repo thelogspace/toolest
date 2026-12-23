@@ -623,6 +623,7 @@ details.card.fold:not([open]) > :not(summary) { display:none; }
 .cloud-sheet .cloud-provider span{display:grid;place-items:center}
 .cloud-sheet .cloud-google{background:white;color:#1f1f1f;border:1px solid #747775}
 .cloud-sheet .cloud-wait{display:grid;place-items:center}
+.cloud-sheet .cloud-wait .note .btn{display:block;margin:14px auto 0;min-height:44px}
 .cloud-sheet .cloud-wait .note{color:var(--ink);font-size:18px;font-weight:600}
 .cloud-sheet .sheet-head:has(h2[hidden]){justify-content:flex-end}
 .cloud-sheet .note:empty{display:none}

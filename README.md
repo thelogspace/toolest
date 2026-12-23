@@ -4,6 +4,10 @@
 
 > Eski adı Uselessless. Sürüm numaraları 0.0.1 adımlarla yeniden sıralandı: 1.0 → 1.0.0 … 2.3.1 → 1.0.7. Ayarlar › Sürüm notları her sürümün eski numarasını da gösterir.
 
+## 1.1.005 · Google girişi
+
+Üç saniye sonra oturum yeniden kontrol edilir. Hesap seçimi kesilmeden yeniden deneme seçeneği sunulur.
+
 ## 1.1.004 · Google ile ilk giriş
 
 Google girişinde Firebase oturum bildirimi ve giriş sonucu birlikte izlenir. Yanıt gecikirse doğrulanmış oturum yedekleme ekranını açabilir.

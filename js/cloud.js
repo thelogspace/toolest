@@ -26,7 +26,6 @@ async function logout(){
 }
 
 const googleErrors={
-  'google-timeout':'Google girişinden yanıt alınamadı. Bağlantını kontrol edip tekrar dene.',
   'auth/popup-blocked':'Tarayıcıda bu site için açılır pencerelere izin verip tekrar dene.',
   'auth/popup-closed-by-user':'Google girişi iptal edildi.',
   'auth/cancelled-popup-request':'Google girişi iptal edildi.',
@@ -45,11 +44,10 @@ const emailErrors={
 };
 // A popup may close or stop reporting before Firebase publishes the session.
 // Subscribe first, keeping the actual popup call in the original tap handler.
-function googleSession(auth,sdk,start,signal){
+function googleSession(auth,sdk,start,signal,onSlow){
   const before=auth.currentUser?.uid;
   return new Promise((resolve,reject)=>{
-    let done=false,unsubscribe,grace;
-    const timeout=setTimeout(()=>finish(null,{code:'google-timeout'}),90000);
+    let done=false,unsubscribe,grace,timeout,attempt=0;
     const cancel=()=>finish(null,{code:'SIGN_IN_CANCELED'});
     function finish(user,error){
       if(done)return;
@@ -66,13 +64,27 @@ function googleSession(auth,sdk,start,signal){
     }
     signal.addEventListener('abort',cancel,{once:true});
     unsubscribe=sdk.onAuthStateChanged(auth,check);
-    start().then(({user})=>finish(user),error=>{
-      check(auth.currentUser);
+    function run(){
       if(done)return;
-      if(error.code==='auth/popup-closed-by-user'){
-        grace=setTimeout(()=>finish(null,error),350);
-      }else finish(null,error);
-    });
+      const id=++attempt;
+      clearTimeout(grace);
+      timeout=setTimeout(()=>{
+        check(auth.currentUser);
+        if(!done)onSlow(run);
+      },3000);
+      // Do not launch another account picker without a user gesture.
+      start().then(({user})=>{
+        if(id===attempt)finish(user);
+      },error=>{
+        if(done || id!==attempt)return;
+        check(auth.currentUser);
+        if(done)return;
+        if(error.code==='auth/popup-closed-by-user'){
+          grace=setTimeout(()=>finish(null,error),350);
+        }else finish(null,error);
+      });
+    }
+    run();
   });
 }
 
@@ -123,7 +135,13 @@ export function openCloud(sheet){
       title.hidden=true;
       s.body.classList.add('cloud-wait');
       try{
-        const user=await signIn();
+        const user=await signIn(retry=>{
+          const again=btn('Tekrar dene',()=>{
+            status.textContent='İşleniyor…';
+            retry();
+          },'primary');
+          status.replaceChildren('Google girişi henüz tamamlanmadı.',again);
+        });
         if(closed)return;
         if(!user.emailVerified)throw new Error('E-posta doğrulanamadı.');
         await connected(user);
@@ -156,7 +174,7 @@ export function openCloud(sheet){
         provider.setCustomParameters({prompt:'select_account'});
         start=()=>sdk.signInWithPopup(auth,provider,sdk.browserPopupRedirectResolver);
       }
-      signIn=()=>googleSession(auth,sdk,start,lifetime.signal);
+      signIn=onSlow=>googleSession(auth,sdk,start,lifetime.signal,onSlow);
       google.disabled=false;
     }).catch(e=>{if(google.isConnected)status.textContent=e.message;});
   }

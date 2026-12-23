@@ -50,7 +50,10 @@ export function onAuthStateChanged(auth,cb){
  queueMicrotask(()=>cb(auth.currentUser));
  return ()=>{window.authListener=null};
 }
-export async function signInWithPopup(auth){if(window.cancelGoogle)throw {code:"auth/popup-closed-by-user"};await new Promise(r=>setTimeout(r,800));auth.currentUser={email:'google@example.com',uid:'demo',emailVerified:true,providerData:[{providerId:'google.com'}],getIdToken:async()=>'demo-token'};
+export async function signInWithPopup(auth){
+ window.googleCalls=(window.googleCalls||0)+1;
+ if(window.noResponse)return new Promise(()=>{});
+ if(window.cancelGoogle)throw {code:"auth/popup-closed-by-user"};await new Promise(r=>setTimeout(r,800));auth.currentUser={email:'google@example.com',uid:'demo',emailVerified:true,providerData:[{providerId:'google.com'}],getIdToken:async()=>'demo-token'};
  if(window.stallPopup){window.authListener?.(auth.currentUser);return new Promise(()=>{})}
  return {user:auth.currentUser}}
 export async function signOut(auth){auth.currentUser=null;window.googleSignedOut=true}
@@ -89,8 +92,13 @@ tap('Google ile devam et')
 assert p.locator('.cloud-google').is_visible()
 assert not p.locator('.cloud-wait').count()
 assert not p.evaluate('!!window.authListener')
-p.evaluate('window.cancelGoogle=false')
+p.evaluate('window.cancelGoogle=false;window.noResponse=true;window.googleCalls=0')
 tap('Google ile devam et')
+p.get_by_text('Tekrar dene',exact=True).wait_for(timeout=3800)
+assert p.evaluate('window.googleCalls')==1
+p.evaluate('window.noResponse=false')
+tap('Tekrar dene')
+assert p.evaluate('window.googleCalls')==2
 p.locator('.cloud-account').wait_for()
 assert not p.evaluate('!!window.authListener')
 tap('Çıkış yap')
